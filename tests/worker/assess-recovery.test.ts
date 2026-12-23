@@ -1,0 +1,390 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import type { PgBoss } from 'pg-boss';
+import { SQL } from 'bun';
+import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
+import { MockGeminiEvaluatorAdapter } from '../../src/infrastructure/ai/evaluator/mock-gemini-evaluator-adapter';
+import { MockAzureSpeechAdapter } from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
+import { MemoryEvidenceStore } from '../../src/infrastructure/evidence/memory-evidence-store';
+import {
+  createDatabaseClient,
+  type DatabaseClient,
+} from '../../src/infrastructure/database/client';
+import { createQueueBoss } from '../../src/infrastructure/queue/boss';
+import { createConversationWorker } from '../../src/worker';
+import { processAssessConversationJob } from '../../src/worker/handlers/assess-conversation';
+import { reconcileConversationAssessments } from '../../src/worker/handlers/reconcile-assessments';
+import { createConversationSessionFixture } from '../activity/helpers/conversation-fixture';
+import { createProfile, resetAndMigrate } from '../database/helpers';
+import { createPublishedConversationFixture } from '../conversation/helpers/sealed-fixture';
+
+const originalDevUrl = process.env.DATABASE_URL;
+const testUrl = process.env.TEST_DATABASE_URL;
+if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
+if (!originalDevUrl) throw new Error('DATABASE_URL is required');
+assertIsolatedTestDatabase(testUrl, originalDevUrl);
+process.env.DATABASE_URL = testUrl;
+
+let sql: SQL;
+let dbClient: DatabaseClient;
+
+beforeAll(async () => {
+  sql = new SQL(testUrl, { max: 2 });
+  await resetAndMigrate(sql);
+  dbClient = createDatabaseClient(testUrl);
+}, 60_000);
+
+afterAll(async () => {
+  await dbClient.close();
+  await sql.close();
+  process.env.DATABASE_URL = originalDevUrl;
+});
+
+async function seedEvidence(
+  store: MemoryEvidenceStore,
+  sessionId: string,
+): Promise<void> {
+  const pcm = new Uint8Array(3200);
+  for (let i = 0; i < pcm.length; i += 1) {
+    pcm[i] = i % 2 === 0 ? 0x10 : 0x20;
+  }
+  await store.appendStudentAudio(sessionId, 1, pcm, {
+    startMs: 0,
+    endMs: 100,
+    sampleRateHz: 16_000,
+    channels: 1,
+    ttlMs: 60_000,
+  });
+  await store.saveTimeline(
+    sessionId,
+    [
+      {
+        turnNo: 1,
+        speaker: 'student',
+        text: 'Good afternoon, may I take your order?',
+        startedAtMs: 0,
+        endedAtMs: 100,
+      },
+    ],
+    60_000,
+  );
+}
+
+async function createPendingAssessment(options: {
+  status?: 'pending' | 'processing';
+  processingRevision?: number;
+  staleUpdatedAt?: boolean;
+  withEvidence?: MemoryEvidenceStore;
+} = {}): Promise<{
+  fixture: Awaited<ReturnType<typeof createPublishedConversationFixture>>;
+  sessionId: string;
+  studentProfileId: string;
+  store: MemoryEvidenceStore;
+}> {
+  const fixture = await createPublishedConversationFixture(sql, {
+    synthetic: true,
+    initiator: 'ai',
+    enabled: true,
+    publishUnit: true,
+  });
+  const student = await createProfile(sql, 'student');
+  const session = await createConversationSessionFixture(sql, {
+    studentProfileId: student.profileId,
+    unitVersionId: fixture.unitVersionId,
+    scenarioVersionId: fixture.scenarioVersionId,
+    scenarioId: fixture.scenarioId,
+  });
+  await sql`
+    INSERT INTO app.assessment_results
+      (session_id, rubric_version_id, ai_configuration_version_id, status,
+       feedback_status, processing_revision)
+    VALUES (
+      ${session.sessionId}, ${fixture.rubricVersionId},
+      ${fixture.aiConfigurationVersionId},
+      ${options.status ?? 'pending'}, 'pending',
+      ${options.processingRevision ?? 0}
+    )
+  `;
+  if (options.staleUpdatedAt) {
+    await sql`
+      UPDATE app.assessment_results
+         SET updated_at = now() - interval '10 minutes'
+       WHERE session_id = ${session.sessionId}
+    `;
+  }
+  const store = options.withEvidence ?? new MemoryEvidenceStore();
+  await seedEvidence(store, session.sessionId);
+  return {
+    fixture,
+    sessionId: session.sessionId,
+    studentProfileId: student.profileId,
+    store,
+  };
+}
+
+
+describe('P14 conversation worker recovery', () => {
+  test('reconciles a missed dispatch and processes the durable pending assessment', async () => {
+    const pending = await createPendingAssessment();
+    const boss = createQueueBoss(sql);
+    await boss.start();
+    const processed = Promise.withResolvers<string>();
+    const statsProcessed = Promise.withResolvers<string>();
+    const worker = createConversationWorker({
+      db: dbClient.db,
+      boss,
+      evidenceStore: pending.store,
+      speechAdapter: new MockAzureSpeechAdapter({ defaultMode: 'valid' }),
+      evaluatorAdapter: new MockGeminiEvaluatorAdapter({
+        defaultStep: { mode: 'worked_example' },
+      }),
+      pollingIntervalSeconds: 0.5,
+      onAssessmentProcessed: (sessionId) => processed.resolve(sessionId),
+      onStatisticsRecomputed: (sessionId) => statsProcessed.resolve(sessionId),
+    });
+    await worker.start();
+    try {
+      const first = await reconcileConversationAssessments(dbClient.db, boss);
+      expect(first.enqueuedPending).toBeGreaterThanOrEqual(1);
+      expect(await processed.promise).toBe(pending.sessionId);
+      expect(await statsProcessed.promise).toBe(pending.sessionId);
+      const [row] = (await sql`
+        SELECT status, final_score, assessed_at
+          FROM app.assessment_results
+         WHERE session_id = ${pending.sessionId}
+      `) as Array<{
+        status: string;
+        final_score: string | null;
+        assessed_at: Date | null;
+      }>;
+      expect(row.assessed_at).not.toBeNull();
+      expect(row.status).toBe('completed');
+      expect(row.final_score).toBe('60.83');
+      const [dimensions] = (await sql`
+        SELECT count(*)::int AS count
+          FROM app.assessment_dimension_results d
+          JOIN app.assessment_results ar ON ar.id = d.result_id
+         WHERE ar.session_id = ${pending.sessionId}
+      `) as Array<{ count: number }>;
+      expect(dimensions.count).toBe(6);
+      expect(pending.store.hasSession(pending.sessionId)).toBe(false);
+    } finally {
+      await worker.stop();
+      await boss.stop({ graceful: true, close: false }).catch(() => undefined);
+    }
+  }, 30_000);
+
+  test('reclaims a stale processing claim, processes once, and ignores duplicate delivery', async () => {
+    const stale = await createPendingAssessment({
+      status: 'processing',
+      processingRevision: 1,
+      staleUpdatedAt: true,
+    });
+    const boss = createQueueBoss(sql);
+    await boss.start();
+    const processed = Promise.withResolvers<string>();
+    const statsProcessed = Promise.withResolvers<string>();
+    const worker = createConversationWorker({
+      db: dbClient.db,
+      boss,
+      evidenceStore: stale.store,
+      speechAdapter: new MockAzureSpeechAdapter({ defaultMode: 'valid' }),
+      evaluatorAdapter: new MockGeminiEvaluatorAdapter({
+        defaultStep: { mode: 'worked_example' },
+      }),
+      pollingIntervalSeconds: 0.5,
+      assessmentStaleClaimMs: 60_000,
+      onAssessmentProcessed: (sessionId) => processed.resolve(sessionId),
+      onStatisticsRecomputed: (sessionId) => statsProcessed.resolve(sessionId),
+    });
+    await worker.start();
+    try {
+      const reconciled = await reconcileConversationAssessments(
+        dbClient.db,
+        boss,
+        { staleClaimMs: 60_000 },
+      );
+      expect(reconciled.enqueuedStaleProcessing).toBeGreaterThanOrEqual(1);
+      expect(await processed.promise).toBe(stale.sessionId);
+      expect(await statsProcessed.promise).toBe(stale.sessionId);
+      const [row] = (await sql`
+        SELECT status, processing_revision, assessed_at
+          FROM app.assessment_results
+         WHERE session_id = ${stale.sessionId}
+      `) as Array<{
+        status: string;
+        processing_revision: number | string;
+        assessed_at: Date | null;
+      }>;
+      expect(row.assessed_at).not.toBeNull();
+      expect(row.status).toBe('completed');
+      expect(Number(row.processing_revision)).toBe(2);
+      const duplicate = await processAssessConversationJob(
+        {
+          db: dbClient.db,
+          evidenceStore: stale.store,
+          speechAdapter: new MockAzureSpeechAdapter({ defaultMode: 'valid' }),
+          evaluatorAdapter: new MockGeminiEvaluatorAdapter({
+            defaultStep: { mode: 'worked_example' },
+          }),
+        },
+        { sessionId: stale.sessionId },
+      );
+      expect(duplicate.outcome).toBe('already_terminal');
+      const [dimensions] = (await sql`
+        SELECT count(*)::int AS count
+          FROM app.assessment_dimension_results d
+          JOIN app.assessment_results ar ON ar.id = d.result_id
+         WHERE ar.session_id = ${stale.sessionId}
+      `) as Array<{ count: number }>;
+      expect(dimensions.count).toBe(6);
+    } finally {
+      await worker.stop();
+      await boss.stop({ graceful: true, close: false }).catch(() => undefined);
+    }
+  }, 30_000);
+
+  test('does not reclaim or invalidate a fresh processing claim', async () => {
+    const fresh = await createPendingAssessment({
+      status: 'processing',
+      processingRevision: 3,
+    });
+    const outcome = await processAssessConversationJob(
+      {
+        db: dbClient.db,
+        evidenceStore: fresh.store,
+        speechAdapter: new MockAzureSpeechAdapter({ defaultMode: 'valid' }),
+        evaluatorAdapter: new MockGeminiEvaluatorAdapter({
+          defaultStep: { mode: 'worked_example' },
+        }),
+        staleClaimMs: 60_000,
+      },
+      { sessionId: fresh.sessionId },
+    );
+    expect(outcome.outcome).toBe('not_ready');
+    const [row] = (await sql`
+      SELECT status, processing_revision, assessed_at
+        FROM app.assessment_results
+       WHERE session_id = ${fresh.sessionId}
+    `) as Array<{
+      status: string;
+      processing_revision: number | string;
+      assessed_at: Date | null;
+    }>;
+    expect(row.status).toBe('processing');
+    expect(Number(row.processing_revision)).toBe(3);
+    expect(row.assessed_at).toBeNull();
+    expect(fresh.store.hasSession(fresh.sessionId)).toBe(true);
+  }, 30_000);
+
+  test('a stale worker failure does not purge evidence owned by a newer claim', async () => {
+    const pending = await createPendingAssessment();
+    const staleEvaluator = {
+      async evaluate(input: {
+        sessionId: string;
+      }): Promise<never> {
+        await sql`
+          UPDATE app.assessment_results
+             SET processing_revision = processing_revision + 1
+           WHERE session_id = ${input.sessionId}
+        `;
+        throw new Error('EVALUATOR_PROVIDER_ERROR');
+      },
+    };
+    const outcome = await processAssessConversationJob(
+      {
+        db: dbClient.db,
+        evidenceStore: pending.store,
+        speechAdapter: new MockAzureSpeechAdapter({ defaultMode: 'valid' }),
+        evaluatorAdapter: staleEvaluator,
+        maxEvaluatorRetries: 0,
+      },
+      { sessionId: pending.sessionId },
+    );
+    expect(outcome.outcome).toBe('already_terminal');
+    const [row] = (await sql`
+      SELECT status, processing_revision, assessed_at, failure_code
+        FROM app.assessment_results
+       WHERE session_id = ${pending.sessionId}
+    `) as Array<{
+      status: string;
+      processing_revision: number | string;
+      assessed_at: Date | null;
+      failure_code: string | null;
+    }>;
+    expect(row.status).toBe('processing');
+    expect(Number(row.processing_revision)).toBe(2);
+    expect(row.assessed_at).toBeNull();
+    expect(row.failure_code).toBeNull();
+    expect(pending.store.hasSession(pending.sessionId)).toBe(true);
+  }, 30_000);
+
+  test('a statistics enqueue failure after commit keeps the result and reconciliation recovers statistics', async () => {
+    const pending = await createPendingAssessment();
+    const failingBoss = {
+      async send(): Promise<string> {
+        throw new Error('queue unavailable');
+      },
+    } as unknown as PgBoss;
+    const outcome = await processAssessConversationJob(
+      {
+        db: dbClient.db,
+        boss: failingBoss,
+        evidenceStore: pending.store,
+        speechAdapter: new MockAzureSpeechAdapter({ defaultMode: 'valid' }),
+        evaluatorAdapter: new MockGeminiEvaluatorAdapter({
+          defaultStep: { mode: 'worked_example' },
+        }),
+      },
+      { sessionId: pending.sessionId },
+    );
+    expect(outcome.outcome).toBe('completed');
+    const [assessment] = (await sql`
+      SELECT status, final_score, feedback_status
+        FROM app.assessment_results
+       WHERE session_id = ${pending.sessionId}
+    `) as Array<{
+      status: string;
+      final_score: string | null;
+      feedback_status: string;
+    }>;
+    expect(assessment.status).toBe('completed');
+    expect(assessment.final_score).toBe('60.83');
+    expect(assessment.feedback_status).toBe('completed');
+    expect(pending.store.hasSession(pending.sessionId)).toBe(false);
+
+    const boss = createQueueBoss(sql);
+    await boss.start();
+    const statsDone = Promise.withResolvers<string>();
+    const worker = createConversationWorker({
+      db: dbClient.db,
+      boss,
+      evidenceStore: pending.store,
+      speechAdapter: new MockAzureSpeechAdapter({ defaultMode: 'valid' }),
+      evaluatorAdapter: new MockGeminiEvaluatorAdapter({
+        defaultStep: { mode: 'worked_example' },
+      }),
+      pollingIntervalSeconds: 0.5,
+      onStatisticsRecomputed: (sessionId) => statsDone.resolve(sessionId),
+    });
+    await worker.start();
+    try {
+      const reconciled = await reconcileConversationAssessments(
+        dbClient.db,
+        boss,
+      );
+      expect(reconciled.enqueuedStatistics).toBeGreaterThanOrEqual(1);
+      expect(await statsDone.promise).toBe(pending.sessionId);
+      const [stat] = (await sql`
+        SELECT calculated_at
+          FROM app.student_statistics
+         WHERE student_id = ${pending.studentProfileId}
+      `) as Array<{ calculated_at: Date | null }>;
+      expect(stat?.calculated_at).not.toBeNull();
+      const after = await reconcileConversationAssessments(dbClient.db, boss);
+      expect(after.enqueuedStatistics).toBe(0);
+    } finally {
+      await worker.stop();
+      await boss.stop({ graceful: true, close: false }).catch(() => undefined);
+    }
+  }, 30_000);
+});
