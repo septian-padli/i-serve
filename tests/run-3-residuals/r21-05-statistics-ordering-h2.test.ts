@@ -298,6 +298,10 @@ describe('RUN 3.1 H2 — R3.1-02 R21-05 statistics ordering correction', () => {
     // are allocated and committed in lock order, never out of commit order.
     const connA = new SQL(testUrl, { max: 1 });
     const connB = new SQL(testUrl, { max: 1 });
+    await connA`BEGIN`;
+    await connA`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`;
+    // Start connB only after connA owns the lock, so connB deterministically
+    // blocks waiting for connA rather than racing to acquire it first.
     const startedB = connB`BEGIN`.then(
       () =>
         connB`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
