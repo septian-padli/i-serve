@@ -1,7 +1,7 @@
 # F1 Controlled Performance Confirmation Protocol (Pre-Registration)
 
 **Registered:** 2026-12-23 WIB, before any new measurement.
-**Status:** PROTOCOL REGISTERED; CAMPAIGN NOT EXECUTED IN THIS RUN.
+**Status:** PROTOCOL REGISTERED; PRE-EXECUTION AMENDMENT 1 RECORDED 2026-12-23 07:58 WIB; CAMPAIGN NOT YET EXECUTED.
 
 ## Identity
 
@@ -45,3 +45,14 @@ step while per-step medians remain stable?
 
 Not executed. Candidate C changes runtime/session code relative to F, so a new paired run is required
 to claim strict performance acceptance on C. Attempt-3 F evidence cannot be re-bound to C.
+
+
+## Pre-execution amendment 1 (2026-12-23 07:58 WIB)
+
+Recorded before executing any benchmark command or observing candidate C results:
+
+- **Pairing semantics:** the frozen R04 harness measures all 30 baseline `before` repetitions, then all 30 candidate `after` repetitions; pair comparisons are by repetition index (snapshot-sequential, not interleaved). This wording corrects the pre-registration phrase "paired B→C per repetition" without changing metric definitions or thresholds.
+- **Fresh database resource:** existing dedicated `iserve-r04-postgres` container (none running at preflight) is removed if present and recreated by `ensure-postgres.ts` before seeding, so both snapshots use a fresh isolated container.
+- **Repetition arguments:** `R04_REPS=30`, `R04_EXTRA_COLD=30`, `R04_TARGETED_REPS=5`. The main runner forwards `R04_REPS` and inherits `R04_EXTRA_COLD`; it fixes targeted repetitions at 5, matching this protocol. Stale `R04_ONLY_*` selectors are explicitly unset.
+- **Baseline workaround:** baseline B may require the documented temporary type-only annotations in `scripts/benchmark/caching-closure/{evaluate,integration}.test.ts` to allow its production build. Any such patch is restricted to test-only benchmark type annotations, preserved as a diff in private evidence, restored byte-for-byte before measurement, and verified clean by `git status --porcelain`; no application runtime, SQL, API, fixture or measurement code is changed.
+- **Execution identity:** measured application candidate remains C `cae39adfc1a6eca7d9244408184b78059edeea11c63f231e922db66bc68cc39d`; later commits through final HEAD touch tests and documentation only and do not change measured application source.
