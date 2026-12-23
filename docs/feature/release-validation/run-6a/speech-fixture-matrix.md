@@ -12,8 +12,16 @@
 | `pcm16-stereo-48k` | RIFF/WAVE PCM | 48 kHz | 2 | 16 | `audio/x-wav` | Accepted, valid WAV |
 | `pcm24-mono-8k` | RIFF/WAVE PCM | 8 kHz (min) | 1 | 24 | `audio/wave` | Accepted, valid WAV |
 | `pcm32-mono-96k` | RIFF/WAVE PCM | 96 kHz (max) | 1 | 32 | `application/octet-stream` | Accepted, valid WAV |
+| `pcm8-mono-16k` | RIFF/WAVE unsigned 8-bit PCM | 16 kHz | 1 | 8 | `audio/wav` | Accepted, valid WAV (minimum bit-depth boundary) |
 | `makeRawPcm16` | Raw PCM16 (no RIFF header) | 16 kHz | 1 | 16 | — | Rejected by `parsePcmWavBytes`; adapter wraps raw PCM16 into WAV |
-| `makeWav({silence: true})` | RIFF/WAVE PCM, all-zero samples | 16 kHz | 1 | 16 | `audio/wav` | Valid WAV structure; distinct from missing audio, never silently scored |
+| `makeWav({silence: true})` | RIFF/WAVE PCM, all-zero samples | 16 kHz | 1 | 16 | `audio/wav` | Valid WAV structure; distinct from missing audio, server does not detect it as insufficient |
+
+Each of the five `VALID_AUDIO_FIXTURES` has a pinned SHA-256 digest in `GOLDEN_AUDIO_HASHES` (`fixtures.ts`), asserted by `determinism.test.ts`:
+`pcm16-mono-16k` `3fed6d60af2a17721847d66f5e0882c2bd55e47f53ce03f999040b970d1b5ecc`;
+`pcm16-stereo-48k` `f69484fbe484194537fd9bd317baf7388c35c8e58914179249e800ae75c3547f`;
+`pcm24-mono-8k` `f5637a369f5fae450b1a5e7e47cda9b26e19eedfc3f152df0722d674a6096280`;
+`pcm32-mono-96k` `c8e9189df243ecdcf8196a173550cdbc3000bbe6ab4af99e18ce315c8637922b`;
+`pcm8-mono-16k` `068cec8fadf05095e82c832af1da44f119d23745d15ac6a61270681f5d8e2d7f`.
 
 `INVALID_AUDIO_FIXTURES` (13 cases) — `fixtures-cases.ts`:
 
@@ -24,7 +32,7 @@
 | `not-riff` | `RIFF` → `XIFF` | Rejected: not RIFF/WAVE |
 | `riff-size-mismatch` | Declared RIFF size 999 | Rejected: size mismatch |
 | `empty-data-chunk` | Zero frames | Rejected: empty data chunk |
-| `zero-valued-silence` | All-zero PCM samples | Structurally valid; not scored |
+| `zero-valued-silence` | All-zero PCM samples | Structurally valid; upload accepted; provider response decides outcome |
 | `sample-rate-too-low` | 4 kHz | Rejected: rate out of range |
 | `sample-rate-too-high` | 128 kHz | Rejected: rate out of range |
 | `unsupported-channels` | 3 channels | Rejected: mono/stereo only |
@@ -50,8 +58,8 @@
 | `array-root` | 200; `[]` | `technical_failed` | `SPEECH_PROVIDER_MALFORMED_RESPONSE` |
 | `unknown-recognition-status` | 200; `SomethingElse` | `technical_failed` | `SPEECH_PROVIDER_MALFORMED_RESPONSE` |
 | `malformed-metric-types` | 200; string/object/boolean/negative/array metric values | `insufficient` | `INSUFFICIENT_SPEECH` |
-| `out-of-range-metric` | 200; metric `140` | `valid` (boundary observation only) | `null` |
-| `nan-metric` | 200; `PronScore: 'NaN'` | `insufficient` | `INSUFFICIENT_SPEECH` |
+| `out-of-range-metric` | 200; metric `140` | `valid` (out-of-range fields `null`, valid field kept; boundary observation only) | `null` |
+| `nan-metric` | 200; `PronScore: 'NaN'` | `insufficient` | `INSUFFICIENT_SPEECH` (non-finite treated as absent metric; no fabricated score) |
 | `http-401` | 401; synthetic unauthorized body | `technical_failed` | `SPEECH_PROVIDER_AUTH_FAILED` |
 | `http-429` | 429; throttled | `technical_failed` | `SPEECH_PROVIDER_RATE_LIMITED` |
 | `http-503` | 503; unavailable | `technical_failed` | `SPEECH_PROVIDER_UNAVAILABLE` |
@@ -75,9 +83,9 @@ Additional fault fixtures in `cancellation-contract.test.ts` / `response-contrac
 | Journey | Synthetic setup | Boundary assertion |
 | --- | --- | --- |
 | J6-01 | Required `grammar` judgment `ne` + `no-match` response | Conversation aggregate `withheld`; `INSUFFICIENT_SPEECH`; no fabricated rating |
-| J6-02 | `pcm16-mono-16k` spoken slot + boolean `{answer: true}` | Spoken slot valid; boolean has no audio field |
-| J6-03 | `valid-nested` + `assessmentMode: 'scripted'`, `referenceText: 'Could I have the bill, please?'`, `source.kind = 'vocab_attempt'` | Base64 header carries `ReferenceText` and `GradingSystem: HundredMark`; no Vocab threshold |
-| J6-04 | `http-503` response | `technical_failed`, `metrics: null`, `usageMetrics.billed: false` |
+| J6-02 | `pcm16-mono-16k` accepted by `validateUploadInput`; one accepted boolean slot + one accepted audio slot in `evaluateMixedAnswerAssessment` | Comprehension item `correct`, speaking `not_scored` with `audioSlotCount: 1` |
+| J6-03 | `valid-nested` + `assessmentMode: 'scripted'`, `referenceText: 'Could I have the bill, please?'`, `source.kind = 'vocab_attempt'` | Base64 header carries `ReferenceText` and `GradingSystem: HundredMark`; `normalizedSpeechEvidenceSchema` and `speechEvidenceViewSchema` parse; `assertVocabScoringAllowed({synthetic:false})` rejects with `ACADEMIC_POLICY_REQUIRED` |
+| J6-04 | `http-503` response + `enforceSpeechPronunciationPolicy` (`rubricApprovedAt: null`) | `technical_failed`, `metrics: null`, `usageMetrics.billed: false`; pronunciation rating `ne` → conversation `withheld` |
 
 ## 5. Future real-provider validation matrix (A19 — PREPARED_NOT_EXECUTED)
 

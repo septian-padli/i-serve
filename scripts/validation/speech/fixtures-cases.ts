@@ -116,14 +116,14 @@ export const INVALID_AUDIO_FIXTURES = [
     label: 'Oversize WAV payload (> 10 MiB)',
     mime: 'audio/wav',
     bytes: () => new Uint8Array(AZURE_SPEECH_MAX_AUDIO_BYTES + 44),
-    reason: 'WAV payload is shorter than a valid header',
+    reason: 'Audio upload exceeds maximum allowed byte size',
   },
   {
     id: 'unsupported-mime',
     label: 'Unsupported media type (audio/mpeg)',
     mime: 'audio/mpeg',
     bytes: () => makeWav({ frames: 100 }),
-    reason: null,
+    reason: 'Unsupported audio media type',
   },
 ] as const;
 
@@ -133,7 +133,7 @@ export interface ResponseCase {
   body: () => string;
   status: number;
   headers?: Record<string, string>;
-  expectedStatus: 'valid' | 'insufficient' | 'insufficient' | 'technical_failed';
+  expectedStatus: 'valid' | 'insufficient' | 'technical_failed';
   expectedFailureCode: string | null;
 }
 

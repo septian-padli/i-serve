@@ -63,8 +63,12 @@ describe('P03 offline speech cross-domain journeys J6-01..J6-04 (A09-A12)', () =
 
   test('journey evidence strings report PASS_OFFLINE for all four journeys', async () => {
     const journeys = await checkCrossDomainJourneys();
-    for (const evidence of Object.values(journeys)) {
-      expect(evidence).toContain('PASS_OFFLINE');
+    for (const [key, evidence] of Object.entries(journeys)) {
+      if (key === 'retryOk') {
+        expect(evidence).toBe('true');
+      } else {
+        expect(evidence).toContain('PASS_OFFLINE');
+      }
     }
   });
 });

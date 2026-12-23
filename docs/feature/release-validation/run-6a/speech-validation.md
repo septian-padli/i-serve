@@ -42,7 +42,7 @@ Allowed statuses: `PASS_OFFLINE`, `FIXED_AND_VERIFIED_OFFLINE`, `ALREADY_SATISFI
 | ID | Status | Brief requirement | Evidence (test / probe / file) | Limitation / owner |
 | --- | --- | --- | --- | --- |
 | A01 | PASS_OFFLINE | Document supported input audio contract | `fixtures.ts` `INPUT_AUDIO_CONTRACT`; `adapter-contract.test.ts`; §3.1; `speech-fixture-matrix.md` §1 | Documented from current server + adapter code |
-| A02 | PASS_OFFLINE | Deterministic synthetic valid audio fixtures | `VALID_AUDIO_FIXTURES` (4), `makeWav`, `makeRawPcm16`; `adapter-contract.test.ts`; `determinism.test.ts` SHA-256 check | Synthetic sine tones only, no voice |
+| A02 | PASS_OFFLINE | Deterministic synthetic valid audio fixtures | `VALID_AUDIO_FIXTURES` (5), `GOLDEN_AUDIO_HASHES` (5 pinned SHA-256 digests), `makeWav`, `makeRawPcm16`; `adapter-contract.test.ts`; `determinism.test.ts` | Synthetic sine tones only, no voice |
 | A03 | PASS_OFFLINE | Deterministic empty/silent/insufficient/malformed/unsupported fixture cases | `INVALID_AUDIO_FIXTURES` (13), `RESPONSE_FIXTURES` (17); `adapter-contract.test.ts`; `response-contract.test.ts` | Deterministic pure fixture functions |
 | A04 | PASS_OFFLINE | Verify input validation before provider execution | `cancellation-contract.test.ts` (empty/oversize → 0 fetch calls); `fixtures-cases.ts` `validateUploadInput`; `azure-speech-adapter.ts:409-432` | Adapter/upload boundary only |
 | A05 | PASS_OFFLINE | Verify mock speech response parsing | `RESPONSE_FIXTURES`; `response-contract.test.ts`; `azure-speech-adapter.ts` `parseSpeechMetrics`, `parseWords` | Nested + flat shapes, words/phonemes |
@@ -69,9 +69,9 @@ Summary: `PASS_OFFLINE: 17`, `PREPARED_NOT_EXECUTED: 2`, `BLOCKED_ENVIRONMENT: 1
 | Journey | Claim | Offline verification |
 | --- | --- | --- |
 | J6-01 | Conversation insufficient speech withholds aggregate | `computeConversationScore` with required `ne` → `withheld`; `NoMatch` → `INSUFFICIENT_SPEECH` |
-| J6-02 | Activity boolean answers never enter speech path | Spoken PCM WAV accepted; boolean answer has no audio field |
-| J6-03 | Vocab Focus scripted pronunciation uses approved reference text | Base64 `Pronunciation-Assessment` includes `ReferenceText`; no numeric Vocab threshold |
-| J6-04 | Independent result projections never derive score from failed speech | `technical_failed` has `metrics: null`, `billed: false` |
+| J6-02 | Activity mixed-answer comprehension scored separately from speech slot | `evaluateMixedAnswerAssessment` scores one boolean slot (`correct`) and keeps the accepted audio slot `not_scored`; `validateUploadInput` accepts spoken PCM WAV |
+| J6-03 | Vocab scripted pronunciation + DTO view conform; real Vocab scoring remains blocked | `Pronunciation-Assessment` includes `ReferenceText`; `normalizedSpeechEvidenceSchema`/`speechEvidenceViewSchema` parse; `assertVocabScoringAllowed({synthetic:false})` rejects with `ACADEMIC_POLICY_REQUIRED` |
+| J6-04 | Independent result projections never derive score from failed speech | `enforceSpeechPronunciationPolicy` maps technical failure to `ne` → `withheld`; `technical_failed` has `metrics: null`, `billed: false` |
 
 ## 6. Run commands and verification evidence
 
@@ -81,7 +81,7 @@ AI_PROVIDER_MODE=mock AI_SPEECH_MODE=mock bun scripts/validation/speech/run.ts
 AI_PROVIDER_MODE=mock AI_SPEECH_MODE=mock bun scripts/validation/speech/run.ts --format json
 ```
 
-Observed: `49 pass, 0 fail, 269 expect() calls` across 5 test files; CLI exit code `0`, summary `PASS_OFFLINE: 17`, `PREPARED_NOT_EXECUTED: 2`, `BLOCKED_ENVIRONMENT: 1`. `bun run typecheck` clean; ESLint on harness paths clean.
+Observed: `49 pass, 0 fail, 276 expect() calls` across 5 test files; CLI exit code `0`, summary `PASS_OFFLINE: 17`, `PREPARED_NOT_EXECUTED: 2`, `BLOCKED_ENVIRONMENT: 1`, `FAIL: 0`. Statuses derive from executed probes in `scripts/validation/speech/probes.ts` and real cross-domain policy calls in `cross-domain.ts`, not from tautological counts; `runCli` is never called from `collectChecks`. `bun run typecheck` and targeted ESLint results are recorded in the final verification run.
 
 ## 7. Supplementary offline checks (outside brief IDs)
 

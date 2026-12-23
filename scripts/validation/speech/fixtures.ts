@@ -153,4 +153,22 @@ export const VALID_AUDIO_FIXTURES: readonly AudioFixtureCase[] = [
     bytes: () => makeWav({ sampleRateHz: 96_000, bitsPerSample: 32, frames: 960 }),
     note: 'Maximum allowed sample rate boundary',
   },
+  {
+    id: 'pcm8-mono-16k',
+    label: '16 kHz mono 8-bit PCM WAV (minimum bit depth)',
+    expectedValidWav: true,
+    expectedStatus: 'valid_input',
+    mime: 'audio/wav',
+    bytes: () => makeWav({ bitsPerSample: 8, frames: 16_000 }),
+    note: 'Minimum allowed bit-depth boundary; unsigned 8-bit PCM sine',
+  },
 ];
+
+/** Pinned SHA-256 digests guarding deterministic synthetic audio fixtures. */
+export const GOLDEN_AUDIO_HASHES: Readonly<Record<string, string>> = {
+  'pcm16-mono-16k': '3fed6d60af2a17721847d66f5e0882c2bd55e47f53ce03f999040b970d1b5ecc',
+  'pcm16-stereo-48k': 'f69484fbe484194537fd9bd317baf7388c35c8e58914179249e800ae75c3547f',
+  'pcm24-mono-8k': 'f5637a369f5fae450b1a5e7e47cda9b26e19eedfc3f152df0722d674a6096280',
+  'pcm32-mono-96k': 'c8e9189df243ecdcf8196a173550cdbc3000bbe6ab4af99e18ce315c8637922b',
+  'pcm8-mono-16k': '068cec8fadf05095e82c832af1da44f119d23745d15ac6a61270681f5d8e2d7f',
+};
