@@ -33,7 +33,12 @@ policy identity and the versioned `withheldReason`:
 
 Boolean keys accept exact case-insensitive `true`/`false` with optional
 surrounding whitespace and a single trailing period; explanatory keys are
-treated as invalid. Invalid or missing keys never produce a score. All-incorrect
+treated as invalid. Invalid or missing keys never produce a score. Source
+limitation observed by review: of the 20 supplied true/false keys in the Unit 2
+and Unit 5 banks, only 7 are bare `True`/`False`; the other 13 are explanatory
+sentences (e.g. `False — ...`) and currently fail closed as `invalid_key`.
+Canonical key normalization requires researcher approval; no score is ever
+fabricated for the unparseable keys. All-incorrect
 Boolean answers produce a genuine zero (`earnedPoints: 0`) distinct from
 missing/unanswered or withheld scores.
 
@@ -53,5 +58,11 @@ missing/unanswered or withheld scores.
   and speaking; final score stays withheld for real content.
 - Synthetic provisional final score is comprehension percentage only and is
   not a CEFR result or academic validation.
-- Versioned true/false key representation and comprehension item point
-  weighting still require researcher confirmation.
+- Versioned true/false key representation (including the 13 explanatory supplied
+  keys) and comprehension item point weighting still require researcher
+  confirmation.
+- Real-content mixed sessions collect and persist separated speaking evidence,
+  then withhold the final score with `mixed_answer_final_formula_unapproved_v1`.
+  Explicitly synthetic complete mixed sessions produce a provisional
+  comprehension percentage only (`finalScore`, `weightedMean = null`,
+  `cefrLevel = null`) and purge temporary evidence / enqueue statistics.

@@ -77,7 +77,17 @@ describe('P12 contextual eligibility in categorized selection (DB-backed)', () =
       }),
     );
     expect(result.ok).toBe(true);
-    if (result.ok) expect(result.slots).toHaveLength(5);
+    if (result.ok) {
+      expect(result.slots).toHaveLength(5);
+      for (const slot of result.slots) {
+        expect(Object.keys(slot).sort()).toEqual([
+          'position',
+          'questionId',
+          'questionKey',
+          'questionType',
+        ]);
+      }
+    }
   });
 
   test('fails atomically with localized actionable state when enabled rules exhaust a category quorum', async () => {
@@ -143,30 +153,80 @@ describe('P12 contextual eligibility in categorized selection (DB-backed)', () =
       delete process.env[CONTEXTUAL_ELIGIBILITY_ACTIVATION_FLAG];
     }
   });
+  test('fails closed when a registered rule set targets another scenario', async () => {
+    const pool = await loadQuestionPool(
+      client.db,
+      fixture.configurationVersionId,
+    );
+    const conversationId = await createFixtureConversation();
+    process.env[CONTEXTUAL_ELIGIBILITY_ACTIVATION_FLAG] = 'true';
+    registerDraftContextualRuleSet(fixture.configurationVersionId, {
+      schemaVersion: CONTEXTUAL_ELIGIBILITY_SCHEMA_VERSION,
+      rules: [
+        {
+          schemaVersion: CONTEXTUAL_ELIGIBILITY_SCHEMA_VERSION,
+          sourceKey: 'ANY-SOURCE-KEY',
+          scenarioSlug: 'another-scenario',
+          requires: [
+            { kind: 'verified_fact', factKey: 'kitchen_chicken_verification' },
+          ],
+        },
+      ],
+    });
+    try {
+      const result = await client.db.transaction(async (tx) =>
+        selectCategorizedQuestionPackage(tx, {
+          studentId,
+          scenarioId: fixture.scenarioId,
+          pool,
+          prerequisiteConversationSessionId: conversationId,
+          configurationVersionId: fixture.configurationVersionId,
+          scenarioSlug: fixture.scenarioSlug,
+        }),
+      );
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.failure.code).toBe('READINESS_FAILED');
+        expect(result.failure.issues?.[0]?.code).toBe(
+          'CONTEXTUAL_ELIGIBILITY_INVALID_RULE_CONFIGURATION',
+        );
+      }
+    } finally {
+      unregisterDraftContextualRuleSet(fixture.configurationVersionId);
+      delete process.env[CONTEXTUAL_ELIGIBILITY_ACTIVATION_FLAG];
+    }
+  });
 });
 
 async function createFixtureConversation(): Promise<string> {
-  const ai = await createSealedAiBundle(sql, 'conversation');
-  const [activity] = await sql`
-    INSERT INTO app.activity_configurations (scenario_id, activity_type)
-    VALUES (${fixture.scenarioId}, 'conversation') RETURNING id
+  const [existingActivity] = await sql`
+    SELECT id FROM app.activity_configurations
+     WHERE scenario_id = ${fixture.scenarioId} AND activity_type = 'conversation'
+     LIMIT 1
   `;
-  const [version] = await sql`
-    INSERT INTO app.activity_configuration_versions
-      (configuration_id, version_no, activity_type, ai_configuration_version_id)
-    VALUES (${activity.id}, 1, 'conversation', ${ai.aiConfigurationVersionId})
-    RETURNING id
-  `;
-  await sql`
-    INSERT INTO app.conversation_configurations
-      (configuration_version_id, initiator, guest_profile, student_role, simulation_facts)
-    VALUES (
-      ${version.id}, 'ai', '{"name":"[SYNTHETIC] Guest"}'::jsonb, 'waiter',
-      ${{ kitchen_chicken_verification: { key: 'kitchen_chicken_verification', value: 'confirmed' } }}::jsonb
-    )
-  `;
-  await sql`UPDATE app.activity_configuration_versions SET sealed_at = now() WHERE id = ${version.id}`;
-  await sql`UPDATE app.activity_configurations SET published_version_id = ${version.id}, enabled = true WHERE id = ${activity.id}`;
+  if (!existingActivity) {
+    const ai = await createSealedAiBundle(sql, 'conversation');
+    const [activity] = await sql`
+      INSERT INTO app.activity_configurations (scenario_id, activity_type)
+      VALUES (${fixture.scenarioId}, 'conversation') RETURNING id
+    `;
+    const [version] = await sql`
+      INSERT INTO app.activity_configuration_versions
+        (configuration_id, version_no, activity_type, ai_configuration_version_id)
+      VALUES (${activity.id}, 1, 'conversation', ${ai.aiConfigurationVersionId})
+      RETURNING id
+    `;
+    await sql`
+      INSERT INTO app.conversation_configurations
+        (configuration_version_id, initiator, guest_profile, student_role, simulation_facts)
+      VALUES (
+        ${version.id}, 'ai', '{"name":"[SYNTHETIC] Guest"}'::jsonb, 'waiter',
+        ${{ kitchen_chicken_verification: { key: 'kitchen_chicken_verification', value: 'confirmed' } }}::jsonb
+      )
+    `;
+    await sql`UPDATE app.activity_configuration_versions SET sealed_at = now() WHERE id = ${version.id}`;
+    await sql`UPDATE app.activity_configurations SET published_version_id = ${version.id}, enabled = true WHERE id = ${activity.id}`;
+  }
   const { sessionId } = await createConversationSessionFixture(sql, {
     studentProfileId: studentId,
     unitVersionId: fixture.unitVersionId,

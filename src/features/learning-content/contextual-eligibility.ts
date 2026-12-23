@@ -705,58 +705,6 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-export async function loadVerifiedFactsForPrerequisite(
-  db: Pick<DatabaseClient['db'], 'select'>,
-  params: { conversationSessionId: string },
-): Promise<VerifiedConversationFacts> {
-  const [row] = await db
-    .select({
-      objectiveOutcomes: conversationSessions.objectiveOutcomes,
-      objectiveSchemaVersion: conversationSessions.objectiveSchemaVersion,
-      simulationFacts: conversationConfigurations.simulationFacts,
-      simulationEvents: conversationConfigurations.simulationEvents,
-      objectiveRules: conversationConfigurations.objectiveRules,
-    })
-    .from(conversationSessions)
-    .innerJoin(
-      practiceSessions,
-      eq(practiceSessions.id, conversationSessions.sessionId),
-    )
-    .innerJoin(
-      conversationConfigurations,
-      eq(
-        conversationConfigurations.configurationVersionId,
-        practiceSessions.activityConfigurationVersionId,
-      ),
-    )
-    .where(eq(conversationSessions.sessionId, params.conversationSessionId))
-    .limit(1);
-  if (!row) {
-    return {
-      verifiedFactKeys: new Set(),
-      acceptedEvents: new Set(),
-      authoritativeObjectiveKeys: new Set(),
-    };
-  }
-  const config = sealedEvidenceConfigFromConversationConfig({
-    simulationFacts: row.simulationFacts,
-    simulationEvents: row.simulationEvents,
-    objectiveRules: row.objectiveRules,
-  });
-  const evidence = parseConversationEvidence(
-    row.objectiveOutcomes,
-    row.objectiveSchemaVersion,
-  );
-  if (!config || !evidence) {
-    return {
-      verifiedFactKeys: new Set(),
-      acceptedEvents: new Set(),
-      authoritativeObjectiveKeys: new Set(),
-    };
-  }
-  return deriveVerifiedConversationFacts(config, evidence);
-}
-
 export async function filterCandidatesByContextualEligibility(
   db: Pick<DatabaseClient['db'], 'select'>,
   params: {
@@ -830,7 +778,13 @@ export async function filterCandidatesByContextualEligibility(
     (rule) => rule.scenarioSlug === params.scenarioSlug,
   );
   if (relevantRules.length === 0) {
-    return { ok: true, pool: params.pool, status: 'active' };
+    return contextualActivationIssues([
+      {
+        code: 'INVALID_RULE_CONFIGURATION',
+        path: '/rules',
+        message: `No contextual eligibility rule matches scenario "${params.scenarioSlug}"`,
+      },
+    ]);
   }
   const evidence = row
     ? parseConversationEvidence(

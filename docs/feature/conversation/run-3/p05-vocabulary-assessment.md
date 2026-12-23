@@ -22,11 +22,10 @@ Fields:
 | `approvalState` | Must be `synthetic_fixture`. |
 | `scope` | Must be `synthetic_only`. |
 | `itemCount`, `minimumScore`, `maxAcademicAttempts` | Must match sealed configuration columns (numeric comparison for `minimumScore`). |
-| `retryThreshold` | Exact decimal in `[0, 100]`; must be `>= minimumScore`. |
-| `aggregation` | `best`, `latest`, `average` or `first`. |
-| `roundingDecimals` | Integer `0..6`; half-up using integer arithmetic (`aggregateVocabScores`, `roundDecimalHalfUp`). |
+| `retryThreshold` | Exact decimal in `[0, 100]`; must be `<= minimumScore`. Pass at/above `minimumScore`; exhaust below `retryThreshold` or at the attempt cap; retry between them. |
+| `aggregation` | `best`, `latest`, `average` or `first` over the per-item selected scores in position order. |
+| `roundingDecimals` | Integer `0..6`; half-up using integer arithmetic for every aggregation mode (`aggregateVocabScores`, `roundDecimalHalfUp`). |
 | `textKinds` | Non-empty unique subset of `word`, `phrase`, `sentence`. Distinguishes item kinds without inventing academic eligibility rules. |
-| `includeUnresolvedItems` | Explicit fixture flag for unresolved source items. |
 
 Invalid combinations (unknown aggregation, non-positive attempts, out-of-scale or
 non-finite decimals, duplicate text kinds, unknown keys, malformed progression /
@@ -43,7 +42,8 @@ configuration gates unchanged and never enable real scoring.
   never client title/request flags.
 - `submitVocabAttempt` locks the `vocab_session_items` row with `FOR UPDATE`,
   counts prior academic attempts inside the transaction and enforces
-  `retryThreshold` and `maxAcademicAttempts`. Technical failures and
+  `retryThreshold` and `maxAcademicAttempts`; every policy uses the pure
+  `classifyVocabItemOutcome` boundary helper. Technical failures and
   insufficient audio remain non-academic attempts with `itemScore: null`
   (never learner zero).
 - `processAssessVocabJob` loads the sealed configuration and validates the
@@ -57,7 +57,9 @@ configuration gates unchanged and never enable real scoring.
 ## Unresolved policies / open decisions
 
 1. A09 real-participant scoring formula, aggregation mode and rounding are
-   unapproved; no real final score can be released.
+   unapproved; no real final score can be released. Policy `retryThreshold` is
+   a configurable synthetic fixture value and must be `<= minimumScore`; no
+   default or academic value is inferred.
 2. Unit 2 translations are missing and the Unit 2 / Unit 5 phrase discrepancy
    is unresolved; `textKinds` records fixture item kinds only.
 3. `retryThreshold` defaults are not academic values; each fixture must state
@@ -75,9 +77,9 @@ configuration gates unchanged and never enable real scoring.
 | A04 | Implemented | `vocabAssessmentPolicySchema`, `validateVocabAssessmentPolicy`, `tests/vocab-focus/p05-policy.test.ts`. |
 | A05 | Existing + verified | Append-only `vocab_item_attempts`; `tests/vocab-focus/vocab-api.test.ts`. |
 | A06 | Implemented | Item-level feedback from `buildRuleBasedVocabFeedback`; session-level `defaultVocabFeedbackGenerator` / `aggregateVocabScores`. |
-| A07 | Implemented | `numericScore < retryThreshold` exhausts item; boundary tests via synthetic policy fixtures. |
+| A07 | Implemented | `classifyVocabItemOutcome` (pass/retry/exhaust) + validation invariant `retryThreshold <= minimumScore`; unit boundary tests in `p05-policy.test.ts`; lifecycle retry covered by `vocab-api.test.ts`. |
 | A08 | Implemented | `maxAcademicAttempts`, idempotency key and replay checks in `submitVocabAttempt`. |
-| A09 | Withheld | `assertVocabScoringAllowed` blocks real sessions at create/submit/worker; `assess-vocab.test.ts` withholding test. |
+| A09 | Withheld | `assertVocabScoringAllowed` blocks real sessions at create and submit; `assess-vocab.ts` additionally withholds any non-synthetic session (null score, no feedback/provider row); `assess-vocab.test.ts` withholding test. |
 | A10 | Implemented | Full synthetic journey in `tests/vocab-focus/assess-vocab.test.ts`. |
 | A11 | Existing + verified | `decideVocabAssessment` preserves `technical_failed`/`insufficient` as `itemScore: null`. |
 | A12 | Implemented | Technical failure code distinct from insufficient audio and learner score. |
@@ -87,7 +89,7 @@ configuration gates unchanged and never enable real scoring.
 | A16 | Existing + verified | Incomplete/partial session handling in `vocab-lifecycle.ts` and API tests. |
 | A17 | Implemented | `aggregateVocabScores` / `roundDecimalHalfUp` integer half-up; `p05-policy.test.ts`. |
 | A18 | Existing + verified | Student/lecturer projections in session/result routes; withheld for real sessions. |
-| A19 | Verified existing e2e | `tests/e2e/vocab-focus-b05.spec.ts` (offline browser results, withheld states); no DB terminal rows invented. |
+| A19 | Partially verified | `e2e/vocab-focus-b05.spec.ts` covers browser retries/recovery on an offline worker; its assessment status accepts pending/withheld/null and does not assert a withheld terminal. No DB terminal rows invented. Dedicated withheld-terminal browser assertion remains a coverage gap. |
 | A20 | Documented | This matrix and open decisions section. |
 
 What can be enabled after researcher approval: set `approvalState`/`scope` to

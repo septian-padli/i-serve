@@ -104,6 +104,11 @@ describe('P04 mixed-answer assessment policy', () => {
       expectedAnswer: false,
     });
     expect(result.scoreDetails.speaking.status).toBe('not_scored');
+    expect(result.scoreDetails).not.toHaveProperty('withheldReason');
+    if (result.kind === 'synthetic_provisional') {
+      expect(result.weightedMean).toBeNull();
+      expect(result.cefrLevel).toBeNull();
+    }
   });
 
   test('all-incorrect Boolean answer produces a genuine zero, not withheld', () => {

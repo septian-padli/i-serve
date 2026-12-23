@@ -54,6 +54,7 @@ import { isReusableAudioForItem } from '../learning-content/audio-reuse-validati
 import { selectVocabReferences } from './vocab-selection';
 import {
   assertVocabScoringAllowed,
+  classifyVocabItemOutcome,
   decideVocabAssessment,
   formatVocabDecimal,
   validateVocabAssessmentPolicy,
@@ -1452,11 +1453,6 @@ export async function submitVocabAttempt(
           ),
         )
         .limit(1);
-      const policyValidation = validateVocabAssessmentPolicy(vocabConfig);
-      if (!policyValidation.ok) {
-        return { ok: false, failure: policyValidation.failure };
-      }
-      const policy = policyValidation.policy;
       if (
         !vocabConfig ||
         vocabConfig.minimumScore === null ||
@@ -1472,6 +1468,11 @@ export async function submitVocabAttempt(
           },
         };
       }
+      const policyValidation = validateVocabAssessmentPolicy(vocabConfig);
+      if (!policyValidation.ok) {
+        return { ok: false, failure: policyValidation.failure };
+      }
+      const policy = policyValidation.policy;
 
       const minimumScore = Number(vocabConfig.minimumScore);
       // Without an explicit synthetic policy, retries follow the configured
@@ -1691,8 +1692,14 @@ export async function submitVocabAttempt(
               .where(eq(vocabItemAttempts.id, inserted.id))
               .returning();
             finalRow = updatedAttempt;
-
-            if (meetsThreshold) {
+            const outcome = classifyVocabItemOutcome({
+              score: numericScore,
+              minimumScore,
+              retryThreshold,
+              nextAcademicNo,
+              maxAcademicAttempts,
+            });
+            if (outcome === 'passed') {
               await tx
                 .update(vocabSessionItems)
                 .set({
@@ -1701,10 +1708,7 @@ export async function submitVocabAttempt(
                   resolvedAt: assessedAt,
                 })
                 .where(eq(vocabSessionItems.id, slot.itemId));
-            } else if (
-              numericScore < retryThreshold ||
-              nextAcademicNo >= maxAcademicAttempts
-            ) {
+            } else if (outcome === 'exhausted') {
               await tx
                 .update(vocabSessionItems)
                 .set({

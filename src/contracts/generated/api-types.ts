@@ -2549,6 +2549,22 @@ export interface components {
             maxAcademicAttempts: number | null;
             selectionPolicy: {
                 policyKey: string;
+                assessmentPolicy?: {
+                    /** @constant */
+                    version: 1;
+                    /** @constant */
+                    approvalState: "synthetic_fixture";
+                    /** @constant */
+                    scope: "synthetic_only";
+                    itemCount: number;
+                    maxAcademicAttempts: number;
+                    minimumScore: string;
+                    retryThreshold: string;
+                    /** @enum {string} */
+                    aggregation: "best" | "latest" | "average" | "first";
+                    roundingDecimals: number;
+                    textKinds: ("word" | "phrase" | "sentence")[];
+                };
             } | null;
             progressionPolicy: {
                 policyKey: string;

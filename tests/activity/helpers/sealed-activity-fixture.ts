@@ -30,6 +30,8 @@ export async function createPublishedActivityFixture(
     /** Optional per-position academic category; omit for a legacy bank. */
     questionTypes?: ReadonlyArray<string | null>;
     questionTexts?: ReadonlyArray<string>;
+    /** Optional per-position published reference answer (Boolean key etc.). */
+    referenceAnswers?: ReadonlyArray<string | null>;
     questionBankMode?: 'legacy' | 'categorized';
     lecturerProfileId: string;
     unitTitle?: string;
@@ -248,7 +250,7 @@ export async function createPublishedActivityFixture(
     const [insertedQ] = await sql`
       INSERT INTO app.activity_questions (
         configuration_version_id, position, question_text, question_type,
-        source_key, audio_asset_id, eligible
+        source_key, reference_answer, audio_asset_id, eligible
       )
       VALUES (
         ${configVersion.id},
@@ -259,6 +261,7 @@ export async function createPublishedActivityFixture(
         },
         ${options.questionTypes?.[i - 1] ?? null},
         ${`ACT-${suffix}-${i}`},
+        ${options.referenceAnswers?.[i - 1] ?? null},
         ${asset.id},
         true
       )

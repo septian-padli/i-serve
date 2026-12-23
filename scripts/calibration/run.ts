@@ -11,6 +11,7 @@ import {
 } from '../../src/features/calibration/compare';
 import {
   createHumanRatingTemplate,
+  humanRatingTemplateSchema,
   type HumanRatingTemplate,
 } from '../../src/features/calibration/human-template';
 
@@ -180,9 +181,19 @@ export function runCli(argv: readonly string[]): CliResult {
         ? options.templateRefs.split(',').map((ref) => ref.trim())
         : golden.cases.map((item) => item.caseRef.replace(/^SYN-/, 'ANON-'));
       const template: HumanRatingTemplate = createHumanRatingTemplate(refs);
+      const validated = humanRatingTemplateSchema.safeParse(template);
+      if (!validated.success) {
+        return {
+          exitCode: 1,
+          stdout: '',
+          errors: validated.error.issues.map(
+            (issue) => `${issue.path.join('.')}: ${issue.message}`,
+          ),
+        };
+      }
       writeFileSync(
         options.templateOut,
-        `${JSON.stringify(template, null, 2)}\n`,
+        `${JSON.stringify(validated.data, null, 2)}\n`,
         'utf8',
       );
     }

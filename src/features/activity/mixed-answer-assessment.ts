@@ -109,7 +109,7 @@ export interface SpeakingAssessment {
 
 export interface MixedAnswerScoreDetails {
   kind: 'activity_mixed_answer';
-  withheldReason: string;
+  withheldReason?: string;
   policyId: typeof MIXED_ANSWER_POLICY_ID;
   policyVersion: number;
   policyScope: typeof MIXED_ANSWER_POLICY_SCOPE;
@@ -148,7 +148,7 @@ export type MixedAnswerResult =
   | {
       kind: 'synthetic_provisional';
       finalScore: string;
-      weightedMean: string;
+      weightedMean: null;
       cefrLevel: null;
       scoreDetails: MixedAnswerScoreDetails;
     };
@@ -281,7 +281,9 @@ export function evaluateMixedAnswerAssessment(
   const speaking: SpeakingAssessment = {
     kind: 'speaking',
     status:
-      input.speechEvidenceCount > 0 ? 'not_scored' : 'evidence_unavailable',
+      input.speechEvidenceCount > 0 || audioSlots === 0
+        ? 'not_scored'
+        : 'evidence_unavailable',
     assessedAudioSlotCount: Math.min(
       input.speechEvidenceCount,
       acceptedAudioSlots,
@@ -319,21 +321,21 @@ export function evaluateMixedAnswerAssessment(
     dataReason = WITHHELD_REASONS.incomplete;
   } else if (comprehension.status === 'insufficient_key_evidence') {
     dataReason = WITHHELD_REASONS.invalidAnswerKey;
-  } else if (speaking.status === 'evidence_unavailable') {
-    dataReason = WITHHELD_REASONS.speakingEvidenceMissing;
   }
-
-  // Real-content sessions have no approved aggregate formula: their final
-  // score is always withheld, while separated evidence stays inspectable.
-  // Synthetic-only provisional scoring additionally requires complete, valid
-  // evidence.
-  const reason = dataReason ?? WITHHELD_REASONS.finalFormulaUnapproved;
-
-  if (!synthetic || dataReason !== null) {
+  // Required speaking evidence matters for provisional synthetic scoring, but
+  // it must not mask the authoritative unapproved-formula reason for real
+  // sessions (they are withheld regardless of speech collection).
+  const speakingMissing = speaking.status === 'evidence_unavailable';
+  const reason = !synthetic
+    ? (dataReason ?? WITHHELD_REASONS.finalFormulaUnapproved)
+    : (dataReason ??
+      (speakingMissing ? WITHHELD_REASONS.speakingEvidenceMissing : null));
+  if (!synthetic || reason !== null) {
+    const withheldReason = reason ?? WITHHELD_REASONS.finalFormulaUnapproved;
     return {
       kind: 'withheld',
-      reason,
-      scoreDetails: { ...base, withheldReason: reason },
+      reason: withheldReason,
+      scoreDetails: { ...base, withheldReason },
     };
   }
 
@@ -349,11 +351,10 @@ export function evaluateMixedAnswerAssessment(
   return {
     kind: 'synthetic_provisional',
     finalScore,
-    weightedMean: finalScore,
+    weightedMean: null,
     cefrLevel: null,
     scoreDetails: {
       ...base,
-      withheldReason: WITHHELD_REASONS.finalFormulaUnapproved,
       provisionalSyntheticFinalScore: finalScore,
     },
   };

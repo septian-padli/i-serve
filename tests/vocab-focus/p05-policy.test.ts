@@ -4,6 +4,7 @@ import {
   VOCAB_AGGREGATION_MODES,
   VOCAB_POLICY_VERSION,
   aggregateVocabScores,
+  classifyVocabItemOutcome,
   decideVocabAssessment,
   formatVocabDecimal,
   roundDecimalHalfUp,
@@ -23,7 +24,6 @@ function validPolicy() {
     aggregation: 'best',
     roundingDecimals: 2,
     textKinds: ['word', 'phrase'],
-    includeUnresolvedItems: false,
   };
 }
 
@@ -89,7 +89,7 @@ describe('P05 synthetic-only vocabulary assessment policy', () => {
       {
         selectionPolicy: {
           policyKey: 'x',
-          assessmentPolicy: { ...validPolicy(), retryThreshold: '70' },
+          assessmentPolicy: { ...validPolicy(), retryThreshold: '90' },
         },
       },
       {
@@ -161,7 +161,7 @@ describe('P05 synthetic-only vocabulary assessment policy', () => {
         aggregation: 'first',
         roundingDecimals: 0,
       }),
-    ).toBe('72');
+    ).toBe('73');
     expect(
       aggregateVocabScores(scores, {
         aggregation: 'average',
@@ -171,8 +171,72 @@ describe('P05 synthetic-only vocabulary assessment policy', () => {
     expect(
       aggregateVocabScores([], { aggregation: 'average', roundingDecimals: 2 }),
     ).toBeNull();
+    expect(
+      aggregateVocabScores(['84.125'], {
+        aggregation: 'best',
+        roundingDecimals: 2,
+      }),
+    ).toBe('84.13');
+    expect(
+      aggregateVocabScores(['0.005'], {
+        aggregation: 'latest',
+        roundingDecimals: 2,
+      }),
+    ).toBe('0.01');
+    expect(
+      aggregateVocabScores(['72.5'], {
+        aggregation: 'first',
+        roundingDecimals: 0,
+      }),
+    ).toBe('73');
+  });
+  test('A03/A04 accepts threshold below minimum, equivalence forms and rejects null config minimum', () => {
+    expect(
+      validateVocabAssessmentPolicy(
+        validConfig({
+          selectionPolicy: {
+            policyKey: 'x',
+            assessmentPolicy: { ...validPolicy(), retryThreshold: '70' },
+          },
+        }),
+      ).ok,
+    ).toBe(true);
+    expect(
+      validateVocabAssessmentPolicy(validConfig({ minimumScore: '80.00' })).ok,
+    ).toBe(true);
+    expect(
+      validateVocabAssessmentPolicy(
+        validConfig({
+          minimumScore: null,
+          itemCount: null,
+          maxAcademicAttempts: null,
+        }),
+      ).ok,
+    ).toBe(false);
   });
 
+  test('A07 retry/pass/exhaust boundaries for a configured threshold', () => {
+    const base = {
+      minimumScore: 80,
+      retryThreshold: 70,
+      maxAcademicAttempts: 3,
+    };
+    expect(
+      classifyVocabItemOutcome({ ...base, score: 80, nextAcademicNo: 1 }),
+    ).toBe('passed');
+    expect(
+      classifyVocabItemOutcome({ ...base, score: 79.99, nextAcademicNo: 1 }),
+    ).toBe('in_progress');
+    expect(
+      classifyVocabItemOutcome({ ...base, score: 70, nextAcademicNo: 1 }),
+    ).toBe('in_progress');
+    expect(
+      classifyVocabItemOutcome({ ...base, score: 69.99, nextAcademicNo: 1 }),
+    ).toBe('exhausted');
+    expect(
+      classifyVocabItemOutcome({ ...base, score: 75, nextAcademicNo: 3 }),
+    ).toBe('exhausted');
+  });
   test('A02/A11/A12 normalize speech evidence without turning failures into zero', () => {
     const base = {
       locale: 'en-US',

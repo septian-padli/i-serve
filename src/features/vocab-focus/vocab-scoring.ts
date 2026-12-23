@@ -129,8 +129,22 @@ export function aggregateVocabScores(
       return formatScaledDecimal(rounded, policy.roundingDecimals);
     }
   }
-  const scaled = rescale(chosen, policy.roundingDecimals);
-  return formatScaledDecimal(scaled, policy.roundingDecimals);
+  return roundExactDecimal(chosen, policy.roundingDecimals);
+}
+function roundExactDecimal(value: ExactDecimal, decimals: number): string {
+  if (value.scale <= decimals) {
+    return formatScaledDecimal(
+      value.units * 10n ** BigInt(decimals - value.scale),
+      decimals,
+    );
+  }
+  const divisor = 10n ** BigInt(value.scale - decimals);
+  const quotient = value.units / divisor;
+  const remainder = value.units % divisor;
+  return formatScaledDecimal(
+    remainder * 2n >= divisor ? quotient + 1n : quotient,
+    decimals,
+  );
 }
 
 /**
@@ -151,7 +165,6 @@ export const vocabAssessmentPolicySchema = z
     aggregation: z.enum(VOCAB_AGGREGATION_MODES),
     roundingDecimals: z.number().int().min(0).max(6),
     textKinds: z.array(z.enum(['word', 'phrase', 'sentence'])).min(1),
-    includeUnresolvedItems: z.boolean(),
   })
   .superRefine((policy, ctx) => {
     if (new Set(policy.textKinds).size !== policy.textKinds.length) {
@@ -237,37 +250,62 @@ export function validateVocabAssessmentPolicy(
     };
   }
   const policy = parsed.data;
-  if (
-    input.minimumScore !== null &&
-    Number(policy.minimumScore) !== Number(input.minimumScore)
-  ) {
+  if (input.minimumScore === null) {
+    return {
+      ok: false,
+      failure: policyFailure(
+        'configured minimumScore is required for an explicit policy',
+      ),
+    };
+  }
+  if (Number(policy.minimumScore) !== Number(input.minimumScore)) {
     return {
       ok: false,
       failure: policyFailure('minimumScore conflicts with configuration'),
     };
   }
-  if (Number(policy.retryThreshold) < Number(policy.minimumScore)) {
+  if (Number(policy.retryThreshold) > Number(policy.minimumScore)) {
     return {
       ok: false,
-      failure: policyFailure('retryThreshold must be >= minimumScore'),
+      failure: policyFailure('retryThreshold must be <= minimumScore'),
     };
   }
   if (
-    (input.minimumScore !== null &&
-      policy.minimumScore !== input.minimumScore) ||
     policy.maxAcademicAttempts !== input.maxAcademicAttempts ||
     policy.itemCount !== input.itemCount
   ) {
     return {
       ok: false,
       failure: policyFailure(
-        'policy conflicts with configured itemCount, minimumScore or maxAcademicAttempts',
+        'policy conflicts with configured itemCount or maxAcademicAttempts',
       ),
     };
   }
   return { ok: true, policy };
 }
 
+export type VocabItemOutcome = 'passed' | 'exhausted' | 'in_progress';
+/**
+ * Pure retry/pass/exhaust decision for one assessed item. Pass at or above
+ * `minimumScore`; exhaust below `retryThreshold` or at the attempt cap; retry
+ * in between. The policy validator guarantees `retryThreshold <= minimumScore`.
+ */
+export function classifyVocabItemOutcome(input: {
+  score: number;
+  minimumScore: number;
+  retryThreshold: number;
+  nextAcademicNo: number;
+  maxAcademicAttempts: number;
+}): VocabItemOutcome {
+  if (input.score >= input.minimumScore) return 'passed';
+  if (
+    input.score < input.retryThreshold ||
+    input.nextAcademicNo >= input.maxAcademicAttempts
+  ) {
+    return 'exhausted';
+  }
+  return 'in_progress';
+}
 export type VocabScoringPolicyGate =
   | {
       ok: true;

@@ -6,7 +6,7 @@
 
 | Area | Behavior implemented | Where |
 | --- | --- | --- |
-| Catch the Point Boolean correctness | Server-side comparison against the published `reference_answer`; boolean never enters speech assessment; genuine zero distinct from missing/unanswered | `src/features/activity/mixed-answer-assessment.ts`, `assess-activity.ts` |
+| Catch the Point Boolean correctness | Server-side comparison against the published `reference_answer`; boolean never enters speech assessment; genuine zero distinct from missing/unanswered. Only 7 of 20 supplied true/false keys are bare `True`/`False`; 13 explanatory keys fail closed as `invalid_key` pending researcher normalization | `src/features/activity/mixed-answer-assessment.ts`, `assess-activity.ts` |
 | Catch the Point evidence separation | Comprehension evidence and speaking evidence represented separately; final score withheld while final aggregation formula is unapproved | same |
 | Catch the Point synthetic policy | Explicit versioned synthetic-only comprehension policy; real-content sessions remain withheld; no client activation path | same |
 | Language Boost policy | Versioned synthetic-only assessment policy with configurable aggregation, retry/threshold, rounding; invalid configurations rejected; real sessions withheld | `src/features/vocab-focus/vocab-scoring.ts`, `assess-vocab.ts` |
@@ -56,9 +56,10 @@
 ## Priority questions requiring Bu Eka's academic decision
 
 1. What is the approved scoring basis for the five-item Catch the Point session (comprehension-only, speaking-only, or combined)? If combined, what weights/normalization and what relationship to the six-dimension rubric?
-2. Are the predefined per-category points (case study = 2, others = 1) authoritative for the five-item session, or only for the full 20-item bank?
-3. Language Boost: which aggregation rule (best/latest/average/first) is approved, what are the approved retry threshold and pass threshold, and should the score be released per session?
-4. Vocabulary phrases: confirm the phrase-eligibility rule and resolve the Unit 2 phrase-count discrepancy (observed 8 two-word + 1 three-word vs claimed 13+2) and the `Cross-contact` classification.
-5. Provide Indonesian glosses for the 20 Unit 2 vocabulary items (not to be invented by developers).
-6. Review the P12 draft contextual mappings per question and confirm which questions may depend on verified conversation facts/outcomes/events; confirm whether manual-finish conversations satisfy each requirement.
-7. Provide anonymized human-rated speaking samples and calibration tolerances for the calibration tooling.
+2. Confirm canonical true/false answer keys for the 13 explanatory supplied keys (only 7 of 20 parse as bare `True`/`False`), or approve a leading-token normalization rule.
+3. Are the predefined per-category points (case study = 2, others = 1) authoritative for the five-item session, or only for the full 20-item bank?
+4. Language Boost: which aggregation rule (best/latest/average/first) is approved, what are the approved retry threshold and pass threshold, and should the score be released per session?
+5. Vocabulary phrases: confirm the phrase-eligibility rule and resolve the Unit 2 phrase-count discrepancy (observed 8 two-word + 1 three-word vs claimed 13+2) and the `Cross-contact` classification.
+6. Provide Indonesian glosses for the 20 Unit 2 vocabulary items (not to be invented by developers).
+7. Review the P12 draft contextual mappings per question and confirm which questions may depend on verified conversation facts/outcomes/events; confirm whether manual-finish conversations satisfy each requirement.
+8. Provide anonymized human-rated speaking samples and calibration tolerances for the calibration tooling.

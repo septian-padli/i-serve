@@ -15,7 +15,6 @@ import {
   evaluateMixedAnswerAssessment,
   type ComprehensionSlotInput,
   type MixedAnswerResult,
-  WITHHELD_REASONS,
 } from '../../features/activity/mixed-answer-assessment';
 import type { ConversationEvaluatorAdapter } from '../../infrastructure/ai/evaluator/types';
 import type { SpeechAssessmentAdapter } from '../../infrastructure/ai/speech/types';
@@ -619,7 +618,9 @@ async function assessActivityAnswers(
             : null,
         })
         .onConflictDoNothing({ target: aiUsageRecords.operationKey });
-
+      if (ev.status === 'valid') {
+        validSpeechEvidenceCount += 1;
+      }
       results.push(ev);
     } catch {
       const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
@@ -840,7 +841,25 @@ export async function processAssessActivityJob(
           booleanValue: slot.booleanValue,
         }),
       );
-      const mixedResult = evaluateMixedAnswerAssessment({
+      // Collect speaking evidence for accepted audio slots before the policy
+      // evaluation so the speaking/comprehension separation reflects real
+      // evidence. Boolean slots are never passed to the speech adapter.
+      if (spokenSlots.length > 0) {
+        const evidence = await deps.evidenceStore.loadSessionEvidence(
+          claimed.sessionId,
+        );
+        const nowMs = Date.now();
+        const evidenceMissingOrExpired =
+          claimed.hasDeletingRef ||
+          claimed.allRefsExpired ||
+          evidence === null ||
+          evidence.expiresAt.getTime() <= nowMs ||
+          evidence.segments.length < spokenSlots.length;
+        if (!evidenceMissingOrExpired && evidence) {
+          await assessActivityAnswers(deps, claimed, evidence);
+        }
+      }
+      const finalResult = evaluateMixedAnswerAssessment({
         synthetic: claimed.synthetic,
         policyCheck: {
           unitTitle: claimed.unitTitle,
@@ -852,52 +871,16 @@ export async function processAssessActivityJob(
         slots: slotInputs,
         speechEvidenceCount: claimed.speechEvidenceCount,
       });
-
-      if (mixedResult.kind === 'withheld') {
-        shouldPurgeEvidence = false;
-        await markActivityAssessmentWithheld(deps.db, claimed, mixedResult);
-        logger.info(
-          { reason: mixedResult.reason },
-          'Mixed-answer activity assessment withheld',
-        );
-        return { outcome: 'withheld', resultId: claimed.resultId };
-      }
-
-      const evidence = await deps.evidenceStore.loadSessionEvidence(
-        claimed.sessionId,
-      );
-      const nowMs = Date.now();
-      const evidenceMissingOrExpired =
-        claimed.hasDeletingRef ||
-        claimed.allRefsExpired ||
-        evidence === null ||
-        evidence.expiresAt.getTime() <= nowMs ||
-        evidence.segments.length < spokenSlots.length;
-
-      if (!evidenceMissingOrExpired && evidence) {
-        // Collect speaking evidence only for audio slots; never for Boolean.
-        await assessActivityAnswers(deps, claimed, evidence);
-      }
-
-      const finalResult =
-        claimed.speechEvidenceCount > 0
-          ? mixedResult
-          : {
-              ...mixedResult,
-              kind: 'withheld' as const,
-              reason: WITHHELD_REASONS.speakingEvidenceMissing,
-              scoreDetails: {
-                ...mixedResult.scoreDetails,
-                withheldReason: WITHHELD_REASONS.speakingEvidenceMissing,
-                speaking: {
-                  ...mixedResult.scoreDetails.speaking,
-                  status: 'evidence_unavailable' as const,
-                },
-              },
-            };
-
       if (finalResult.kind === 'withheld') {
-        await markActivityAssessmentWithheld(deps.db, claimed, finalResult);
+        shouldPurgeEvidence = false;
+        const marked = await markActivityAssessmentWithheld(
+          deps.db,
+          claimed,
+          finalResult,
+        );
+        if (!marked) {
+          return { outcome: 'already_terminal', status: null };
+        }
         logger.info(
           { reason: finalResult.reason },
           'Mixed-answer activity assessment withheld',

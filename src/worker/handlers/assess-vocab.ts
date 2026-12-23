@@ -109,8 +109,10 @@ async function claimVocabAssessmentJob(
   | { kind: 'claimed'; context: ClaimedVocabContext }
   | {
       kind: 'skip';
-      outcome: 'already_terminal' | 'not_ready';
+      outcome: 'already_terminal' | 'not_ready' | 'failed';
       status: string | null;
+      resultId?: string;
+      failureCode?: string;
     }
 > {
   return db.transaction(async (tx) => {
@@ -183,7 +185,36 @@ async function claimVocabAssessmentJob(
       progressionPolicy: row.progression_policy,
     });
     if (!policyValidation.ok) {
-      throw new Error(policyValidation.failure.detail);
+      const counted = await tx
+        .update(assessmentResults)
+        .set({
+          status: 'failed',
+          feedbackStatus: 'not_applicable',
+          assessedAt: sql`now()`,
+          feedbackAt: sql`now()`,
+          failureCode: 'ACADEMIC_POLICY_INVALID',
+        })
+        .where(
+          and(
+            eq(assessmentResults.id, row.result_id),
+            isNull(assessmentResults.assessedAt),
+          ),
+        )
+        .returning({ id: assessmentResults.id });
+      if (counted.length > 0) {
+        return {
+          kind: 'skip',
+          outcome: 'failed',
+          status: 'failed',
+          resultId: row.result_id,
+          failureCode: 'ACADEMIC_POLICY_INVALID',
+        };
+      }
+      return {
+        kind: 'skip',
+        outcome: 'already_terminal',
+        status: row.assessment_status,
+      };
     }
 
     const nextRevision = Number(row.processing_revision) + 1;
@@ -226,6 +257,13 @@ export async function processAssessVocabJob(
 
   const claim = await claimVocabAssessmentJob(deps.db, payload.sessionId);
   if (claim.kind === 'skip') {
+    if (claim.outcome === 'failed') {
+      return {
+        outcome: 'failed',
+        resultId: claim.resultId ?? '',
+        failureCode: claim.failureCode ?? 'ACADEMIC_POLICY_INVALID',
+      };
+    }
     return { outcome: claim.outcome, status: claim.status };
   }
 

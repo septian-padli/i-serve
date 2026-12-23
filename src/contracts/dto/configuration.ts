@@ -164,12 +164,37 @@ export const VOCAB_CONFIG_SOURCE_ID = 'urn:iserve:contract:1:VocabConfig';
 const policyRefSchema = z.strictObject({
   policyKey: z.string().min(1),
 });
-
+const vocabAssessmentPolicySchema = z
+  .strictObject({
+    version: z.literal(1),
+    approvalState: z.literal('synthetic_fixture'),
+    scope: z.literal('synthetic_only'),
+    itemCount: z.number().int().min(1),
+    maxAcademicAttempts: z.number().int().min(1),
+    minimumScore: decimalStringSchema,
+    retryThreshold: decimalStringSchema,
+    aggregation: z.enum(['best', 'latest', 'average', 'first']),
+    roundingDecimals: z.number().int().min(0).max(6),
+    textKinds: z.array(z.enum(['word', 'phrase', 'sentence'])).min(1),
+  })
+  .superRefine((policy, ctx) => {
+    if (new Set(policy.textKinds).size !== policy.textKinds.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['textKinds'],
+        message: 'textKinds must not contain duplicates',
+      });
+    }
+  });
+const selectionPolicySchema = z.strictObject({
+  policyKey: z.string().min(1),
+  assessmentPolicy: vocabAssessmentPolicySchema.optional(),
+});
 export const vocabConfigSchema = z.strictObject({
   itemCount: z.number().int().min(1).nullable(),
   minimumScore: decimalStringSchema.nullable(),
   maxAcademicAttempts: z.number().int().min(1).nullable(),
-  selectionPolicy: policyRefSchema.nullable(),
+  selectionPolicy: selectionPolicySchema.nullable(),
   progressionPolicy: policyRefSchema.nullable(),
   referenceAudioEnabled: z.boolean().nullable(),
   referenceAudioReplayLimit: z.number().int().min(0).nullable(),
