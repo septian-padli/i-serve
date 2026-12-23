@@ -1,10 +1,23 @@
 import { describe, expect, test } from 'bun:test';
-
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type {
   Scenario,
   UatBundle,
 } from '../../../scripts/validation/uat/validate-package';
-import { validateUatPackage } from '../../../scripts/validation/uat/validate-package';
+import {
+  runValidatorCli,
+  validateRoadmapTraceCsv,
+  validateUatPackage,
+} from '../../../scripts/validation/uat/validate-package';
 
 const DATA_DIR = import.meta.dir + '/../../../scripts/validation/uat/data';
 
@@ -144,6 +157,124 @@ describe('UAT package validator', () => {
     ).toBe(true);
   });
 
+  test('rejects coverage row listing a scenario that does not claim its acceptance id', async () => {
+    const lecturer = await load('lecturer');
+    const target = lecturer.scenarios.find((s) => s.id === 'UAT-LC-02');
+    if (!target) throw new Error('missing UAT-LC-02');
+    target.acceptanceIds = [];
+    const result = validateUatPackage({
+      student: await load('student'),
+      lecturer,
+      researcher: await loadResearcher(),
+    });
+    expect(result.ok).toBe(false);
+    expect(
+      result.errors.some((e) =>
+        e.includes(
+          'P24-A14 lists scenario UAT-LC-02 that does not claim P24-A14',
+        ),
+      ),
+    ).toBe(true);
+  });
+  test('rejects Run 4 dependency naming a Run 5 item', async () => {
+    const student = await load('student');
+    student.scenarios[0].dependency =
+      'Run 4 dependency (P09 learning audio); Run 5 dependency (P18 authentication).';
+    const result = validateUatPackage({
+      student,
+      lecturer: await load('lecturer'),
+      researcher: await loadResearcher(),
+    });
+    expect(result.ok).toBe(false);
+    expect(
+      result.errors.some((error) =>
+        error.includes('Run 4 dependency names unrelated P09'),
+      ),
+    ).toBe(true);
+  });
+  test('validates P01-P24 roadmap CSV and rejects missing rows', () => {
+    const csv = readFileSync(
+      join(
+        import.meta.dir,
+        '../../../docs/feature/release-validation/run-6a/uat-roadmap-traceability.csv',
+      ),
+      'utf8',
+    );
+    expect(validateRoadmapTraceCsv(csv)).toEqual([]);
+    const broken = csv
+      .split('\n')
+      .filter((line) => !line.startsWith('"P24"'))
+      .join('\n');
+    expect(validateRoadmapTraceCsv(broken)).toContain(
+      'roadmap traceability CSV missing roadmap: P24',
+    );
+  });
+  test('validator CLI returns zero on baseline and nonzero on mutated data', async () => {
+    const baseline = await runValidatorCli();
+    expect(baseline.exitCode).toBe(0);
+    expect(baseline.summary).toContain('17 scenarios');
+    const temp = mkdtempSync(join(tmpdir(), 'iserve-uat-validator-'));
+    try {
+      cpSync(DATA_DIR, temp, { recursive: true });
+      const studentPath = join(temp, 'student-scenarios.json');
+      const student = JSON.parse(readFileSync(studentPath, 'utf8')) as {
+        scenarios: Array<Record<string, unknown>>;
+      };
+      student.scenarios[0].expectedResult = '';
+      writeFileSync(studentPath, JSON.stringify(student));
+      const mutated = await runValidatorCli(temp);
+      expect(mutated.exitCode).toBe(1);
+      expect(
+        mutated.errors.some((error) => error.includes('expectedResult')),
+      ).toBe(true);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+  test('all /admin route literals in UAT steps exist in the application route tree', async () => {
+    const adminRoot = join(
+      import.meta.dir,
+      '../../../src/app/(lecturer)/admin',
+    );
+    const routes: string[] = [];
+    const walk = (dir: string, segments: string[]) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          walk(join(dir, entry.name), [...segments, entry.name]);
+        } else if (entry.name === 'page.tsx') {
+          routes.push(segments.join('/'));
+        }
+      }
+    };
+    walk(adminRoot, ['admin']);
+    const matchesRoute = (candidate: string): boolean => {
+      const segments = candidate.replace(/^\//, '').split('/');
+      return routes.some((route) => {
+        const routeSegments = route.split('/');
+        return (
+          routeSegments.length === segments.length &&
+          segments.every(
+            (segment, index) =>
+              routeSegments[index].startsWith('[') ||
+              segment === routeSegments[index],
+          )
+        );
+      });
+    };
+    const bad: Array<{ id: string; route: string }> = [];
+    const all = [
+      ...(await load('student')).scenarios,
+      ...(await load('lecturer')).scenarios,
+    ];
+    for (const scenario of all) {
+      const text = scenario.steps.join('\n');
+      for (const match of text.matchAll(/\/admin(?:\/[A-Za-z0-9_\-\[\]]+)*/g)) {
+        if (!matchesRoute(match[0]))
+          bad.push({ id: scenario.id, route: match[0] });
+      }
+    }
+    expect(bad).toEqual([]);
+  });
   test('rejects malformed researcher prerequisites and duplicate stop conditions', async () => {
     const researcher = await loadResearcher();
     researcher.prerequisites[0].status = 'APPROVED';

@@ -80,7 +80,7 @@ function renderOperatorMarkdown(bundle: UatBundle): string {
     '# Run 6B UAT Operator Handoff',
     '',
     '> Status: `PREPARATION_ONLY_NO_PARTICIPANT_UAT` | Run 6A generated offline.',
-    '> Run 6B prereqs are owned and compiled by M0 into `docs/feature/release-validation/run-6a/run-6b-prerequisites.md` (M0-owned artifact, not present in Run 6A); this document is the H4 source input.',
+    '> Run 6B prerequisites are compiled by M0 at `docs/feature/release-validation/run-6a/run-6b-prerequisites.md`; this document is the H4 source input.',
     '',
     '## Mandatory prerequisites before any live UAT',
     '',
@@ -104,16 +104,16 @@ function renderOperatorMarkdown(bundle: UatBundle): string {
   );
   lines.push('| --- | --- | --- | --- | --- |');
   lines.push(
-    '| Mobile microphone denial and recovery | | | PREPARED_NOT_EXECUTED | Technical Operator |',
+    '| Mobile microphone denial and recovery | | | OPEN (blank checklist template; approved matrix OPEN) | Technical Operator |',
   );
   lines.push(
-    '| Mobile 320px / 200% zoom / locale ID-EN | | | PREPARED_NOT_EXECUTED | Technical Operator |',
+    '| Mobile 320px / 200% zoom / locale ID-EN | | | OPEN (blank checklist template; approved matrix OPEN) | Technical Operator |',
   );
   lines.push(
-    '| Desktop microphone, reconnect and timeout | | | PREPARED_NOT_EXECUTED | Technical Operator |',
+    '| Desktop microphone, reconnect and timeout | | | OPEN (blank checklist template; approved matrix OPEN) | Technical Operator |',
   );
   lines.push(
-    '| Desktop monitoring and authorized result inspection | | | PREPARED_NOT_EXECUTED | Technical Operator |',
+    '| Desktop monitoring and authorized result inspection | | | OPEN (blank checklist template; approved matrix OPEN) | Technical Operator |',
   );
   lines.push(
     '',

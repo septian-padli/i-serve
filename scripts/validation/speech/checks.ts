@@ -106,7 +106,7 @@ export async function collectChecks(): Promise<CheckResult[]> {
       evidence:
         'RESPONSE_FIXTURES malformed-json, array-root, malformed-metric-types, nan-metric, out-of-range-metric; response-contract.test.ts',
       detail:
-        'Non-numeric, non-finite and out-of-range metric values become null rather than fabricated numeric scores; malformed bodies yield technical_failed with metrics=null.',
+        'Non-numeric, non-finite and out-of-range metric values become null rather than fabricated numeric scores; malformed bodies yield technical_failed with metrics=null. Out-of-range pronunciation score null is withheld as ne by P02 (cross-domain.test.ts); adapter status remains valid pending researcher decision.',
     },
     {
       id: 'A08',
@@ -156,12 +156,13 @@ export async function collectChecks(): Promise<CheckResult[]> {
     },
     {
       id: 'A13',
-      title: 'Cancellation and late-result handling',
-      status: status(timeoutCancel.cancellation),
+      title:
+        'Cancellation and late-result handling (partial: no caller cancellation hook)',
+      status: 'PARTIALLY_VERIFIED_OFFLINE',
       evidence:
         'cancellation-contract.test.ts; fake-provider.ts outcome(callback, init)',
       detail:
-        'Fake fetch holds an in-flight promise with init.signal; a late synthetic outcome cannot mutate terminal evidence or usageMetrics. Adapter has no caller cancellation parameter.',
+        'Fake fetch holds an in-flight promise with timeout init.signal; a late synthetic outcome cannot mutate reused fixtures. The adapter exposes no caller cancellation parameter, so caller cancellation and post-terminal late-result overwrite are NOT verified; documented as partial.',
     },
     {
       id: 'A14',
@@ -196,20 +197,20 @@ export async function collectChecks(): Promise<CheckResult[]> {
     {
       id: 'A17',
       title: 'Sensitive audio/credentials absent from ordinary logs',
-      status: status(logs),
+      status: 'PREPARED_NOT_EXECUTED',
       evidence:
-        'determinism.test.ts log capture; probes.ts probeNoSensitiveLogs; run.ts output assertions',
+        'determinism.test.ts log capture + CLI output assertion; probes.ts local log probe; run.ts output assertions',
       detail:
-        'Captured console.log/info/warn/error during CLI and adapter execution contain no PCM bytes, base64 audio or synthetic/real credential value; ordinary report emits only status and evidence text.',
+        'Log/report hygiene is verified by tests/validation/speech/determinism.test.ts (49-test suite), not by this generated probe; the probe only captures console during one synthetic adapter call. Kept PREPARED here to avoid overstating probe coverage.',
     },
     {
       id: 'A18',
       title: 'Reproducible offline speech validation command',
-      status: status(logs),
+      status: 'PREPARED_NOT_EXECUTED',
       evidence:
         'determinism.test.ts runCli assertions; run.ts --format json|markdown; docs/feature/release-validation/run-6a/speech-validation.md §6',
       detail:
-        'Two documented Bun commands are deterministic, exit 0, and emit identical A01-A20 reports; unknown arguments exit 2.',
+        'Repeatability is verified by tests/validation/speech/determinism.test.ts (two CLI JSON runs byte-identical, markdown exit 0, unknown arg exit 2), not by this generated probe. Kept PREPARED here to avoid recursive CLI probing.',
     },
     {
       id: 'A19',

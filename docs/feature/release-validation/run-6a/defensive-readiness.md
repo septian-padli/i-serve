@@ -31,9 +31,9 @@ Note: `tests/test-env/ownership.test.ts` verifies compose/project test-env owner
 (compose file and volume labels), **not** tenant or per-user data ownership. No
 pure test in this offline set establishes tenant/data-ownership enforcement.
 
-Targeted offline-safe command executed:
-`AI_PROVIDER_MODE=mock bun test tests/auth/email-unavailable-copy.test.ts tests/auth/google-oauth-policy.test.ts tests/infrastructure/auth-client-ip.test.ts tests/infrastructure/auth-rate-limit.test.ts tests/infrastructure/config/development-loopback.test.ts tests/infrastructure/ai-config.test.ts tests/database/guard.test.ts tests/storage/purge-staging-guard.test.ts tests/test-env/ownership.test.ts tests/integration/observability/logging.test.ts`
-Result: `108 pass, 0 fail` (10343 expect calls, 383 ms). No external network, DB, Docker or browser started. `PASS_OFFLINE` on A14 means these existing tests were reviewed and reproduced, not that live tenant ownership or deployed controls were verified.
+Targeted offline-safe command executed at integrated candidate HEAD `94cee54` (reproduced on later H5-fix commits where noted in `gates.csv`):
+`AI_PROVIDER_MODE=mock bun --no-env-file test tests/auth/email-unavailable-copy.test.ts tests/auth/google-oauth-policy.test.ts tests/infrastructure/auth-client-ip.test.ts tests/infrastructure/auth-rate-limit.test.ts tests/infrastructure/config/development-loopback.test.ts tests/infrastructure/ai-config.test.ts tests/database/guard.test.ts tests/storage/purge-staging-guard.test.ts tests/test-env/ownership.test.ts tests/integration/observability/logging.test.ts`
+Result: `108 pass, 0 fail` (10343 expect calls, 383 ms). No external network, DB, Docker or browser started. `PASS_OFFLINE` on A14 means these existing tests were reviewed and reproduced, not that live tenant ownership or deployed controls were verified; A13 and A17 remain `PARTIALLY_VERIFIED_OFFLINE` pending DB/E2E and operational drills.
 
 Integration-level ownership evidence identified for later authorized gates (not run here):
 `tests/integration/access-api.test.ts`, `tests/conversation/sessions-api.test.ts`,

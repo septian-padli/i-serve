@@ -382,6 +382,20 @@ describe('J6-13 / J6-14 log and diagnostic redaction plus authorization evidence
     expect(report.nested.count).toBe(3);
   });
 
+  test('scenario file with smokeEnabled requires explicit --smoke opt-in', () => {
+    const path = `/tmp/iserve-capacity-smoke-${process.pid}.json`;
+    writeFileSync(
+      path,
+      JSON.stringify({ ...DEFAULT_SCENARIO, smokeEnabled: true }),
+    );
+    try {
+      const result = runCli(['--scenario', path]);
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain('smokeEnabled requires explicit --smoke');
+    } finally {
+      unlinkSync(path);
+    }
+  });
   test('cites existing offline-safe authorization and security configuration tests', () => {
     // References are resolved against the repository; these pure tests require
     // no database, Docker or network and are executed in the targeted run.

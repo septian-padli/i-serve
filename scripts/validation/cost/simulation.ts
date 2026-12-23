@@ -89,6 +89,11 @@ export function simulateCost(input: SimulationInput) {
     const isChargeable =
       finalResult.outcome.kind === 'PRICED' ||
       (unknownCost && blockOnUnknownCost);
+    const unknownCostAtLimit =
+      budget !== null &&
+      blockOnUnknownCost &&
+      unknownCost &&
+      totals.pricedMicroUnits >= budget.limitMicroUnits;
 
     if (
       budget !== null &&
@@ -96,7 +101,7 @@ export function simulateCost(input: SimulationInput) {
       !priced.replay &&
       finalResult.outcome.kind !== 'NOT_CHARGED' &&
       isChargeable &&
-      (blocked || budgetExceeded)
+      (blocked || budgetExceeded || unknownCostAtLimit)
     ) {
       blocked = true;
       totals.blockedEvents += 1;

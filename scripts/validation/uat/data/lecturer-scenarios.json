@@ -15,7 +15,7 @@
       "testData": "[UAT SYNTHETIC] Unit dan Skenario berakhiran <run_id>; satu aktivitas sengaja tidak lengkap.",
       "steps": [
         "Masuk melalui /login dengan akun Lecturer, buka /admin.",
-        "Buat Unit, Skenario, dan aktivitas di /admin/learning/content/[unitSlug] dengan awalan [UAT SYNTHETIC].",
+        "Buat Unit di /admin/learning/create lalu Skenario dan aktivitas di /admin/learning/[unitSlug] serta /admin/learning/[unitSlug]/scenarios/create dengan awalan [UAT SYNTHETIC].",
         "Simpan draft, periksa ketidakhadirannya di katalog /app/learning milik Student.",
         "Lengkapi field wajib, publikasikan, lalu periksa kemunculannya pada katalog Student."
       ],
@@ -35,13 +35,13 @@
       "acceptanceIds": ["P24-A14"],
       "roadmapIds": ["P07", "P08", "P16"],
       "role": "Lecturer (Dosen)",
-      "dependency": "Run 4 dependency (P16 student results, P15 AI usage accounting); Run 5 dependency (P09 learning audio). Content readiness and provider config pending.",
+      "dependency": "Run 4 dependency (P16 student results); Run 5 dependency (P09 learning audio). P15 AI usage accounting, content readiness and provider config pending.",
       "objective": "Verifikasi kebijakan kesiapan akademik, penolakan konten real dengan konfigurasi synthetic, dan penyegelan konfigurasi versi persis satu kali.",
       "preconditions": "Konteks akademik tersedia; konfigurasi AI yang disegel serta rubric bersumber pada ADR-043/keputusan peneliti.",
       "environment": "Environment UAT dengan mode AI disetujui; konten [SYNTHETIC] dan konten real uji disiapkan secara terpisah.",
       "testData": "Synthetic content [SYNTHETIC] dan satu konten uji bertanda real tanpa kredensial penyedia nyata.",
       "steps": [
-        "Buka /admin/learning/readiness dan periksa inventaris kesiapan.",
+        "Buka /admin/learning lalu /admin/learning/[unitSlug] dan periksa panel kesiapan (Readiness).",
         "Publikasikan aktivitas [SYNTHETIC] tanpa aiConfigurationVersionId eksplisit.",
         "Coba publikasikan aktivitas real tanpa konfigurasi yang sah.",
         "Ubah konfigurasi sumber setelah publikasi lalu bandingkan versi terikat."
@@ -68,10 +68,10 @@
       "environment": "Environment UAT dengan LocalMockAssetStorage/MockTtsGenerator bila O-11 masih terbuka.",
       "testData": "Synthetic question pool minimal 5 eligible; 13 kunci penjelasan uji negatif; 3 referensi vocab; berkas audio sintetis.",
       "steps": [
-        "Buka /admin/learning/content/[unitSlug] dan kelola item Catch the Point serta kunci jawabannya.",
+        "Buka /admin/learning/[unitSlug]/scenarios/[scenarioSlug] dan kelola item Catch the Point serta kunci jawabannya.",
         "Coba simpan kunci Boolean ekspositori yang tidak kanonik.",
-        "Kelola pool teks Language Boost pada /admin/learning/vocab-pool.",
-        "Unggah aset di /admin/learning/assets dan putar kembali untuk memeriksa ketersediaan."
+        "Kelola pool teks Language Boost pada tab Language Boost di /admin/learning/[unitSlug]/scenarios/[scenarioSlug].",
+        "Unggah aset di /admin/learning/[unitSlug] dan putar kembali untuk memeriksa ketersediaan."
       ],
       "expectedResult": "Bank soal dan pool vocab tersimpan dengan kunci dan referensi yang benar; kunci yang tidak dapat dinormalisasi gagal tertutup, bukan dianggap salah; aset dapat diputar atau mengembalikan pesan kegagalan jelas; tidak ada kunci yang bocor ke klien Student.",
       "actualResult": "",
@@ -95,7 +95,7 @@
       "environment": "Environment UAT dengan akun Student dan Lecturer sintetis terpisah.",
       "testData": "Synthetic students A dan B; sesi selesai, withheld, failed, dan cancelled.",
       "steps": [
-        "Buka /admin, /admin/learning, /admin/scenarios/[scenarioSlug], dan /admin/results/[sessionSlug].",
+        "Buka /admin, /admin/learning, /admin/learning/[unitSlug]/scenarios/[scenarioSlug], dan /admin/results/[sessionSlug].",
         "Periksa statistik Skenario/Unit serta detail hasil Student A.",
         "Amati pembaruan statistik setelah penilaian sesi selesai.",
         "Coba buka detail hasil Student B dari akun Student A."
@@ -116,7 +116,7 @@
       "acceptanceIds": ["P24-A03"],
       "roadmapIds": ["P10", "P11", "P15"],
       "role": "Lecturer (Dosen)",
-      "dependency": "Run 4 dependency (P10 privacy/consent/data lifecycle, P11 CSV export, P15 AI usage accounting); Run 5 dependency (P18 authentication). Pending operator account process.",
+      "dependency": "Run 4 dependency (P10 privacy/consent/data lifecycle, P11 CSV export); Run 5 dependency (P18 authentication). P15 usage reporting and pending operator account process.",
       "objective": "Verifikasi manajemen pengguna, penangguhan/aktivasi akun, dan penolakan akses bagi akun nonaktif.",
       "preconditions": "Dua akun Student sintetis aktif dengan sesi uji minimal.",
       "environment": "Environment UAT dengan endpoint /admin/users dan /admin/users/[userSlug].",

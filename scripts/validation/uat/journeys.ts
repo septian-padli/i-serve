@@ -111,7 +111,7 @@ export const J6_15_TO_J6_20: readonly Journey[] = [
       'UAT-LC-06',
     ],
     steps: [
-      'Periksa /admin/learning/readiness, publikasikan [SYNTHETIC], dan uji penolakan konten real tanpa config sah.',
+      'Periksa /admin/learning/[unitSlug] (panel kesiapan), publikasikan [SYNTHETIC], dan uji penolakan konten real tanpa config sah.',
       'Kelola bank soal, kunci ekspositori tidak kanonik, pool vocab, dan aset mock.',
       'Periksa statistik, detail hasil, penangguhan/aktivasi akun, dan penolakan eskalasi peran.',
       'Uji otorisasi ekspor CSV sintetis, de-identifikasi, dan penolakan ekspor lintas wewenang/peran Student sesuai batas privasi O-12.',
@@ -134,7 +134,7 @@ export const J6_15_TO_J6_20: readonly Journey[] = [
       'Uji bahasa ID/EN, latihan English, 320px, 200% zoom, Dark default/Light optional pada perangkat sesuai matriks P19.',
       'Lengkapi checklist perangkat fisik mobile/desktop di uat-operator.md dan uat-plan.md; verifikasi semua prasyarat UAT-RS-01..UAT-RS-09 sebelum eksekusi Run 6B.',
       'Catat insiden dengan severity dan jalur retest pada template uat-operator.md/uat-researcher.md; kumpulkan bukti kolom kosong tanpa tanda tangan rekaan.',
-      'Serahkan paket ke M0 untuk kompilasi `docs/feature/release-validation/run-6a/run-6b-prerequisites.md` (M0-owned artifact) bersama matriks P01-P24.',
+      'Paket dikompilasi M0 ke `docs/feature/release-validation/run-6a/run-6b-prerequisites.md` bersama matriks P01-P24.',
     ],
     expectedResult:
       'UI mengikuti locale tanpa mengubah latihan; checklist perangkat fisik dan alur insiden/evidence/sign-off siap pakai; gerbang akademik/privasi tetap OPEN/BLOCKED sampai disetujui pemilik.',

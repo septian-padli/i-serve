@@ -162,6 +162,11 @@ export function runCli(argv: string[] = process.argv.slice(2)): {
       maxRetries: flags.maxRetries ?? base.maxRetries,
       smokeEnabled: flags.smoke || base.smokeEnabled,
     });
+    if (scenario.smokeEnabled && !flags.smoke) {
+      throw new Error(
+        'scenario smokeEnabled requires explicit --smoke opt-in flag',
+      );
+    }
     assertScenarioWithinBounds(scenario);
     if (flags.cancelAfterSessions !== undefined) {
       const count = flags.cancelAfterSessions;

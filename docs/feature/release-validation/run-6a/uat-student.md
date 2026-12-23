@@ -23,7 +23,7 @@
 
 - **Peran:** Student (Mahasiswa)
 - **Cakupan:** P24-A03, P24-A04 (P01, P18)
-- **Ketergantungan Run 4/5:** Run 5 dependency (P18 authentication); Run 4 dependency (P10 account lifecycle). Pending operator-provisioned synthetic accounts.
+- **Ketergantungan Run 4/5:** Run 5 dependency (P18 authentication); Run 4 dependency (P10 privacy/consent/data lifecycle). Pending operator-provisioned synthetic accounts.
 - **Prasyarat:** Akun sintetis disediakan operator; email verifikasi dapat diakses di kotak uji; tidak ada data peserta nyata.
 - **Lingkungan:** Run 6B staging atau environment UAT yang disetujui; mode AI mock untuk pra-pemeriksaan, penyedia disetujui untuk UAT nyata bila diizinkan.
 - **Data uji:** Synthetic account uat.student.<run>@example.test; kata sandi uji; akun Lecturer sintetis untuk undangan.
@@ -67,7 +67,7 @@
 
 - **Peran:** Student (Mahasiswa)
 - **Cakupan:** P24-A06 (P01, P03, P09)
-- **Ketergantungan Run 4/5:** Run 5 dependency (P09 learning audio); Run 4 dependency (P15 AI usage accounting). Real provider and rubric approval pending.
+- **Ketergantungan Run 4/5:** Run 5 dependency (P09 learning audio). P15 AI usage accounting and real provider/rubric approval pending.
 - **Prasyarat:** Skenario dengan Meet the Guest aktif; mikrofon diizinkan; sesi sinkron tersedia; objektif dan batas durasi sesuai konfigurasi tersetujui.
 - **Lingkungan:** Perangkat fisik dengan mikrofon; koneksi stabil; penyedia suara disetujui; mode mock hanya untuk sandbox offline.
 - **Data uji:** Synthetic scenario Unit 2 atau Unit 5; skrip percakapan sintetis; tidak ada rekaman peserta nyata.
@@ -89,7 +89,7 @@
 
 - **Peran:** Student (Mahasiswa)
 - **Cakupan:** P24-A07 (P01, P03, P12)
-- **Ketergantungan Run 4/5:** Run 4 dependency (P12 contextual eligibility mapping); Run 5 dependency (P09 learning audio). Mapping approval pending (UAT-RS-03).
+- **Ketergantungan Run 4/5:** Run 5 dependency (P09 learning audio). P12 contextual eligibility mapping approval pending (UAT-RS-03).
 - **Prasyarat:** Skenario dengan jalur resolusi alternatif; pemetaan eligibilitas P12 disetujui peneliti bila diaktifkan; sesi dapat diakhiri manual.
 - **Lingkungan:** Environment UAT dengan konfigurasi objektif dan pemetaan yang dipublikasikan.
 - **Data uji:** Synthetic outcomeKeys alternatif; sesi dengan Ended manually; status incomplete untuk negatif control.
@@ -132,7 +132,7 @@
 
 - **Peran:** Student (Mahasiswa)
 - **Cakupan:** P24-A09 (P13, P14)
-- **Ketergantungan Run 4/5:** Run 5 dependency (P13 conversation resilience); Run 4 dependency (P14 worker recovery). Network interruption tests pending Run 6B.
+- **Ketergantungan Run 4/5:** Run 5 dependency (P13 conversation resilience). P14 worker recovery existing; network interruption tests pending Run 6B.
 - **Prasyarat:** Sesi Meet the Guest aktif; gateway realtime dan worker tersedia; batas timeout/inaktivitas sesuai konfigurasi.
 - **Lingkungan:** Environment UAT dengan gateway ws dan pemulihan worker; uji jaringan lokal yang dapat diputus tanpa penyedia eksternal.
 - **Data uji:** Synthetic session dengan status interrupted dan pending assessment.
@@ -154,7 +154,7 @@
 
 - **Peran:** Student (Mahasiswa)
 - **Cakupan:** P24-A10 (P04, P09, P16)
-- **Ketergantungan Run 4/5:** Run 4 dependency (P16 student results, P04 mixed-answer distinctions); Run 5 dependency (P09 learning audio). Final formula pending (UAT-RS-01).
+- **Ketergantungan Run 4/5:** Run 4 dependency (P16 student results); Run 5 dependency (P09 learning audio). P04 mixed-answer distinctions and final formula pending (UAT-RS-01).
 - **Prasyarat:** Bank soal berisi minimal lima pertanyaan eligible dengan audio telaah; tipe jawaban campuran (Boolean dan audio) tersedia; rubric disetujui bila hasil nyata diuji.
 - **Lingkungan:** Environment UAT dengan audio soal dapat diputar dan mikrofon berfungsi.
 - **Data uji:** Synthetic five-question package; kunci Boolean benar/salah; satu jawaban audio sengaja salah untuk membedakan nilai nol sah dari data hilang.
@@ -176,7 +176,7 @@
 
 - **Peran:** Student (Mahasiswa)
 - **Cakupan:** P24-A11 (P01, P12)
-- **Ketergantungan Run 4/5:** Run 4 dependency (P12 contextual eligibility mapping). Approval pending (UAT-RS-03); default OFF negative check remains.
+- **Ketergantungan Run 4/5:** Run 4 dependency (P16 student results). P12 contextual eligibility mapping approval pending (UAT-RS-03); default OFF negative check remains.
 - **Prasyarat:** Pemetaan kontekstual P12 disetujui peneliti dan diaktifkan; bank uji dengan jumlah eligible cukup dan tidak cukup tersedia.
 - **Lingkungan:** Environment UAT dengan flag kontekstual aktif hanya setelah persetujuan; mode default OFF sebagai kontrol.
 - **Data uji:** Synthetic verified_event outcomeKeys alternatif; synthesized invalidated fact; bank 4 eligible item untuk uji negatif.
@@ -198,7 +198,7 @@
 
 - **Peran:** Student (Mahasiswa)
 - **Cakupan:** P24-A12 (P05, P09, P16)
-- **Ketergantungan Run 4/5:** Run 4 dependency (P05 vocabulary policy, P16 student results); Run 5 dependency (P09 learning audio). Thresholds/retry policy pending (UAT-RS-02).
+- **Ketergantungan Run 4/5:** Run 4 dependency (P16 student results); Run 5 dependency (P09 learning audio). P05 vocabulary policy thresholds/retry pending (UAT-RS-02).
 - **Prasyarat:** Kumpulan teks referensi eligible tersedia; kebijakan numerik (ambang, batas retry, agregasi) disetujui peneliti bila hasil nyata diuji.
 - **Lingkungan:** Environment UAT dengan penilaian pengucapan tersedia; mode mock hanya untuk sandbox offline.
 - **Data uji:** Synthetic reference word, 2-word phrase, dan sentence; satu pembacaan sengaja di bawah ambang; audio invalid/silent untuk uji negatif.
@@ -220,7 +220,7 @@
 
 - **Peran:** Student (Mahasiswa)
 - **Cakupan:** P24-A13 (P03, P04, P05, P16)
-- **Ketergantungan Run 4/5:** Run 4 dependency (P16 student results, P05 vocabulary policy); Run 5 dependency (P09 learning audio). Rubric approval pending (UAT-RS-01).
+- **Ketergantungan Run 4/5:** Run 4 dependency (P16 student results); Run 5 dependency (P09 learning audio). P03/P04/P05 rubric approval pending (UAT-RS-01).
 - **Prasyarat:** Tersedia sesi selesai, pending, withheld, failed, dan cancelled dari ketiga aktivitas; dua akun Student sintetis.
 - **Lingkungan:** Environment UAT dengan riwayat dan statistik tersemat pada halaman yang ada.
 - **Data uji:** Synthetic sessions across Unit 2 dan Unit 5; tanpa skor gabungan.
@@ -242,7 +242,7 @@
 
 - **Peran:** Student (Mahasiswa)
 - **Cakupan:** P24-A16 (P21, P22)
-- **Ketergantungan Run 4/5:** Run 5 dependency (P19 browser compatibility, P22 UX/accessibility); Run 4 dependency (P21 diagnostics). Physical devices pending.
+- **Ketergantungan Run 4/5:** Run 5 dependency (P19 browser compatibility, P21 operational diagnostics, P22 UX/accessibility). Physical devices pending.
 - **Prasyarat:** Pemilih bahasa tersedia; tampilan Dark default dan Light tersedia di Account Settings.
 - **Lingkungan:** Perangkat mobile dan desktop fisik; browser sesuai matriks P19.
 - **Data uji:** Synthetic content bilingual untuk UI; exercise reference text English.

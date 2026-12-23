@@ -23,19 +23,21 @@
 | --- | --- | --- | --- |
 | P03-A01 | PASS_OFFLINE | P03-A11 | PASS_OFFLINE |
 | P03-A02 | PASS_OFFLINE | P03-A12 | PREPARED_NOT_EXECUTED |
-| P03-A03 | PASS_OFFLINE | P03-A13 | PASS_OFFLINE |
+| P03-A03 | PASS_OFFLINE | P03-A13 | PARTIALLY_VERIFIED_OFFLINE |
 | P03-A04 | PASS_OFFLINE | P03-A14 | PASS_OFFLINE |
 | P03-A05 | PASS_OFFLINE | P03-A15 | PASS_OFFLINE |
 | P03-A06 | PASS_OFFLINE | P03-A16 | PASS_OFFLINE |
-| P03-A07 | PASS_OFFLINE | P03-A17 | PASS_OFFLINE |
-| P03-A08 | PASS_OFFLINE | P03-A18 | PASS_OFFLINE |
+| P03-A07 | PASS_OFFLINE | P03-A17 | PREPARED_NOT_EXECUTED |
+| P03-A08 | PASS_OFFLINE | P03-A18 | PREPARED_NOT_EXECUTED |
 | P03-A09 | PASS_OFFLINE | P03-A19 | PREPARED_NOT_EXECUTED |
 | P03-A10 | PASS_OFFLINE | P03-A20 | BLOCKED_ENVIRONMENT |
 
-Notes: A12 retry threshold/cap/aggregation and A19 live-provider matrix are prepared,
-not executed (`O-06`, Run 6B); A20 live Azure configuration/region/privacy/research
-approval and real pronunciation validation remain blocked. 49 speech validation tests
-pass; CLI exits 0 with 17 PASS / 2 PREPARED / 1 BLOCKED.
+Counts after H5 corrections: 14 PASS_OFFLINE, 1 PARTIALLY_VERIFIED_OFFLINE, 4
+PREPARED_NOT_EXECUTED, 1 BLOCKED_ENVIRONMENT. A17/A18 are verified by
+`determinism.test.ts` while the generated probe report marks them PREPARED to avoid
+recursive CLI probing; A13 has no caller cancellation hook (partial); A12 retry
+thresholds/env (`O-06`), A19 live matrix and A20 Azure configuration/region/privacy/
+research/real-pronunciation dependencies remain pending. 50 speech tests pass.
 
 ## 3. P15 — cost and usage accounting (H2)
 
@@ -52,10 +54,12 @@ pass; CLI exits 0 with 17 PASS / 2 PREPARED / 1 BLOCKED.
 | P15-A09 | PASS_OFFLINE | P15-A19 | PASS_OFFLINE |
 | P15-A10 | PASS_OFFLINE | P15-A20 | PREPARED_NOT_EXECUTED |
 
-Notes: all rates are explicitly `illustrative-synthetic-rates-v1`, actual pricing
-`UNCONFIGURED`; no invoice/budget approval figure. A17 cites existing pure tests for
-quota/activation guards; conversation max-duration/global cost kill-switch remain
-`CON-06`/`POC-06` OPEN. 30 cost tests pass; CLI deterministic and exit 0.
+Counts: 18 PASS_OFFLINE, 1 PARTIALLY_VERIFIED_OFFLINE, 1 PREPARED_NOT_EXECUTED.
+All rates are explicitly `illustrative-synthetic-rates-v1`; actual pricing `UNCONFIGURED`.
+A16 documents the single-event post-threshold caveat and tests unknown-cost-first
+`blockOnUnknownCost`; A17 cites existing guards while global cost kill-switch and
+conversation max-duration remain `CON-06`/`POC-06` OPEN. 32 cost tests pass; CLI
+deterministic and exit 0.
 
 ## 4. P23 — capacity and defensive readiness (H3)
 
@@ -72,46 +76,40 @@ quota/activation guards; conversation max-duration/global cost kill-switch remai
 | P23-A09 | PARTIALLY_VERIFIED_OFFLINE | P23-A19 | PASS_OFFLINE |
 | P23-A10 | PASS_OFFLINE | P23-A20 | PASS_OFFLINE |
 
-Notes: A08 real loopback smoke NOT_RUN under strict offline/low-resource rule; only
-pure simulated smoke profile exists. A13 authorization evidence reviewed with pure
-controls; tenant/data-ownership E2E not run. A17 reviewed by reference; backup/incident
-drills remain OPEN and Run 5-owned. 19 capacity tests pass; CLI defaults to simulation
-with `networkIo=false`. No production capacity or final security approval claimed.
+Counts: 9 PASS_OFFLINE, 7 FIXED_AND_VERIFIED_OFFLINE, 3 PARTIALLY_VERIFIED_OFFLINE,
+1 BLOCKED_ENVIRONMENT. Real loopback smoke is NOT_RUN (A08); authorization/tenant
+evidence is partial (A13); backup/incident review is partial/OPEN (A17); simulation
+metrics are not production measurements (A09). 20 capacity tests pass; CLI defaults to
+pure simulation with `networkIo=false` and exact loopback `host:port` allowlist. No
+production capacity or final security approval claimed.
 
 ## 5. P24 — UAT preparation (H4)
 
-All P24-A01..P24-A20 are `PREPARED_NOT_EXECUTED` (scenario records carry the
-`PROPOSED` label and blank actual/evidence/outcome fields). Full matrix is in
+All P24-A01..P24-A20 are `PREPARED_NOT_EXECUTED` (scenario records carry `PROPOSED` and
+blank actual/evidence/outcome/defect/retest fields). Full matrix is in
 [uat-acceptance-matrix.csv](uat-acceptance-matrix.csv) and [uat-plan.md](uat-plan.md).
-
-| ID | Prepared evidence | ID | Prepared evidence |
-| --- | --- | --- | --- |
-| P24-A01 | Scope/entry criteria, plan matrix | P24-A11 | Contextual eligibility scenario, researcher prerequisite |
-| P24-A02 | Versioned environment/Candidate record template | P24-A12 | Language Boost item/retry/result scenario |
-| P24-A03 | Synthetic account requirements, operator handoff | P24-A13 | Results/history/withheld scenario |
-| P24-A04 | Student invitation/auth scenario | P24-A14 | Lecturer monitoring/result inspection |
-| P24-A05 | Catalog/scenario discovery scenario | P24-A15 | Research export authorization/privacy (pending Run 4 dependency; see final H4 update) |
-| P24-A06 | Meet the Guest normal completion scenario | P24-A16 | Indonesian/English UX scenario |
-| P24-A07 | Meet the Guest alternative/manual scenario | P24-A17 | Mobile/desktop physical-device checklist (blank, Run 6B) |
-| P24-A08 | Microphone denial/recovery/interruption | P24-A18 | Incident/defect/retest procedure and template |
-| P24-A09 | Reconnect/timeout scenario | P24-A19 | Evidence collection and sign-off templates |
-| P24-A10 | Catch the Point mixed-answer scenario | P24-A20 | P01–P24 traceability matrix and validator |
-
-Notes: no participant UAT, real feedback, signature or device validation was executed;
-Run 4/Run 5 dependencies are labelled pending. H4 validating tests and package validator
-pass.
+Final package: 17 scenarios (UAT-ST-01..11, UAT-LC-01..06), researcher prerequisites
+UAT-RS-01..09, blank physical-device checklist/matrix (`OPEN` until Run 6B), incident
+and retest template, blank sign-off template, valid route literals checked against
+`src/app/(lecturer)/admin`, dependency labels checked against Run 4/5 ownership, and
+P01–P24 traceability CSV validated (24 unique rows). 26 UAT tests pass; validator CLI
+(`bun scripts/validation/uat/validate-package.ts`) exits 0 on baseline and 1 on mutated
+data; `generate.ts` regenerates nine docs and exits 0.
 
 ## 6. Overall verdict
 
-**RUN 6A PARTIALLY VERIFIED OFFLINE** at pre-review stage, upgrading to the final verdict
-in `report.md` after H5 independent review and corrections:
+**RUN 6A OFFLINE PRE-VALIDATION COMPLETE — READY FOR INTEGRATION AND FUTURE
+AUTHORIZED RUN 6B WITH EXPLICIT LIVE, CAPACITY, SECURITY AND UAT DEPENDENCIES**
+(see `review.md` for the independent review dispositions and `report.md` for the final
+evidence linked to the final HEAD SHA).
 
-- P03: offline speech validation complete; live Azure `PREPARED_NOT_EXECUTED`.
-- P15: offline accounting complete; actual cost `BLOCKED_EXTERNAL_DECISION`.
-- P23: simulation/defensive readiness complete offline; production capacity/security
-  validation pending Run 6B.
-- P24: UAT package prepared; participant UAT `PREPARED_NOT_EXECUTED`.
+- P03: offline speech validation complete where possible; A13 partial, A17/A18/A19
+  prepared, A20 blocked environment.
+- P15: offline accounting complete; actual pricing `UNCONFIGURED`, A20 prepared.
+- P23: simulation/defensive readiness complete offline; production capacity and final
+  security validation pending Run 6B.
+- P24: UAT package prepared; all participant UAT `PREPARED_NOT_EXECUTED`.
 
 No claim is made for Azure accuracy, Gemini behavior, actual provider pricing, real
 cost measurement, production capacity, final security approval, physical devices,
-executed participant UAT, researcher approval or production readiness.
+executed participant UAT, researcher approval, owner acceptance or production readiness.

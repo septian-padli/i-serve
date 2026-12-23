@@ -24,7 +24,7 @@
 - **Data uji:** [UAT SYNTHETIC] Unit dan Skenario berakhiran <run_id>; satu aktivitas sengaja tidak lengkap.
 - **Langkah:**
   1. Masuk melalui /login dengan akun Lecturer, buka /admin.
-  2. Buat Unit, Skenario, dan aktivitas di /admin/learning/content/[unitSlug] dengan awalan [UAT SYNTHETIC].
+  2. Buat Unit di /admin/learning/create lalu Skenario dan aktivitas di /admin/learning/[unitSlug] serta /admin/learning/[unitSlug]/scenarios/create dengan awalan [UAT SYNTHETIC].
   3. Simpan draft, periksa ketidakhadirannya di katalog /app/learning milik Student.
   4. Lengkapi field wajib, publikasikan, lalu periksa kemunculannya pada katalog Student.
 - **Hasil diharapkan:** Peran Lecturer hanya dapat diperoleh melalui provisioning resmi; hanya konten readiness penuh yang dapat dipublikasikan; draft tidak bocor ke Student; versi-terikat tercatat saat publikasi.
@@ -40,12 +40,12 @@
 
 - **Peran:** Lecturer (Dosen)
 - **Cakupan:** P24-A14 (P07, P08, P16)
-- **Ketergantungan Run 4/5:** Run 4 dependency (P16 student results, P15 AI usage accounting); Run 5 dependency (P09 learning audio). Content readiness and provider config pending.
+- **Ketergantungan Run 4/5:** Run 4 dependency (P16 student results); Run 5 dependency (P09 learning audio). P15 AI usage accounting, content readiness and provider config pending.
 - **Prasyarat:** Konteks akademik tersedia; konfigurasi AI yang disegel serta rubric bersumber pada ADR-043/keputusan peneliti.
 - **Lingkungan:** Environment UAT dengan mode AI disetujui; konten [SYNTHETIC] dan konten real uji disiapkan secara terpisah.
 - **Data uji:** Synthetic content [SYNTHETIC] dan satu konten uji bertanda real tanpa kredensial penyedia nyata.
 - **Langkah:**
-  1. Buka /admin/learning/readiness dan periksa inventaris kesiapan.
+  1. Buka /admin/learning lalu /admin/learning/[unitSlug] dan periksa panel kesiapan (Readiness).
   2. Publikasikan aktivitas [SYNTHETIC] tanpa aiConfigurationVersionId eksplisit.
   3. Coba publikasikan aktivitas real tanpa konfigurasi yang sah.
   4. Ubah konfigurasi sumber setelah publikasi lalu bandingkan versi terikat.
@@ -67,10 +67,10 @@
 - **Lingkungan:** Environment UAT dengan LocalMockAssetStorage/MockTtsGenerator bila O-11 masih terbuka.
 - **Data uji:** Synthetic question pool minimal 5 eligible; 13 kunci penjelasan uji negatif; 3 referensi vocab; berkas audio sintetis.
 - **Langkah:**
-  1. Buka /admin/learning/content/[unitSlug] dan kelola item Catch the Point serta kunci jawabannya.
+  1. Buka /admin/learning/[unitSlug]/scenarios/[scenarioSlug] dan kelola item Catch the Point serta kunci jawabannya.
   2. Coba simpan kunci Boolean ekspositori yang tidak kanonik.
-  3. Kelola pool teks Language Boost pada /admin/learning/vocab-pool.
-  4. Unggah aset di /admin/learning/assets dan putar kembali untuk memeriksa ketersediaan.
+  3. Kelola pool teks Language Boost pada tab Language Boost di /admin/learning/[unitSlug]/scenarios/[scenarioSlug].
+  4. Unggah aset di /admin/learning/[unitSlug] dan putar kembali untuk memeriksa ketersediaan.
 - **Hasil diharapkan:** Bank soal dan pool vocab tersimpan dengan kunci dan referensi yang benar; kunci yang tidak dapat dinormalisasi gagal tertutup, bukan dianggap salah; aset dapat diputar atau mengembalikan pesan kegagalan jelas; tidak ada kunci yang bocor ke klien Student.
 - **Hasil aktual:** (belum dijalankan)
 - **Bukti:** (belum ada)
@@ -89,7 +89,7 @@
 - **Lingkungan:** Environment UAT dengan akun Student dan Lecturer sintetis terpisah.
 - **Data uji:** Synthetic students A dan B; sesi selesai, withheld, failed, dan cancelled.
 - **Langkah:**
-  1. Buka /admin, /admin/learning, /admin/scenarios/[scenarioSlug], dan /admin/results/[sessionSlug].
+  1. Buka /admin, /admin/learning, /admin/learning/[unitSlug]/scenarios/[scenarioSlug], dan /admin/results/[sessionSlug].
   2. Periksa statistik Skenario/Unit serta detail hasil Student A.
   3. Amati pembaruan statistik setelah penilaian sesi selesai.
   4. Coba buka detail hasil Student B dari akun Student A.
@@ -106,7 +106,7 @@
 
 - **Peran:** Lecturer (Dosen)
 - **Cakupan:** P24-A03 (P10, P11, P15)
-- **Ketergantungan Run 4/5:** Run 4 dependency (P10 privacy/consent/data lifecycle, P11 CSV export, P15 AI usage accounting); Run 5 dependency (P18 authentication). Pending operator account process.
+- **Ketergantungan Run 4/5:** Run 4 dependency (P10 privacy/consent/data lifecycle, P11 CSV export); Run 5 dependency (P18 authentication). P15 usage reporting and pending operator account process.
 - **Prasyarat:** Dua akun Student sintetis aktif dengan sesi uji minimal.
 - **Lingkungan:** Environment UAT dengan endpoint /admin/users dan /admin/users/[userSlug].
 - **Data uji:** Synthetic student suspend-target@example.test; bukan akun peserta nyata.

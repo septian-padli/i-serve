@@ -1,15 +1,15 @@
 # Run 6B UAT Operator Handoff
 
 > Status: `PREPARATION_ONLY_NO_PARTICIPANT_UAT` | Run 6A generated offline.
-> Run 6B prereqs are owned and compiled by M0 into `docs/feature/release-validation/run-6a/run-6b-prerequisites.md` (M0-owned artifact, not present in Run 6A); this document is the H4 source input.
+> Run 6B prerequisites are compiled by M0 at `docs/feature/release-validation/run-6a/run-6b-prerequisites.md`; this document is the H4 source input.
 
 ## Mandatory prerequisites before any live UAT
 
 | ID | Owner | Status | Acceptance IDs | Title | Activation condition |
 | --- | --- | --- | --- | --- | --- |
-| UAT-RS-01 | Researcher | OPEN | P24-A06, P24-A10, P24-A12, P24-A13 | Persetujuan rubric dan formula penilaian | Researcher menandatangani versi rubric, kunci jawaban kanonik, dan formula agregasi untuk Unit 2 dan Unit 5. |
-| UAT-RS-02 | Researcher | OPEN | P24-A10, P24-A12 | Persetujuan kunci Boolean, aturan 2 kata, dan item Language Boost | Researcher menyetujui normalisasi kunci, daftar teks referensi, dan aturan pengucapan. |
-| UAT-RS-03 | Researcher | OPEN | P24-A07, P24-A11 | Persetujuan pemetaan eligibilitas kontekstual P12 | Researcher menyetujui sourceKey -> outcomeKey/fact mapping serta semantik resolutions alternatif dan manual_finish. |
+| UAT-RS-01 | Researcher | OPEN | P24-A06, P24-A10, P24-A12, P24-A13, P24-A18 | Persetujuan rubric dan formula penilaian | Researcher menandatangani versi rubric, kunci jawaban kanonik, dan formula agregasi untuk Unit 2 dan Unit 5. |
+| UAT-RS-02 | Researcher | OPEN | P24-A10, P24-A12, P24-A18 | Persetujuan kunci Boolean, aturan 2 kata, dan item Language Boost | Researcher menyetujui normalisasi kunci, daftar teks referensi, dan aturan pengucapan. |
+| UAT-RS-03 | Researcher | OPEN | P24-A07, P24-A11, P24-A18 | Persetujuan pemetaan eligibilitas kontekstual P12 | Researcher menyetujui sourceKey -> outcomeKey/fact mapping serta semantik resolutions alternatif dan manual_finish. |
 | UAT-RS-04 | Researcher + Ethics/Privacy owner | BLOCKED_EXTERNAL_DECISION | P24-A01, P24-A02, P24-A06, P24-A13, P24-A15, P24-A18, P24-A19 | Persetujuan privasi, rekaman suara, dan consent peserta | Persetujuan tertulis untuk consent, retensi/evakuasi data, dan batas pemrosesan suara. |
 | UAT-RS-05 | Researcher | OPEN | P24-A15, P24-A18 | Persetujuan kalibrasi manusia dan toleransi penyedia | Researcher mengisi label manusia dan toleransi yang disetujui. |
 | UAT-RS-06 | Technical Operator + Project Lead | OPEN | P24-A01, P24-A02, P24-A03, P24-A04, P24-A09, P24-A14, P24-A17, P24-A19 | Lingkungan UAT, perangkat, anggaran, dan penyedia AI | Operator menerbitkan environment readiness, akun sintetis, device matrix, dan batas anggaran. |
@@ -29,10 +29,10 @@
 
 | Item | Approved device / browser | Evidence file | Status | Owner |
 | --- | --- | --- | --- | --- |
-| Mobile microphone denial and recovery | | | PREPARED_NOT_EXECUTED | Technical Operator |
-| Mobile 320px / 200% zoom / locale ID-EN | | | PREPARED_NOT_EXECUTED | Technical Operator |
-| Desktop microphone, reconnect and timeout | | | PREPARED_NOT_EXECUTED | Technical Operator |
-| Desktop monitoring and authorized result inspection | | | PREPARED_NOT_EXECUTED | Technical Operator |
+| Mobile microphone denial and recovery | | | OPEN (blank checklist template; approved matrix OPEN) | Technical Operator |
+| Mobile 320px / 200% zoom / locale ID-EN | | | OPEN (blank checklist template; approved matrix OPEN) | Technical Operator |
+| Desktop microphone, reconnect and timeout | | | OPEN (blank checklist template; approved matrix OPEN) | Technical Operator |
+| Desktop monitoring and authorized result inspection | | | OPEN (blank checklist template; approved matrix OPEN) | Technical Operator |
 
 > Fill only in Run 6B after UAT-RS-06 and UAT-RS-09 are approved; Run 6A executed no physical device or browser checks.
 

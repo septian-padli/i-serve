@@ -67,8 +67,9 @@ describe('P03 offline speech determinism and report integrity (A06, A08, A15, A2
     expect(result.report.checks.find((c) => c.id === 'A20')?.title).toContain(
       'Remaining Azure config',
     );
-    expect(result.report.summary.PASS_OFFLINE).toBe(17);
-    expect(result.report.summary.PREPARED_NOT_EXECUTED).toBe(2);
+    expect(result.report.summary.PASS_OFFLINE).toBe(14);
+    expect(result.report.summary.PREPARED_NOT_EXECUTED).toBe(4);
+    expect(result.report.summary.PARTIALLY_VERIFIED_OFFLINE).toBe(1);
     expect(result.report.summary.BLOCKED_ENVIRONMENT).toBe(1);
     expect(result.report.publicStatements.join(' ')).toContain(
       'No real student voice',

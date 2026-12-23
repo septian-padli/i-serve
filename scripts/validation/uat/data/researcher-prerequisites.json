@@ -6,7 +6,7 @@
   "prerequisites": [
     {
       "id": "UAT-RS-01",
-      "acceptanceIds": ["P24-A06", "P24-A10", "P24-A12", "P24-A13"],
+      "acceptanceIds": ["P24-A06", "P24-A10", "P24-A12", "P24-A13", "P24-A18"],
       "roadmapIds": ["P15"],
       "title": "Persetujuan rubric dan formula penilaian",
       "owner": "Researcher",
@@ -17,7 +17,7 @@
     },
     {
       "id": "UAT-RS-02",
-      "acceptanceIds": ["P24-A10", "P24-A12"],
+      "acceptanceIds": ["P24-A10", "P24-A12", "P24-A18"],
       "roadmapIds": ["P04", "P05", "P16"],
       "title": "Persetujuan kunci Boolean, aturan 2 kata, dan item Language Boost",
       "owner": "Researcher",
@@ -28,7 +28,7 @@
     },
     {
       "id": "UAT-RS-03",
-      "acceptanceIds": ["P24-A07", "P24-A11"],
+      "acceptanceIds": ["P24-A07", "P24-A11", "P24-A18"],
       "roadmapIds": ["P12", "P16"],
       "title": "Persetujuan pemetaan eligibilitas kontekstual P12",
       "owner": "Researcher",

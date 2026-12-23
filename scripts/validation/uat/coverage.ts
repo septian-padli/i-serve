@@ -257,9 +257,9 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     id: 'P24-A17',
     area: 'Mobile and desktop physical-device checklist',
     requirement:
-      'Prepared physical-device and browser checklist (not executed offline)',
+      'Blank physical-device and browser checklist prepared (not executed offline); approved matrix OPEN',
     acceptanceCriteria:
-      'Device/browser matrix recorded PREPARED_NOT_EXECUTED; no claimed device validation',
+      'Blank checklist template exists in uat-operator.md; approved device/browser matrix remains OPEN until Run 6B; no claimed device validation',
     evidence:
       'uat-operator.md (checklist perangkat fisik mobile/desktop dan matriks P19, kosong sampai Run 6B); uat-plan.md §4; UAT-RS-06; UAT-RS-09',
     audience: 'ISOLATION',
@@ -318,9 +318,9 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     requirement:
       'Full P01-P24 roadmap traceability with accurate OPEN/BLOCKED status',
     acceptanceCriteria:
-      'uat-acceptance-matrix.csv tracks P01..P24 with status and evidence; validator enforces full coverage',
+      'uat-roadmap-traceability.csv tracks P01..P24 with status and evidence; uat-acceptance-matrix.csv tracks P24-A01..A20; validator enforces full coverage',
     evidence:
-      'uat-acceptance-matrix.csv; uat-roadmap-traceability.csv; validate-package.ts; coverage.ts; UAT-RS-08',
+      'uat-roadmap-traceability.csv (P01..P24 trace); uat-acceptance-matrix.csv (P24-A01..A20); validate-package.ts; coverage.ts; UAT-RS-08',
     audience: 'ISOLATION',
     scenarioIds: [],
     prerequisiteIds: ['UAT-RS-08'],

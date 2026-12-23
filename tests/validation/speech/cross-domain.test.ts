@@ -10,6 +10,7 @@ import {
   VALID_AUDIO_FIXTURES,
 } from '../../../scripts/validation/speech/fixtures-cases';
 import { assessWithFixture } from '../../../scripts/validation/speech/fake-provider';
+import { enforceSpeechPronunciationPolicy } from '../../../src/features/conversation/judgment-validator';
 
 describe('P03 offline speech cross-domain journeys J6-01..J6-04 (A09-A12)', () => {
   test('J6-01: insufficient speech withholds conversation aggregate without fabricated rating', async () => {
@@ -69,6 +70,44 @@ describe('P03 offline speech cross-domain journeys J6-01..J6-04 (A09-A12)', () =
     );
   });
 
+  test('out-of-range pronunciation score is withheld as ne by P02 policy', async () => {
+    const { result } = await assessWithFixture('out-of-range-metric');
+    expect(result.evidence.status).toBe('valid');
+    expect(result.evidence.metrics?.pronunciationScore).toBeNull();
+    const criteria: RubricCriterionSpec[] = [
+      {
+        id: 'c1',
+        criterionKey: 'pronunciation',
+        required: true,
+        ratingMin: '1',
+        ratingMax: '6',
+        ratingStep: '0.5',
+        weight: '1',
+      },
+    ];
+    const judgment = {
+      sessionId: '01950000-0000-7000-8000-000000000101',
+      rubricVersionId: '01950000-0000-7000-8000-000000000202',
+      aiConfigurationVersionId: '01950000-0000-7000-8000-000000000303',
+      judgments: [
+        {
+          criterionKey: 'pronunciation' as const,
+          evidenceStatus: 'rated' as const,
+          rating: '4',
+          feedback: 'synthetic provisional rating',
+          supportingReferences: [],
+        },
+      ],
+      feedback: 'synthetic provisional feedback',
+    };
+    const enforced = enforceSpeechPronunciationPolicy(judgment, criteria, [
+      result.evidence,
+    ]);
+    expect(enforced.judgments[0]?.evidenceStatus).toBe('ne');
+    expect(enforced.judgments[0]?.rating).toBeNull();
+    const score = computeConversationScore(criteria, enforced.judgments);
+    expect(score.finalScore).toBeNull();
+  });
   test('J6-04: technical speech failure yields no score metrics and no billed usage', async () => {
     const { result } = await assessWithFixture('http-503');
     expect(result.evidence.status).toBe('technical_failed');

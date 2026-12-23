@@ -93,6 +93,19 @@ const BLANK_UNTIL_UAT_FIELDS = [
   'retest',
 ] as const;
 
+const RUN_DEPENDENCY_ITEMS: Record<'4' | '5', Record<string, true>> = {
+  '4': { P10: true, P11: true, P16: true, P17: true },
+  '5': {
+    P09: true,
+    P13: true,
+    P18: true,
+    P19: true,
+    P20: true,
+    P21: true,
+    P22: true,
+  },
+};
+
 const PLAN_LEVEL_ACCEPTANCE_IDS: Record<string, true> = {
   'P24-A01': true,
   'P24-A02': true,
@@ -146,6 +159,20 @@ export function validateUatPackage(bundle: UatBundle): ValidationResult {
       errors.push(
         `${scenario.id} dependency must mark pending Run 4/Run 5 dependency`,
       );
+    } else {
+      for (const match of scenario.dependency.matchAll(
+        /Run (4|5) dependency \(([^)]*)\)/g,
+      )) {
+        const run = match[1] as '4' | '5';
+        const ids = match[2].match(/P\d{2}/g) ?? [];
+        for (const id of ids) {
+          if (!RUN_DEPENDENCY_ITEMS[run][id]) {
+            errors.push(
+              `${scenario.id} Run ${run} dependency names unrelated ${id}`,
+            );
+          }
+        }
+      }
     }
     if (
       !Array.isArray(scenario.acceptanceIds) ||
@@ -314,12 +341,113 @@ export function validateUatPackage(bundle: UatBundle): ValidationResult {
       }
     }
   }
+  const scenarioById = new Map(
+    scenarios.map((scenario) => [scenario.id, scenario]),
+  );
+  const prerequisiteById = new Map(
+    bundle.researcher.prerequisites.map((prereq) => [prereq.id, prereq]),
+  );
+  for (const row of P24_UAT_COVERAGE) {
+    for (const id of row.scenarioIds) {
+      const scenario = scenarioById.get(id);
+      if (scenario && !scenario.acceptanceIds.includes(row.id)) {
+        errors.push(
+          `${row.id} lists scenario ${id} that does not claim ${row.id}`,
+        );
+      }
+    }
+    for (const id of row.prerequisiteIds) {
+      const prereq = prerequisiteById.get(id);
+      if (prereq && !prereq.acceptanceIds.includes(row.id)) {
+        errors.push(
+          `${row.id} lists prerequisite ${id} that does not claim ${row.id}`,
+        );
+      }
+    }
+  }
+  const acceptanceCoverage = ACCEPTANCE_IDS.filter(
+    (id) => (acceptanceById[id]?.length ?? 0) > 0,
+  );
+  const roadmapCoverage = ROADMAP_IDS.filter(
+    (id) => (roadmapById[id]?.length ?? 0) > 0,
+  );
   return {
     ok: errors.length === 0,
     errors,
     scenarioCount: scenarios.length,
     prerequisiteCount: bundle.researcher.prerequisites.length,
-    acceptanceCoverage: ACCEPTANCE_IDS,
-    roadmapCoverage: ROADMAP_IDS,
+    acceptanceCoverage,
+    roadmapCoverage,
   };
+}
+
+export function validateRoadmapTraceCsv(csvText: string): string[] {
+  const errors: string[] = [];
+  const lines = csvText
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  if (lines.length === 0 || !lines[0].startsWith('Roadmap ID,')) {
+    errors.push('roadmap traceability CSV missing Roadmap ID header');
+    return errors;
+  }
+  const seen = new Set<string>();
+  for (const line of lines.slice(1)) {
+    const quoted = line.match(/^"([^"]+)"/);
+    const id = quoted ? quoted[1] : line.split(',')[0];
+    if (!/^P\d{2}$/.test(id)) {
+      errors.push(`roadmap traceability CSV has invalid ID: ${id}`);
+      continue;
+    }
+    if (seen.has(id)) errors.push(`roadmap traceability CSV duplicate: ${id}`);
+    seen.add(id);
+  }
+  for (const id of ROADMAP_IDS) {
+    if (!seen.has(id))
+      errors.push(`roadmap traceability CSV missing roadmap: ${id}`);
+  }
+  return errors;
+}
+
+export async function loadUatBundle(
+  dataDir: string = `${import.meta.dir}/data`,
+): Promise<UatBundle> {
+  const [student, lecturer, researcher] = await Promise.all([
+    Bun.file(`${dataDir}/student-scenarios.json`).json(),
+    Bun.file(`${dataDir}/lecturer-scenarios.json`).json(),
+    Bun.file(`${dataDir}/researcher-prerequisites.json`).json(),
+  ]);
+  return {
+    student: student as UatBundle['student'],
+    lecturer: lecturer as UatBundle['lecturer'],
+    researcher: researcher as UatBundle['researcher'],
+  };
+}
+
+export async function runValidatorCli(
+  dataDir: string = `${import.meta.dir}/data`,
+  roadmapPath: string = `${import.meta.dir}/../../../docs/feature/release-validation/run-6a/uat-roadmap-traceability.csv`,
+): Promise<{ exitCode: number; summary: string; errors: string[] }> {
+  const bundle = await loadUatBundle(dataDir);
+  const result = validateUatPackage(bundle);
+  const roadmapErrors = validateRoadmapTraceCsv(
+    await Bun.file(roadmapPath).text(),
+  );
+  const errors = [...result.errors, ...roadmapErrors];
+  const summary =
+    errors.length === 0
+      ? `UAT package validated: ${result.scenarioCount} scenarios, ${result.prerequisiteCount} prerequisites, ${result.acceptanceCoverage.length} acceptance criteria, ${result.roadmapCoverage.length} roadmap rows.`
+      : `UAT package validation FAILED: ${errors.length} error(s)`;
+  return { exitCode: errors.length === 0 ? 0 : 1, summary, errors };
+}
+
+if (import.meta.main) {
+  const result = await runValidatorCli();
+  if (result.errors.length > 0) {
+    console.error(result.summary);
+    for (const error of result.errors) console.error(`- ${error}`);
+  } else {
+    console.log(result.summary);
+  }
+  process.exit(result.exitCode);
 }

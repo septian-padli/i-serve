@@ -1,15 +1,15 @@
 # UAT Persetujuan Peneliti dan Prasyarat Akademik — Run 6A
 
 > Status: `BLOCKED_EXTERNAL_DECISION` untuk gerbang akademik/privasi utama | Tidak ada persetujuan yang direkayasa.
-> Sumber untuk M0 saat menyusun `docs/feature/release-validation/run-6a/run-6b-prerequisites.md` (M0-owned artifact).
+> Sumber H4 untuk M0; dokumen kompilasi ada di `docs/feature/release-validation/run-6a/run-6b-prerequisites.md` (M0-owned artifact present in Run 6A).
 
 ## Kependidikan, privasi, dan keputusan terbuka
 
 | ID | P24 / Roadmap | Pemilik | Status | Prasyarat | Aktivasi |
 | --- | --- | --- | --- | --- | --- |
-| UAT-RS-01 | P24-A06, P24-A10, P24-A12, P24-A13 / P15 | Researcher | OPEN | Persetujuan rubric dan formula penilaian | Researcher menandatangani versi rubric, kunci jawaban kanonik, dan formula agregasi untuk Unit 2 dan Unit 5. |
-| UAT-RS-02 | P24-A10, P24-A12 / P04, P05, P16 | Researcher | OPEN | Persetujuan kunci Boolean, aturan 2 kata, dan item Language Boost | Researcher menyetujui normalisasi kunci, daftar teks referensi, dan aturan pengucapan. |
-| UAT-RS-03 | P24-A07, P24-A11 / P12, P16 | Researcher | OPEN | Persetujuan pemetaan eligibilitas kontekstual P12 | Researcher menyetujui sourceKey -> outcomeKey/fact mapping serta semantik resolutions alternatif dan manual_finish. |
+| UAT-RS-01 | P24-A06, P24-A10, P24-A12, P24-A13, P24-A18 / P15 | Researcher | OPEN | Persetujuan rubric dan formula penilaian | Researcher menandatangani versi rubric, kunci jawaban kanonik, dan formula agregasi untuk Unit 2 dan Unit 5. |
+| UAT-RS-02 | P24-A10, P24-A12, P24-A18 / P04, P05, P16 | Researcher | OPEN | Persetujuan kunci Boolean, aturan 2 kata, dan item Language Boost | Researcher menyetujui normalisasi kunci, daftar teks referensi, dan aturan pengucapan. |
+| UAT-RS-03 | P24-A07, P24-A11, P24-A18 / P12, P16 | Researcher | OPEN | Persetujuan pemetaan eligibilitas kontekstual P12 | Researcher menyetujui sourceKey -> outcomeKey/fact mapping serta semantik resolutions alternatif dan manual_finish. |
 | UAT-RS-04 | P24-A01, P24-A02, P24-A06, P24-A13, P24-A15, P24-A18, P24-A19 / P17, P20 | Researcher + Ethics/Privacy owner | BLOCKED_EXTERNAL_DECISION | Persetujuan privasi, rekaman suara, dan consent peserta | Persetujuan tertulis untuk consent, retensi/evakuasi data, dan batas pemrosesan suara. |
 | UAT-RS-05 | P24-A15, P24-A18 / P15, P17 | Researcher | OPEN | Persetujuan kalibrasi manusia dan toleransi penyedia | Researcher mengisi label manusia dan toleransi yang disetujui. |
 | UAT-RS-06 | P24-A01, P24-A02, P24-A03, P24-A04, P24-A09, P24-A14, P24-A17, P24-A19 / P19, P20 | Technical Operator + Project Lead | OPEN | Lingkungan UAT, perangkat, anggaran, dan penyedia AI | Operator menerbitkan environment readiness, akun sintetis, device matrix, dan batas anggaran. |
@@ -23,7 +23,7 @@
 
 - **Pemilik:** Researcher
 - **Status:** OPEN
-- **Cakupan:** P24-A06, P24-A10, P24-A12, P24-A13 (P15)
+- **Cakupan:** P24-A06, P24-A10, P24-A12, P24-A13, P24-A18 (P15)
 - **Referensi / keputusan:** O-01/O-02/O-03/O-06/O-07/O-08/O-11/O-12; ADR-043; docs/feature/conversation/run-3/academic-decisions.md
 - **Dampak:** Menentukan apakah penilaian tiga aktivitas dapat menghasilkan skor nyata atau harus tetap withheld; tidak ada angka, bobot, atau ambang yang boleh direkayasa.
 - **Kondisi aktivasi:** Researcher menandatangani versi rubric, kunci jawaban kanonik, dan formula agregasi untuk Unit 2 dan Unit 5.
@@ -32,7 +32,7 @@
 
 - **Pemilik:** Researcher
 - **Status:** OPEN
-- **Cakupan:** P24-A10, P24-A12 (P04, P05, P16)
+- **Cakupan:** P24-A10, P24-A12, P24-A18 (P04, P05, P16)
 - **Referensi / keputusan:** 13 kunci ekspositori fail closed `invalid_key`; U2 Indonesian glosses; `Cross-contact` dan jumlah frasa U2
 - **Dampak:** Menentukan item eligible dan kunci penilaian; kunci tidak kanonik tidak boleh dianggap salah secara diam-diam.
 - **Kondisi aktivasi:** Researcher menyetujui normalisasi kunci, daftar teks referensi, dan aturan pengucapan.
@@ -41,7 +41,7 @@
 
 - **Pemilik:** Researcher
 - **Status:** OPEN
-- **Cakupan:** P24-A07, P24-A11 (P12, P16)
+- **Cakupan:** P24-A07, P24-A11, P24-A18 (P12, P16)
 - **Referensi / keputusan:** docs/feature/conversation/run-3/p12-contextual-eligibility.md dan p12-academic-inventory.md (draft, default OFF)
 - **Dampak:** UAT-ST-08 hanya dapat diverifikasi sebagai perilaku nyata bila pemetaan disetujui dan flag diaktifkan; selain itu tetap uji negatif default OFF.
 - **Kondisi aktivasi:** Researcher menyetujui sourceKey -> outcomeKey/fact mapping serta semantik resolutions alternatif dan manual_finish.

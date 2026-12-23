@@ -7,7 +7,7 @@
 | Journey | Requirement | Status | Evidence |
 | --- | --- | --- | --- |
 | J6-01 | Valid synthetic audio reaches fake speech assessment contract | PASS_OFFLINE | H1 `scripts/validation/speech/`, `tests/validation/speech/adapter-contract.test.ts`, `response-contract.test.ts`, `cross-domain.test.ts`; `speech-validation.md` |
-| J6-02 | Silent audio results in insufficient evidence | PASS_OFFLINE (adapter insufficient + fixture matrix; zero-sample WAV is structurally valid) | H1 `cancellation-contract.test.ts`, `fixtures-cases.ts` (`no-match`, `initial-silence-timeout`, `zero-valued-silence`), `speech-fixture-matrix.md` |
+| J6-02 | Silent audio results in insufficient evidence | PARTIALLY_VERIFIED_OFFLINE (empty/zero-sample and synthetic provider NoMatch/InitialSilenceTimeout produce insufficient; non-empty silent PCM detection depends on provider) | H1 `cancellation-contract.test.ts`, `fixtures-cases.ts` (`no-match`, `initial-silence-timeout`, `zero-valued-silence`), `speech-fixture-matrix.md` |
 | J6-03 | Technical speech failure does not produce fabricated learner score | PASS_OFFLINE | H1 `response-contract.test.ts` (`http-401/429/503`, network throw), `cross-domain.test.ts`; technical failure `metrics: null`, `billed: false` |
 | J6-04 | Malformed speech response handled safely | PASS_OFFLINE | H1 `response-contract.test.ts` (`malformed-json`, `array-root`, `unknown-recognition-status`, `malformed-metric-types`, `nan-metric`, out-of-range → null) |
 | J6-05 | Synthetic conversation usage event produces deterministic cost under illustrative pricing | PASS_OFFLINE | H2 `tests/validation/cost/scenarios.test.ts`, `accounting.test.ts`; `cost-accounting.md` / `cost-scenarios.md` |

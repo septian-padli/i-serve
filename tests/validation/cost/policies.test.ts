@@ -337,3 +337,52 @@ describe('P15-A19 report content hygiene', () => {
     ).toThrow();
   });
 });
+
+describe('single-event budget ceiling and unknown-cost-first policy', () => {
+  test('single event above limit is admitted, marks exceeded and blocks later events', () => {
+    const events = [
+      usage({ operationKey: 'op:first:over' }),
+      usage({ operationKey: 'op:second:blocked' }),
+    ];
+    const result = simulateCost({
+      events,
+      fixture,
+      budget: {
+        currency: 'USD',
+        limitMicroUnits: 1n,
+        onExceed: 'block',
+      },
+    });
+    expect(result.events[0].outcome.kind).toBe('PRICED');
+    expect(result.budget?.exceeded).toBe(true);
+    expect(result.events[1].blockedByBudget).toBe(true);
+    expect(result.totals.blockedEvents).toBe(1);
+  });
+  test('blockOnUnknownCost with unknown-cost first event at ceiling blocks it explicitly', () => {
+    const events = [
+      usage({
+        operationKey: 'op:unknown:first',
+        usage: null,
+        upstreamAttempted: true,
+      }),
+      usage({ operationKey: 'op:known:later' }),
+    ];
+    const result = simulateCost({
+      events,
+      fixture,
+      budget: {
+        currency: 'USD',
+        limitMicroUnits: 0n,
+        onExceed: 'block',
+        blockOnUnknownCost: true,
+      },
+    });
+    expect(result.events[0].blockedByBudget).toBe(true);
+    expect(result.events[0].blockedOutcome).toMatchObject({
+      kind: 'UNCONFIGURED',
+      reason: 'missing_usage',
+    });
+    expect(result.totals.blockedUnconfiguredEvents).toBe(1);
+    expect(result.events[1].blockedByBudget).toBe(true);
+  });
+});

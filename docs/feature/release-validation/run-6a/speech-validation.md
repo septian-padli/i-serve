@@ -47,22 +47,22 @@ Allowed statuses: `PASS_OFFLINE`, `FIXED_AND_VERIFIED_OFFLINE`, `ALREADY_SATISFI
 | A04 | PASS_OFFLINE | Verify input validation before provider execution | `cancellation-contract.test.ts` (empty/oversize → 0 fetch calls); `fixtures-cases.ts` `validateUploadInput`; `azure-speech-adapter.ts:409-432` | Adapter/upload boundary only |
 | A05 | PASS_OFFLINE | Verify mock speech response parsing | `RESPONSE_FIXTURES`; `response-contract.test.ts`; `azure-speech-adapter.ts` `parseSpeechMetrics`, `parseWords` | Nested + flat shapes, words/phonemes |
 | A06 | PASS_OFFLINE | Missing response fields → safe outcome | `missing-all-metrics`, `empty-nbest`, `no-match`; `response-contract.test.ts` | `insufficient` + `INSUFFICIENT_SPEECH`, all-null metrics |
-| A07 | PASS_OFFLINE | Malformed fields cannot create fabricated scores | `malformed-json`, `array-root`, `malformed-metric-types`, `nan-metric`, `out-of-range-metric`; `response-contract.test.ts` | Non-finite/out-of-range → null; malformed → `technical_failed` |
+| A07 | PASS_OFFLINE | Malformed fields cannot create fabricated scores | `malformed-json`, `array-root`, `malformed-metric-types`, `nan-metric`, `out-of-range-metric`; `response-contract.test.ts`; `cross-domain.test.ts` out-of-range P02 withholding | Non-finite/out-of-range → null; malformed → `technical_failed`; partial-valid adapter status decision remains researcher/team (H5-I1-03) |
 | A08 | PASS_OFFLINE | Pronunciation evidence separate from other speaking evidence | `cross-domain.test.ts` J6-01..J6-04; `cross-domain.ts`; `normalizedSpeechEvidenceSchema` | No cross-derivation of rubric/mixed-answer/Vocab scores |
 | A09 | PASS_OFFLINE | Insufficient audio → NE/withholding | `cross-domain.test.ts` J6-01; `cross-domain.ts`; `response-contract.test.ts` | `ne` criterion + `withheld` aggregate; `finalScore=null` |
 | A10 | PASS_OFFLINE | Technical provider failure not learner failure | `http-401`, `http-429`, `http-503`, `oversize-response`, network throw; `response-contract.test.ts`; J6-04 | `technical_failed`, `metrics=null`, `billed=false` |
 | A11 | PASS_OFFLINE | Timeout with deterministic fake adapters | `cancellation-contract.test.ts` AbortError/TimeoutError; `fake-provider.ts` fake clock | `SPEECH_PROVIDER_TIMEOUT`, `latencyMs=15_000` |
 | A12 | PREPARED_NOT_EXECUTED | Retry limits & replay behavior where supported | `cancellation-contract.test.ts` replay immutability; `vocab-scoring.ts` `classifyVocabItemOutcome`; `docs/AI_EVALUATION.md` `O-06` | Adapter replay verified; retry thresholds, cap, aggregation blocked by researcher (`O-06`) |
-| A13 | PASS_OFFLINE | Cancellation & late-result handling | `cancellation-contract.test.ts` in-flight gate + late synthetic outcome; `fake-provider.ts` outcome callback with `init.signal` | Adapter boundary; no live socket teardown |
+| A13 | PARTIALLY_VERIFIED_OFFLINE | Cancellation & late-result handling | `cancellation-contract.test.ts` in-flight promise + late synthetic outcome; `fake-provider.ts` | Adapter exposes no caller cancellation signal; only timeout-signal isolation/replay immutability verified, not caller cancellation/post-terminal overwrite (H5-I1-02) |
 | A14 | PASS_OFFLINE | Score precision & normalization contract | `response-contract.test.ts` 2-decimal canonical strings + Zod `normalizedSpeechEvidenceSchema`, `speechEvidenceViewSchema` | `formatScore` rounds to 2 decimals in `[0,100]` |
 | A15 | PASS_OFFLINE | Genuine zero distinct from missing evidence | `valid-genuine-zero`; `response-contract.test.ts` `'0'` vs `null` | Syntax-level metric distinction, not pronunciation accuracy |
 | A16 | PASS_OFFLINE | Compatibility with existing P02 and P05 contracts | `cross-domain.test.ts` J6-01..J6-04; `cross-domain.ts`; `normalizedSpeechEvidenceSchema` source union | Evidence boundaries only; academic rules untouched |
-| A17 | PASS_OFFLINE | Sensitive audio/credentials absent from ordinary logs | `determinism.test.ts` console spy + CLI stdout assertions; `run.ts` | No PCM/base64/key in ordinary logs or report |
-| A18 | PASS_OFFLINE | Reproducible offline speech validation command | `determinism.test.ts` `runCli` repeatability + unknown-arg exit 2; §6 | Deterministic JSON & markdown |
+| A17 | PREPARED_NOT_EXECUTED | Sensitive audio/credentials absent from ordinary logs | `determinism.test.ts` console spy + CLI stdout assertions; `run.ts` | Verified by test suite, not by generated probe; report status kept PREPARED (H5-I1-01) |
+| A18 | PREPARED_NOT_EXECUTED | Reproducible offline speech validation command | `determinism.test.ts` `runCli` repeatability + unknown-arg exit 2; §6 | Verified by test suite; generated probe avoids recursive CLI call (H5-I1-01) |
 | A19 | PREPARED_NOT_EXECUTED | Future real-provider validation matrix | `speech-fixture-matrix.md` §5 (sample types, expected observations, evidence fields) | Team + researcher; no live provider executed |
 | A20 | BLOCKED_ENVIRONMENT | Remaining Azure config, region, privacy, research approval, real pronunciation validation | `speech-fixture-matrix.md` §6; `docs/AI_EVALUATION.md` `O-03/O-06/O-07/O-08/O-11/O-12` | Team + researcher; real Azure accuracy unverified |
 
-Summary: `PASS_OFFLINE: 17`, `PREPARED_NOT_EXECUTED: 2`, `BLOCKED_ENVIRONMENT: 1`, all other allowed statuses `0`.
+Summary: `PASS_OFFLINE: 14`, `PARTIALLY_VERIFIED_OFFLINE: 1`, `PREPARED_NOT_EXECUTED: 4`, `BLOCKED_ENVIRONMENT: 1`, `FAIL: 0`.
 
 ## 5. Cross-domain offline journeys (J6-01..J6-04)
 
@@ -81,7 +81,7 @@ AI_PROVIDER_MODE=mock AI_SPEECH_MODE=mock bun scripts/validation/speech/run.ts
 AI_PROVIDER_MODE=mock AI_SPEECH_MODE=mock bun scripts/validation/speech/run.ts --format json
 ```
 
-Observed: `49 pass, 0 fail, 276 expect() calls` across 5 test files; CLI exit code `0`, summary `PASS_OFFLINE: 17`, `PREPARED_NOT_EXECUTED: 2`, `BLOCKED_ENVIRONMENT: 1`, `FAIL: 0`. Statuses derive from executed probes in `scripts/validation/speech/probes.ts` and real cross-domain policy calls in `cross-domain.ts`, not from tautological counts; `runCli` is never called from `collectChecks`. `bun run typecheck` and targeted ESLint results are recorded in the final verification run.
+Observed after H5 corrections: `50 pass, 0 fail, 282 expect() calls` across 5 test files; CLI exit code `0`, summary `PASS_OFFLINE: 14`, `PARTIALLY_VERIFIED_OFFLINE: 1`, `PREPARED_NOT_EXECUTED: 4`, `BLOCKED_ENVIRONMENT: 1`, `FAIL: 0`. Statuses derive from executed probes in `scripts/validation/speech/probes.ts` and real cross-domain policy calls in `cross-domain.ts`; A17/A18 are kept PREPARED in the generated report because repeatability/log-hygiene execution lives in `tests/validation/speech/determinism.test.ts` (not recursive CLI probing). Out-of-range pronunciation score yields adapter `status=valid` with `pronunciationScore=null`, and P02 `enforceSpeechPronunciationPolicy` withholds it as `ne` (`cross-domain.test.ts`); changing adapter classification for partial metrics remains a researcher/team decision.
 
 ## 7. Supplementary offline checks (outside brief IDs)
 

@@ -76,7 +76,7 @@
 - **Linked scenarios:** UAT-LC-02, UAT-LC-03, UAT-LC-04, UAT-LC-05, UAT-LC-06
 - **Status:** NOT_RUN_OFFLINE
 - **Steps:**
-  1. Periksa /admin/learning/readiness, publikasikan [SYNTHETIC], dan uji penolakan konten real tanpa config sah.
+  1. Periksa /admin/learning/[unitSlug] (panel kesiapan), publikasikan [SYNTHETIC], dan uji penolakan konten real tanpa config sah.
   1. Kelola bank soal, kunci ekspositori tidak kanonik, pool vocab, dan aset mock.
   1. Periksa statistik, detail hasil, penangguhan/aktivasi akun, dan penolakan eskalasi peran.
   1. Uji otorisasi ekspor CSV sintetis, de-identifikasi, dan penolakan ekspor lintas wewenang/peran Student sesuai batas privasi O-12.
@@ -94,7 +94,7 @@
   1. Uji bahasa ID/EN, latihan English, 320px, 200% zoom, Dark default/Light optional pada perangkat sesuai matriks P19.
   1. Lengkapi checklist perangkat fisik mobile/desktop di uat-operator.md dan uat-plan.md; verifikasi semua prasyarat UAT-RS-01..UAT-RS-09 sebelum eksekusi Run 6B.
   1. Catat insiden dengan severity dan jalur retest pada template uat-operator.md/uat-researcher.md; kumpulkan bukti kolom kosong tanpa tanda tangan rekaan.
-  1. Serahkan paket ke M0 untuk kompilasi `docs/feature/release-validation/run-6a/run-6b-prerequisites.md` (M0-owned artifact) bersama matriks P01-P24.
+  1. Paket dikompilasi M0 ke `docs/feature/release-validation/run-6a/run-6b-prerequisites.md` bersama matriks P01-P24.
 - **Expected result:** UI mengikuti locale tanpa mengubah latihan; checklist perangkat fisik dan alur insiden/evidence/sign-off siap pakai; gerbang akademik/privasi tetap OPEN/BLOCKED sampai disetujui pemilik.
 - **Evidence to capture in Run 6B:** Checklist perangkat fisik, template insiden dan sign-off, matriks prasyarat bertanda OPEN/BLOCKED, uat-acceptance-matrix.csv, tanpa tanda tangan rekaan.
 - **Participant limitation:** Synthetic UI content only; no participant feedback or signoff simulated.
