@@ -28,7 +28,7 @@
 - `unit-evidence/` — G17 baseline B vs candidate `819db62` unit snapshots, comparison and manifest.
 - `reviews/` — run2 worker W01/W02/W03 read-only reports (`w01.txt`–`w03.txt`) and fresh
   independent reviewer outputs (`run2-reviewer-A.txt`, `run2-reviewer-B.txt`,
-  `run2-reviewer-C.txt`).
+  `run2-reviewer-C.txt`) and targeted `run2-rereview.txt`.
 - `SHA256SUMS` — generated SHA-256 checksums for private evidence at close.
 
 ## Reproducing key checks

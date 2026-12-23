@@ -64,3 +64,11 @@ and updated closure docs. Raw outputs: `$HOME/i-serve-evidence/post-merge-closur
 
 All findings were non-blocking and addressed before final commit/push; no reviewer approved an F1
 waiver or claimed production readiness.
+
+Targeted read-only re-review after corrections (same required model, HEAD `aaf433a`):
+**APPROVE_WITH_NON_BLOCKING_OBSERVATIONS**. It verified the corrected p50 interpretation,
+scale-6 deep SQL wording, inherited aggregate FAIL/latency-watch labeling, corrected private
+manifest rationale, private `SHA256SUMS` (116 entries verified), cleaned worktrees/containers,
+G19/gate-results files, and `<0.18 s` audio poll bound. It retained only the explicit F1 strict
+`UNRESOLVED` owner decision as non-blocking documentation. Raw output:
+`$HOME/i-serve-evidence/post-merge-closure-20261223-run2/reviews/run2-rereview.txt`.
