@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { AlertCircle, Inbox, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
+import { getUiCopy } from '@/lib/ui/i18n';
 import { Button } from './button';
 
 export function Skeleton({
@@ -103,6 +104,7 @@ export interface ErrorStateProps {
   action?: React.ReactNode;
   onRetry?: () => void;
   retryLabel?: string;
+  locale?: 'en' | 'id';
   className?: string;
 }
 
@@ -111,14 +113,15 @@ export function ErrorState({
   description,
   action,
   onRetry,
-  retryLabel = 'Try again',
+  retryLabel,
+  locale = 'en',
   className,
 }: ErrorStateProps) {
   const resolvedAction =
     action ??
     (onRetry ? (
       <Button type="button" variant="default" size="sm" onClick={onRetry}>
-        {retryLabel}
+        {retryLabel ?? getUiCopy(locale).actions.retry}
       </Button>
     ) : null);
 
