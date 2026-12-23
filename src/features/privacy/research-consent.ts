@@ -1,30 +1,83 @@
 import { and, desc, eq } from 'drizzle-orm';
+import { uuidV7Schema } from '../../contracts/dto';
 import {
   researchConsents,
   userProfiles,
   type DatabaseClient,
 } from '../../infrastructure/database/client';
 import type { DomainFailure } from '../conversation/policy-gate';
-
 type SelectDb = Pick<DatabaseClient['db'], 'select'>;
 type WriteDb = Pick<DatabaseClient['db'], 'select' | 'insert'>;
-
 export const RESEARCH_CONSENT_POLICY_VERSION_ENV =
   'RESEARCH_CONSENT_POLICY_VERSION';
-
+export const RESEARCH_CONSENT_POLICY_TEXT_EN_ENV =
+  'RESEARCH_CONSENT_POLICY_TEXT_EN';
+export const RESEARCH_CONSENT_POLICY_TEXT_ID_ENV =
+  'RESEARCH_CONSENT_POLICY_TEXT_ID';
 export const RESEARCH_CONSENT_DECISIONS = ['granted', 'withdrawn'] as const;
 export type ResearchConsentDecision =
   (typeof RESEARCH_CONSENT_DECISIONS)[number];
-
 export const RESEARCH_CONSENT_SCOPES = ['protected_processing'] as const;
 export type ResearchConsentScope = (typeof RESEARCH_CONSENT_SCOPES)[number];
-
 /** Scope required before any real-participant protected processing. */
 export const PROTECTED_PROCESSING_CONSENT_SCOPE: ResearchConsentScope =
   'protected_processing';
-
 const MAX_VERSION_LENGTH = 120;
 const MAX_RECORDED_BY_LENGTH = 120;
+
+/**
+ * UUID syntax guard before any SQL cast. Malformed subjects must never reach
+ * PostgreSQL `uuid` parameters, which would surface a database error.
+ */
+export function isValidResearchConsentSubject(value: unknown): value is string {
+  return typeof value === 'string' && uuidV7Schema.safeParse(value).success;
+}
+
+function invalidSubjectFailure(): DomainFailure {
+  return {
+    status: 422,
+    code: 'VALIDATION_FAILED',
+    detail: 'Research consent subject identifier is invalid',
+    issues: [
+      {
+        path: 'subjectProfileId',
+        code: 'invalid_format',
+        message: 'Expected a valid UUID v7 subject identifier',
+      },
+    ],
+  };
+}
+
+export interface ResearchConsentPolicyText {
+  en: string;
+  id: string;
+}
+
+export interface ResearchConsentPolicyConfig {
+  configured: boolean;
+  version: string | null;
+  scope: ResearchConsentScope;
+  text: ResearchConsentPolicyText | null;
+}
+
+/** Read server-owned policy configuration; never fabricate legal copy. */
+export function readResearchConsentPolicyConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): ResearchConsentPolicyConfig {
+  const version = normalizedText(
+    env[RESEARCH_CONSENT_POLICY_VERSION_ENV],
+    MAX_VERSION_LENGTH,
+  );
+  const en = normalizedText(env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV], 10_000);
+  const id = normalizedText(env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV], 10_000);
+  const configured = version !== null && en !== null && id !== null;
+  return {
+    configured,
+    version: configured ? version : null,
+    scope: PROTECTED_PROCESSING_CONSENT_SCOPE,
+    text: configured ? { en: en!, id: id! } : null,
+  };
+}
 
 export interface ResearchConsentSubjectRecord {
   id: string;
@@ -172,13 +225,15 @@ export async function recordResearchConsent(
   | { ok: true; record: ResearchConsentSubjectRecord }
   | { ok: false; failure: DomainFailure }
 > {
-  const subjectProfileId = normalizedText(input.subjectProfileId, 64);
+  if (!isValidResearchConsentSubject(input.subjectProfileId)) {
+    return { ok: false, failure: invalidSubjectFailure() };
+  }
+  const subjectProfileId = input.subjectProfileId;
   const policyVersion = normalizedText(input.policyVersion, MAX_VERSION_LENGTH);
   const scope = normalizedText(input.scope, MAX_VERSION_LENGTH);
   const recordedBy = normalizedText(input.recordedBy, MAX_RECORDED_BY_LENGTH);
   const recordedAt = input.recordedAt ?? new Date();
   if (
-    !subjectProfileId ||
     !policyVersion ||
     !scope ||
     !recordedBy ||
@@ -250,6 +305,7 @@ export async function readResearchConsentRecords(
   db: SelectDb,
   input: { subjectProfileId: string; scope?: ResearchConsentScope },
 ): Promise<ResearchConsentSubjectRecord[]> {
+  if (!isValidResearchConsentSubject(input.subjectProfileId)) return [];
   const conditions = [
     eq(researchConsents.subjectProfileId, input.subjectProfileId),
   ];
@@ -284,6 +340,9 @@ export async function requireActiveResearchConsent(
   | { ok: true; evaluation: ResearchConsentEvaluation }
   | { ok: false; failure: DomainFailure }
 > {
+  if (!isValidResearchConsentSubject(input.subjectProfileId)) {
+    return { ok: false, failure: invalidSubjectFailure() };
+  }
   const scope = input.scope ?? PROTECTED_PROCESSING_CONSENT_SCOPE;
   const policyVersion =
     input.policyVersion === undefined
