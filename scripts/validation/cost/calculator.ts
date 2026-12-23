@@ -24,10 +24,16 @@ const OPAQUE_COHORT_REF = /^PILOT-[A-Za-z0-9_-]{1,24}$/;
 const UsageEventSchema = z
   .strictObject({
     operationKey: z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/),
-    correlationKey: z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/).optional(),
+    correlationKey: z
+      .string()
+      .regex(/^[A-Za-z0-9_.:-]{1,128}$/)
+      .optional(),
     provider: z.enum(USAGE_PROVIDERS),
     capability: z.enum(USAGE_CAPABILITIES),
-    actualModel: z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/).nullable(),
+    actualModel: z
+      .string()
+      .regex(/^[A-Za-z0-9_.:-]{1,128}$/)
+      .nullable(),
     status: z.enum(USAGE_STATUSES),
     upstreamAttempted: z.boolean().nullable(),
     usage: z
@@ -43,8 +49,14 @@ const UsageEventSchema = z
     usageComplete: z.boolean().optional(),
     activityType: z.enum(ACTIVITY_TYPES).optional(),
     cacheHit: z.boolean().optional(),
-    replayOf: z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/).optional(),
-    retryOf: z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/).optional(),
+    replayOf: z
+      .string()
+      .regex(/^[A-Za-z0-9_.:-]{1,128}$/)
+      .optional(),
+    retryOf: z
+      .string()
+      .regex(/^[A-Za-z0-9_.:-]{1,128}$/)
+      .optional(),
     studentRef: z.string().regex(OPAQUE_STUDENT_REF).optional(),
     classRef: z.string().regex(OPAQUE_CLASS_REF).optional(),
     cohort: z.string().regex(OPAQUE_COHORT_REF).optional(),
@@ -54,14 +66,16 @@ const UsageEventSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['usage'],
-        message: 'usage object must not be empty; use null when usage is missing',
+        message:
+          'usage object must not be empty; use null when usage is missing',
       });
     }
     if (event.usageComplete === false && event.usage !== null) {
       ctx.addIssue({
         code: 'custom',
         path: ['usageComplete'],
-        message: 'usageComplete=false events must report usage: null; partial usage is never priced',
+        message:
+          'usageComplete=false events must report usage: null; partial usage is never priced',
       });
     }
     if (event.replayOf !== undefined && event.replayOf === event.operationKey) {
@@ -154,7 +168,10 @@ export function computeEventCostMicroUnits(
 export function priceUsageEvent(
   event: UsageEvent,
   fixture: PricingFixture,
-  options: { mode?: 'illustrative' | 'actual'; knownReplays?: Set<string> } = {},
+  options: {
+    mode?: 'illustrative' | 'actual';
+    knownReplays?: Set<string>;
+  } = {},
 ): EventCostResult {
   const mode = options.mode ?? 'illustrative';
   const base: EventCostResult = {
@@ -173,15 +190,25 @@ export function priceUsageEvent(
 
   // Dedupe replays only by explicit replayOf or an identical operationKey.
   // correlationKey is operation identity shared by retries/distinct billable calls.
-  if (event.replayOf !== undefined || options.knownReplays?.has(event.operationKey)) {
-    return { ...base, replay: true, outcome: { kind: 'NOT_CHARGED', reason: 'replay' } };
+  if (
+    event.replayOf !== undefined ||
+    options.knownReplays?.has(event.operationKey)
+  ) {
+    return {
+      ...base,
+      replay: true,
+      outcome: { kind: 'NOT_CHARGED', reason: 'replay' },
+    };
   }
   if (event.cacheHit === true) {
     return { ...base, outcome: { kind: 'NOT_CHARGED', reason: 'cache_hit' } };
   }
   // upstreamAttempted=false means no provider call regardless of terminal status.
   if (event.upstreamAttempted === false) {
-    return { ...base, outcome: { kind: 'NOT_CHARGED', reason: 'local_rejection' } };
+    return {
+      ...base,
+      outcome: { kind: 'NOT_CHARGED', reason: 'local_rejection' },
+    };
   }
 
   const unconfigured = (
@@ -265,7 +292,10 @@ export function assertPricingCurrencies(
   fixture: PricingFixture,
   budgetCurrency: string,
 ): void {
-  if (!/^[A-Z]{3}$/.test(budgetCurrency) || budgetCurrency !== fixture.currency) {
+  if (
+    !/^[A-Z]{3}$/.test(budgetCurrency) ||
+    budgetCurrency !== fixture.currency
+  ) {
     throw new UsageValidationError(
       `budget currency ${budgetCurrency} incompatible with fixture currency ${fixture.currency}`,
     );

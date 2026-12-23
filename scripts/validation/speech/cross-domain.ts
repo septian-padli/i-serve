@@ -40,7 +40,9 @@ const CONVERSATION_CRITERIA: readonly RubricCriterionSpec[] = [
   },
 ];
 
-function pronouncedJudgment(): Parameters<typeof enforceSpeechPronunciationPolicy>[0] {
+function pronouncedJudgment(): Parameters<
+  typeof enforceSpeechPronunciationPolicy
+>[0] {
   return {
     sessionId: FIXED_ATTEMPT_ID,
     rubricVersionId: FIXED_ATTEMPT_ID,
@@ -60,7 +62,12 @@ function pronouncedJudgment(): Parameters<typeof enforceSpeechPronunciationPolic
 
 function speechView(evidence: NormalizedSpeechEvidence): boolean {
   return speechEvidenceViewSchema.safeParse({
-    source: { kind: 'vocab_attempt', position: 1, submissionNo: 1, segmentNo: 1 },
+    source: {
+      kind: 'vocab_attempt',
+      position: 1,
+      submissionNo: 1,
+      segmentNo: 1,
+    },
     status: evidence.status,
     metrics: evidence.metrics,
     locale: evidence.locale,
@@ -99,7 +106,10 @@ export async function checkCrossDomainJourneys(): Promise<CrossDomainEvidence> {
 
   // J6-02: real mixed-answer evaluator separates boolean comprehension from audio slots.
   const spoken = VALID_AUDIO_FIXTURES[0];
-  const spokenAccepted = validateUploadInput(spoken.bytes(), spoken.mime).accepted;
+  const spokenAccepted = validateUploadInput(
+    spoken.bytes(),
+    spoken.mime,
+  ).accepted;
   const slots: ComprehensionSlotInput[] = [
     {
       position: 1,
@@ -125,7 +135,11 @@ export async function checkCrossDomainJourneys(): Promise<CrossDomainEvidence> {
   const mixed = evaluateMixedAnswerAssessment({
     synthetic: true,
     policyCheck: {
-      provenance: { status: 'authorized', synthetic: true, rowId: FIXED_ATTEMPT_ID },
+      provenance: {
+        status: 'authorized',
+        synthetic: true,
+        rowId: FIXED_ATTEMPT_ID,
+      },
       rubricApprovedAt: null,
     },
     interactionStatus: 'completed',
@@ -193,12 +207,21 @@ export async function checkCrossDomainJourneys(): Promise<CrossDomainEvidence> {
     maxAcademicAttempts: 2,
   };
   const retryOk =
-    classifyVocabItemOutcome({ score: 100, nextAcademicNo: 1, ...retryBoundary }) ===
-      'passed' &&
-    classifyVocabItemOutcome({ score: 50, nextAcademicNo: 1, ...retryBoundary }) ===
-      'in_progress' &&
-    classifyVocabItemOutcome({ score: 50, nextAcademicNo: 2, ...retryBoundary }) ===
-      'exhausted';
+    classifyVocabItemOutcome({
+      score: 100,
+      nextAcademicNo: 1,
+      ...retryBoundary,
+    }) === 'passed' &&
+    classifyVocabItemOutcome({
+      score: 50,
+      nextAcademicNo: 1,
+      ...retryBoundary,
+    }) === 'in_progress' &&
+    classifyVocabItemOutcome({
+      score: 50,
+      nextAcademicNo: 2,
+      ...retryBoundary,
+    }) === 'exhausted';
 
   return { j6_01, j6_02, j6_03, j6_04, retryOk: retryOk ? 'true' : 'false' };
 }

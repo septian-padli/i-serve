@@ -52,7 +52,8 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     requirement: 'Versioned environment and release-candidate identification',
     acceptanceCriteria:
       'Operator records build/version ID, environment identity and release candidate before Run 6B',
-    evidence: 'uat-plan.md §4; uat-operator.md; validate-package.ts; UAT-RS-04; UAT-RS-06',
+    evidence:
+      'uat-plan.md §4; uat-operator.md; validate-package.ts; UAT-RS-04; UAT-RS-06',
     audience: 'ISOLATION',
     scenarioIds: [],
     prerequisiteIds: ['UAT-RS-04', 'UAT-RS-06'],
@@ -217,8 +218,7 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
       'Dashboard, unit/scenario statistics, user history and authorized session result detail',
     acceptanceCriteria:
       'Only assigned/owned records visible; cross-student or Student-role access denied; no combined scores',
-    evidence:
-      'UAT-LC-02; UAT-LC-03; UAT-LC-04; uat-lecturer.md; UAT-RS-06',
+    evidence: 'UAT-LC-02; UAT-LC-03; UAT-LC-04; uat-lecturer.md; UAT-RS-06',
     audience: 'LECTURER',
     scenarioIds: ['UAT-LC-02', 'UAT-LC-03', 'UAT-LC-04'],
     prerequisiteIds: ['UAT-RS-06'],
@@ -333,7 +333,8 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
       'Full P01-P24 roadmap traceability with accurate OPEN/BLOCKED status',
     acceptanceCriteria:
       'uat-acceptance-matrix.csv tracks P01..P24 with status and evidence; validator enforces full coverage',
-    evidence: 'uat-acceptance-matrix.csv; uat-roadmap-traceability.csv; validate-package.ts; coverage.ts; UAT-RS-08',
+    evidence:
+      'uat-acceptance-matrix.csv; uat-roadmap-traceability.csv; validate-package.ts; coverage.ts; UAT-RS-08',
     audience: 'ISOLATION',
     scenarioIds: [],
     prerequisiteIds: ['UAT-RS-08'],

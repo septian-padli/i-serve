@@ -3,7 +3,11 @@ import {
   AZURE_SPEECH_DEFAULT_TIMEOUT_MS,
   AZURE_SPEECH_MAX_AUDIO_BYTES,
 } from '../../../src/infrastructure/ai/speech/azure-speech-adapter';
-import { computeAudioSha256Hex, isWavMimeType, parsePcmWavBytes } from '../../../src/features/activity/audio-validation';
+import {
+  computeAudioSha256Hex,
+  isWavMimeType,
+  parsePcmWavBytes,
+} from '../../../src/features/activity/audio-validation';
 import {
   FIXED_CONFIG_ID,
   FIXED_SESSION_ID,
@@ -27,8 +31,13 @@ import {
 describe('P03 offline speech input audio fixture matrix (A01, A02)', () => {
   test('documents server input audio boundaries', () => {
     expect(INPUT_AUDIO_CONTRACT.maxUploadBytes).toBe(10 * 1024 * 1024);
-    expect(INPUT_AUDIO_CONTRACT.maxAdapterAudioBytes).toBe(AZURE_SPEECH_MAX_AUDIO_BYTES);
-    expect(INPUT_AUDIO_CONTRACT.sampleRateHz).toEqual({ min: 8_000, max: 96_000 });
+    expect(INPUT_AUDIO_CONTRACT.maxAdapterAudioBytes).toBe(
+      AZURE_SPEECH_MAX_AUDIO_BYTES,
+    );
+    expect(INPUT_AUDIO_CONTRACT.sampleRateHz).toEqual({
+      min: 8_000,
+      max: 96_000,
+    });
     expect(INPUT_AUDIO_CONTRACT.channels).toEqual([1, 2]);
     expect(INPUT_AUDIO_CONTRACT.bitsPerSample).toEqual([8, 16, 24, 32]);
   });
@@ -58,7 +67,9 @@ describe('P03 offline speech input audio fixture matrix (A01, A02)', () => {
     const parsed = parsePcmWavBytes(silence);
     expect(parsed.ok).toBe(true);
     expect(validateUploadInput(silence, 'audio/wav').accepted).toBe(true);
-    expect(validateUploadInput(new Uint8Array(0), 'audio/wav').accepted).toBe(false);
+    expect(validateUploadInput(new Uint8Array(0), 'audio/wav').accepted).toBe(
+      false,
+    );
     const expectedHash = computeAudioSha256Hex(silence);
     expect(expectedHash).toMatch(/^[a-f0-9]{64}$/);
   });
@@ -93,10 +104,14 @@ describe('P03 offline speech request contract (A07, A13)', () => {
     const call = fetchImpl.calls[0];
     expect(call.url).toContain('southeastasia');
     expect(call.headers['Ocp-Apim-Subscription-Key']).toBe(SYNTHETIC_KEY);
-    expect(call.headers['Content-Type']).toBe('audio/wav; codecs=audio/pcm; samplerate=16000');
+    expect(call.headers['Content-Type']).toBe(
+      'audio/wav; codecs=audio/pcm; samplerate=16000',
+    );
     expect(call.bodyBytes).toBe(44 + 16_000 * 2);
     expect(call.assessmentHeader).not.toBeNull();
-    expect(call.assessmentHeader?.ReferenceText).toBe('Good evening, welcome to our restaurant.');
+    expect(call.assessmentHeader?.ReferenceText).toBe(
+      'Good evening, welcome to our restaurant.',
+    );
     expect(call.assessmentHeader?.GradingSystem).toBe('HundredMark');
     expect(result.evidence.sessionId).toBe(FIXED_SESSION_ID);
     expect(result.evidence.aiConfigurationVersionId).toBe(FIXED_CONFIG_ID);

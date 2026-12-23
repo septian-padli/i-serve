@@ -1,7 +1,16 @@
 import { resolve } from 'node:path';
-import { assertPricingCurrencies, priceUsageEvent, UsageValidationError } from './calculator';
+import {
+  assertPricingCurrencies,
+  priceUsageEvent,
+  UsageValidationError,
+} from './calculator';
 import { loadPricingFixture } from './pricing';
-import type { BudgetPolicy, EventCostResult, PricingFixture, UsageEvent } from './types';
+import type {
+  BudgetPolicy,
+  EventCostResult,
+  PricingFixture,
+  UsageEvent,
+} from './types';
 
 export interface SimulationInput {
   events: UsageEvent[];
@@ -48,7 +57,9 @@ export function simulateCost(input: SimulationInput) {
   if (budget !== null) {
     assertPricingCurrencies(fixture, budget.currency);
     if (budget.limitMicroUnits < 0n) {
-      throw new UsageValidationError('budget.limitMicroUnits must be non-negative');
+      throw new UsageValidationError(
+        'budget.limitMicroUnits must be non-negative',
+      );
     }
   }
   const blockOnUnknownCost = budget?.blockOnUnknownCost === true;
@@ -76,7 +87,8 @@ export function simulateCost(input: SimulationInput) {
       finalResult.outcome.kind === 'UNCONFIGURED' &&
       finalResult.outcome.attempted;
     const isChargeable =
-      finalResult.outcome.kind === 'PRICED' || (unknownCost && blockOnUnknownCost);
+      finalResult.outcome.kind === 'PRICED' ||
+      (unknownCost && blockOnUnknownCost);
 
     if (
       budget !== null &&
@@ -122,7 +134,11 @@ export function simulateCost(input: SimulationInput) {
     if (budget !== null && !budgetExceeded) {
       if (totals.pricedMicroUnits > budget.limitMicroUnits) {
         budgetExceeded = true;
-      } else if (blockOnUnknownCost && unknownCost && totals.pricedMicroUnits >= budget.limitMicroUnits) {
+      } else if (
+        blockOnUnknownCost &&
+        unknownCost &&
+        totals.pricedMicroUnits >= budget.limitMicroUnits
+      ) {
         // When cost is unknown, block/warn conservatively as soon as the known
         // spend reaches the ceiling so unknown-cost calls cannot run unbounded.
         budgetExceeded = true;
@@ -179,10 +195,14 @@ export interface SerializedSimulation {
   } | null;
 }
 
-export function serializeSimulation(result: ReturnType<typeof simulateCost>): SerializedSimulation {
+export function serializeSimulation(
+  result: ReturnType<typeof simulateCost>,
+): SerializedSimulation {
   const totals = result.totals;
   const serializeMap = (map: Record<string, bigint>): Record<string, string> =>
-    Object.fromEntries(Object.entries(map).map(([key, value]) => [key, value.toString()]));
+    Object.fromEntries(
+      Object.entries(map).map(([key, value]) => [key, value.toString()]),
+    );
   return {
     ...result,
     totals: {

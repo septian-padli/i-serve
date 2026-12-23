@@ -62,10 +62,16 @@ export const OFFLINE_SERVER_BASE_ENV: Readonly<Record<string, string>> = {
   BETTER_AUTH_URL: 'http://127.0.0.1:3000',
 };
 
+export type EnvironmentSource = Record<string, string | undefined>;
+
 export function syntheticServerEnv(
-  overrides: NodeJS.ProcessEnv = {},
+  overrides: EnvironmentSource = {},
 ): NodeJS.ProcessEnv {
-  return { ...OFFLINE_SERVER_BASE_ENV, ...OFFLINE_AI_ENV, ...overrides };
+  return {
+    ...OFFLINE_SERVER_BASE_ENV,
+    ...OFFLINE_AI_ENV,
+    ...overrides,
+  } as NodeJS.ProcessEnv;
 }
 
 function isSensitiveKey(key: string): boolean {
@@ -81,14 +87,14 @@ function isSensitiveKey(key: string): boolean {
  * Values are never logged.
  */
 export function sanitizeOfflineEnvironment(
-  source: NodeJS.ProcessEnv,
+  source: EnvironmentSource,
 ): NodeJS.ProcessEnv {
-  const isolated: NodeJS.ProcessEnv = {};
+  const isolated: EnvironmentSource = {};
   for (const [key, value] of Object.entries(source)) {
     if (value === undefined || isSensitiveKey(key)) continue;
     isolated[key] = value;
   }
-  return { ...isolated, ...OFFLINE_AI_ENV };
+  return { ...isolated, ...OFFLINE_AI_ENV } as NodeJS.ProcessEnv;
 }
 
 export interface OfflineIsolationReport {
@@ -101,10 +107,9 @@ export interface OfflineIsolationReport {
   productionMockRefusedByDefault: boolean;
 }
 
-function modesOf(configuration: AiProviderConfiguration): Record<
-  AiCapability,
-  AiProviderMode
-> {
+function modesOf(
+  configuration: AiProviderConfiguration,
+): Record<AiCapability, AiProviderMode> {
   return {
     live: configuration.live.mode,
     evaluator: configuration.evaluator.mode,
@@ -164,7 +169,7 @@ function productionMockRefused(): boolean {
 }
 
 export function inspectOfflineIsolation(
-  rawEnvironment: NodeJS.ProcessEnv = process.env,
+  rawEnvironment: EnvironmentSource = process.env,
 ): OfflineIsolationReport {
   const sanitized = sanitizeOfflineEnvironment(rawEnvironment);
   const configuration = resolveAiProviderConfig(
@@ -173,17 +178,18 @@ export function inspectOfflineIsolation(
   );
   const defaultConfiguration = resolveAiProviderConfig(
     parseServerEnvironment({
+      NODE_ENV: 'test',
       DATABASE_URL: OFFLINE_SERVER_BASE_ENV.DATABASE_URL,
       BETTER_AUTH_SECRET: OFFLINE_SERVER_BASE_ENV.BETTER_AUTH_SECRET,
       BETTER_AUTH_URL: OFFLINE_SERVER_BASE_ENV.BETTER_AUTH_URL,
-    }),
+    } as NodeJS.ProcessEnv),
     'test',
   );
   return {
-    rawSensitiveKeyCount: Object.keys(rawEnvironment).filter(isSensitiveKey)
-      .length,
-    sanitizedSensitiveKeyCount: Object.keys(sanitized).filter(isSensitiveKey)
-      .length,
+    rawSensitiveKeyCount:
+      Object.keys(rawEnvironment).filter(isSensitiveKey).length,
+    sanitizedSensitiveKeyCount:
+      Object.keys(sanitized).filter(isSensitiveKey).length,
     providerModes: modesOf(configuration),
     credentialsLoaded: hasCredentials(configuration),
     realModeWithoutCredentialsFailsClosed: realWithoutCredentialsFailsClosed(),

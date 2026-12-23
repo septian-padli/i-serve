@@ -224,7 +224,11 @@ export const RESPONSE_FIXTURES: readonly ResponseCase[] = [
     label: 'Success with empty NBest',
     status: 200,
     body: () =>
-      JSON.stringify({ RecognitionStatus: 'Success', Duration: 1_000_000, NBest: [] }),
+      JSON.stringify({
+        RecognitionStatus: 'Success',
+        Duration: 1_000_000,
+        NBest: [],
+      }),
     expectedStatus: 'insufficient',
     expectedFailureCode: 'INSUFFICIENT_SPEECH',
   },
@@ -278,7 +282,8 @@ export const RESPONSE_FIXTURES: readonly ResponseCase[] = [
   },
   {
     id: 'malformed-metric-types',
-    label: 'Malformed metric field types (strings, objects, booleans, negative)',
+    label:
+      'Malformed metric field types (strings, objects, booleans, negative)',
     status: 200,
     body: () =>
       JSON.stringify({
@@ -380,15 +385,33 @@ export function makeSegmentInput(
 export function validateUploadInput(
   bytes: Uint8Array,
   mime: string,
-): { accepted: boolean; wav: WavValidationResult | null; reason: string | null } {
+): {
+  accepted: boolean;
+  wav: WavValidationResult | null;
+  reason: string | null;
+} {
   if (!isWavMimeType(mime)) {
-    return { accepted: false, wav: null, reason: 'Unsupported audio media type' };
+    return {
+      accepted: false,
+      wav: null,
+      reason: 'Unsupported audio media type',
+    };
   }
   if (bytes.byteLength > AZURE_SPEECH_MAX_AUDIO_BYTES) {
-    return { accepted: false, wav: null, reason: 'Audio upload exceeds maximum allowed byte size' };
+    return {
+      accepted: false,
+      wav: null,
+      reason: 'Audio upload exceeds maximum allowed byte size',
+    };
   }
   const wav = parsePcmWavBytes(bytes);
   return { accepted: wav.ok, wav, reason: wav.ok ? null : wav.reason };
 }
 
-export { makeRawPcm16, makeWav, VALID_AUDIO_FIXTURES, FIXED_ANSWER_ID, FIXED_ATTEMPT_ID };
+export {
+  makeRawPcm16,
+  makeWav,
+  VALID_AUDIO_FIXTURES,
+  FIXED_ANSWER_ID,
+  FIXED_ATTEMPT_ID,
+};

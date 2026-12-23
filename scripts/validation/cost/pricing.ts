@@ -32,9 +32,12 @@ const PricingEntrySchema = z.strictObject({
         BILLABLE_UNITS.map((unit) => [unit, RationalRateSchema.optional()]),
       ) as unknown as Record<string, typeof RationalRateSchema | undefined>,
     )
-    .refine((units) => Object.values(units).some((rate) => rate !== undefined), {
-      message: 'units must declare at least one billable dimension',
-    }),
+    .refine(
+      (units) => Object.values(units).some((rate) => rate !== undefined),
+      {
+        message: 'units must declare at least one billable dimension',
+      },
+    ),
 });
 
 const PricingFixtureSchema = z

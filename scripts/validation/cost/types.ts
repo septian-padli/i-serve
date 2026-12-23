@@ -38,7 +38,12 @@ export const ACTIVITY_TYPES = [
 ] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
-export const USAGE_STATUSES = ['started', 'succeeded', 'failed', 'uncertain'] as const;
+export const USAGE_STATUSES = [
+  'started',
+  'succeeded',
+  'failed',
+  'uncertain',
+] as const;
 export type UsageStatus = (typeof USAGE_STATUSES)[number];
 
 export interface RationalRate {
@@ -114,7 +119,8 @@ export type CostOutcome =
       currency: string;
       pricingFixtureId: string;
       pricingVersion: number;
-      chargeClass: 'provider_generation' | 'upstream_attempt' | 'uncertain_attempt';
+      chargeClass:
+        'provider_generation' | 'upstream_attempt' | 'uncertain_attempt';
       units: Partial<Record<BillableUnit, number>>;
     }
   | {
@@ -184,11 +190,11 @@ export interface SimulationResult {
   actualPricingStatus: 'UNCONFIGURED';
   budget: {
     limitMicroUnits: string;
-  onExceed: 'block' | 'warn';
-  exceeded: boolean;
-  /** Whether the block policy also treats attempted unknown-cost events as a trigger. */
-  blockOnUnknownCost: boolean;
-} | null;
+    onExceed: 'block' | 'warn';
+    exceeded: boolean;
+    /** Whether the block policy also treats attempted unknown-cost events as a trigger. */
+    blockOnUnknownCost: boolean;
+  } | null;
 }
 
 export type PricingMode = 'illustrative' | 'actual';

@@ -1,9 +1,13 @@
 import { describe, expect, test } from 'bun:test';
+import { loadJsonFixture } from './helpers/fixtures';
 import {
-  loadJsonFixture,
-} from './helpers/fixtures';
-import { parseScenarioFile, runScenario } from '../../../scripts/validation/cost/scenarios';
-import { serializeSimulation, simulateCost } from '../../../scripts/validation/cost/simulation';
+  parseScenarioFile,
+  runScenario,
+} from '../../../scripts/validation/cost/scenarios';
+import {
+  serializeSimulation,
+  simulateCost,
+} from '../../../scripts/validation/cost/simulation';
 import { validateUsageEvent } from '../../../scripts/validation/cost/calculator';
 import { loadIllustrativeFixture } from '../../../scripts/validation/cost/simulation';
 import { assertReportHygiene } from '../../../scripts/validation/cost/run';
@@ -12,7 +16,9 @@ const fixture = loadIllustrativeFixture();
 
 describe('P15-A14, A15 scenario simulations', () => {
   test('per-activity scenario covers all five activity types deterministically', () => {
-    const scenario = loadJsonFixture('scenarios.activities.illustrative.v1.json');
+    const scenario = loadJsonFixture(
+      'scenarios.activities.illustrative.v1.json',
+    );
     const first = runScenario(scenario);
     const second = runScenario(scenario);
     expect(serializeSimulation(second)).toEqual(serializeSimulation(first));
@@ -49,11 +55,19 @@ describe('P15-A14, A15 scenario simulations', () => {
     expect(result.totals.unconfiguredEvents).toBe(1);
     expect(result.totals.pricedMicroUnits).toBe(92280117n);
     expect(result.totals.preventedMicroUnits).toBe(15000n);
-    expect(result.events.find((entry) => entry.operationKey === 'pilot:s4:unreported')?.outcome).toMatchObject({
+    expect(
+      result.events.find(
+        (entry) => entry.operationKey === 'pilot:s4:unreported',
+      )?.outcome,
+    ).toMatchObject({
       kind: 'UNCONFIGURED',
       reason: 'missing_usage',
     });
-    expect(result.events.find((entry) => entry.operationKey === 'pilot:s3:evaluator:retry1')?.outcome).toMatchObject({
+    expect(
+      result.events.find(
+        (entry) => entry.operationKey === 'pilot:s3:evaluator:retry1',
+      )?.outcome,
+    ).toMatchObject({
       kind: 'PRICED',
       costMicroUnits: 8200n,
       chargeClass: 'upstream_attempt',
@@ -73,8 +87,12 @@ describe('P15-A14, A15 scenario simulations', () => {
   });
 
   test('scenario schema is strict and rejects unknown fields, negative limits and PII markers', () => {
-    const scenario = loadJsonFixture('scenarios.cohort.illustrative.v1.json') as Record<string, unknown>;
-    expect(() => parseScenarioFile({ ...scenario, extra: 'unexpected' })).toThrow();
+    const scenario = loadJsonFixture(
+      'scenarios.cohort.illustrative.v1.json',
+    ) as Record<string, unknown>;
+    expect(() =>
+      parseScenarioFile({ ...scenario, extra: 'unexpected' }),
+    ).toThrow();
     expect(() =>
       parseScenarioFile({
         ...scenario,
@@ -88,7 +106,10 @@ describe('P15-A14, A15 scenario simulations', () => {
       parseScenarioFile({ ...scenario, assumptions: ['password=secret'] }),
     ).toThrow();
     expect(() =>
-      parseScenarioFile({ ...scenario, assumptions: ['Bearer secret-token=xyz'] }),
+      parseScenarioFile({
+        ...scenario,
+        assumptions: ['Bearer secret-token=xyz'],
+      }),
     ).toThrow();
   });
 
@@ -102,7 +123,13 @@ describe('P15-A14, A15 scenario simulations', () => {
         actualModel: 'synthetic-live-v1',
         status: 'succeeded',
         upstreamAttempted: true,
-        usage: { liveInputAudioMs: 1000, liveOutputAudioMs: 500, inputTokens: 100, outputTokens: 50, requests: 1 },
+        usage: {
+          liveInputAudioMs: 1000,
+          liveOutputAudioMs: 500,
+          inputTokens: 100,
+          outputTokens: 50,
+          requests: 1,
+        },
         activityType: 'meet_the_guest',
         studentRef: 'STU-001',
         classRef: 'CLS-A',
@@ -137,7 +164,11 @@ describe('P15-A14, A15 scenario simulations', () => {
         cohort: 'PILOT-SYNTHETIC',
       }),
     ];
-    const result = simulateCost({ events, fixture, budget: { currency: 'USD', limitMicroUnits: 1000000n, onExceed: 'block' } });
+    const result = simulateCost({
+      events,
+      fixture,
+      budget: { currency: 'USD', limitMicroUnits: 1000000n, onExceed: 'block' },
+    });
     const serialized = JSON.stringify(
       serializeSimulation(result),
       (_key, value) => (typeof value === 'bigint' ? value.toString() : value),
@@ -147,9 +178,12 @@ describe('P15-A14, A15 scenario simulations', () => {
     expect(result.totals.replaysSkipped).toBe(0);
     expect(result.totals.pricedMicroUnits).toBeGreaterThan(0n);
     expect(
-      result.events.every((entry) =>
-        entry.outcome.kind === 'PRICED' ||
-        (entry.outcome.kind === 'NOT_CHARGED' && entry.outcome.reason === 'local_rejection' && entry.blockedByBudget),
+      result.events.every(
+        (entry) =>
+          entry.outcome.kind === 'PRICED' ||
+          (entry.outcome.kind === 'NOT_CHARGED' &&
+            entry.outcome.reason === 'local_rejection' &&
+            entry.blockedByBudget),
       ),
     ).toBe(true);
   });

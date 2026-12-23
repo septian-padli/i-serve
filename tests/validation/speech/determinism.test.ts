@@ -1,7 +1,13 @@
 import { describe, expect, spyOn, test } from 'bun:test';
 import { computeAudioSha256Hex } from '../../../src/features/activity/audio-validation';
-import { makeWav, VALID_AUDIO_FIXTURES } from '../../../scripts/validation/speech/fixtures';
-import { INVALID_AUDIO_FIXTURES, RESPONSE_FIXTURES } from '../../../scripts/validation/speech/fixtures-cases';
+import {
+  makeWav,
+  VALID_AUDIO_FIXTURES,
+} from '../../../scripts/validation/speech/fixtures';
+import {
+  INVALID_AUDIO_FIXTURES,
+  RESPONSE_FIXTURES,
+} from '../../../scripts/validation/speech/fixtures-cases';
 import {
   assessWithFixture,
   createAdapter,
@@ -38,7 +44,9 @@ describe('P03 offline speech determinism and report integrity (A06, A08, A15, A2
     const fetchImpl = createFakeFetch(responseOutcome('valid-nested'));
     await createAdapter(fetchImpl).assessSegment(makeSegmentInput());
     expect(fetchImpl.calls.length).toBe(1);
-    expect(fetchImpl.calls[0].url).toMatch(/^https:\/\/[^/]+\.stt\.speech\.microsoft\.com\//);
+    expect(fetchImpl.calls[0].url).toMatch(
+      /^https:\/\/[^/]+\.stt\.speech\.microsoft\.com\//,
+    );
     expect(fetchImpl.calls[0].headers['Ocp-Apim-Subscription-Key']).toBe(
       'synthetic-key-not-a-real-secret',
     );
@@ -48,7 +56,10 @@ describe('P03 offline speech determinism and report integrity (A06, A08, A15, A2
     const result = await runCli(['--format', 'json']);
     expect(result.exitCode).toBe(0);
     expect(result.report.checks.map((c) => c.id)).toEqual(
-      Array.from({ length: 20 }, (_, i) => `A${String(i + 1).padStart(2, '0')}`),
+      Array.from(
+        { length: 20 },
+        (_, i) => `A${String(i + 1).padStart(2, '0')}`,
+      ),
     );
     expect(result.report.checks.find((c) => c.id === 'A01')?.title).toBe(
       'Document supported input audio contract',
@@ -59,7 +70,9 @@ describe('P03 offline speech determinism and report integrity (A06, A08, A15, A2
     expect(result.report.summary.PASS_OFFLINE).toBe(17);
     expect(result.report.summary.PREPARED_NOT_EXECUTED).toBe(2);
     expect(result.report.summary.BLOCKED_ENVIRONMENT).toBe(1);
-    expect(result.report.publicStatements.join(' ')).toContain('No real student voice');
+    expect(result.report.publicStatements.join(' ')).toContain(
+      'No real student voice',
+    );
   });
 
   test('CLI emits identical deterministic JSON and markdown reports', async () => {

@@ -47,10 +47,17 @@ describe('P03 offline speech response envelope matrix (A03, A04, A14)', () => {
   test('normalizes finite scores to two-decimal canonical decimal strings', async () => {
     const { result } = await assessWithFixture('valid-nested');
     expect(result.evidence.metrics?.accuracyScore).toBe('88.46');
-    expect(normalizedSpeechEvidenceSchema.safeParse(result.evidence).success).toBe(true);
+    expect(
+      normalizedSpeechEvidenceSchema.safeParse(result.evidence).success,
+    ).toBe(true);
     expect(
       speechEvidenceViewSchema.safeParse({
-        source: { kind: 'vocab_attempt', position: 1, submissionNo: 1, segmentNo: 1 },
+        source: {
+          kind: 'vocab_attempt',
+          position: 1,
+          submissionNo: 1,
+          segmentNo: 1,
+        },
         status: result.evidence.status,
         metrics: result.evidence.metrics,
         locale: result.evidence.locale,
@@ -87,7 +94,8 @@ describe('P03 offline speech response envelope matrix (A03, A04, A14)', () => {
       name: 'Error',
       message: 'synthetic network failure',
     });
-    const result = await createAdapter(fetchImpl).assessSegment(makeSegmentInput());
+    const result =
+      await createAdapter(fetchImpl).assessSegment(makeSegmentInput());
     expect(result.evidence.status).toBe('technical_failed');
     expect(result.evidence.failureCode).toBe('SPEECH_PROVIDER_NETWORK_ERROR');
     expect(result.usageMetrics.billed).toBe(false);

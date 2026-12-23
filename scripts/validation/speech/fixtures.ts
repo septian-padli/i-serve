@@ -11,8 +11,14 @@ export const FIXED_ATTEMPT_ID = '01950000-0000-7000-8000-000000000404';
 
 /** Documented server-side input audio contract observed in the current build. */
 export const INPUT_AUDIO_CONTRACT = {
-  container: 'RIFF/WAVE, linear PCM (format tag 1); adapter wraps raw PCM16 when no RIFF/WAVE header is present',
-  mimeTypes: ['audio/wav', 'audio/x-wav', 'audio/wave', 'application/octet-stream'],
+  container:
+    'RIFF/WAVE, linear PCM (format tag 1); adapter wraps raw PCM16 when no RIFF/WAVE header is present',
+  mimeTypes: [
+    'audio/wav',
+    'audio/x-wav',
+    'audio/wave',
+    'application/octet-stream',
+  ],
   sampleRateHz: { min: 8_000, max: 96_000 },
   channels: [1, 2],
   bitsPerSample: [8, 16, 24, 32],
@@ -22,7 +28,8 @@ export const INPUT_AUDIO_CONTRACT = {
   defaultTimeoutMs: AZURE_SPEECH_DEFAULT_TIMEOUT_MS,
   sourceKinds: ['conversation', 'activity_answer', 'vocab_attempt'],
   assessmentModes: ['unscripted', 'scripted'],
-  filePath: 'src/features/activity/audio-validation.ts; src/features/activity/activity-lifecycle.ts; src/features/vocab-focus/vocab-lifecycle.ts',
+  filePath:
+    'src/features/activity/audio-validation.ts; src/features/activity/activity-lifecycle.ts; src/features/vocab-focus/vocab-lifecycle.ts',
 } as const;
 
 export interface SyntheticWavOptions {
@@ -81,7 +88,8 @@ export function makeWav(options: SyntheticWavOptions = {}): Uint8Array {
     for (let channel = 0; channel < channels; channel += 1) {
       const offset = 44 + frame * blockAlign + channel * bytesPerSample;
       if (bitsPerSample === 16) view.setInt16(offset, sample, true);
-      else if (bitsPerSample === 8) view.setUint8(offset, 128 + Math.round(sample / 256));
+      else if (bitsPerSample === 8)
+        view.setUint8(offset, 128 + Math.round(sample / 256));
       else if (bitsPerSample === 24) {
         const int24 = sample << 8;
         bytes[offset] = int24 & 0xff;
@@ -141,7 +149,8 @@ export const VALID_AUDIO_FIXTURES: readonly AudioFixtureCase[] = [
     expectedValidWav: true,
     expectedStatus: 'valid_input',
     mime: 'audio/wave',
-    bytes: () => makeWav({ sampleRateHz: 8_000, bitsPerSample: 24, frames: 800 }),
+    bytes: () =>
+      makeWav({ sampleRateHz: 8_000, bitsPerSample: 24, frames: 800 }),
     note: 'Minimum allowed sample rate boundary',
   },
   {
@@ -150,7 +159,8 @@ export const VALID_AUDIO_FIXTURES: readonly AudioFixtureCase[] = [
     expectedValidWav: true,
     expectedStatus: 'valid_input',
     mime: 'application/octet-stream',
-    bytes: () => makeWav({ sampleRateHz: 96_000, bitsPerSample: 32, frames: 960 }),
+    bytes: () =>
+      makeWav({ sampleRateHz: 96_000, bitsPerSample: 32, frames: 960 }),
     note: 'Maximum allowed sample rate boundary',
   },
   {
@@ -166,9 +176,14 @@ export const VALID_AUDIO_FIXTURES: readonly AudioFixtureCase[] = [
 
 /** Pinned SHA-256 digests guarding deterministic synthetic audio fixtures. */
 export const GOLDEN_AUDIO_HASHES: Readonly<Record<string, string>> = {
-  'pcm16-mono-16k': '3fed6d60af2a17721847d66f5e0882c2bd55e47f53ce03f999040b970d1b5ecc',
-  'pcm16-stereo-48k': 'f69484fbe484194537fd9bd317baf7388c35c8e58914179249e800ae75c3547f',
-  'pcm24-mono-8k': 'f5637a369f5fae450b1a5e7e47cda9b26e19eedfc3f152df0722d674a6096280',
-  'pcm32-mono-96k': 'c8e9189df243ecdcf8196a173550cdbc3000bbe6ab4af99e18ce315c8637922b',
-  'pcm8-mono-16k': '068cec8fadf05095e82c832af1da44f119d23745d15ac6a61270681f5d8e2d7f',
+  'pcm16-mono-16k':
+    '3fed6d60af2a17721847d66f5e0882c2bd55e47f53ce03f999040b970d1b5ecc',
+  'pcm16-stereo-48k':
+    'f69484fbe484194537fd9bd317baf7388c35c8e58914179249e800ae75c3547f',
+  'pcm24-mono-8k':
+    'f5637a369f5fae450b1a5e7e47cda9b26e19eedfc3f152df0722d674a6096280',
+  'pcm32-mono-96k':
+    'c8e9189df243ecdcf8196a173550cdbc3000bbe6ab4af99e18ce315c8637922b',
+  'pcm8-mono-16k':
+    '068cec8fadf05095e82c832af1da44f119d23745d15ac6a61270681f5d8e2d7f',
 };

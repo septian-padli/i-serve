@@ -9,8 +9,17 @@ export { makeSegmentInput } from './fixtures-cases';
 export const SYNTHETIC_KEY = 'synthetic-key-not-a-real-secret';
 
 export type FetchOutcome =
-  | { kind: 'response'; status: number; body: string; headers?: Record<string, string> }
-  | { kind: 'throw'; name: 'AbortError' | 'TimeoutError' | 'Error'; message: string };
+  | {
+      kind: 'response';
+      status: number;
+      body: string;
+      headers?: Record<string, string>;
+    }
+  | {
+      kind: 'throw';
+      name: 'AbortError' | 'TimeoutError' | 'Error';
+      message: string;
+    };
 
 export interface FakeFetchRecord {
   url: string;
@@ -29,7 +38,10 @@ export interface FakeFetch {
 export function createFakeFetch(
   outcome:
     | FetchOutcome
-    | ((call: number, init?: RequestInit) => FetchOutcome | Promise<FetchOutcome>),
+    | ((
+        call: number,
+        init?: RequestInit,
+      ) => FetchOutcome | Promise<FetchOutcome>),
 ): FakeFetch {
   const calls: FakeFetchRecord[] = [];
   const fake = (async (

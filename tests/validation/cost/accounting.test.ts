@@ -36,7 +36,9 @@ function event(overrides: Partial<UsageEvent> = {}): UsageEvent {
 
 describe('P15-A01..A03 usage inventory and billable dimensions', () => {
   test('fixture declares all provider-independent billable dimensions from local contracts', () => {
-    const units = new Set(fixture.rates.flatMap((entry) => billableUnitsForEntry(entry)));
+    const units = new Set(
+      fixture.rates.flatMap((entry) => billableUnitsForEntry(entry)),
+    );
     expect(units.has('inputTokens')).toBe(true);
     expect(units.has('outputTokens')).toBe(true);
     expect(units.has('audioDurationMs')).toBe(true);
@@ -66,7 +68,8 @@ describe('P15-A01..A03 usage inventory and billable dimensions', () => {
     expect(computeEventCostMicroUnits(evaluator, fixture, entry)).toBe(5000n);
     const pricedSpeech = priceUsageEvent(speech, fixture);
     expect(pricedSpeech.outcome.kind).toBe('PRICED');
-    if (pricedSpeech.outcome.kind !== 'PRICED') throw new Error('expected PRICED');
+    if (pricedSpeech.outcome.kind !== 'PRICED')
+      throw new Error('expected PRICED');
     // 15000/15000 + 2/1000 = 1.002 USD = 1002000 micro-units
     expect(pricedSpeech.outcome.costMicroUnits).toBe(1_002_000n);
   });
@@ -96,13 +99,23 @@ describe('P15-A04..A07 versioned illustrative pricing, precision and currency va
     expect(() =>
       validatePricingFixture({
         ...fixture,
-        rates: [{ ...fixture.rates[0], units: { bogusUnit: { numerator: '1', denominator: '2' } } }],
+        rates: [
+          {
+            ...fixture.rates[0],
+            units: { bogusUnit: { numerator: '1', denominator: '2' } },
+          },
+        ],
       }),
     ).toThrow(PricingValidationError);
     expect(() =>
       validatePricingFixture({
         ...fixture,
-        rates: [{ ...fixture.rates[0], units: { inputTokens: { numerator: '-1', denominator: '2' } } }],
+        rates: [
+          {
+            ...fixture.rates[0],
+            units: { inputTokens: { numerator: '-1', denominator: '2' } },
+          },
+        ],
       }),
     ).toThrow(PricingValidationError);
     expect(() =>
@@ -111,7 +124,14 @@ describe('P15-A04..A07 versioned illustrative pricing, precision and currency va
     expect(() =>
       validatePricingFixture({
         ...fixture,
-        rates: [{ ...fixture.rates[0], units: { inputTokens: { numerator: '1', denominator: '2', extra: 1 } } }],
+        rates: [
+          {
+            ...fixture.rates[0],
+            units: {
+              inputTokens: { numerator: '1', denominator: '2', extra: 1 },
+            },
+          },
+        ],
       }),
     ).toThrow(PricingValidationError);
     expect(() =>
@@ -120,7 +140,9 @@ describe('P15-A04..A07 versioned illustrative pricing, precision and currency va
         rates: [fixture.rates[0], fixture.rates[0]],
       }),
     ).toThrow(PricingValidationError);
-    expect(() => assertPricingCurrencies(fixture, 'EUR')).toThrow(UsageValidationError);
+    expect(() => assertPricingCurrencies(fixture, 'EUR')).toThrow(
+      UsageValidationError,
+    );
   });
 
   test('HALF_UP rounding is deterministic at micro-unit boundary', () => {
@@ -165,7 +187,9 @@ describe('P15-A05, A08, A09 pricing/usage safety', () => {
   });
 
   test('missing, incomplete and in-flight usage never become zero cost', () => {
-    expect(priceUsageEvent(event({ usage: null }), fixture).outcome).toMatchObject({
+    expect(
+      priceUsageEvent(event({ usage: null }), fixture).outcome,
+    ).toMatchObject({
       kind: 'UNCONFIGURED',
       reason: 'missing_usage',
     });
@@ -179,29 +203,35 @@ describe('P15-A05, A08, A09 pricing/usage safety', () => {
         fixture,
       ).outcome,
     ).toMatchObject({ kind: 'UNCONFIGURED', reason: 'missing_usage' });
-    expect(priceUsageEvent(event({ status: 'started' }), fixture).outcome).toMatchObject({
+    expect(
+      priceUsageEvent(event({ status: 'started' }), fixture).outcome,
+    ).toMatchObject({
       kind: 'UNCONFIGURED',
       reason: 'in_flight_usage',
     });
     expect(
-      priceUsageEvent(event({ actualModel: 'unpinned-model' }), fixture).outcome,
-    ).toMatchObject({ kind: 'UNCONFIGURED', reason: 'missing_pricing_for_tuple' });
+      priceUsageEvent(event({ actualModel: 'unpinned-model' }), fixture)
+        .outcome,
+    ).toMatchObject({
+      kind: 'UNCONFIGURED',
+      reason: 'missing_pricing_for_tuple',
+    });
     // Partial usage omits requests (priced by the evaluator tuple): UNCONFIGURED, not zero.
     expect(
-      priceUsageEvent(event({ usage: { inputTokens: 1000, outputTokens: 200 } }), fixture).outcome,
+      priceUsageEvent(
+        event({ usage: { inputTokens: 1000, outputTokens: 200 } }),
+        fixture,
+      ).outcome,
     ).toMatchObject({ kind: 'UNCONFIGURED', reason: 'incomplete_usage' });
     expect(() =>
-      priceUsageEvent(
-        event({ usage: { liveInputAudioMs: 1000 } }),
-        fixture,
-      ),
+      priceUsageEvent(event({ usage: { liveInputAudioMs: 1000 } }), fixture),
     ).toThrow(UsageValidationError);
   });
 
   test('rejects negative, fractional, NaN, Infinity and personal identifiers', () => {
-    expect(() => validateUsageEvent({ ...event(), usage: { inputTokens: -1 } })).toThrow(
-      UsageValidationError,
-    );
+    expect(() =>
+      validateUsageEvent({ ...event(), usage: { inputTokens: -1 } }),
+    ).toThrow(UsageValidationError);
     expect(() =>
       validateUsageEvent({ ...event(), usage: { inputTokens: 1.5 } }),
     ).toThrow(UsageValidationError);
@@ -209,7 +239,10 @@ describe('P15-A05, A08, A09 pricing/usage safety', () => {
       validateUsageEvent({ ...event(), usage: { inputTokens: Number.NaN } }),
     ).toThrow(UsageValidationError);
     expect(() =>
-      validateUsageEvent({ ...event(), usage: { inputTokens: Number.POSITIVE_INFINITY } }),
+      validateUsageEvent({
+        ...event(),
+        usage: { inputTokens: Number.POSITIVE_INFINITY },
+      }),
     ).toThrow(UsageValidationError);
     expect(() =>
       validateUsageEvent({ ...event(), studentRef: 'student@example.com' }),

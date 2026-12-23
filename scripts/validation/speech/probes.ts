@@ -17,7 +17,10 @@ import {
 export async function probeInvalidUploads(): Promise<boolean> {
   for (const fixture of INVALID_AUDIO_FIXTURES) {
     const actual = validateUploadInput(fixture.bytes(), fixture.mime);
-    if (fixture.reason !== null && (actual.accepted || actual.reason !== fixture.reason)) {
+    if (
+      fixture.reason !== null &&
+      (actual.accepted || actual.reason !== fixture.reason)
+    ) {
       return false;
     }
   }
@@ -29,7 +32,8 @@ export async function probeValidUploads(): Promise<boolean> {
     (fixture) =>
       fixture.expectedValidWav &&
       validateUploadInput(fixture.bytes(), fixture.mime).accepted &&
-      computeAudioSha256Hex(fixture.bytes()) === GOLDEN_AUDIO_HASHES[fixture.id],
+      computeAudioSha256Hex(fixture.bytes()) ===
+        GOLDEN_AUDIO_HASHES[fixture.id],
   );
 }
 
@@ -61,7 +65,8 @@ export async function probeResponseMatrix(): Promise<{
 
     const metrics = evidence.metrics;
     if (fixture.expectedStatus === 'technical_failed') {
-      if (metrics !== null || result.usageMetrics.billed !== false) technical = false;
+      if (metrics !== null || result.usageMetrics.billed !== false)
+        technical = false;
     } else if (fixture.expectedStatus === 'insufficient') {
       const allMetricsNull =
         metrics !== null &&
@@ -131,9 +136,10 @@ export async function probeTimeoutAndCancellation(): Promise<{
   });
   const times = [1_000, 16_000];
   let index = 0;
-  const timed = await createAdapter(timeoutFetch, () => times[index++] ?? 16_000).assessSegment(
-    makeSegmentInput(),
-  );
+  const timed = await createAdapter(
+    timeoutFetch,
+    () => times[index++] ?? 16_000,
+  ).assessSegment(makeSegmentInput());
   const timeout =
     timed.evidence.failureCode === 'SPEECH_PROVIDER_TIMEOUT' &&
     timed.usageMetrics.latencyMs === 15_000 &&
@@ -146,9 +152,7 @@ export async function probeTimeoutAndCancellation(): Promise<{
     await gate.promise;
     return responseOutcome('valid-nested');
   });
-  const pending = createAdapter(cancelFetch).assessSegment(
-    makeSegmentInput(),
-  );
+  const pending = createAdapter(cancelFetch).assessSegment(makeSegmentInput());
   signal?.dispatchEvent(new Event('abort'));
   gate.resolve();
   const late = await pending;

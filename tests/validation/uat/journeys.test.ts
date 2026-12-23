@@ -54,8 +54,9 @@ describe('J6-15..J6-20 offline journey matrix', () => {
       'UAT-LC-05',
     ]);
     const definedAcceptance = new Set(
-      Array.from({ length: 20 }, (_, i) =>
-        `P24-A${String(i + 1).padStart(2, '0')}`,
+      Array.from(
+        { length: 20 },
+        (_, i) => `P24-A${String(i + 1).padStart(2, '0')}`,
       ),
     );
     for (const journey of J6_15_TO_J6_20) {

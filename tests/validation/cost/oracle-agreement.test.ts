@@ -9,8 +9,14 @@ import {
   loadOracleFixture,
   type OracleEvent,
 } from '../../../scripts/validation/cost/oracle';
-import { priceUsageEvent, validateUsageEvent } from '../../../scripts/validation/cost/calculator';
-import { loadIllustrativeFixture, simulateCost } from '../../../scripts/validation/cost/simulation';
+import {
+  priceUsageEvent,
+  validateUsageEvent,
+} from '../../../scripts/validation/cost/calculator';
+import {
+  loadIllustrativeFixture,
+  simulateCost,
+} from '../../../scripts/validation/cost/simulation';
 import { runCli } from '../../../scripts/validation/cost/run';
 import { loadJsonFixture } from './helpers/fixtures';
 
@@ -43,7 +49,10 @@ function toOracleEvents(rawEvents: unknown[]): OracleEvent[] {
   });
 }
 
-function assertExactAgreement(rawEvents: unknown[], budget?: Parameters<typeof simulateCost>[0]['budget']) {
+function assertExactAgreement(
+  rawEvents: unknown[],
+  budget?: Parameters<typeof simulateCost>[0]['budget'],
+) {
   const events = rawEvents.map((raw) => validateUsageEvent(raw));
   const oracleEvents = toOracleEvents(rawEvents);
   const expected = oracleForEvents(oracleFixture, oracleEvents);
@@ -52,11 +61,20 @@ function assertExactAgreement(rawEvents: unknown[], budget?: Parameters<typeof s
     const actual = priceUsageEvent(events[index], fixture);
     const target = expected[index];
     if (target.status === 'priced' && target.microUnits !== null) {
-      expect(actual.outcome).toMatchObject({ kind: 'PRICED', costMicroUnits: target.microUnits });
+      expect(actual.outcome).toMatchObject({
+        kind: 'PRICED',
+        costMicroUnits: target.microUnits,
+      });
     } else if (target.status === 'unconfigured') {
-      expect(actual.outcome).toMatchObject({ kind: 'UNCONFIGURED', reason: target.reason });
+      expect(actual.outcome).toMatchObject({
+        kind: 'UNCONFIGURED',
+        reason: target.reason,
+      });
     } else {
-      expect(actual.outcome).toMatchObject({ kind: 'NOT_CHARGED', reason: target.reason });
+      expect(actual.outcome).toMatchObject({
+        kind: 'NOT_CHARGED',
+        reason: target.reason,
+      });
     }
   }
   const simulated = simulateCost({ events, fixture, budget });
@@ -73,22 +91,34 @@ function assertExactAgreement(rawEvents: unknown[], budget?: Parameters<typeof s
         },
   );
   expect(simulated.totals.pricedMicroUnits).toBe(oracleSim.pricedMicroUnits);
-  expect(simulated.totals.unconfiguredEvents).toBe(oracleSim.unconfiguredEvents);
+  expect(simulated.totals.unconfiguredEvents).toBe(
+    oracleSim.unconfiguredEvents,
+  );
   expect(simulated.totals.notChargedEvents).toBe(oracleSim.notChargedEvents);
   expect(simulated.totals.cacheHits).toBe(oracleSim.cacheHits);
   expect(simulated.totals.replaysSkipped).toBe(oracleSim.replaysSkipped);
   expect(simulated.totals.retries).toBe(oracleSim.retries);
   expect(simulated.totals.blockedEvents).toBe(oracleSim.blockedEvents);
-  expect(simulated.totals.blockedUnconfiguredEvents).toBe(oracleSim.blockedUnconfiguredEvents);
-  expect(simulated.totals.preventedMicroUnits).toBe(oracleSim.preventedMicroUnits);
+  expect(simulated.totals.blockedUnconfiguredEvents).toBe(
+    oracleSim.blockedUnconfiguredEvents,
+  );
+  expect(simulated.totals.preventedMicroUnits).toBe(
+    oracleSim.preventedMicroUnits,
+  );
   expect(simulated.budget?.exceeded ?? false).toBe(oracleSim.exceeded);
   expect(simulated.events.map((entry) => entry.outcome.kind)).toEqual(
     oracleSim.events.map((entry) =>
-      entry.status === 'priced' ? 'PRICED' : entry.status === 'unconfigured' ? 'UNCONFIGURED' : 'NOT_CHARGED',
+      entry.status === 'priced'
+        ? 'PRICED'
+        : entry.status === 'unconfigured'
+          ? 'UNCONFIGURED'
+          : 'NOT_CHARGED',
     ),
   );
   const actualReasons: string[] = simulated.events.map((entry) =>
-    entry.outcome.kind === 'PRICED' ? 'provider_generation' : entry.outcome.reason,
+    entry.outcome.kind === 'PRICED'
+      ? 'provider_generation'
+      : entry.outcome.reason,
   );
   const oracleReasons: string[] = oracleSim.events.map((entry) => entry.reason);
   expect(actualReasons).toEqual(oracleReasons);
@@ -103,14 +133,22 @@ function assertExactAgreement(rawEvents: unknown[], budget?: Parameters<typeof s
 
 describe('P15-A18 independent expected-cost oracle agreement', () => {
   test('activity suite agrees with independent BigInt rational oracle on exact outcomes and reasons', () => {
-    const scenario = loadJsonFixture('scenarios.activities.illustrative.v1.json') as { events: unknown[] };
+    const scenario = loadJsonFixture(
+      'scenarios.activities.illustrative.v1.json',
+    ) as { events: unknown[] };
     assertExactAgreement(scenario.events);
   });
 
   test('cohort suite agrees with independent oracle including budget, blocked and missing usage', () => {
-    const scenario = loadJsonFixture('scenarios.cohort.illustrative.v1.json') as {
+    const scenario = loadJsonFixture(
+      'scenarios.cohort.illustrative.v1.json',
+    ) as {
       events: unknown[];
-      budget: { currency: string; limitMicroUnits: string; onExceed: 'block' | 'warn' };
+      budget: {
+        currency: string;
+        limitMicroUnits: string;
+        onExceed: 'block' | 'warn';
+      };
     };
     assertExactAgreement(scenario.events, {
       currency: scenario.budget.currency,
@@ -143,8 +181,8 @@ describe('P15-A18 independent expected-cost oracle agreement', () => {
         provider: 'google',
         capability: 'live',
         actualModel: 'synthetic-live-v1',
-      status: 'succeeded',
-      upstreamAttempted: true,
+        status: 'succeeded',
+        upstreamAttempted: true,
         usage: {
           liveInputAudioMs: 1,
           liveOutputAudioMs: 1,
@@ -155,7 +193,10 @@ describe('P15-A18 independent expected-cost oracle agreement', () => {
       }),
       fixture,
     );
-    expect(priced.outcome).toMatchObject({ kind: 'PRICED', costMicroUnits: 1070n });
+    expect(priced.outcome).toMatchObject({
+      kind: 'PRICED',
+      costMicroUnits: 1070n,
+    });
   });
 
   test('randomized differential cases agree on exact PRICED/UNCONFIGURED/NOT_CHARGED reasons', () => {
@@ -169,7 +210,13 @@ describe('P15-A18 independent expected-cost oracle agreement', () => {
       values[Math.floor(next() * values.length)] ?? values[0];
     const rawEvents: unknown[] = [];
     for (let index = 0; index < 80; index += 1) {
-      const capability = pick(['live', 'evaluator', 'speech_assessment', 'tts', 'vocab_feedback'] as const);
+      const capability = pick([
+        'live',
+        'evaluator',
+        'speech_assessment',
+        'tts',
+        'vocab_feedback',
+      ] as const);
       const modelByCapability = {
         live: 'synthetic-live-v1',
         evaluator: 'synthetic-evaluator-v1',
@@ -179,11 +226,27 @@ describe('P15-A18 independent expected-cost oracle agreement', () => {
       } as const;
       const provider = capability === 'speech_assessment' ? 'azure' : 'google';
       const usageByCapability = {
-        live: { liveInputAudioMs: Math.floor(next() * 500), liveOutputAudioMs: Math.floor(next() * 500), inputTokens: 0, outputTokens: 0, requests: 1 },
-        evaluator: { inputTokens: Math.floor(next() * 300), outputTokens: Math.floor(next() * 100), requests: 1 },
-        speech_assessment: { audioDurationMs: Math.floor(next() * 1000), requests: 1 },
+        live: {
+          liveInputAudioMs: Math.floor(next() * 500),
+          liveOutputAudioMs: Math.floor(next() * 500),
+          inputTokens: 0,
+          outputTokens: 0,
+          requests: 1,
+        },
+        evaluator: {
+          inputTokens: Math.floor(next() * 300),
+          outputTokens: Math.floor(next() * 100),
+          requests: 1,
+        },
+        speech_assessment: {
+          audioDurationMs: Math.floor(next() * 1000),
+          requests: 1,
+        },
         tts: { ttsCharacters: Math.floor(next() * 60), requests: 1 },
-        vocab_feedback: { inputTokens: Math.floor(next() * 300), outputTokens: Math.floor(next() * 100) },
+        vocab_feedback: {
+          inputTokens: Math.floor(next() * 300),
+          outputTokens: Math.floor(next() * 100),
+        },
       } as const;
       const status = pick(['succeeded', 'failed', 'uncertain'] as const);
       const upstreamAttempted = pick([true, true, true, false, null] as const);
@@ -194,20 +257,29 @@ describe('P15-A18 independent expected-cost oracle agreement', () => {
         correlationKey: `rnd:corr:${index % 7}`,
         provider,
         capability,
-        actualModel: next() < 0.1 ? 'unpinned-model' : modelByCapability[capability],
+        actualModel:
+          next() < 0.1 ? 'unpinned-model' : modelByCapability[capability],
         status,
         upstreamAttempted,
         usage,
         cacheHit: next() < 0.1 ? true : undefined,
         replayOf: index > 0 && next() < 0.1 ? `rnd:op:${index - 1}` : undefined,
         retryOf: index > 0 && next() < 0.1 ? `rnd:op:${index - 1}` : undefined,
-        activityType: pick(['meet_the_guest', 'catch_the_point', 'language_boost', 'learning_tts', 'speech_assessment'] as const),
+        activityType: pick([
+          'meet_the_guest',
+          'catch_the_point',
+          'language_boost',
+          'learning_tts',
+          'speech_assessment',
+        ] as const),
         studentRef: 'STU-001',
         classRef: 'CLS-A',
         cohort: 'PILOT-SYNTHETIC',
       };
       rawEvents.push(
-        Object.fromEntries(Object.entries(base).filter(([, value]) => value !== undefined)),
+        Object.fromEntries(
+          Object.entries(base).filter(([, value]) => value !== undefined),
+        ),
       );
     }
     const events = rawEvents.map((raw) => validateUsageEvent(raw));
@@ -217,10 +289,16 @@ describe('P15-A18 independent expected-cost oracle agreement', () => {
       const actual = priceUsageEvent(events[index], fixture);
       const target = expected[index];
       expect(actual.outcome.kind).toBe(
-        target.status === 'priced' ? 'PRICED' : target.status === 'unconfigured' ? 'UNCONFIGURED' : 'NOT_CHARGED',
+        target.status === 'priced'
+          ? 'PRICED'
+          : target.status === 'unconfigured'
+            ? 'UNCONFIGURED'
+            : 'NOT_CHARGED',
       );
       expect(
-        actual.outcome.kind === 'PRICED' ? 'provider_generation' : actual.outcome.reason,
+        actual.outcome.kind === 'PRICED'
+          ? 'provider_generation'
+          : actual.outcome.reason,
       ).toBe(target.reason);
       if (actual.outcome.kind === 'PRICED' && target.microUnits !== null) {
         expect(actual.outcome.costMicroUnits).toBe(target.microUnits);
@@ -229,7 +307,9 @@ describe('P15-A18 independent expected-cost oracle agreement', () => {
     const simulated = simulateCost({ events, fixture });
     const oracleSim = oracleSimulate(oracleFixture, oracleEvents, null);
     expect(simulated.totals.pricedMicroUnits).toBe(oracleSim.pricedMicroUnits);
-    expect(simulated.totals.unconfiguredEvents).toBe(oracleSim.unconfiguredEvents);
+    expect(simulated.totals.unconfiguredEvents).toBe(
+      oracleSim.unconfiguredEvents,
+    );
     expect(simulated.totals.notChargedEvents).toBe(oracleSim.notChargedEvents);
   });
 });
@@ -239,10 +319,15 @@ describe('P15-A19 full CLI report hygiene with external scenario file', () => {
     const dir = mkdtempSync(join(tmpdir(), 'h2-hygiene-'));
     try {
       const scenarioPath = join(dir, 'injected.json');
-      const scenario = loadJsonFixture('scenarios.activities.illustrative.v1.json') as Record<string, unknown>;
+      const scenario = loadJsonFixture(
+        'scenarios.activities.illustrative.v1.json',
+      ) as Record<string, unknown>;
       writeFileSync(
         scenarioPath,
-        JSON.stringify({ ...scenario, description: 'student@example.com api_key=abc' }),
+        JSON.stringify({
+          ...scenario,
+          description: 'student@example.com api_key=abc',
+        }),
       );
       expect(() => runCli(['--json', '--scenario', scenarioPath])).toThrow();
     } finally {

@@ -49,7 +49,9 @@ const PUBLIC_STATEMENTS = [
   'OPEN and BLOCKED decisions remain explicit; no unapproved rubric, threshold or score is invented.',
 ] as const;
 
-function summarize(checks: readonly CheckResult[]): Record<VerificationStatus, number> {
+function summarize(
+  checks: readonly CheckResult[],
+): Record<VerificationStatus, number> {
   const summary = Object.fromEntries(
     ALL_STATUSES.map((status) => [status, 0]),
   ) as Record<VerificationStatus, number>;
@@ -57,7 +59,9 @@ function summarize(checks: readonly CheckResult[]): Record<VerificationStatus, n
   return summary;
 }
 
-export function buildReport(checks: readonly CheckResult[]): SpeechValidationReport {
+export function buildReport(
+  checks: readonly CheckResult[],
+): SpeechValidationReport {
   return {
     scope: 'P03-offline-speech-validation',
     mode: 'synthetic-offline-only',

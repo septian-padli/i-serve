@@ -8,7 +8,8 @@ const OPAQUE_TEXT = /^[A-Za-z0-9_ .:,;()=\[\]{}+<>'"/-]{1,240}$/;
 const OPAQUE_ID = /^[A-Za-z0-9_.:-]{1,128}$/;
 
 /** Report-safe opaque text: rejects PII/credential markers even inside allowed characters. */
-const HYGIENE_MARKER = /(?:@|password|secret|api[_-]?key|bearer|transcript|authorization|credential|token=)/i;
+const HYGIENE_MARKER =
+  /(?:@|password|secret|api[_-]?key|bearer|transcript|authorization|credential|token=)/i;
 
 const ScenarioEventSchema = z
   .strictObject({
@@ -36,7 +37,10 @@ const ScenarioEventSchema = z
             'ttsCharacters',
             'liveInputAudioMs',
             'liveOutputAudioMs',
-          ].map((unit) => [unit, z.number().int().nonnegative().finite().optional()]),
+          ].map((unit) => [
+            unit,
+            z.number().int().nonnegative().finite().optional(),
+          ]),
         ),
       )
       .nullable(),
@@ -62,7 +66,10 @@ const ScenarioEventSchema = z
 const OpaqueTextSchema = z
   .string()
   .regex(OPAQUE_TEXT)
-  .refine((value) => !HYGIENE_MARKER.test(value), 'report text must not contain PII or credential markers');
+  .refine(
+    (value) => !HYGIENE_MARKER.test(value),
+    'report text must not contain PII or credential markers',
+  );
 
 export const ScenarioFileSchema = z.strictObject({
   scenarioId: z.string().regex(OPAQUE_ID),

@@ -4,9 +4,15 @@ import {
   assertPricingCurrencies,
   validateUsageEvent,
 } from '../../../scripts/validation/cost/calculator';
-import { assertReportHygiene, runCli } from '../../../scripts/validation/cost/run';
+import {
+  assertReportHygiene,
+  runCli,
+} from '../../../scripts/validation/cost/run';
 import { parseScenarioFile } from '../../../scripts/validation/cost/scenarios';
-import { serializeSimulation, simulateCost } from '../../../scripts/validation/cost/simulation';
+import {
+  serializeSimulation,
+  simulateCost,
+} from '../../../scripts/validation/cost/simulation';
 import { loadJsonFixture } from './helpers/fixtures';
 import type { UsageEvent } from '../../../scripts/validation/cost/types';
 
@@ -16,7 +22,10 @@ const fixture = {
   label: 'ILLUSTRATIVE SYNTHETIC RATES ONLY',
   actualPricingStatus: 'UNCONFIGURED' as const,
   currency: 'USD',
-  precision: { microUnitsPerCurrencyUnit: 1_000_000, rounding: 'HALF_UP' as const },
+  precision: {
+    microUnitsPerCurrencyUnit: 1_000_000,
+    rounding: 'HALF_UP' as const,
+  },
   rates: [
     {
       provider: 'google' as const,
@@ -55,7 +64,11 @@ function usage(overrides: Partial<UsageEvent> = {}): UsageEvent {
 describe('P15-A10..A13 retries, cache, replay and failed upstream attempts', () => {
   test('retry sharing correlationKey is charged per attempt (never deduped)', () => {
     const correlationKey = 'corr:stable-attempt';
-    const first = usage({ operationKey: 'op:retry:1', correlationKey, status: 'failed' });
+    const first = usage({
+      operationKey: 'op:retry:1',
+      correlationKey,
+      status: 'failed',
+    });
     const retry = usage({
       operationKey: 'op:retry:1:attempt:2',
       correlationKey,
@@ -66,8 +79,12 @@ describe('P15-A10..A13 retries, cache, replay and failed upstream attempts', () 
     expect(result.totals.pricedMicroUnits).toBe(8000n);
     expect(result.totals.retries).toBe(1);
     expect(result.totals.replaysSkipped).toBe(0);
-    expect(result.events[0].outcome).toMatchObject({ chargeClass: 'upstream_attempt' });
-    expect(result.events[1].outcome).toMatchObject({ chargeClass: 'provider_generation' });
+    expect(result.events[0].outcome).toMatchObject({
+      chargeClass: 'upstream_attempt',
+    });
+    expect(result.events[1].outcome).toMatchObject({
+      chargeClass: 'provider_generation',
+    });
   });
 
   test('distinct billable calls sharing correlationKey are all charged', () => {
@@ -91,15 +108,25 @@ describe('P15-A10..A13 retries, cache, replay and failed upstream attempts', () 
     expect(result.totals.pricedMicroUnits).toBe(0n);
     expect(result.totals.unconfiguredEvents).toBe(0);
     expect(result.totals.notChargedEvents).toBe(1);
-    expect(result.events[0].outcome).toEqual({ kind: 'NOT_CHARGED', reason: 'local_rejection' });
+    expect(result.events[0].outcome).toEqual({
+      kind: 'NOT_CHARGED',
+      reason: 'local_rejection',
+    });
   });
 
   test('upstreamAttempted=false never prices, regardless of terminal status', () => {
     const result = priceUsageEvent(
-      usage({ operationKey: 'op:no-upstream', status: 'succeeded', upstreamAttempted: false }),
+      usage({
+        operationKey: 'op:no-upstream',
+        status: 'succeeded',
+        upstreamAttempted: false,
+      }),
       fixture,
     );
-    expect(result.outcome).toEqual({ kind: 'NOT_CHARGED', reason: 'local_rejection' });
+    expect(result.outcome).toEqual({
+      kind: 'NOT_CHARGED',
+      reason: 'local_rejection',
+    });
   });
 
   test('uncertain status or upstreamAttempted=null is billed conservatively', () => {
@@ -135,8 +162,14 @@ describe('P15-A10..A13 retries, cache, replay and failed upstream attempts', () 
     expect(result.totals.pricedMicroUnits).toBe(0n);
     expect(result.totals.cacheHits).toBe(2);
     expect(result.totals.replaysSkipped).toBe(0);
-    expect(result.events[0].outcome).toEqual({ kind: 'NOT_CHARGED', reason: 'cache_hit' });
-    expect(result.events[1].outcome).toEqual({ kind: 'NOT_CHARGED', reason: 'cache_hit' });
+    expect(result.events[0].outcome).toEqual({
+      kind: 'NOT_CHARGED',
+      reason: 'cache_hit',
+    });
+    expect(result.events[1].outcome).toEqual({
+      kind: 'NOT_CHARGED',
+      reason: 'cache_hit',
+    });
   });
 
   test('replay dedupe uses identical operationKey or explicit replayOf only', () => {
@@ -145,17 +178,29 @@ describe('P15-A10..A13 retries, cache, replay and failed upstream attempts', () 
       correlationKey: 'corr:stable',
     });
     const replayKey = usage({ operationKey: 'op:stable' });
-    const distinctWithSameCorr = usage({ operationKey: 'op:stable:distinct', correlationKey: 'corr:stable' });
-    const explicitReplay = usage({ operationKey: 'op:explicit', replayOf: 'op:stable' });
+    const distinctWithSameCorr = usage({
+      operationKey: 'op:stable:distinct',
+      correlationKey: 'corr:stable',
+    });
+    const explicitReplay = usage({
+      operationKey: 'op:explicit',
+      replayOf: 'op:stable',
+    });
     const result = simulateCost({
       events: [base, replayKey, distinctWithSameCorr, explicitReplay],
       fixture,
     });
     expect(result.totals.pricedMicroUnits).toBe(10000n);
     expect(result.totals.replaysSkipped).toBe(2);
-    expect(result.events[1].outcome).toEqual({ kind: 'NOT_CHARGED', reason: 'replay' });
+    expect(result.events[1].outcome).toEqual({
+      kind: 'NOT_CHARGED',
+      reason: 'replay',
+    });
     expect(result.events[2].outcome).toMatchObject({ kind: 'PRICED' });
-    expect(result.events[3].outcome).toEqual({ kind: 'NOT_CHARGED', reason: 'replay' });
+    expect(result.events[3].outcome).toEqual({
+      kind: 'NOT_CHARGED',
+      reason: 'replay',
+    });
   });
 });
 
@@ -173,9 +218,15 @@ describe('P15-A16 budget cap simulation', () => {
     expect(result.totals.blockedEvents).toBe(2);
     expect(result.totals.preventedMicroUnits).toBe(10000n);
     expect(result.budget?.exceeded).toBe(true);
-    expect(result.events[2].outcome).toEqual({ kind: 'NOT_CHARGED', reason: 'local_rejection' });
+    expect(result.events[2].outcome).toEqual({
+      kind: 'NOT_CHARGED',
+      reason: 'local_rejection',
+    });
     expect(result.events[2].blockedByBudget).toBe(true);
-    expect(result.events[2].blockedOutcome).toMatchObject({ kind: 'PRICED', costMicroUnits: 5000n });
+    expect(result.events[2].blockedOutcome).toMatchObject({
+      kind: 'PRICED',
+      costMicroUnits: 5000n,
+    });
   });
 
   test('warn policy records overage without blocking', () => {
@@ -193,9 +244,7 @@ describe('P15-A16 budget cap simulation', () => {
   });
 
   test('incompatible budget currency and negative limit are rejected', () => {
-    expect(() =>
-      assertPricingCurrencies(fixture, 'EUR'),
-    ).toThrow(Error);
+    expect(() => assertPricingCurrencies(fixture, 'EUR')).toThrow(Error);
     expect(() =>
       simulateCost({
         events: [usage()],
@@ -233,7 +282,13 @@ describe('P15-A16 budget cap simulation', () => {
 describe('P15-A19 report content hygiene', () => {
   test('serialized report has no transcript, raw payload, personal identifier or secret', () => {
     const result = simulateCost({
-      events: [usage({ studentRef: 'STU-001', classRef: 'CLS-A', cohort: 'PILOT-SYNTHETIC' })],
+      events: [
+        usage({
+          studentRef: 'STU-001',
+          classRef: 'CLS-A',
+          cohort: 'PILOT-SYNTHETIC',
+        }),
+      ],
       fixture,
     });
     const serialized = JSON.stringify(
@@ -246,23 +301,39 @@ describe('P15-A19 report content hygiene', () => {
 
   test('full CLI --json and --scenario reports enforce hygiene and reject PII/credential markers', () => {
     const jsonReport = runCli(['--json']);
-    expect(jsonReport).not.toMatch(/@|transcript|password|api[_-]?key|Bearer|secret|token=/i);
+    expect(jsonReport).not.toMatch(
+      /@|transcript|password|api[_-]?key|Bearer|secret|token=/i,
+    );
     expect(jsonReport).toContain('UNCONFIGURED');
     const textReport = runCli([]);
-    expect(textReport).not.toMatch(/@|transcript|password|api[_-]?key|Bearer|secret|token=/i);
+    expect(textReport).not.toMatch(
+      /@|transcript|password|api[_-]?key|Bearer|secret|token=/i,
+    );
 
-    expect(() => assertReportHygiene('{"description":"student@example.com"}')).toThrow();
-    expect(() => assertReportHygiene('{"assumptions":["api_key=abc"]}')).toThrow();
-
-    const base = loadJsonFixture('scenarios.activities.illustrative.v1.json') as Record<string, unknown>;
     expect(() =>
-      parseScenarioFile({ ...base, description: 'Contact student@example.com for api_key=abc123' }),
+      assertReportHygiene('{"description":"student@example.com"}'),
+    ).toThrow();
+    expect(() =>
+      assertReportHygiene('{"assumptions":["api_key=abc"]}'),
+    ).toThrow();
+
+    const base = loadJsonFixture(
+      'scenarios.activities.illustrative.v1.json',
+    ) as Record<string, unknown>;
+    expect(() =>
+      parseScenarioFile({
+        ...base,
+        description: 'Contact student@example.com for api_key=abc123',
+      }),
     ).toThrow();
     expect(() =>
       parseScenarioFile({ ...base, assumptions: ['Bearer secret-token=xyz'] }),
     ).toThrow();
     expect(() =>
-      parseScenarioFile({ ...base, description: 'Synthetic description; password=123' }),
+      parseScenarioFile({
+        ...base,
+        description: 'Synthetic description; password=123',
+      }),
     ).toThrow();
   });
 });

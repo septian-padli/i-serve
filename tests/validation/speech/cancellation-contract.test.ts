@@ -31,9 +31,10 @@ describe('P03 offline speech cancellation and timeout contract (A05)', () => {
     });
     const times = [1_000, 16_000];
     let index = 0;
-    const result = await createAdapter(fetchImpl, () => times[index++] ?? 16_000).assessSegment(
-      makeSegmentInput(),
-    );
+    const result = await createAdapter(
+      fetchImpl,
+      () => times[index++] ?? 16_000,
+    ).assessSegment(makeSegmentInput());
     expect(result.evidence.failureCode).toBe('SPEECH_PROVIDER_TIMEOUT');
     expect(result.usageMetrics.latencyMs).toBe(15_000);
     expect(result.usageMetrics.billed).toBe(false);

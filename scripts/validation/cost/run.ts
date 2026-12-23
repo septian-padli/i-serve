@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ILLUSTRATIVE_FIXTURE_PATH, loadIllustrativeFixture } from './simulation';
+import {
+  ILLUSTRATIVE_FIXTURE_PATH,
+  loadIllustrativeFixture,
+} from './simulation';
 import type { SerializedSimulation } from './simulation';
 import { parseScenarioFile, runScenario } from './scenarios';
 import { existsSync } from 'node:fs';
@@ -30,7 +33,9 @@ export interface RunReport {
 
 export function assertReportHygiene(serialized: string): void {
   if (REPORT_HYGIENE_PATTERN.test(serialized)) {
-    throw new Error('report hygiene violation: potential personal data or credential marker');
+    throw new Error(
+      'report hygiene violation: potential personal data or credential marker',
+    );
   }
 }
 
@@ -41,7 +46,9 @@ export function assertReportHygiene(serialized: string): void {
  */
 export function buildCostReport(): RunReport {
   if (!existsSync(ILLUSTRATIVE_FIXTURE_PATH)) {
-    throw new Error(`missing illustrative pricing fixture ${ILLUSTRATIVE_FIXTURE_PATH}`);
+    throw new Error(
+      `missing illustrative pricing fixture ${ILLUSTRATIVE_FIXTURE_PATH}`,
+    );
   }
   const fixture = loadIllustrativeFixture();
   return {
@@ -69,18 +76,22 @@ export function runCli(argv: string[]): string {
       throw new Error('--scenario requires a JSON fixture path');
     }
     const scenario = runScenario(
-      parseScenarioFile(JSON.parse(readFileSync(resolve(scenarioPath), 'utf8'))),
+      parseScenarioFile(
+        JSON.parse(readFileSync(resolve(scenarioPath), 'utf8')),
+      ),
     );
-    output = JSON.stringify(scenario, (_key, value) =>
-      typeof value === 'bigint' ? value.toString() : value,
-    2,
+    output = JSON.stringify(
+      scenario,
+      (_key, value) => (typeof value === 'bigint' ? value.toString() : value),
+      2,
     );
   } else {
     const report = buildCostReport();
     output = jsonFlag
       ? JSON.stringify(
           report,
-          (_key, value) => (typeof value === 'bigint' ? value.toString() : value),
+          (_key, value) =>
+            typeof value === 'bigint' ? value.toString() : value,
           2,
         )
       : [
@@ -89,7 +100,9 @@ export function runCli(argv: string[]): string {
           `Actual pricing: ${report.actualPricingStatus}`,
           `Privacy: ${report.privacy}`,
           ...report.scenarios.map((scenario) => {
-            const typed = scenario as SerializedSimulation & { scenarioId: string };
+            const typed = scenario as SerializedSimulation & {
+              scenarioId: string;
+            };
             return `- ${typed.scenarioId}: priced=${typed.totals.pricedMicroUnits} micro-units (${typed.currency}), unconfigured=${typed.totals.unconfiguredEvents}, blocked=${typed.totals.blockedEvents}, blockedUnconfigured=${typed.totals.blockedUnconfiguredEvents}, cacheHits=${typed.totals.cacheHits}, replays=${typed.totals.replaysSkipped}, budgetExceeded=${typed.budget?.exceeded ?? 'none'}`;
           }),
         ].join('\n');

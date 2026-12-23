@@ -95,7 +95,8 @@ export function oracleEventMicroUnits(
   event: OracleEvent,
 ): bigint | null {
   if (event.cacheHit === true || event.replayOf !== undefined) return null;
-  if (event.upstreamAttempted === false || event.status === 'started') return null;
+  if (event.upstreamAttempted === false || event.status === 'started')
+    return null;
   if (event.usageComplete === false || event.usage === null) return null;
 
   const entry = fixture.rates.find(
@@ -107,7 +108,8 @@ export function oracleEventMicroUnits(
   if (entry === undefined) return null;
 
   const declaredUnits = Object.keys(entry.units);
-  if (declaredUnits.some((unit) => event.usage?.[unit] === undefined)) return null;
+  if (declaredUnits.some((unit) => event.usage?.[unit] === undefined))
+    return null;
 
   let sumNum = 0n;
   let sumDen = 1n;
@@ -158,7 +160,8 @@ export function oracleForEvents(
       status:
         microUnits !== null
           ? 'priced'
-          : reason === 'replay' || reason === 'cache_hit' ||
+          : reason === 'replay' ||
+              reason === 'cache_hit' ||
               reason === 'local_rejection'
             ? 'not_charged'
             : 'unconfigured',
@@ -194,12 +197,14 @@ export function oracleSimulate(
 
   for (const event of events) {
     if (event.retryOf !== undefined) retries += 1;
-    const isReplay = event.replayOf !== undefined || seen.has(event.operationKey);
+    const isReplay =
+      event.replayOf !== undefined || seen.has(event.operationKey);
     if (!isReplay) seen.add(event.operationKey);
     const base = oracleForEvents(fixture, [event])[0];
     const attempted = event.upstreamAttempted !== false;
     const unknownCost = base.status === 'unconfigured' && attempted;
-    const chargeable = base.status === 'priced' || (unknownCost && blockOnUnknownCost);
+    const chargeable =
+      base.status === 'priced' || (unknownCost && blockOnUnknownCost);
 
     if (
       budget !== null &&
@@ -213,7 +218,12 @@ export function oracleSimulate(
       blockedEvents += 1;
       if (unknownCost) blockedUnconfiguredEvents += 1;
       if (base.microUnits !== null) preventedMicroUnits += base.microUnits;
-      out.push({ ...base, reason: 'local_rejection', status: 'not_charged', microUnits: null });
+      out.push({
+        ...base,
+        reason: 'local_rejection',
+        status: 'not_charged',
+        microUnits: null,
+      });
       continue;
     }
 
@@ -229,7 +239,8 @@ export function oracleSimulate(
     }
     if (budget !== null && limit !== null && !exceeded) {
       if (pricedMicroUnits > limit) exceeded = true;
-      else if (blockOnUnknownCost && unknownCost && pricedMicroUnits >= limit) exceeded = true;
+      else if (blockOnUnknownCost && unknownCost && pricedMicroUnits >= limit)
+        exceeded = true;
     }
   }
 

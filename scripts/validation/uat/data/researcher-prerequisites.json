@@ -39,7 +39,15 @@
     },
     {
       "id": "UAT-RS-04",
-      "acceptanceIds": ["P24-A01", "P24-A02", "P24-A06", "P24-A13", "P24-A15", "P24-A18", "P24-A19"],
+      "acceptanceIds": [
+        "P24-A01",
+        "P24-A02",
+        "P24-A06",
+        "P24-A13",
+        "P24-A15",
+        "P24-A18",
+        "P24-A19"
+      ],
       "roadmapIds": ["P17", "P20"],
       "title": "Persetujuan privasi, rekaman suara, dan consent peserta",
       "owner": "Researcher + Ethics/Privacy owner",
@@ -61,7 +69,16 @@
     },
     {
       "id": "UAT-RS-06",
-      "acceptanceIds": ["P24-A01", "P24-A02", "P24-A03", "P24-A04", "P24-A09", "P24-A14", "P24-A17", "P24-A19"],
+      "acceptanceIds": [
+        "P24-A01",
+        "P24-A02",
+        "P24-A03",
+        "P24-A04",
+        "P24-A09",
+        "P24-A14",
+        "P24-A17",
+        "P24-A19"
+      ],
       "roadmapIds": ["P19", "P20"],
       "title": "Lingkungan UAT, perangkat, anggaran, dan penyedia AI",
       "owner": "Technical Operator + Project Lead",

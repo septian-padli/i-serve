@@ -100,10 +100,11 @@ describe('offline environment isolation', () => {
   test('default configuration is mock for every capability', () => {
     const configuration = resolveAiProviderConfig(
       parseServerEnvironment({
+        NODE_ENV: 'test',
         DATABASE_URL: 'postgres://offline:offline@127.0.0.1:5432/offline',
         BETTER_AUTH_SECRET: 'offline-validation-only-synthetic-secret-0000',
         BETTER_AUTH_URL: 'http://127.0.0.1:3000',
-      }),
+      } as NodeJS.ProcessEnv),
       'test',
     );
     expect(configuration.live.mode).toBe('mock');
