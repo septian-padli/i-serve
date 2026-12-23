@@ -107,40 +107,62 @@ export async function runBoundedRetry<T>(
   };
 }
 
+interface RegisteredSession {
+  controller: AbortController;
+  onParentAbort: () => void;
+}
+
 /** Cancels active synthetic sessions on demand without leaking controllers. */
 export class CapacityCancellation {
   private readonly controller = new AbortController();
-  private readonly controllers = new Set<AbortController>();
+  private readonly sessions = new Set<RegisteredSession>();
 
   get signal(): AbortSignal {
     return this.controller.signal;
   }
 
+  /** Number of parent abort listeners currently attached. */
+  get activeListenerCount(): number {
+    return this.sessions.size;
+  }
+
   registerSession(): AbortSignal {
     const child = new AbortController();
-    this.controllers.add(child);
-    const onParentAbort = () => {
-      child.abort();
-      this.controllers.delete(child);
+    const entry: RegisteredSession = {
+      controller: child,
+      onParentAbort: () => {
+        this.detach(entry);
+        child.abort();
+      },
     };
+    this.sessions.add(entry);
     if (this.controller.signal.aborted) {
-      onParentAbort();
+      entry.onParentAbort();
     } else {
-      this.controller.signal.addEventListener('abort', onParentAbort, {
+      this.controller.signal.addEventListener('abort', entry.onParentAbort, {
         once: true,
       });
     }
     return child.signal;
   }
 
+  private detach(entry: RegisteredSession): void {
+    this.controller.signal.removeEventListener('abort', entry.onParentAbort);
+    this.sessions.delete(entry);
+  }
+
   cancel(reason = 'capacity-cancelled'): void {
     this.controller.abort(reason);
-    for (const child of this.controllers) child.abort(reason);
-    this.controllers.clear();
+    for (const entry of this.sessions) {
+      this.detach(entry);
+      entry.controller.abort(reason);
+    }
+    this.sessions.clear();
   }
 
   release(): void {
-    this.controllers.clear();
+    for (const entry of this.sessions) this.detach(entry);
+    this.sessions.clear();
   }
 }
 
@@ -170,15 +192,37 @@ export class FixtureRegistry {
     return this.fixtures.size;
   }
 
-  releaseAll(): number {
+  /**
+   * Releases every registered fixture exactly once, even when a cleanup throws.
+   * Each fixture is removed before its cleanup runs; cleanup errors are
+   * collected and returned so a later call never re-releases an entry.
+   */
+  releaseAll(): { released: number; errors: string[] } {
     let released = 0;
-    for (const fixture of this.fixtures.values()) {
-      fixture.cleanup();
-      released += 1;
+    const errors: string[] = [];
+    for (const fixture of [...this.fixtures.values()]) {
+      this.fixtures.delete(fixture.id);
+      try {
+        fixture.cleanup();
+        released += 1;
+      } catch (error) {
+        errors.push(
+          redactDiagnostic(
+            `fixture=${fixture.id} cleanup_error=${error instanceof Error ? error.message : String(error)}`,
+          ),
+        );
+      }
     }
-    this.fixtures.clear();
-    return released;
+    return { released, errors };
   }
+}
+
+/** Normalizes object keys before matching sensitive-name patterns. */
+function isSensitiveKey(key: string): boolean {
+  const normalized = key.replace(/[^a-z0-9]/gi, '').toLowerCase();
+  return /(?:password|passphrase|token|secret|apikey|authorization|cookie)/.test(
+    normalized,
+  );
 }
 
 /** Sanitizes a report object before printing or writing it to disk. */
@@ -191,10 +235,7 @@ export function sanitizeCapacityReport<T>(value: T): T {
   }
   if (value && typeof value === 'object') {
     const entries = Object.entries(value)
-      .filter(
-        ([key]) =>
-          !/^(?:password|token|secret|apiKey|authorization|cookie)$/i.test(key),
-      )
+      .filter(([key]) => !isSensitiveKey(key))
       .map(([key, item]) => [key, sanitizeCapacityReport(item)]);
     return Object.fromEntries(entries) as T;
   }

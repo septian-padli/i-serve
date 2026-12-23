@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, unlinkSync, writeFileSync } from 'node:fs';
 import { describe, expect, test } from 'bun:test';
 import {
   CAPACITY_BOUNDS,
@@ -105,24 +105,29 @@ describe('A05 / A06 / J6-11 local-only target allowlist', () => {
 });
 
 describe('A07 / A08 / A10 default simulation and measurement separation', () => {
-  test('default CLI execution is safe dry-run simulation', () => {
-    const result = runCli([
-      '--simulate',
-      '--sessions',
-      '3',
-      '--iterations',
-      '4',
-    ]);
-    expect(result.exitCode).toBe(0);
-    const parsed = JSON.parse(result.stdout) as {
-      mode: string;
-      plannedSessions: number;
-    };
-    expect(parsed.mode).toBe('simulation');
-    expect(parsed.plannedSessions).toBe(3);
+  test('default CLI execution (bare and --simulate) is safe dry-run simulation', () => {
+    for (const argv of [
+      [],
+      ['--simulate', '--sessions', '3', '--iterations', '4'],
+    ]) {
+      const result = runCli(argv);
+      expect(result.exitCode).toBe(0);
+      const parsed = JSON.parse(result.stdout) as {
+        mode: string;
+        networkIo: boolean;
+        provenance: string;
+        plannedSessions: number;
+      };
+      expect(parsed.mode).toBe('simulation');
+      expect(parsed.networkIo).toBe(false);
+      expect(parsed.provenance).toBe('deterministic-simulation');
+      expect(parsed.plannedSessions).toBe(
+        argv.length === 0 ? DEFAULT_SCENARIO.maxSessions : 3,
+      );
+    }
   });
 
-  test('smoke requires explicit opt-in and stays tiny', () => {
+  test('smoke requires explicit opt-in, stays tiny and never claims real smoke', () => {
     expect(runCli(['--smoke']).exitCode).toBe(2);
     const smoke = runCli([
       '--simulate',
@@ -135,12 +140,45 @@ describe('A07 / A08 / A10 default simulation and measurement separation', () => 
     expect(smoke.exitCode).toBe(0);
     const parsed = JSON.parse(smoke.stdout) as {
       mode: string;
+      networkIo: boolean;
+      provenance: string;
       plannedSessions: number;
       diagnostics: string[];
     };
-    expect(parsed.mode).toBe('smoke');
+    expect(parsed.mode).toBe('smoke-simulated');
+    expect(parsed.networkIo).toBe(false);
+    expect(parsed.provenance).toBe('opt-in-smoke-simulation-not-measured');
     expect(parsed.plannedSessions).toBeLessThanOrEqual(2);
-    expect(parsed.diagnostics[0]).toContain('without network I/O');
+    expect(parsed.diagnostics[0]).toContain('no real smoke');
+  });
+
+  test('rejects out-of-range --cancel-after-sessions and oversized scenario files', () => {
+    expect(runCli(['--cancel-after-sessions', '-1']).exitCode).toBe(2);
+    expect(runCli(['--cancel-after-sessions', '999']).stderr).toContain(
+      'cancel-after-sessions',
+    );
+    expect(runCli(['--cancel-after-sessions', 'NaN']).exitCode).toBe(2);
+    expect(
+      runCli([
+        '--scenario',
+        'docs/feature/release-validation/run-6a/capacity-readiness.md',
+      ]).exitCode,
+    ).toBe(2);
+
+    const oversized = `tests/validation/capacity/.oversized-${process.pid}.json`;
+    writeFileSync(
+      oversized,
+      JSON.stringify({
+        padding: 'x'.repeat(CAPACITY_BOUNDS.maxScenarioBytes + 1),
+      }),
+    );
+    try {
+      const result = runCli(['--scenario', oversized]);
+      expect(result.exitCode).toBe(2);
+      expect(result.stderr).toContain('exceeds size bound');
+    } finally {
+      unlinkSync(oversized);
+    }
   });
 });
 
@@ -179,15 +217,78 @@ describe('A09 / A12 deterministic outcomes, cleanup and bounded termination', ()
     ).toBe(true);
   });
 
+  test('per-session duration and p95 use session observations, separate from global duration', () => {
+    const scenario = parseCapacityScenario({
+      ...DEFAULT_SCENARIO,
+      maxSessions: 3,
+      iterations: 4,
+      maxDurationMs: 30_000,
+      failureRate: 0,
+    });
+    const metrics = runCapacitySimulation(scenario, { now: fixedNow });
+    expect(metrics.sessions.length).toBe(3);
+    for (const session of metrics.sessions) {
+      expect(session.iterations).toBe(4);
+      expect(session.durationMs).toBeGreaterThan(0);
+      expect(session.durationMs).toBeLessThan(
+        metrics.globalSimulatedDurationMs,
+      );
+      expect(session.throughputOpsPerSec).toBeGreaterThan(0);
+    }
+    const observed = metrics.sessions
+      .map((s) => s.durationMs)
+      .sort((a, b) => a - b);
+    expect(metrics.p95SimulatedLatencyMs).toBe(
+      observed[Math.ceil(observed.length * 0.95) - 1],
+    );
+    expect(metrics.globalSimulatedDurationMs).toBe(
+      metrics.sessions.reduce((sum, s) => sum + s.durationMs, 0),
+    );
+    expect(metrics.elapsedMs).toBe(0);
+  });
+
+  test('direct runCapacitySimulation enforces scenario bounds', () => {
+    expect(() =>
+      runCapacitySimulation({
+        ...DEFAULT_SCENARIO,
+        maxSessions: CAPACITY_BOUNDS.maxSessions + 1,
+      }),
+    ).toThrow(/offline bound/);
+    expect(() =>
+      runCapacitySimulation(DEFAULT_SCENARIO, {
+        cancelAfterSessions: DEFAULT_SCENARIO.maxSessions + 1,
+      }),
+    ).toThrow(/cancelAfterSessions/);
+  });
+
   test('fixture registry releases all resources exactly once', () => {
     const registry = new FixtureRegistry();
     const releases: string[] = [];
     registry.register('sim-a', () => releases.push('sim-a'));
     registry.register('sim-b', () => releases.push('sim-b'));
     expect(registry.size).toBe(2);
-    expect(registry.releaseAll()).toBe(2);
-    expect(registry.releaseAll()).toBe(0);
+    expect(registry.releaseAll()).toEqual({ released: 2, errors: [] });
+    expect(registry.releaseAll()).toEqual({ released: 0, errors: [] });
     expect(releases).toEqual(['sim-a', 'sim-b']);
+  });
+
+  test('fixture registry is exception-safe and collects cleanup errors', () => {
+    const registry = new FixtureRegistry();
+    const releases: string[] = [];
+    registry.register('sim-a', () => releases.push('sim-a'));
+    registry.register('sim-b', () => {
+      releases.push('sim-b');
+      throw new Error('cleanup failed token=supersecret');
+    });
+    registry.register('sim-c', () => releases.push('sim-c'));
+    const result = registry.releaseAll();
+    expect(result.released).toBe(2);
+    expect(result.errors.length).toBe(1);
+    expect(result.errors[0]).toContain('cleanup failed');
+    expect(result.errors[0]).not.toContain('supersecret');
+    expect(registry.size).toBe(0);
+    expect(releases).toEqual(['sim-a', 'sim-b', 'sim-c']);
+    expect(registry.releaseAll()).toEqual({ released: 0, errors: [] });
   });
 });
 
@@ -230,6 +331,21 @@ describe('A11 / J6-12 bounded retries and cancellation', () => {
     expect(lateResult.cancelled).toBe(true);
     expect(lateResult.error).toBe('cancelled_after_success');
   });
+
+  test('release and cancel remove parent abort listeners', () => {
+    const cancellation = new CapacityCancellation();
+    cancellation.registerSession();
+    cancellation.registerSession();
+    expect(cancellation.activeListenerCount).toBe(2);
+    cancellation.release();
+    expect(cancellation.activeListenerCount).toBe(0);
+
+    cancellation.registerSession();
+    expect(cancellation.activeListenerCount).toBe(1);
+    cancellation.cancel();
+    expect(cancellation.activeListenerCount).toBe(0);
+    expect(cancellation.signal.aborted).toBe(true);
+  });
 });
 
 describe('J6-13 / J6-14 log and diagnostic redaction plus authorization evidence', () => {
@@ -247,10 +363,18 @@ describe('J6-13 / J6-14 log and diagnostic redaction plus authorization evidence
     const report = sanitizeCapacityReport({
       summary: text,
       password: 'hidden',
+      refresh_token: 'refresh-variant',
+      accessToken: 'access-variant',
+      api_key: 'api-variant',
+      'set-cookie': 'cookie-variant',
       nested: { apiKey: 'secret-key', count: 3 },
     });
     expect(JSON.stringify(report)).not.toContain('hidden');
     expect(JSON.stringify(report)).not.toContain('secret-key');
+    expect(JSON.stringify(report)).not.toContain('refresh-variant');
+    expect(JSON.stringify(report)).not.toContain('access-variant');
+    expect(JSON.stringify(report)).not.toContain('api-variant');
+    expect(JSON.stringify(report)).not.toContain('cookie-variant');
     expect(report.nested.count).toBe(3);
   });
 

@@ -3,7 +3,7 @@
  * Offline capacity verification CLI. Default execution is deterministic pure
  * simulation: no network, database, Docker, browser, provider or timer I/O.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   CAPACITY_BOUNDS,
@@ -100,12 +100,13 @@ function runTinyLoopbackSmoke(scenario: CapacityScenario): SimulationMetrics {
     smokeEnabled: false,
     target: 'simulation://local',
   };
-  const result = runCapacitySimulation(smokeScenario);
+  const result = runCapacitySimulation(smokeScenario, {
+    mode: 'smoke-simulated',
+  });
   return {
     ...result,
-    mode: 'smoke',
     diagnostics: [
-      'smoke=opt-in loopback profile validated without network I/O',
+      'smoke=opt-in simulated loopback profile; no real smoke or network measurement',
       ...result.diagnostics,
     ],
   };
@@ -125,8 +126,8 @@ export function runCli(argv: string[] = process.argv.slice(2)): {
           'usage: bun scripts/validation/capacity/run.ts [--simulate] [--scenario <path>]',
           '  [--target <loopback-target>] [--seed <int>] [--sessions <1..32>]',
           '  [--iterations <1..200>] [--duration-ms <1..30000>] [--max-retries <0..3>]',
-          '  [--cancel-after-sessions <n>] [--smoke]',
-          'Default is deterministic pure simulation. --smoke is opt-in and tiny.',
+          '  [--cancel-after-sessions <0..sessions>] [--smoke]',
+          'Default is deterministic pure simulation. --smoke is an opt-in simulated tiny profile, not a real smoke measurement.',
         ].join('\n'),
         stderr: '',
       };
@@ -140,6 +141,10 @@ export function runCli(argv: string[] = process.argv.slice(2)): {
       const path = resolve(flags.scenarioPath);
       if (!path.endsWith('.json'))
         throw new Error('scenario file must be JSON');
+      const stats = statSync(path);
+      if (stats.size > CAPACITY_BOUNDS.maxScenarioBytes) {
+        throw new Error('scenario file exceeds size bound');
+      }
       const raw = readFileSync(path, 'utf8');
       if (Buffer.byteLength(raw, 'utf8') > CAPACITY_BOUNDS.maxScenarioBytes) {
         throw new Error('scenario file exceeds size bound');
@@ -158,6 +163,18 @@ export function runCli(argv: string[] = process.argv.slice(2)): {
       smokeEnabled: flags.smoke || base.smokeEnabled,
     });
     assertScenarioWithinBounds(scenario);
+    if (flags.cancelAfterSessions !== undefined) {
+      const count = flags.cancelAfterSessions;
+      if (
+        !Number.isInteger(count) ||
+        count < 0 ||
+        count > scenario.maxSessions
+      ) {
+        throw new Error(
+          '--cancel-after-sessions must be an integer in 0..maxSessions',
+        );
+      }
+    }
     const target = assertAllowedLocalTarget(scenario.target);
     assertSmokeAllowed(target, scenario.smokeEnabled);
     const metrics =

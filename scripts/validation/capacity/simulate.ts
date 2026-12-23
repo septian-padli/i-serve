@@ -4,14 +4,19 @@ import {
   assertSmokeAllowed,
   isSmokeTarget,
 } from './targets';
+import { assertScenarioWithinBounds } from './runtime';
 
 export interface SessionOutcome {
   sessionId: string;
   activity: CapacityScenario['activities'][number];
+  /** Iterations that actually executed, excluding budget cutoffs. */
   iterations: number;
   operations: number;
   retries: number;
+  /** Sum of simulated step latencies for this session only, in ms. */
   durationMs: number;
+  /** Throughput of this session in simulated operations per simulated second. */
+  throughputOpsPerSec: number;
   cancelled: boolean;
   error: string | null;
   /** Sanitized log lines produced by this session, never containing secrets. */
@@ -21,10 +26,18 @@ export interface SessionOutcome {
 export interface SimulationMetrics {
   scenarioId: string;
   seed: number;
-  mode: 'simulation' | 'smoke';
+  mode: 'simulation' | 'smoke' | 'smoke-simulated';
+  /** False until a real local smoke measurement tier is implemented and executed. */
+  networkIo: boolean;
+  /** Explicit measurement-tier provenance; never wall-clock service latency. */
+  provenance:
+    'deterministic-simulation' | 'opt-in-smoke-simulation-not-measured';
   target: string;
   startedAt: string;
+  /** Global wall-clock CLI duration; non-deterministic and not a service metric. */
   elapsedMs: number;
+  /** Global cumulative simulated virtual time across all sessions. */
+  globalSimulatedDurationMs: number;
   plannedSessions: number;
   completedSessions: number;
   cancelledSessions: number;
@@ -41,10 +54,12 @@ export interface SimulationMetrics {
 }
 
 export interface SimulationLimits {
-  /** Injects a deterministic cancellation after N session completions. */
+  /** Injects a deterministic cancellation after N session completions (0..maxSessions). */
   cancelAfterSessions?: number;
   /** Monotonic clock injected for deterministic tests. */
   now?: () => number;
+  /** Explicit measurement tier provenance for simulated smoke profiles. */
+  mode?: 'smoke-simulated';
 }
 
 /** Small deterministic PRNG (Mulberry32) so seeds reproduce exact outcomes. */
@@ -99,6 +114,15 @@ export function runCapacitySimulation(
   scenario: CapacityScenario,
   limits: SimulationLimits = {},
 ): SimulationMetrics {
+  assertScenarioWithinBounds(scenario);
+  if (
+    limits.cancelAfterSessions !== undefined &&
+    (!Number.isInteger(limits.cancelAfterSessions) ||
+      limits.cancelAfterSessions < 0 ||
+      limits.cancelAfterSessions > scenario.maxSessions)
+  ) {
+    throw new Error('cancelAfterSessions must be an integer in 0..maxSessions');
+  }
   const target = assertAllowedLocalTarget(scenario.target);
   assertSmokeAllowed(target, scenario.smokeEnabled);
   if (isSmokeTarget(target) || scenario.smokeEnabled) {
@@ -146,6 +170,8 @@ export function runCapacitySimulation(
     );
     let retries = 0;
     let operations = 0;
+    let actualIterations = 0;
+    let sessionDurationMs = 0;
     const diagnostics: string[] = [];
     let error: string | null = null;
     let cancelled = false;
@@ -171,6 +197,8 @@ export function runCapacitySimulation(
       }
       const latency = simulatedLatency(random, scenario.services);
       simulatedElapsed += latency;
+      sessionDurationMs += latency;
+      actualIterations += 1;
       operations += CAPACITY_PROFILE.operationsPerIteration;
       for (const service of scenario.services) {
         serviceDemand[service] = (serviceDemand[service] ?? 0) + 1;
@@ -188,10 +216,13 @@ export function runCapacitySimulation(
     sessions.push({
       sessionId,
       activity,
-      iterations,
+      iterations: actualIterations,
       operations,
       retries,
-      durationMs: simulatedElapsed,
+      durationMs: sessionDurationMs,
+      throughputOpsPerSec: Number(
+        (operations / (Math.max(sessionDurationMs, 1) / 1000)).toFixed(3),
+      ),
       cancelled,
       error,
       diagnostics,
@@ -203,22 +234,27 @@ export function runCapacitySimulation(
   ).length;
   const cancelledSessions = sessions.filter((s) => s.cancelled).length;
   const failedSessions = sessions.filter((s) => s.error !== null).length;
-  const predictedDuration = Math.max(simulatedElapsed, 1);
-  const latencies = sessions
-    .map((s) => Math.round(s.durationMs / Math.max(s.iterations, 1)))
+  const observedSessionLatencies = sessions
+    .map((s) => s.durationMs)
     .sort((a, b) => a - b);
   const p95Index = Math.min(
-    latencies.length - 1,
-    Math.ceil(latencies.length * 0.95) - 1,
+    observedSessionLatencies.length - 1,
+    Math.ceil(observedSessionLatencies.length * 0.95) - 1,
   );
 
   return {
     scenarioId: scenario.id,
     seed: scenario.seed,
-    mode: 'simulation',
+    mode: limits.mode ?? 'simulation',
+    networkIo: false,
+    provenance:
+      limits.mode === 'smoke-simulated'
+        ? 'opt-in-smoke-simulation-not-measured'
+        : 'deterministic-simulation',
     target: scenario.target,
     startedAt,
     elapsedMs: Math.max(0, now() - startedMs),
+    globalSimulatedDurationMs: simulatedElapsed,
     plannedSessions: scenario.maxSessions,
     completedSessions,
     cancelledSessions,
@@ -226,9 +262,9 @@ export function runCapacitySimulation(
     retries: totalRetries,
     operations: totalOperations,
     throughputOpsPerSec: Number(
-      (totalOperations / (predictedDuration / 1000)).toFixed(3),
+      (totalOperations / (Math.max(simulatedElapsed, 1) / 1000)).toFixed(3),
     ),
-    p95SimulatedLatencyMs: latencies[p95Index] ?? 0,
+    p95SimulatedLatencyMs: observedSessionLatencies[p95Index] ?? 0,
     serviceDemand,
     sessions,
     diagnostics: [
