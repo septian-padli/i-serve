@@ -7,16 +7,16 @@
 
 ## 1. Acceptance Matrix
 
-| ID                                                                                                                               | Status       | Evidence                                                                                                                 |
-| -------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| A13 Review existing authorization and tenant-ownership test evidence                                                             | PASS_OFFLINE | §2 existing guard/ownership tests cited; targeted pure suite `108 pass, 0 fail`                                          |
-| A14 Verify established security configuration and protective middleware via repository-owned functional tests where offline-safe | PASS_OFFLINE | §3 pure config/logging/client-IP/rate-limit tests executed; `108 pass, 0 fail`                                           |
-| A15 Verify logs/diagnostic reports avoid secrets and private data                                                                | PASS_OFFLINE | §4 `REDACT_PATHS`, `logging.test.ts`, harness `redactDiagnostic`/`sanitizeCapacityReport`; 14/14 harness tests pass      |
-| A16 Dependency and configuration inventory from locally available metadata without downloading                                   | PASS_OFFLINE | §5 `package.json`, `bun.lock`, `compose.yaml`, `compose.test-env.yaml`, `deploy/production/compose.yaml`, `.env.example` |
-| A17 Review existing backup, health, monitoring and incident-response prerequisites without duplicating Run 5                     | PASS_OFFLINE | §6 reviewed existing scripts/endpoints/docs by reference only; activation and drills remain OPEN                         |
-| A18 Release-readiness checklist covering auth, data access, storage, monitoring and known unresolved controls                    | PASS_OFFLINE | §7 checklist with explicit OPEN controls; §8 supporting `.env.example` hygiene observation                               |
-| A19 Future authorized production-like capacity measurement plan                                                                  | PASS_OFFLINE | `capacity-readiness.md` §6 (prerequisites, ladder, metrics, stop conditions)                                             |
-| A20 Remaining independent security and capacity validation requirements                                                          | PASS_OFFLINE | §9 plus `capacity-readiness.md` §7                                                                                       |
+| ID                                                                                                                               | Status           | Evidence                                                                                                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A13 Review existing authorization and tenant-ownership test evidence                                                             | PARTIAL_OFFLINE  | §2 evidence reviewed; pure guard/rate-limit/config suite `108 pass, 0 fail`; no pure tenant/data-ownership proof; DB-backed ownership E2E not run |
+| A14 Verify established security configuration and protective middleware via repository-owned functional tests where offline-safe | PASS_OFFLINE     | §3 pure config/logging/client-IP/rate-limit tests executed; `108 pass, 0 fail`                                                                    |
+| A15 Verify logs/diagnostic reports avoid secrets and private data                                                                | PASS_OFFLINE     | §4 `REDACT_PATHS`, `logging.test.ts`, harness `redactDiagnostic`/`sanitizeCapacityReport`; 19/19 harness tests pass                               |
+| A16 Dependency and configuration inventory from locally available metadata without downloading                                   | PASS_OFFLINE     | §5 `package.json`, `bun.lock`, `compose.yaml`, `compose.test-env.yaml`, `deploy/production/compose.yaml`, `.env.example`                          |
+| A17 Review existing backup, health, monitoring and incident-response prerequisites without duplicating Run 5                     | REVIEWED_OFFLINE | §6 review-by-reference only; activation, drills and incident procedures remain OPEN, not control verification                                     |
+| A18 Release-readiness checklist covering auth, data access, storage, monitoring and known unresolved controls                    | PASS_OFFLINE     | §7 checklist with explicit OPEN controls; §8 supporting `.env.example` hygiene observation                                                        |
+| A19 Future authorized production-like capacity measurement plan                                                                  | PASS_OFFLINE     | `capacity-readiness.md` §6 (prerequisites, ladder, metrics, stop conditions)                                                                      |
+| A20 Remaining independent security and capacity validation requirements                                                          | PASS_OFFLINE     | §9 plus `capacity-readiness.md` §7                                                                                                                |
 
 ## 2. Authorization and Tenant-Ownership Evidence (A13)
 
@@ -27,17 +27,22 @@ Existing controls referenced (not modified): `src/infrastructure/auth/guard.ts`,
 `tests/infrastructure/auth-rate-limit.test.ts`,
 `tests/database/guard.test.ts`, `tests/test-env/ownership.test.ts`.
 
+Note: `tests/test-env/ownership.test.ts` verifies compose/project test-env ownership
+(compose file and volume labels), **not** tenant or per-user data ownership. No
+pure test in this offline set establishes tenant/data-ownership enforcement.
+
 Targeted offline-safe command executed:
 `AI_PROVIDER_MODE=mock bun test tests/auth/email-unavailable-copy.test.ts tests/auth/google-oauth-policy.test.ts tests/infrastructure/auth-client-ip.test.ts tests/infrastructure/auth-rate-limit.test.ts tests/infrastructure/config/development-loopback.test.ts tests/infrastructure/ai-config.test.ts tests/database/guard.test.ts tests/storage/purge-staging-guard.test.ts tests/test-env/ownership.test.ts tests/integration/observability/logging.test.ts`
-Result: `108 pass, 0 fail` (10343 expect calls, 476 ms). No DB, Docker, network or browser started.
+Result: `108 pass, 0 fail` (10343 expect calls, 383 ms). No external network, DB, Docker or browser started. `PASS_OFFLINE` on A14 means these existing tests were reviewed and reproduced, not that live tenant ownership or deployed controls were verified.
 
 Integration-level ownership evidence identified for later authorized gates (not run here):
 `tests/integration/access-api.test.ts`, `tests/conversation/sessions-api.test.ts`,
 `tests/auth/auth-email-lifecycle-integration.test.ts`.
 
-Limitations: no live authenticated HTTP/WS authorization E2E in this run; server-side
-session/role/ownership enforcement and account-status gating in a deployed staging
-environment remain unverified.
+Limitations: A13 stays `PARTIAL_OFFLINE`; no live authenticated HTTP/WS authorization
+or tenant/data-ownership E2E in this run; server-side session/role/ownership
+enforcement and account-status gating in a deployed staging environment remain
+unverified.
 
 ## 3. Security Configuration and Protective Middleware (A14)
 
@@ -47,8 +52,9 @@ Verified via repository-owned pure functional tests:
   `tests/infrastructure/auth-client-ip.test.ts`,
   `tests/infrastructure/auth-rate-limit.test.ts`.
 - Development loopback and AI provider configuration:
-  `src/infrastructure/config/development-loopback.ts`,
-  `tests/infrastructure/config/development-loopback.test.ts`,
+  `next.config.ts` (loopback URL guard, tested by
+  `tests/infrastructure/config/development-loopback.test.ts` via
+  `unstable_getResponseFromNextConfig`),
   `tests/infrastructure/ai-config.test.ts`.
 - Database target guard and staging purge guard: `scripts/database/guard.ts`,
   `tests/database/guard.test.ts`, `scripts/storage/purge-staging-bucket.ts`,
@@ -56,9 +62,14 @@ Verified via repository-owned pure functional tests:
 - Structured logging redaction: `src/infrastructure/observability/logger.ts`,
   `tests/integration/observability/logging.test.ts`.
 
-These checks pass offline with `AI_PROVIDER_MODE=mock` and no ambient credentials
-(`tests/setup/fast-env.ts`). They do not substitute for live Caddy/Cloudflare origin
-certificate and trusted client-IP verification recorded as OPEN in `DEPLOYMENT.md` §3.
+These checks pass offline with `AI_PROVIDER_MODE=mock` via `bunfig.toml` preloads
+(`tests/setup/offline-ai.ts` clears provider credentials and sets mock modes;
+`tests/setup/test-smtp.ts` starts a process-local loopback SMTP stub, so no
+**external** network is contacted). The `bunfig.fast.toml` preload
+`tests/setup/fast-env.ts` additionally clears DB/storage/OAuth ambient credentials
+and never starts the SMTP stub. These checks do not substitute for live
+Caddy/Cloudflare origin certificate and trusted client-IP verification recorded as
+OPEN in `DEPLOYMENT.md` §3.
 
 ## 4. Logs and Diagnostic Secret Avoidance (A15)
 
@@ -83,16 +94,16 @@ prohibited.
 All values below are read from local files; **no registry download, install, Docker
 pull or network call** was performed.
 
-| Area                      | Local metadata                   | Observed facts                                                                                                                                                                                                                                                                                                                    |
-| ------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime / package manager | `package.json`, `bun.lock`       | Bun `1.3.14` pinned in `engines`/`packageManager`; lockfile v1 with 907 resolved package entries                                                                                                                                                                                                                                  |
-| Direct dependencies       | `package.json`                   | 43 direct runtime dependencies: Next `16.5.1`, React `19.3.1`, `better-auth` `1.7.30`, `drizzle-orm` `0.45.4`, `zod` `4.6.7`, `ws` `8.23.1`, `pg` `8.23.1`, `@aws-sdk/client-s3` `^3.1189.0`, `@aws-sdk/s3-request-presigner`, `nodemailer` `^10.6.6`, `pino`, `three` `0.187.0`, Tiptap `3.35.2`, TanStack Query/Table, Radix UI |
-| Dev tooling               | `package.json`                   | TypeScript `5.9.3`, ESLint `9.39.4`, Prettier `3.10.2`, `@playwright/test` `1.65.2`, `ajv` `8.20.0`, `drizzle-kit` `0.31.11`, `@redocly/cli` `2.88.0`                                                                                                                                                                             |
-| Local compose             | `compose.yaml`                   | `postgres-dev`, `postgres-test`, `garage-dev`; four named volumes; no container CPU/memory limits declared                                                                                                                                                                                                                        |
-| Isolated test-env compose | `compose.test-env.yaml`          | `postgres`, `garage`, `test-env` services and three volumes; ownership enforced by `scripts/test-env/ownership.ts`                                                                                                                                                                                                                |
-| Production compose        | `deploy/production/compose.yaml` | `app`, `realtime` (profile `full`), `worker` (profile `full`), `db` (`postgres:18.3-trixie`), `iserve-proxy` network, `pgdata` + `tmp_evidence` volumes; no `deploy` resource limits declared                                                                                                                                     |
-| Configuration template    | `.env.example`                   | 6.7K placeholder template for DB/auth/SMTP/S3/Garage/provider keys; `ISERVE_REQUIRED_CAPABILITIES` and `HEALTH_INTERNAL_TOKEN` present as empty templates                                                                                                                                                                         |
-| Static dependency risk    | `bun.lock`                       | Integrity hashes present in lockfile entries; no advisory or CVE verdict asserted because vulnerability feeds are unavailable offline                                                                                                                                                                                             |
+| Area                      | Local metadata                   | Observed facts                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Runtime / package manager | `package.json`, `bun.lock`       | Bun `1.3.14` pinned in `engines`/`packageManager`; lockfile v1 with 907 resolved package entries                                                                                                                                                                                                                                                                                                                   |
+| Direct dependencies       | `package.json`                   | 42 direct runtime dependencies: Next `16.5.1`, React `19.3.1`, `better-auth` `1.7.30`, `drizzle-orm` `0.45.4`, `zod` `4.6.7`, `ws` `8.23.1`, `pg-boss` `12.41.0` (transitive `pg` `8.23.1` in `bun.lock`, not a declared direct dependency), `@aws-sdk/client-s3` `^3.1189.0`, `@aws-sdk/s3-request-presigner`, `nodemailer` `^10.6.6`, `pino`, `three` `0.187.0`, Tiptap `3.35.2`, TanStack Query/Table, Radix UI |
+| Dev tooling               | `package.json`                   | TypeScript `5.9.3`, ESLint `9.39.4`, Prettier `3.10.2`, `@playwright/test` `1.65.2`, `ajv` `8.20.0`, `drizzle-kit` `0.31.11`, `@redocly/cli` `2.88.0`                                                                                                                                                                                                                                                              |
+| Local compose             | `compose.yaml`                   | `postgres-dev`, `postgres-test`, `garage-dev`; four named volumes; no container CPU/memory limits declared                                                                                                                                                                                                                                                                                                         |
+| Isolated test-env compose | `compose.test-env.yaml`          | `postgres`, `garage`, `test-env` services and three volumes; ownership enforced by `scripts/test-env/ownership.ts`                                                                                                                                                                                                                                                                                                 |
+| Production compose        | `deploy/production/compose.yaml` | `app`, `realtime` (profile `full`), `worker` (profile `full`), `db` (`postgres:18.3-trixie`), `iserve-proxy` network, `pgdata` + `tmp_evidence` volumes; no `deploy` resource limits declared                                                                                                                                                                                                                      |
+| Configuration template    | `.env.example`                   | 6.7K placeholder template for DB/auth/SMTP/S3/Garage/provider keys; `ISERVE_REQUIRED_CAPABILITIES` and `HEALTH_INTERNAL_TOKEN` present as empty templates                                                                                                                                                                                                                                                          |
+| Static dependency risk    | `bun.lock`                       | Integrity hashes present in lockfile entries; no advisory or CVE verdict asserted because vulnerability feeds are unavailable offline                                                                                                                                                                                                                                                                              |
 
 ## 6. Backup, Health, Monitoring and Incident-Response Prerequisites (A17)
 
@@ -121,10 +132,12 @@ Status: existing prerequisites are present as code and documented procedures; **
 
 Inspection of `.env.example` (6.7K) and every file newly created in this worktree found
 placeholder credentials only: no live secret, private key, student voice/transcript
-data, confidential research figure or production endpoint. A scoped pattern check
-over the 8 owned files returned no secret patterns. Full-repository secret scanning
-or `scripts/security/scan-secrets.ts`-equivalent audit remains outside H3's approved
-file ownership and is listed under A20.
+data or confidential research figure. Production hostnames appear only as
+denylist entries in `scripts/validation/capacity/targets.ts` and its test (public
+values already documented in `docs/CONFIG-SERVER.md` and `docs/DEPLOYMENT.md`),
+never as permitted targets. A scoped pattern check over the 8 owned files
+returned no secret patterns. A full-repository secret-scan audit remains outside
+H3's approved file ownership and is listed under A20.
 
 ## 9. Remaining Independent Security and Capacity Requirements (A20)
 

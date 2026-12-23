@@ -364,16 +364,20 @@ describe('J6-13 / J6-14 log and diagnostic redaction plus authorization evidence
       summary: text,
       password: 'hidden',
       refresh_token: 'refresh-variant',
+      refreshToken: 'refresh-camel-variant',
       accessToken: 'access-variant',
       api_key: 'api-variant',
+      clientSecret: 'client-secret-variant',
       'set-cookie': 'cookie-variant',
       nested: { apiKey: 'secret-key', count: 3 },
     });
     expect(JSON.stringify(report)).not.toContain('hidden');
     expect(JSON.stringify(report)).not.toContain('secret-key');
     expect(JSON.stringify(report)).not.toContain('refresh-variant');
+    expect(JSON.stringify(report)).not.toContain('refresh-camel-variant');
     expect(JSON.stringify(report)).not.toContain('access-variant');
     expect(JSON.stringify(report)).not.toContain('api-variant');
+    expect(JSON.stringify(report)).not.toContain('client-secret-variant');
     expect(JSON.stringify(report)).not.toContain('cookie-variant');
     expect(report.nested.count).toBe(3);
   });
