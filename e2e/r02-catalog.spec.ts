@@ -515,6 +515,7 @@ test.describe('R02 catalog projection and security states', () => {
     await expectSixCards(second);
 
     await signOut(page);
+    await expect(second).toHaveURL(/\/login(\?|$)/, { timeout: 10_000 });
     await second.goto('/app/learning');
     await expect(second).toHaveURL(/\/login(\?|$)/);
     await second.close();
