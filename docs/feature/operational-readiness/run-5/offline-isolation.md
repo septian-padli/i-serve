@@ -32,16 +32,16 @@ No real provider was called to verify isolation. Isolation was established by so
 
 - Local test-env slot `t1` PostgreSQL container `iserve-testenv-t1-e6e299e1-postgres-1` on `127.0.0.1:5601` (owned by this worktree hash `e6e299e1`; `test:env:doctor t1` reported `ok (ready)` and lease `none`).
 - Local test-env slot `t2` PostgreSQL container `iserve-testenv-t2-e6e299e1-postgres-1` on `127.0.0.1:5701` (same worktree ownership, `ready`, lease `none`).
-- Disposable databases created only for this run in the `t1` container: `iserve_r5_dev`, `iserve_r5_h1_test`, `iserve_r5_h2_test`, `iserve_r5_h3_test`, `iserve_r5_h4_test`, `iserve_r5_h5_test`, `iserve_r5_backup_drill`.
-- Owner/concurrent-worktree resources not touched: `iserve-conversation-resilience-postgres-dev-1` (5534), `iserve-conversation-resilience-postgres-test-1` (5533), `iserve-foundation-postgres-dev-1` (5434), `iserve-foundation-garage-dev-1` (3900/3903), `iserve-qa-pg` (5610), and the `conversation-production` worktree's test-env slots.
+- Disposable databases created for this run in the `t1` container (used by targeted runs/standalone unit tests): `iserve_r5_dev`, `iserve_r5_h1_test`, `iserve_r5_h2_test`, `iserve_r5_h3_test`, `iserve_r5_h4_test`, `iserve_r5_h5_test`, `iserve_r5_backup_drill`, `iserve_r5_template_test`, `iserve_r5_g13_test`, `iserve_r5_g15_test`, `iserve_qa_r5_g13_test`. All were dropped at final cleanup; verification query returned no remaining `iserve_r5%`/`iserve_qa_r5%` databases. `test:env:status t1` and `t2` remained `ready` with lease `none`.
+- Drill/runner own ephemeral databases (e.g. `iserve_e2e_*`, `iserve_qa_*`) were created and dropped by their runners; owned temp directories were removed by drill/test cleanup.
+- Owner/concurrent-worktree resources not touched: `iserve-conversation-resilience-postgres-dev-1` (5534), `iserve-conversation-resilience-postgres-test-1` (5533), `iserve-foundation-postgres-dev-1` (5434), `iserve-foundation-garage-dev-1` (3900/3903), `iserve-qa-pg` (5610), and the `conversation-production` worktree's test-env slots/resources.
 - Local installed images only (`postgres:18.3-trixie`, `postgres:17`, `dxflrs/garage:v2.6.0`); no image pull, no package installation, no deployment.
-
 ## 5. Model routing (only approved network exception)
-
-- M0: `9router/opg/deepseek-v4.1-flash` (requested route inherited by the active session; resolved model recorded by harness metadata where available).
-- H1-H5: Orca launch `--model 9router/opg/hy4-flash`; H1 checkpoint verified resolved model `9router/opg/hy4-flash`.
-- H6 independent reviewers: `9router/opg/subq-savant-1.4-free` where launched through Orca; resolved identity recorded in `orchestration.md` and `review.md`.
+- M0: `9router/opg/deepseek-v4.1-flash` (requested; active session reported DeepSeek V4.1 Flash).
+- H1-H5: Orca launch `--model 9router/opg/hy4-flash`; resolved terminal model `Hy4 flash` (H1 checkpoint explicitly `9router/opg/hy4-flash`).
+- H6 independent initial reviewers and re-reviewers: `9router/opg/subq-savant-1.4-free`; resolved model `SubQ Savant 1.4 Free`.
 - No `9router/fr/*`, `9router/cx/*`, automatic fallback, paid fallback or persistent model configuration change was used.
+- Final runtime candidate: `b7ea66514b3722a0a187e5a84b4edff4b9ace3f7983c58910661639164ff1ed8`; final evidence commit adds only Run 5 evidence docs.
 
 ## 6. Limitations
 
