@@ -393,11 +393,17 @@ export function validateRoadmapTraceCsv(csvText: string): string[] {
   }
   const seen = new Set<string>();
   for (const line of lines.slice(1)) {
+    const parsed = line.match(/^"([^"]+)","([^"]+)","([^"]+)","([^"]+)"$/);
     const quoted = line.match(/^"([^"]+)"/);
     const id = quoted ? quoted[1] : line.split(',')[0];
     if (!/^P\d{2}$/.test(id)) {
       errors.push(`roadmap traceability CSV has invalid ID: ${id}`);
       continue;
+    }
+    if (!parsed) {
+      errors.push(
+        `roadmap traceability CSV row needs 4 non-empty cells: ${id}`,
+      );
     }
     if (seen.has(id)) errors.push(`roadmap traceability CSV duplicate: ${id}`);
     seen.add(id);

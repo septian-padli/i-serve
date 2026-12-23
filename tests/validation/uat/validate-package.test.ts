@@ -209,6 +209,31 @@ describe('UAT package validator', () => {
       'roadmap traceability CSV missing roadmap: P24',
     );
   });
+  test('validator CLI rejects a broken roadmap CSV path', async () => {
+    const csv = readFileSync(
+      join(
+        import.meta.dir,
+        '../../../docs/feature/release-validation/run-6a/uat-roadmap-traceability.csv',
+      ),
+      'utf8',
+    );
+    const broken = csv
+      .split('\n')
+      .filter((line) => !line.startsWith('"P24"'))
+      .join('\n');
+    const temp = mkdtempSync(join(tmpdir(), 'iserve-uat-roadmap-'));
+    try {
+      const brokenPath = join(temp, 'uat-roadmap-traceability.csv');
+      writeFileSync(brokenPath, broken);
+      const result = await runValidatorCli(DATA_DIR, brokenPath);
+      expect(result.exitCode).toBe(1);
+      expect(
+        result.errors.some((error) => error.includes('missing roadmap: P24')),
+      ).toBe(true);
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
   test('validator CLI returns zero on baseline and nonzero on mutated data', async () => {
     const baseline = await runValidatorCli();
     expect(baseline.exitCode).toBe(0);

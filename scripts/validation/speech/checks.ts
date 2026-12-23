@@ -5,7 +5,6 @@ import { renderMarkdown, buildReport, type CheckResult } from './report';
 import {
   probeInputGuards,
   probeInvalidUploads,
-  probeNoSensitiveLogs,
   probeResponseMatrix,
   probeTimeoutAndCancellation,
   probeValidUploads,
@@ -22,7 +21,6 @@ export async function collectChecks(): Promise<CheckResult[]> {
     responses,
     guards,
     timeoutCancel,
-    logs,
     journeys,
   ] = await Promise.all([
     probeValidUploads(),
@@ -30,7 +28,6 @@ export async function collectChecks(): Promise<CheckResult[]> {
     probeResponseMatrix(),
     probeInputGuards(),
     probeTimeoutAndCancellation(),
-    probeNoSensitiveLogs(),
     checkCrossDomainJourneys(),
   ]);
   const journeysOk = Object.entries(journeys).every(

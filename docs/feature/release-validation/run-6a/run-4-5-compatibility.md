@@ -4,39 +4,35 @@
 > Other orchestrations were still active during Run 6A, so this comparison is a
 > **snapshot and provisional**. Uncommitted work in other worktrees was not inspected.
 
-## 1. Snapshot
+## 1. Final snapshot (refreshed after H5-I2/H5 findings)
 
-- Snapshot time: `2026-12-23T22:38:42Z` (local refs read via `git rev-parse` / `git diff`).
-- Run 6A candidate: WT0 `/Users/septianpadli/orca/workspaces/i-serve/Offline-Pre-Validation`,
-  branch `offline-pre-validation`.
+- Snapshot time: `2026-12-23T23:31:20Z` (local refs read via `git rev-parse` / `git diff`).
+- Run 6A candidate: WT0 `Offline-Pre-Validation`, branch `offline-pre-validation`, HEAD
+  `ad7bd08...` at snapshot; 75 changed files since baseline (isolated validation/docs
+  plus `scripts/test/fast-suite.ts`).
 - Common baseline of Run 6A, Run 4 and Run 5 local refs: `423cbc48931e1beb1d9b0e83d1fcf172bc3ce2cdea415e86dd94539a5f2e22ea`.
-- `dev-padli` remains at `ec702ac...`; its merge-base with Run 6A is `25a04e0...`
-  (different baseline; not merged or compared as a runtime dependency).
+- `dev-padli` remains at `ec702ac...` (merge-base `25a04e0...`, different baseline).
 
 | Ref | Snapshot SHA | Merge-base with Run 6A | Files changed since base | Overlap with Run 6A files |
 | --- | --- | --- | --- | --- |
-| `conversation-production` (Run 4) | `f043209` | `423cbc4` | 49 | 1: `scripts/test/fast-suite.ts` |
-| `conversation-resilience` (Run 5 integration) | `0a02de4` | `423cbc4` | 36 | 0 |
+| `conversation-production` (Run 4) | `b5a2e60` | `423cbc4` | 66 | 1: `scripts/test/fast-suite.ts` |
+| `conversation-resilience` (Run 5 integration) | `b7ea665` | `423cbc4` | 36 | 0 |
 | `ops-r5-auth` | `0ea3b2f` | `423cbc4` | 2 | 0 |
 | `ops-r5-media` | `a16a0bd` | `423cbc4` | 6 | 0 |
 | `ops-r5-recovery` | `a20dc36` | `423cbc4` | 6 | 0 |
 | `ops-r5-resilience` | `46960a9` | `423cbc4` | 6 | 0 |
 | `ops-r5-ux` | `127cc08` | `423cbc4` | 8 | 0 |
 
-Run 6A changed 70 files total: isolated paths under `scripts/validation/`,
-`tests/validation/`, `docs/feature/release-validation/run-6a/`, plus the shared
-`scripts/test/fast-suite.ts` test allowlist.
-
 ## 2. Compatibility categories
 
 | Category | Finding | Evidence / consequence |
 | --- | --- | --- |
 | Independent | All Run 6A validation code, tests, fixtures and evidence docs under `scripts/validation/**`, `tests/validation/**`, `docs/feature/release-validation/run-6a/**` | No overlap with Run 4 or Run 5 changed files in the snapshot; no runtime `src/**`, schema, migration, API contract or provider config change |
-| Compatible overlap | `scripts/test/fast-suite.ts` | Both Run 4 and Run 6A may append test entries. Semantically compatible; require union of both allowlists and rerun `bun run test:fast` |
-| Potential textual conflict | `scripts/test/fast-suite.ts` only | Resolve by keeping both sets of test entries; do not drop either side. Verify `assertManifestValid` and `bun run test:fast` |
-| Potential semantic conflict | None observed in snapshot | Run 6A tests import only existing contracts and never assert Run 4/5 uncommitted behavior; UAT scenarios label Run 4/5 dependencies `PROPOSED` / pending |
-| Future integration dependency | Run 4/Run 5 integrated candidate completion; final release SHA; combined UAT | Run 6A cannot validate features not present in the integrated branch. `run-6b-prerequisites.md` lists required approvals and evidence |
-| Not verifiable from current local refs | Uncommitted files in Run 4/Run 5 worktrees; live provider behavior; Run 4/5 final test results; runtime interactions after merge | Reported as provisional; no claims about uncommitted work or runtime integration |
+| Compatible overlap | `scripts/test/fast-suite.ts` | Run 4 adds `tests/privacy/research-consent.test.ts` to `FAST_TEST_FILES` and `tests/privacy/research-consent-lifecycle.test.ts`, `tests/results/lecturer-monitoring-reconciliation.test.ts`, `tests/results/student-results-states.test.ts` to `KNOWN_EXCLUDED_TEST_FILES`; Run 6A adds 15 `tests/validation/**` entries to `FAST_TEST_FILES`. Semantically compatible; require union of both sets |
+| Potential textual conflict | `scripts/test/fast-suite.ts` only | Resolve by keeping both sets (Run 4's 4 lines + Run 6A's 15 lines), never drop either side. Verify `assertManifestValid`, `fast-suite.test.ts` and `bun run test:fast` after integration |
+| Potential semantic conflict | None observed in snapshot | Run 6A tests do not import Run 4/Run 5 implementation; UAT dependency labels now name only Run 4-owned P10/P11/P16/P17 and Run 5-owned P09/P13/P18/P19/P20/P21/P22 items |
+| Future integration dependency | Run 4/Run 5 integrated candidate completion; final release SHA; combined UAT | `run-6b-prerequisites.md` lists required approvals and evidence; combined candidate must rerun its own gates |
+| Not verifiable from current local refs | Uncommitted files in Run 4/Run 5 worktrees; live provider behavior; final integrated-SHA runtime interactions | Reported as provisional; no claims about uncommitted work or runtime integration |
 
 ## 3. Ownership and contract boundaries
 
@@ -56,10 +52,12 @@ Run 6A changed 70 files total: isolated paths under `scripts/validation/`,
 2. Integrate the Run 4 and Run 5 candidate work first (their domains share runtime
    behavior and may have their own merge ordering).
 3. Integrate Run 6A validation work (branches `validation-r6-speech`,
-   `validation-r6-cost`, `validation-r6-capacity`, `validation-r6-uat`, or the
-   already-merged Run 6A candidate commits) onto the integrated candidate.
-4. Union `scripts/test/fast-suite.ts` entries from all runs; rerun `test:fast` and
-   Run 6A validation tests (`tests/validation`).
+   `validation-r6-cost`, `validation-r6-capacity`, `validation-r6-uat` / Run 6A
+   candidate commits) onto the integrated candidate.
+4. Union `scripts/test/fast-suite.ts` (Run 4's `tests/privacy/research-consent.test.ts`
+   + its 3 excluded test entries + Run 6A's 15 `tests/validation/**` entries); rerun
+   `assertManifestValid`, `fast-suite.test.ts`, `bun run test:fast` and
+   `bun --no-env-file test tests/validation`.
 5. Re-run affected Run 4/Run 5 targeted suites and full release gates on the final
    integrated SHA; only then approve Run 6B live validation prerequisites.
 
