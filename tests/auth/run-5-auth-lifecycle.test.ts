@@ -7,7 +7,7 @@ import {
   test,
 } from 'bun:test';
 import { SQL } from 'bun';
-import { and, eq, gt, like } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { profileSchema } from '../../src/contracts/dto';
 import { runMigrations } from '../../scripts/database/migrate';
@@ -64,7 +64,10 @@ let signInMethods: SignInMethodsModule;
 let seq = 0;
 const sent: EmailMessage[] = [];
 const logRecords: Array<Record<string, unknown>> = [];
+const allLogRecords: string[] = [];
 let logSink: ((chunk: string) => void) | null = null;
+let originalStderrWrite: typeof process.stderr.write | null = null;
+let originalConsoleError: typeof console.error | null = null;
 
 function uniqueEmail(label: string): string {
   seq += 1;
@@ -262,24 +265,31 @@ beforeAll(async () => {
   tokenModule = await import('../../src/features/invitations/token');
   signInMethods = await import('../../src/features/sign-in-methods/service');
   setMailer(fakeMailer);
-  const originalWrite = process.stderr.write.bind(process.stderr);
+  originalStderrWrite = process.stderr.write;
+  const originalWrite = originalStderrWrite.bind(process.stderr);
   logSink = (chunk: string) => {
     logRecords.push({ raw: chunk });
+    allLogRecords.push(String(chunk));
     originalWrite(chunk);
   };
   process.stderr.write = logSink as typeof process.stderr.write;
+  originalConsoleError = console.error;
+  console.error = (...args: unknown[]) => {
+    const line = args.map(String).join(' ');
+    logRecords.push({ raw: line });
+    allLogRecords.push(line);
+    originalConsoleError?.apply(console, args);
+  };
 });
-
 beforeEach(() => {
   sent.length = 0;
   logRecords.length = 0;
   resetAuthCooldowns();
   setMailer(fakeMailer);
 });
-
 afterAll(async () => {
-  if (logSink)
-    process.stderr.write = logSink as unknown as typeof process.stderr.write;
+  if (originalStderrWrite) process.stderr.write = originalStderrWrite;
+  if (originalConsoleError) console.error = originalConsoleError;
   setMailer(null);
   try {
     await auth.closeAuth();
@@ -438,16 +448,21 @@ describe('P18-A06..A10 email verification with captured local mail', () => {
 
   test('resend respects the 60-second cooldown and never reveals account state', async () => {
     const email = uniqueEmail('verify-resend');
+    const countMails = () => sent.filter((m) => m.to === email).length;
     await signUp(email);
+    resetAuthCooldowns();
+    const baseline = countMails();
     const first = await callAuth('/send-verification-email', 'POST', {
       body: { email },
     });
     expect(first.status).toBe(200);
+    const afterFirst = countMails();
+    expect(afterFirst).toBe(baseline + 1);
     const second = await callAuth('/send-verification-email', 'POST', {
       body: { email },
     });
     expect(second.status).toBe(200);
-    expect(sent.filter((m) => m.to === email).length).toBeLessThanOrEqual(2);
+    expect(countMails()).toBe(afterFirst);
     expect(resendOutcomeForStatus(429)).toBe('cooling');
     expect(resendOutcomeForStatus(503)).toBe('unavailable');
     expect(resendOutcomeForStatus(200)).toBe('sent');
@@ -657,7 +672,7 @@ describe('P18-A19..A20 deterministic local OAuth adapter and auth UI', () => {
     expect(JSON.stringify(copy)).not.toContain(PASSWORD);
   });
 
-  test('authoritative Google email policy, callback URL and provider availability are deterministic', () => {
+  test('authoritative Google email policy, callback URL and provider availability are deterministic', async () => {
     expect(isAuthoritativeGoogleEmail('student@gmail.com', null)).toBe(true);
     expect(
       isAuthoritativeGoogleEmail('student@partner.edu', 'partner.edu'),
@@ -667,13 +682,16 @@ describe('P18-A19..A20 deterministic local OAuth adapter and auth UI', () => {
       '/api/auth/callback/google',
     );
     const headers = new Headers({ origin: BASE_URL });
-    const started = signInMethods.startGoogleSignIn(headers, {
-      intent: 'signin',
+    const started = await signInMethods.startGoogleSignIn(headers, {
+      intent: 'sign_in',
       locale: 'en',
     });
     // No real provider credentials are present in this offline run; the
     // provider must fail closed without contacting any external host.
-    expect(started).toBeInstanceOf(Promise);
+    expect(started).toMatchObject({
+      ok: false,
+      failure: { status: 503, code: 'PROVIDER_UNAVAILABLE' },
+    });
   });
 
   test('auth UI token classification and localized copy never expose secrets', () => {
@@ -688,8 +706,12 @@ describe('P18-A19..A20 deterministic local OAuth adapter and auth UI', () => {
       expect(copy.oauth.startFailed.length).toBeGreaterThan(0);
       expect(copy.common.unexpectedError.length).toBeGreaterThan(0);
     }
-    const combined = logRecords.map((r) => r.raw).join('\n');
+    const combined = allLogRecords.join('\n');
+    expect(allLogRecords.length).toBeGreaterThan(0);
     expect(combined).not.toContain(PASSWORD);
     expect(combined).not.toContain(NEW_PASSWORD);
+    expect(combined).not.toMatch(
+      /(?:verify-email|reset-password)\?[^\s]*token=/,
+    );
   });
 });

@@ -5,14 +5,15 @@
 - `tests/health/run-5-operational-diagnostics.test.ts`: minimal non-sensitive `/api/health` payload with `X-Request-Id`; capability document state vocabulary and credential redaction under unreachable S3 configuration; disposable DB guard and `pgboss.queue` schema inspection; structured logger redaction of `authorization`, `audioBase64`, and `transcript` with correlation ID retained.
 - Existing `tests/health/capabilities.test.ts` and `tests/health/readiness.test.ts` cover token gating, bounded SMTP/S3 blackhole probes, required-capability policy, and generic 503 without leaking connection strings.
 - `tests/worker/assess-recovery.test.ts` covers pending/stale assessment recovery, deterministic mock provider failure, bounded retries, reconciliation re-enqueue, and restart recovery (existing suite; not rerun in this targeted pass).
-- `tests/verification/backup-restore-drill.test.ts`: guard rejection of non-disposable/live DB targets, owned-temp-path cleanup restriction, diagnostic redaction, and pure checksum reconciliation.
+- `tests/verification/backup-restore-drill.test.ts`: guard rejection of non-disposable/live DB targets, plain-identifier validation, owned-temp-path cleanup verified on the filesystem, short-secret diagnostic redaction, and pure checksum reconciliation.
+- The queue health test inspects `current_database()` and `to_regclass('pgboss.queue')` on the isolated test database without importing bespoke drill configuration (works under standard runner ephemeral DB names).
 - Full drill executed successfully on `iserve_r5_h4_test` → `iserve_r5_h4_restore_test` (see `backup-restore.md`).
 
 Targeted test command and result:
 
 ```bash
 source /tmp/run5-h4.env; rtk proxy bun test tests/verification/backup-restore-drill.test.ts tests/health/run-5-operational-diagnostics.test.ts
-# 10 pass, 0 fail, 44 expect() calls, 498 ms
+# 11 pass, 0 fail across both files, 507 ms
 ```
 
 ## Diagnostic categories and correlation

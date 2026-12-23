@@ -1,11 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { SQL } from 'bun';
-import assert from 'node:assert/strict';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { capabilityDocument } from '../../src/app/api/health/_lib/capabilities';
 import * as healthRoute from '../../src/app/api/health/route';
 import { createLogger } from '../../src/infrastructure/observability/logger';
-import { assertDisposableDrillTargets } from '../../scripts/verification/backup-restore-drill';
 
 const testUrl = process.env.TEST_DATABASE_URL;
 const devUrl = process.env.DATABASE_URL;
@@ -102,16 +100,12 @@ describe('P21 operational diagnostics', () => {
     }
   });
 
-  test('direct worker health checks require the disposable database and distinguish missing queue schema', async () => {
-    assertDisposableDrillTargets(
-      testUrl,
-      testUrl.replace('iserve_r5_h4_test', 'iserve_r5_h4_restore_test'),
-      {
-        devUrl,
-      },
-    );
-    const [row] =
-      await sql!`SELECT to_regclass('pgboss.queue')::text AS queue_table`;
+  test('queue health inspection uses the isolated test database and distinguishes missing queue schema', async () => {
+    const [row] = await sql!`
+      SELECT current_database() AS database,
+             to_regclass('pgboss.queue')::text AS queue_table
+    `;
+    expect(String(row?.database)).toMatch(/(^|[_-])test([_-]|$)/i);
     expect(
       row?.queue_table === null || row.queue_table === 'pgboss.queue',
     ).toBe(true);

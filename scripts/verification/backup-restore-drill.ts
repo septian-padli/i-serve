@@ -15,7 +15,6 @@ import { join, resolve } from 'node:path';
 import { SQL } from 'bun';
 import {
   assertIsolatedTestDatabase,
-  parseDatabaseTarget,
   type DatabaseTarget,
 } from '../../scripts/database/guard';
 import { runMigrations } from '../../scripts/database/migrate';
@@ -143,6 +142,11 @@ export function assertDisposableDrillTargets(
       'Drill target must be the distinct named disposable database',
     );
   }
+  if (!/^[a-z_][a-z0-9_]*$/.test(target.database)) {
+    throw new DisposableTargetError(
+      'Drill target database name must be a plain SQL identifier',
+    );
+  }
   return { source, target };
 }
 
@@ -187,6 +191,9 @@ async function runCommand(
   const stderrChunks: Buffer[] = [];
   child.stdout.on('data', (chunk: Buffer) => stdoutChunks.push(chunk));
   child.stderr.on('data', (chunk: Buffer) => stderrChunks.push(chunk));
+  child.stdin.on('error', () => {
+    // The child may exit before reading stdin; close decides the result.
+  });
   child.on('error', rejectPromise);
   child.on('close', (code) => {
     resolvePromise({
@@ -203,8 +210,11 @@ async function runCommand(
 /** Redacts connection strings and passwords from command diagnostics. */
 export function sanitizeDiagnostic(text: string, secrets: readonly string[]): string {
   let result = text;
-  for (const secret of secrets) {
-    if (secret.length >= 4) result = result.split(secret).join('[REDACTED]');
+  const ordered = [...secrets]
+    .filter((secret) => secret.length > 0)
+    .sort((a, b) => b.length - a.length);
+  for (const secret of ordered) {
+    result = result.split(secret).join('[REDACTED]');
   }
   return result.replace(
     /postgres(?:ql)?:\/\/[^\s'"`]+/gi,
@@ -238,11 +248,20 @@ async function containerDatabaseSql(
   return Buffer.from(result.stdout).toString().trim();
 }
 
+function assertPlainSqlIdentifier(identifier: string): void {
+  if (!/^[a-z_][a-z0-9_]*$/.test(identifier)) {
+    throw new DisposableTargetError(
+      'Disposable database name must be a plain SQL identifier',
+    );
+  }
+}
+
 async function createEmptyDisposableTarget(
   container: string,
   user: string,
   targetDatabase: string,
 ): Promise<void> {
+  assertPlainSqlIdentifier(targetDatabase);
   const exists = await containerDatabaseSql(
     container,
     user,
@@ -269,6 +288,7 @@ async function dropOwnedDisposableTarget(
   user: string,
   targetDatabase: string,
 ): Promise<boolean> {
+  assertPlainSqlIdentifier(targetDatabase);
   const dropdb = localPgTool('dropdb', container);
   const result = await runCommand(
     dropdb.command,
@@ -509,7 +529,7 @@ export async function seedDeterministicFixture(
       'drill/orphan-only-1.bin',
       'drill/orphan-only-2.bin',
     ];
-    for (const [index, key] of orphanObjectKeys.entries()) {
+    for (let index = 0; index < orphanObjectKeys.length; index += 1) {
       const bytes = syntheticAssetBytes(`orphan-${index}`, 10 + index);
       await writeFile(join(assetDirectory, `orphan-${index + 1}.bin`), bytes);
     }
@@ -847,7 +867,10 @@ export async function runBackupRestoreDrill(
   config: DrillSourceConfig,
 ): Promise<DrillReport> {
   const startedAt = new Date();
-  const container = config.container ?? 'iserve-testenv-t1-e6e299e1-postgres-1';
+  const container =
+    config.container ??
+    process.env.DRILL_PG_CONTAINER ??
+    'iserve-testenv-t1-e6e299e1-postgres-1';
   const { source, target } = assertDisposableDrillTargets(
     config.sourceUrl,
     config.targetUrl,
@@ -985,10 +1008,13 @@ if (import.meta.main) {
       'TEST_DATABASE_URL and DRILL_TARGET_DATABASE_URL are required',
     );
   }
+  const sourcePort = new URL(sourceUrl).port || '5432';
   const report = await runBackupRestoreDrill({
     sourceUrl,
     targetUrl,
     devUrl: process.env.DATABASE_URL,
+    allowedPort: process.env.DRILL_ALLOWED_PORT ?? sourcePort,
+    container: process.env.DRILL_PG_CONTAINER,
   });
   console.log(JSON.stringify(report, null, 2));
   if (report.status !== 'pass') process.exitCode = 1;

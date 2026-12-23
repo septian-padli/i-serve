@@ -158,7 +158,9 @@ class FakeMediaStream {
     for (let i = 0; i < trackCount; i += 1) {
       let listener: (() => void) | null = null;
       this.tracks.push({
-        stop: () => {},
+        stop: () => {
+          this.stoppedTracks += 1;
+        },
         addEventListener: (type, fn) => {
           if (type === 'ended') listener = fn;
         },
@@ -166,6 +168,8 @@ class FakeMediaStream {
       });
     }
   }
+
+  public stoppedTracks = 0;
 
   getTracks() {
     return this.tracks;
@@ -253,6 +257,7 @@ async function connectClient(
     onPlaybackStart: (gen) => (events.playbackStart ??= []).push(gen),
     onPlaybackStop: (gen, reason) =>
       (events.playbackStop ??= []).push({ gen, reason }),
+    onPlaybackIdle: () => (events.playbackIdle ??= []).push(true),
     onError: (payload) => (events.error ??= []).push(payload),
     onTerminal: (status) => (events.terminal ??= []).push(status),
     onClose: (ev) => (events.close ??= []).push(ev),
@@ -380,6 +385,8 @@ describe('Run 5 H2 - conversation resilience client', () => {
   test('P13-A03: terminal uses latest state revision and stops mic/playback', async () => {
     const { client, socket, events } = await connectClient();
     expect(await client.startMicrophone()).toEqual({ ok: true });
+    const stream = createdStreams[0]!;
+    const capture = FakeAudioContext.instances[0]!;
     socket.emit({
       type: 'state',
       sequence: '2',
@@ -402,11 +409,15 @@ describe('Run 5 H2 - conversation resilience client', () => {
     expect(events.terminal ?? []).toHaveLength(1);
     expect(client.currentStateRevision).toBe('12');
     expect(client.currentPlaybackGeneration).toBeNull();
+    expect(stream.stoppedTracks).toBe(1);
+    expect(capture.closed).toBe(true);
     client.close();
   });
 
-  test('P13-A07: reconnect resets epoch and generation tracking safely', async () => {
+  test('P13-A07: reconnect on same client resets epoch and generation tracking safely', async () => {
     const first = await connectClient();
+    expect(await first.client.startMicrophone()).toEqual({ ok: true });
+    const oldStream = createdStreams[0]!;
     first.socket.emit({
       type: 'playback_start',
       sequence: '2',
@@ -415,27 +426,122 @@ describe('Run 5 H2 - conversation resilience client', () => {
     expect(first.client.currentConnectionEpoch).toBe('2');
     expect(first.client.currentPlaybackGeneration).toBe('21');
 
-    const second = await connectClient();
-    expect(second.client.currentConnectionEpoch).toBe('2');
-    expect(second.client.currentStateRevision).toBe('3');
-    expect(second.client.currentPlaybackGeneration).toBeNull();
-    expect(second.socket.url).toBe(TICKET.url);
-    second.socket.emitBinary(audioFrame(21n));
-    expect(second.client.hasActivePlaybackAudio()).toBe(false);
+    first.client.connect(TICKET);
+    expect(first.client.currentConnectionEpoch).toBe('0');
+    expect(first.client.currentStateRevision).toBe('1');
+    expect(first.client.currentPlaybackGeneration).toBeNull();
+    expect(oldStream.stoppedTracks).toBe(1);
+    await Promise.resolve();
+    await Promise.resolve();
+    const secondSocket =
+      FakeWebSocket.instances[FakeWebSocket.instances.length - 1]!;
+    expect(secondSocket).not.toBe(first.socket);
+    secondSocket.emit({
+      type: 'ready',
+      sequence: '1',
+      payload: {
+        sessionSlug: SESSION_SLUG,
+        inputFormat: {
+          codec: 'pcm_s16le',
+          sampleRateHz: 16000,
+          channels: 1,
+          frameDurationMs: 100,
+        },
+        outputFormat: {
+          codec: 'pcm_s16le',
+          sampleRateHz: 24000,
+          channels: 1,
+          frameDurationMs: 100,
+        },
+        stateRevision: '3',
+        connectionEpoch: '4',
+        resumed: true,
+      },
+    });
+    expect(first.client.currentConnectionEpoch).toBe('4');
+    secondSocket.emitBinary(audioFrame(21n));
+    expect(first.client.hasActivePlaybackAudio()).toBe(false);
+    secondSocket.emit({
+      type: 'playback_start',
+      sequence: '2',
+      payload: { playbackGeneration: '22' },
+    });
+    secondSocket.emitBinary(audioFrame(22n));
+    expect(first.client.hasActivePlaybackAudio()).toBe(true);
     first.client.close();
-    second.client.close();
   });
 
-  test('P13-A08: mic track interruption schedules bounded recovery then error', async () => {
+  test('P13-A06: late frame after idle timer re-arms playback for same generation', async () => {
+    vi.useFakeTimers();
+    const { client, socket, events } = await connectClient();
+    socket.emit({
+      type: 'playback_start',
+      sequence: '2',
+      payload: { playbackGeneration: '7' },
+    });
+    socket.emitBinary(audioFrame(7n, 1n));
+    expect(client.hasActivePlaybackAudio()).toBe(true);
+    vi.advanceTimersByTime(700);
+    expect(events.playbackIdle ?? []).toHaveLength(1);
+    expect(client.currentPlaybackGeneration).toBeNull();
+
+    socket.emitBinary(audioFrame(7n, 2n));
+    expect(client.currentPlaybackGeneration).toBe('7');
+    expect(client.hasActivePlaybackAudio()).toBe(true);
+    client.close();
+  });
+
+  test('P13-A08: mic track interruption retries twice then recovers or reports error', async () => {
     vi.useFakeTimers();
     const { client, events } = await connectClient();
     expect(await client.startMicrophone()).toEqual({ ok: true });
     const stream = createdStreams[0];
     expect(stream).toBeDefined();
+    let calls = 0;
     Object.defineProperty(globalThis.navigator, 'mediaDevices', {
       configurable: true,
       value: {
         getUserMedia: async () => {
+          calls += 1;
+          if (calls === 1) {
+            throw Object.assign(new Error('device busy'), {
+              name: 'NotReadableError',
+            });
+          }
+          return new FakeMediaStream();
+        },
+      },
+    });
+
+    stream.endTrack(0);
+    vi.advanceTimersByTime(150);
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls).toBe(1);
+    expect(events.error ?? []).toHaveLength(0);
+
+    vi.advanceTimersByTime(300);
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls).toBe(2);
+    expect(createdStreams.length).toBe(2);
+    expect(events.error ?? []).toHaveLength(0);
+    client.close();
+  });
+
+  test('P13-A08: exhausted mic recovery reports bounded error after two attempts', async () => {
+    vi.useFakeTimers();
+    const { client, events } = await connectClient();
+    expect(await client.startMicrophone()).toEqual({ ok: true });
+    const stream = createdStreams[0]!;
+    let calls = 0;
+    Object.defineProperty(globalThis.navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: async () => {
+          calls += 1;
           throw Object.assign(new Error('device busy'), {
             name: 'NotReadableError',
           });
@@ -444,15 +550,45 @@ describe('Run 5 H2 - conversation resilience client', () => {
     });
 
     stream.endTrack(0);
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(150);
     await Promise.resolve();
     await Promise.resolve();
+    await Promise.resolve();
+    expect(calls).toBe(1);
+    expect(events.error ?? []).toHaveLength(0);
+    vi.advanceTimersByTime(300);
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls).toBe(2);
     expect(createdStreams.length).toBe(1);
     expect(events.error ?? []).toHaveLength(1);
     expect(events.error?.[0]).toMatchObject({
       code: 'MICROPHONE_UNAVAILABLE',
       retryable: true,
     });
+    client.close();
+  });
+
+  test('P13-A05: stopMicrophone during pending getUserMedia stops resolved tracks', async () => {
+    const { client } = await connectClient();
+    const deferred = Promise.withResolvers<FakeMediaStream>();
+    Object.defineProperty(globalThis.navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: () => deferred.promise,
+      },
+    });
+    const pending = client.startMicrophone();
+    client.stopMicrophone();
+    const stream = new FakeMediaStream();
+    deferred.resolve(stream);
+    expect(await pending).toEqual({
+      ok: false,
+      reason: 'Microphone start was cancelled.',
+    });
+    expect(stream.stoppedTracks).toBe(1);
+    expect(FakeAudioContext.instances.length).toBe(0);
     client.close();
   });
 

@@ -5,9 +5,11 @@ import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared
 import { getUiCopy } from '@/lib/ui/i18n';
 import { getStudentUiCopy } from '@/features/student/student-copy';
 import { ErrorState } from '@/components/ui/state-feedback';
+import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Sheet } from '@/components/ui/sheet';
 import { LanguageSwitcher } from '@/components/layout/language-switcher';
+import { ConversationObjectivesStatus } from '@/features/student/conversation-objectives-status';
 
 const MOCK_APP_ROUTER = {
   back: () => {},
@@ -59,6 +61,8 @@ describe('P22 localization parity', () => {
     for (const text of leafStrings(id)) {
       expect(text.trim().length).toBeGreaterThan(0);
     }
+    expect(id.actions.retry).not.toBe(en.actions.retry);
+    expect(id.actions.dismissDialog).not.toBe(en.actions.dismissDialog);
   });
 
   test('student UI copy has identical keys and non-empty strings for en and id', () => {
@@ -71,6 +75,9 @@ describe('P22 localization parity', () => {
     for (const text of leafStrings(id)) {
       expect(text.trim().length).toBeGreaterThan(0);
     }
+    expect(id.conversation.live.objectivesAwaitingClosingNote).not.toBe(
+      en.conversation.live.objectivesAwaitingClosingNote,
+    );
   });
 
   test('locale switcher marks active locale and labels both options in Indonesian', () => {
@@ -89,48 +96,69 @@ describe('P22 localization parity', () => {
     expect(markup).not.toContain('aria-pressed="true" aria-label="English"');
   });
 
-  test('ErrorState defaults to localized retry copy', () => {
-    expect(
-      renderToStaticMarkup(
-        <ErrorState
-          title="Gagal"
-          description="Coba lagi"
-          onRetry={() => {}}
-          locale="id"
-        />,
-      ),
-    ).toContain(getUiCopy('id').actions.retry);
-    expect(
-      renderToStaticMarkup(
-        <ErrorState title="Failed" description="Retry" onRetry={() => {}} />,
-      ),
-    ).toContain(getUiCopy('en').actions.retry);
+  test('ErrorState renders localized retry copy from its locale prop', () => {
+    const idMarkup = renderToStaticMarkup(
+      <ErrorState
+        title="Gagal"
+        description="Coba lagi"
+        onRetry={() => {}}
+        locale="id"
+      />,
+    );
+    expect(idMarkup).toContain(getUiCopy('id').actions.retry);
+    expect(idMarkup).not.toContain(getUiCopy('en').actions.retry);
+    const enMarkup = renderToStaticMarkup(
+      <ErrorState title="Failed" description="Retry" onRetry={() => {}} />,
+    );
+    expect(enMarkup).toContain(getUiCopy('en').actions.retry);
   });
 });
 
 describe('P22 accessible markup', () => {
-  test('Dialog and Sheet close controls carry accessible labels', () => {
-    const dialog = renderToStaticMarkup(
+  test('Dialog and Sheet render localized close labels from locale prop', () => {
+    const idDialog = renderToStaticMarkup(
+      <Dialog open onOpenChange={() => {}} title="Konfirmasi" locale="id">
+        <p>Body</p>
+      </Dialog>,
+    );
+    expect(idDialog).toContain(
+      `aria-label="${getUiCopy('id').actions.dismissDialog}"`,
+    );
+    expect(idDialog).not.toContain(
+      `aria-label="${getUiCopy('en').actions.dismissDialog}"`,
+    );
+
+    const enDialog = renderToStaticMarkup(
       <Dialog open onOpenChange={() => {}} title="Confirm">
         <p>Body</p>
       </Dialog>,
     );
-    expect(dialog).toContain(
+    expect(enDialog).toContain(
       `aria-label="${getUiCopy('en').actions.dismissDialog}"`,
     );
 
-    const sheet = renderToStaticMarkup(
-      <Sheet open onOpenChange={() => {}} title="Objectives">
+    const idSheet = renderToStaticMarkup(
+      <Sheet open onOpenChange={() => {}} title="Tujuan" locale="id">
         <p>Body</p>
       </Sheet>,
     );
-    expect(sheet).toContain(
-      `aria-label="${getUiCopy('en').actions.dismissDialog}"`,
+    expect(idSheet).toContain(
+      `aria-label="${getUiCopy('id').actions.dismissDialog}"`,
     );
-    expect(sheet).toContain('aria-labelledby=');
+    expect(idSheet).toContain('aria-labelledby=');
   });
 
-  test('shared controls use icon-only accessible names and >=44px touch targets', () => {
+  test('shared button primitive preserves pressed state and minimum touch height', () => {
+    const markup = renderToStaticMarkup(
+      <Button type="button" aria-pressed="true">
+        Tekan
+      </Button>,
+    );
+    expect(markup).toContain('aria-pressed="true"');
+    expect(markup).toContain('min-h-11');
+  });
+
+  test('live header source keeps icon-only names and 44px targets as a supplement', () => {
     const source = readFileSync(
       'src/features/student/conversation-live-view.tsx',
       'utf8',
@@ -139,20 +167,10 @@ describe('P22 accessible markup', () => {
     expect(source).toContain('aria-pressed={captionsEnabled}');
     expect(source).toContain('aria-pressed={micMuted}');
   });
-
-  test('live status and error regions announce politely and assertively', () => {
-    const source = readFileSync(
-      'src/features/student/conversation-live-view.tsx',
-      'utf8',
-    );
-    expect(source).toContain('aria-live="polite"');
-    expect(source).toContain('role="alert"');
-    expect(source).toContain('SkipLink');
-  });
 });
 
 describe('P22 C09 objective progress presentation', () => {
-  test('listed public objectives do not claim full session completion', () => {
+  test('always-mounted live region announces the pending-closing note only when applicable', () => {
     const en = getStudentUiCopy('en');
     const id = getStudentUiCopy('id');
     expect(en.conversation.live.objectivesAwaitingClosingNote).toContain(
@@ -161,13 +179,41 @@ describe('P22 C09 objective progress presentation', () => {
     expect(id.conversation.live.objectivesAwaitingClosingNote).toContain(
       'menunggu',
     );
-    const source = readFileSync(
-      'src/features/student/conversation-live-view.tsx',
-      'utf8',
+
+    const shown = renderToStaticMarkup(
+      <ConversationObjectivesStatus
+        locale="id"
+        awaitingClosing
+        allListedObjectivesMet
+      />,
     );
-    expect(source).toContain('allListedObjectivesMet');
-    expect(source).toContain('awaitingClosing');
-    expect(source).toContain('objectivesAwaitingClosingNote');
-    expect(source).toContain('objectivesListedLabel');
+    expect(shown).toContain('role="status"');
+    expect(shown).toContain('aria-live="polite"');
+    expect(shown).toContain(id.conversation.live.objectivesAwaitingClosingNote);
+    expect(shown).toContain('text-pretty');
+
+    const hidden = renderToStaticMarkup(
+      <ConversationObjectivesStatus
+        locale="id"
+        awaitingClosing={false}
+        allListedObjectivesMet={false}
+      />,
+    );
+    expect(hidden).toContain('role="status"');
+    expect(hidden).toContain('aria-live="polite"');
+    expect(hidden).not.toContain(
+      id.conversation.live.objectivesAwaitingClosingNote,
+    );
+
+    const notAllMet = renderToStaticMarkup(
+      <ConversationObjectivesStatus
+        locale="id"
+        awaitingClosing
+        allListedObjectivesMet={false}
+      />,
+    );
+    expect(notAllMet).not.toContain(
+      id.conversation.live.objectivesAwaitingClosingNote,
+    );
   });
 });

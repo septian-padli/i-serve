@@ -4,6 +4,7 @@ import * as React from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
+import type { UiLocale } from '@/lib/ui/types';
 import { Button } from './button';
 import { Heading } from './typography';
 
@@ -13,6 +14,7 @@ export interface DialogProps {
   title: string;
   description?: string;
   closeLabel?: string;
+  locale?: UiLocale;
   closeOnBackdropClick?: boolean;
   closeOnEscape?: boolean;
   maxWidthClassName?: string;
@@ -27,6 +29,7 @@ export function Dialog({
   title,
   description,
   closeLabel,
+  locale = 'en',
   closeOnBackdropClick = true,
   closeOnEscape = true,
   maxWidthClassName = 'max-w-lg',
@@ -38,7 +41,7 @@ export function Dialog({
   const pressedOutsideRef = React.useRef(false);
   const titleId = React.useId();
   const descriptionId = React.useId();
-  const fallbackCloseLabel = getUiCopy('en').actions.dismissDialog;
+  const fallbackCloseLabel = getUiCopy(locale).actions.dismissDialog;
 
   React.useEffect(() => {
     const dialog = dialogRef.current;

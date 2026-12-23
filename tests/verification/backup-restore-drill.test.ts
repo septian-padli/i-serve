@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -135,6 +135,25 @@ describe('disposable backup/restore drill guards', () => {
     const child = join(root, 'assets');
     expect(isOwnedTempPath(child, root)).toBe(true);
     await rm(root, { recursive: true, force: true });
-    expect(isOwnedTempPath(child, root)).toBe(true);
+    await expect(stat(root)).rejects.toThrow();
+    expect(isOwnedTempPath(root, root)).toBe(false);
+    const sibling = await mkdtemp(join(tmpdir(), 'iserve-r5-h4-sibling-'));
+    await rm(sibling, { recursive: true, force: true });
+  });
+  test('rejects quote-bearing target identifiers before SQL and redacts short secrets', () => {
+    expect(() =>
+      assertDisposableDrillTargets(
+        SOURCE,
+        TARGET.replace('iserve_r5_h4_restore_test', "iserve_test_x'"),
+        { devUrl: DEV },
+      ),
+    ).toThrow(DisposableTargetError);
+    expect(sanitizeDiagnostic('pw=abc', ['abc'])).toBe('pw=[REDACTED]');
+    expect(
+      sanitizeDiagnostic(
+        'failed postgresql://u:secret@127.0.0.1:5601/db',
+        ['secret'],
+      ),
+    ).not.toContain('secret');
   });
 });

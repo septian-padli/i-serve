@@ -178,6 +178,7 @@ export function LecturerShell({
         open={mobileMenuOpen}
         onOpenChange={setMobileMenuOpen}
         title={`${copy.brand.codename} (${copy.roles.lecturer})`}
+        locale={locale}
         headerSlot={
           <BrandMark
             href="/admin"

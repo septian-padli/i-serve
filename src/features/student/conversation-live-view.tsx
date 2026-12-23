@@ -62,6 +62,7 @@ import { Sheet } from '@/components/ui/sheet';
 import { Heading, Text } from '@/components/ui/typography';
 import { PracticeUnavailableState } from './practice-unavailable-state';
 import { getStudentUiCopy } from './student-copy';
+import { ConversationObjectivesStatus } from './conversation-objectives-status';
 import { captureLeaveDestination } from './conversation-leave-guard';
 
 type ConversationPhase =
@@ -544,6 +545,9 @@ export function ConversationLiveView({
           },
           onError: (err) => {
             setActionError(`${err.code}: ${err.message}`);
+            if (err.code === 'MICROPHONE_UNAVAILABLE') {
+              setMicActive(false);
+            }
             if (!err.retryable) {
               setPhase('error');
             }
@@ -872,6 +876,7 @@ export function ConversationLiveView({
               title={copy.learning.errorTitle}
               description={copy.learning.errorDescription}
               onRetry={retry}
+              locale={locale}
             />
             <div className="flex justify-center">
               <Button asChild variant="ghost" size="sm">
@@ -1417,15 +1422,11 @@ export function ConversationLiveView({
                 </Button>
               </div>
             </div>
-            {awaitingClosing && allListedObjectivesMet ? (
-              <p
-                role="status"
-                aria-live="polite"
-                className="text-pretty text-xs text-muted-foreground"
-              >
-                {copy.conversation.live.objectivesAwaitingClosingNote}
-              </p>
-            ) : null}
+            <ConversationObjectivesStatus
+              locale={locale}
+              awaitingClosing={awaitingClosing}
+              allListedObjectivesMet={allListedObjectivesMet}
+            />
           </div>
         </header>
       ) : null}
@@ -1928,6 +1929,7 @@ export function ConversationLiveView({
         title={copy.conversation.live.objectivesSheetTitle}
         description={copy.conversation.live.objectivesSheetDescription}
         closeLabel={uiCopy.actions.close}
+        locale={locale}
         className="w-[min(23rem,90vw)]"
       >
         <dl className="space-y-5 text-sm">
@@ -2046,6 +2048,7 @@ export function ConversationLiveView({
         title={copy.conversation.live.endCallDialogTitle}
         description={copy.conversation.live.endCallDialogDescription}
         closeLabel={uiCopy.actions.close}
+        locale={locale}
         maxWidthClassName="max-w-md"
         footer={
           <Button
@@ -2097,6 +2100,7 @@ export function ConversationLiveView({
 
       <Dialog
         open={exitDialogOpen}
+        locale={locale}
         onOpenChange={setExitDialogOpen}
         title={copy.practice.cancelConfirmTitle}
         description={
@@ -2142,6 +2146,7 @@ export function ConversationLiveView({
       </Dialog>
       <Dialog
         open={leaveDialogKind !== null}
+        locale={locale}
         onOpenChange={(open) => {
           if (!open) closeLeaveDialog();
         }}

@@ -14,7 +14,7 @@ Scope: local audio assets in `public/assets/audio`, repository references, SHA-2
 |---|---:|---|---|---|---|---|
 | `public/assets/audio/tts/questions/dummy-audio.wav` | 247760 | `04f042b85ad6dd76b4d1d500adf33e3fc72400d0e35554d0c9b0ac1545da4fd3` | `wav-pcm` (`audio/wav`) | valid; 24000 Hz, mono, 16-bit, 240000 data bytes, 5000 ms | `dummy` | `not_performed` |
 
-Summary: 1 local asset, 1 valid WAV, 0 invalid assets, 0 production-ready learning audio, 84 repository references, 0 missing references. Provenance counts: `original: 0`, `generated: 0`, `synthetic: 0`, `dummy: 1`, `missing: 0`, `unreviewed: 0`, `invalid: 0`.
+Summary (regenerated at final verification): 1 local asset, 1 valid WAV, 0 invalid assets, 0 production-ready learning audio, 84 repository references, 0 missing references. Provenance counts: `original: 0`, `generated: 0`, `synthetic: 0`, `dummy: 1`, `missing: 0`, `unreviewed: 0`, `invalid: 0`.
 
 The sole local asset is a laboratory dummy fixture used by `tests/conversation/mock-live-wav.test.ts:12` and excluded from release Docker context by `tests/verification/docker-image-packaging.test.ts:34`. It is not owner-supplied or researcher-approved learning audio. `dummy-audio.wav` MUST NOT be treated as approved pronunciation/reference content.
 

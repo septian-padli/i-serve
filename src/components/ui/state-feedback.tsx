@@ -2,6 +2,7 @@ import * as React from 'react';
 import { AlertCircle, Inbox, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
+import type { UiLocale } from '@/lib/ui/types';
 import { Button } from './button';
 
 export function Skeleton({
@@ -104,7 +105,7 @@ export interface ErrorStateProps {
   action?: React.ReactNode;
   onRetry?: () => void;
   retryLabel?: string;
-  locale?: 'en' | 'id';
+  locale?: UiLocale;
   className?: string;
 }
 

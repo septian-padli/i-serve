@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import {
+  chromium,
   devices,
   expect,
   firefox,
@@ -8,6 +9,7 @@ import {
   type Browser,
   type BrowserContext,
   type BrowserContextOptions,
+  type BrowserType,
 } from '@playwright/test';
 
 /**
@@ -22,8 +24,6 @@ const HARNESS_PATH = '/__qa_run5_media_matrix';
 const BASE_URL = 'http://127.0.0.1:3100';
 const HARNESS_URL = `${BASE_URL}${HARNESS_PATH}`;
 const VALID_CLIP = `${HARNESS_URL}/valid.wav`;
-const CORRUPT_CLIP = `${HARNESS_URL}/corrupt.wav`;
-const MISSING_CLIP = `${HARNESS_URL}/missing.wav`;
 
 function createPcmWav(durationSeconds: number, freqHz = 440): Uint8Array {
   const sampleRate = 16000;
@@ -78,68 +78,62 @@ const HARNESS_HTML = `<!doctype html>
   </body>
 </html>`;
 
+const ENGINE_BROWSERS: Record<Target['engine'], BrowserType> = {
+  chromium,
+  firefox,
+  webkit,
+};
+
 type Target = {
   name: string;
   engine: 'chromium' | 'firefox' | 'webkit';
-  executablePath?: () => string;
-  launch?: () => Promise<Browser>;
+  executablePath: () => string;
+  launch: () => Promise<Browser>;
   contextOptions: BrowserContextOptions;
 };
 
+function target(
+  name: string,
+  engine: Target['engine'],
+  contextOptions: BrowserContextOptions,
+): Target {
+  const browserType = ENGINE_BROWSERS[engine];
+  return {
+    name,
+    engine,
+    executablePath: () => browserType.executablePath(),
+    launch: () => browserType.launch(),
+    contextOptions,
+  };
+}
+
 const TARGETS: Target[] = [
-  {
-    name: 'desktop-chrome',
-    engine: 'chromium',
-    contextOptions: { viewport: { width: 1280, height: 800 } },
-  },
-  {
-    name: 'android-chrome-pixel-7',
-    engine: 'chromium',
-    contextOptions: { ...devices['Pixel 7'] },
-  },
-  {
-    name: 'desktop-firefox',
-    engine: 'firefox',
-    executablePath: () => firefox.executablePath(),
-    launch: () => firefox.launch({ args: [] }),
-    contextOptions: { viewport: { width: 1280, height: 800 } },
-  },
-  {
-    name: 'desktop-webkit',
-    engine: 'webkit',
-    executablePath: () => webkit.executablePath(),
-    contextOptions: { viewport: { width: 1280, height: 800 } },
-  },
-  {
-    name: 'iphone-safari-webkit',
-    engine: 'webkit',
-    executablePath: () => webkit.executablePath(),
-    contextOptions: { ...devices['iPhone 14'] },
-  },
-  {
-    name: 'ipad-safari-webkit',
-    engine: 'webkit',
-    executablePath: () => webkit.executablePath(),
-    contextOptions: { ...devices['iPad (gen 7)'] },
-  },
+  target('desktop-chrome', 'chromium', {
+    viewport: { width: 1280, height: 800 },
+  }),
+  target('android-chrome-pixel-7', 'chromium', { ...devices['Pixel 7'] }),
+  target('desktop-firefox', 'firefox', {
+    viewport: { width: 1280, height: 800 },
+  }),
+  target('desktop-webkit', 'webkit', {
+    viewport: { width: 1280, height: 800 },
+  }),
+  target('iphone-safari-webkit', 'webkit', { ...devices['iPhone 14'] }),
+  target('ipad-safari-webkit', 'webkit', { ...devices['iPad (gen 7)'] }),
 ];
 
 for (const target of TARGETS) {
-  test(`emulated media matrix: ${target.name}`, async ({
-    browser: defaultBrowser,
-  }) => {
+  test(`emulated media matrix: ${target.name}`, async () => {
     test.setTimeout(60_000);
-    if (target.executablePath) {
-      const installed = existsSync(target.executablePath());
-      test.skip(
-        !installed,
-        `${target.name} (${target.engine}) binary is not installed; ` +
-          'NOT_RUN in this environment (install via `bunx playwright install firefox webkit`)',
-      );
-    }
+    const installed = existsSync(target.executablePath());
+    test.skip(
+      !installed,
+      `${target.name} (${target.engine}) binary is not installed; ` +
+        'NOT_RUN in this environment (install via `bunx playwright install firefox webkit`)',
+    );
 
-    const ownBrowser = target.launch ? await target.launch() : null;
-    const activeBrowser: Browser = ownBrowser ?? defaultBrowser;
+    const activeBrowser = await target.launch();
+    expect(activeBrowser.browserType().name()).toBe(target.engine);
     const rangeRequests: string[] = [];
     const context: BrowserContext = await activeBrowser.newContext(
       target.contextOptions,
@@ -282,12 +276,27 @@ for (const target of TARGETS) {
               ?.code ?? null,
         ),
       ).toBe(4);
+      const rangeProbe = await page.evaluate(async () => {
+        const response = await fetch('/__qa_run5_media_matrix/valid.wav', {
+          headers: { Range: 'bytes=0-99' },
+        });
+        return {
+          status: response.status,
+          contentRange: response.headers.get('content-range'),
+          acceptRanges: response.headers.get('accept-ranges'),
+          bytes: (await response.arrayBuffer()).byteLength,
+        };
+      });
+      expect(rangeProbe.status, `${target.name} range status`).toBe(206);
+      expect(rangeProbe.bytes).toBe(100);
+      expect(rangeProbe.acceptRanges).toBe('bytes');
+      expect(rangeProbe.contentRange).toMatch(/^bytes 0-99\/\d+$/);
       expect(
-        rangeRequests.length + (await page.evaluate(() => 0)),
-      ).toBeGreaterThanOrEqual(0);
+        rangeRequests.some((entry) => entry.startsWith('valid.wav:bytes=')),
+      ).toBe(true);
     } finally {
       await context.close().catch(() => {});
-      if (ownBrowser) await ownBrowser.close().catch(() => {});
+      await activeBrowser.close().catch(() => {});
     }
   });
 }

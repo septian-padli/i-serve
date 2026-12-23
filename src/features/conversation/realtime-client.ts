@@ -150,8 +150,10 @@ export class ConversationRealtimeClient {
   private activePlaybackGen: string | null = null;
   private readonly lastReceivedAudioByGeneration = new Map<string, string>();
   private interruptedGenerations = new Set<string>();
+  private startedGenerations = new Set<string>();
   private micRestartTimer: ReturnType<typeof setTimeout> | null = null;
   private micRestartAttempts = 0;
+  private micStartToken = 0;
 
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private playbackIdleTimer: ReturnType<typeof setTimeout> | null = null;
@@ -220,6 +222,7 @@ export class ConversationRealtimeClient {
     this.audioSeq = 0n;
     this.openedAtMs = Date.now();
     this.interruptedGenerations.clear();
+    this.startedGenerations.clear();
     this.lastReceivedAudioByGeneration.clear();
     this.activePlaybackGen = null;
     this.connectionEpoch = '0';
@@ -335,6 +338,7 @@ export class ConversationRealtimeClient {
       case 'playback_start': {
         const gen = ev.payload.playbackGeneration;
         if (this.interruptedGenerations.has(gen)) break;
+        this.startedGenerations.add(gen);
         this.activePlaybackGen = gen;
         this.lastReceivedAudioByGeneration.delete(gen);
         this.callbacks.onPlaybackStart?.(gen);
@@ -342,6 +346,7 @@ export class ConversationRealtimeClient {
       }
       case 'playback_stop':
         this.interruptedGenerations.add(ev.payload.playbackGeneration);
+        this.startedGenerations.delete(ev.payload.playbackGeneration);
         this.lastReceivedAudioByGeneration.delete(
           ev.payload.playbackGeneration,
         );
@@ -385,10 +390,18 @@ export class ConversationRealtimeClient {
     const gen = frame.playbackGeneration.toString();
     if (
       this.interruptedGenerations.has(gen) ||
-      this.activePlaybackGen !== gen
+      !this.startedGenerations.has(gen)
     ) {
       // Stale generation, pre-playback frame, or frame arriving after stop.
       return;
+    }
+    if (this.activePlaybackGen !== null && this.activePlaybackGen !== gen) {
+      return;
+    }
+    if (this.activePlaybackGen === null) {
+      // The idle timer only marks the turn quiet; a later frame of the same
+      // non-interrupted generation must still play rather than be dropped.
+      this.activePlaybackGen = gen;
     }
 
     this.playOutputPcm(frame.payload);
@@ -506,6 +519,12 @@ export class ConversationRealtimeClient {
   > {
     this.clearMicRestartTimer();
     this.micRestartAttempts = 0;
+    return this.startMicrophoneInternal();
+  }
+  private async startMicrophoneInternal(): Promise<
+    { ok: true } | { ok: false; reason: string }
+  > {
+    this.clearMicRestartTimer();
     if (
       typeof navigator === 'undefined' ||
       !navigator.mediaDevices?.getUserMedia ||
@@ -518,7 +537,7 @@ export class ConversationRealtimeClient {
           'Browser microphone capture is not supported in this environment.',
       };
     }
-
+    const token = ++this.micStartToken;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -527,6 +546,10 @@ export class ConversationRealtimeClient {
           noiseSuppression: true,
         },
       });
+      if (token !== this.micStartToken) {
+        for (const track of stream.getTracks()) track.stop();
+        return { ok: false, reason: 'Microphone start was cancelled.' };
+      }
       this.mediaStream = stream;
       for (const track of stream.getTracks()) {
         if (typeof track.addEventListener !== 'function') continue;
@@ -586,7 +609,7 @@ export class ConversationRealtimeClient {
 
   handleMicrophoneInterrupted(): void {
     if (!this.mediaStream) return;
-    this.stopMicrophone();
+    this.releaseMicrophoneResources();
     this.scheduleMicRestart();
   }
 
@@ -657,23 +680,27 @@ export class ConversationRealtimeClient {
     this.micRestartTimer = setTimeout(() => {
       this.micRestartTimer = null;
       if (!this.isOpen) return;
-      void this.startMicrophone().then((result) => {
+      void this.startMicrophoneInternal().then((result) => {
         if (result.ok) {
           this.micRestartAttempts = 0;
-        } else {
-          this.callbacks.onError?.({
-            code: 'MICROPHONE_UNAVAILABLE',
-            message: result.reason,
-            retryable: true,
-          });
+          return;
         }
+        if (result.reason === 'Microphone start was cancelled.') return;
+        if (this.micRestartAttempts < 2 && this.isOpen) {
+          this.scheduleMicRestart();
+          return;
+        }
+        this.micRestartAttempts = 0;
+        this.callbacks.onError?.({
+          code: 'MICROPHONE_UNAVAILABLE',
+          message: result.reason,
+          retryable: true,
+        });
       });
     }, delayMs);
   }
 
-  stopMicrophone(): void {
-    this.clearMicRestartTimer();
-    this.micRestartAttempts = 0;
+  private releaseMicrophoneResources(): void {
     if (this.captureProcessor) {
       this.captureProcessor.disconnect();
       this.captureProcessor.onaudioprocess = null;
@@ -699,6 +726,13 @@ export class ConversationRealtimeClient {
       this.mediaStream = null;
     }
     this.captureRemainder = new Int16Array(0);
+  }
+
+  stopMicrophone(): void {
+    this.clearMicRestartTimer();
+    this.micRestartAttempts = 0;
+    this.micStartToken += 1;
+    this.releaseMicrophoneResources();
   }
 
   interrupt(playbackGeneration?: string): void {

@@ -194,7 +194,7 @@ describe('audio inventory on synthetic fixture projects', () => {
     });
     expect(first).not.toBe(replacedObject);
 
-    let now = 1_000_000;
+    const now = 1_000_000;
     let signs = 0;
     const resolver = new SignedReadUrlResolver({ now: () => now });
     const sign = async (url: string) => {

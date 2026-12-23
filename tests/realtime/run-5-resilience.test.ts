@@ -10,7 +10,6 @@ import {
 import { MockLiveAdapter } from '../../src/infrastructure/ai/live/mock-live-adapter';
 import { MemoryEvidenceStore } from '../../src/infrastructure/evidence/memory-evidence-store';
 import {
-  BINARY_HEADER_BYTES,
   encodeBinaryAudioFrame,
   parseBinaryAudioFrame,
   rawDataToUint8Array,
