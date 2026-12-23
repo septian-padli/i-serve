@@ -526,7 +526,9 @@ export interface StudentUiCopy {
     withheldNotice: string;
     pendingNotice: string;
     failedNotice: string;
+    failedNextStep: string;
     cancelledNotice: string;
+    notApplicableNotice: string;
     dimensionsTitle: string;
     dimensionsEmpty: string;
     questionsTitle: string;
@@ -1281,8 +1283,12 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         'Assessment is pending or still processing. No score has been computed.',
       failedNotice:
         'This attempt encountered a technical or assessment failure. Technical failures are kept separate from numeric zero scores.',
+      failedNextStep:
+        'You can start a new practice attempt. Existing assessment rules are unchanged.',
       cancelledNotice:
         'This session was cancelled before completion and is not academically scored.',
+      notApplicableNotice:
+        'This activity does not apply an academic score to this session. No numeric score is assigned.',
       dimensionsTitle: 'Rubric criterion breakdown',
       dimensionsEmpty:
         'No criterion-level breakdown is available for this attempt.',
@@ -2064,8 +2070,12 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         'Penilaian sedang menunggu atau diproses. Belum ada skor yang dihitung.',
       failedNotice:
         'Percobaan ini mengalami kendala teknis atau kegagalan penilaian. Kegagalan teknis dipisahkan dari skor nol.',
+      failedNextStep:
+        'Anda dapat memulai percobaan latihan baru. Aturan penilaian yang berlaku tidak berubah.',
       cancelledNotice:
         'Sesi ini dibatalkan sebelum selesai dan tidak dinilai secara akademik.',
+      notApplicableNotice:
+        'Aktivitas ini tidak memberikan skor akademik untuk sesi ini. Tidak ada skor numerik yang ditetapkan.',
       dimensionsTitle: 'Rincian kriteria rubrik',
       dimensionsEmpty:
         'Rincian per kriteria belum tersedia untuk percobaan ini.',
