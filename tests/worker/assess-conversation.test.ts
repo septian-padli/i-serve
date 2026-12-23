@@ -623,8 +623,29 @@ describe('Phase 3 pg-boss assessment worker & E2E pipeline', () => {
       },
       { sessionId: sTech.sessionId },
     );
-    expect(outTech.outcome).toBe('completed');
-
+    expect(outTech.outcome).toBe('withheld');
+    const [techAssessment] = (await sql`
+      SELECT ar.status, ar.final_score, ar.cefr_level
+        FROM app.assessment_results ar
+       WHERE ar.session_id = ${sTech.sessionId}
+    `) as Array<{
+      status: string;
+      final_score: string | null;
+      cefr_level: string | null;
+    }>;
+    expect(techAssessment.status).toBe('withheld');
+    expect(techAssessment.final_score).toBeNull();
+    expect(techAssessment.cefr_level).toBeNull();
+    const [techPronunciation] = (await sql`
+      SELECT adr.evidence_status, adr.rating
+        FROM app.assessment_dimension_results adr
+        JOIN app.rubric_criteria rc ON rc.id = adr.criterion_id
+        JOIN app.assessment_results ar ON ar.id = adr.result_id
+       WHERE ar.session_id = ${sTech.sessionId}
+         AND rc.criterion_key = 'pronunciation'
+    `) as Array<{ evidence_status: string; rating: string | null }>;
+    expect(techPronunciation.evidence_status).toBe('ne');
+    expect(techPronunciation.rating).toBeNull();
     const techRows = await sql`
       SELECT status, accuracy_score, metrics_details, failure_code
         FROM app.speech_assessments
