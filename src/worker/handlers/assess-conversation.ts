@@ -40,6 +40,7 @@ import type {
 } from '../../infrastructure/evidence/types';
 import { getLogger } from '../../infrastructure/observability/logger';
 import { enqueueRecomputeStatistics } from '../../infrastructure/queue/boss';
+import { terminalAssessmentStatisticsRevision } from '../../features/statistics/statistics-service';
 import { purgeSessionEvidence } from './cleanup-evidence';
 
 type AppDb = DatabaseClient['db'];
@@ -312,6 +313,7 @@ async function markAssessmentFailed(
         feedback: null,
         feedbackLanguage: null,
         assessedAt: sql`now()`,
+        ...terminalAssessmentStatisticsRevision,
         feedbackAt: sql`now()`,
         failureCode,
       })
@@ -884,6 +886,7 @@ export async function processAssessConversationJob(
           feedback: feedbackText,
           feedbackLanguage: feedbackText !== null ? 'en' : null,
           assessedAt: sql`now()`,
+          ...terminalAssessmentStatisticsRevision,
           feedbackAt: sql`now()`,
           scoreDetails: {
             formulaKey: 'cefr-weighted-v1',

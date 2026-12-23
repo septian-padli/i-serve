@@ -120,6 +120,13 @@
       "when": 1797297927578,
       "tag": "0016_steady_vivisector",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798028959084,
+      "tag": "0017_statistics_ordering_revision",
+      "breakpoints": true
     }
   ]
 }

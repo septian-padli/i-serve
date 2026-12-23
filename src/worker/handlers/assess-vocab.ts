@@ -19,6 +19,7 @@ import {
 } from '../../infrastructure/database/client';
 import { getLogger } from '../../infrastructure/observability/logger';
 import { enqueueRecomputeStatistics } from '../../infrastructure/queue/boss';
+import { terminalAssessmentStatisticsRevision } from '../../features/statistics/statistics-service';
 
 type AppDb = DatabaseClient['db'];
 
@@ -191,6 +192,7 @@ async function claimVocabAssessmentJob(
           status: 'failed',
           feedbackStatus: 'not_applicable',
           assessedAt: sql`now()`,
+          ...terminalAssessmentStatisticsRevision,
           feedbackAt: sql`now()`,
           failureCode: 'ACADEMIC_POLICY_INVALID',
         })
@@ -460,6 +462,7 @@ export async function processAssessVocabJob(
             .length,
         },
         assessedAt: now,
+        ...terminalAssessmentStatisticsRevision,
         feedbackAt: now,
         failureCode: null,
       })

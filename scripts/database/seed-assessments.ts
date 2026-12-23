@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { terminalAssessmentStatisticsRevision } from '../../src/features/statistics/statistics-service';
 import { computeConversationScore } from '../../src/features/conversation/scoring';
 import type { DatabaseClient } from '../../src/infrastructure/database/client';
 import {
@@ -122,6 +123,7 @@ export async function seedAssessmentFixtures(
         status: 'failed',
         feedbackStatus: 'failed',
         assessedAt: now,
+        ...terminalAssessmentStatisticsRevision,
         feedbackAt: now,
         failureCode: 'synthetic_fixture_failure',
       });
@@ -168,6 +170,7 @@ export async function seedAssessmentFixtures(
           '[SYNTHETIC] Provisional mock pronunciation aggregation. Not a provider or academically approved result.',
         feedbackLanguage: 'en',
         assessedAt: now,
+        ...terminalAssessmentStatisticsRevision,
         feedbackAt: now,
         scoreDetails: {
           syntheticFixture: true,
@@ -197,6 +200,7 @@ export async function seedAssessmentFixtures(
             : '[SYNTHETIC] Insufficient scorable evidence; final result withheld.',
         feedbackLanguage: 'en',
         assessedAt: now,
+        ...terminalAssessmentStatisticsRevision,
         feedbackAt: now,
         scoreDetails: { syntheticFixture: true, evidenceState: 'insufficient' },
       });
@@ -252,6 +256,7 @@ export async function seedAssessmentFixtures(
           '[SYNTHETIC] Example Conversation assessment. Not an academic or provider result.',
         feedbackLanguage: 'en',
         assessedAt: now,
+        ...terminalAssessmentStatisticsRevision,
         feedbackAt: now,
         scoreDetails: {
           syntheticFixture: true,

@@ -131,10 +131,11 @@ describe('R21-05 assessed_at transaction-start ordering', () => {
   }, 30_000);
 
   test('REGRESSION GUARD for transaction-start assessed_at edge: a concurrent stats snapshot must not suppress reconciliation', async () => {
-    // Owner fix pending for R21-05. After assessed_at is changed to a
-    // commit-time watermark (or reconciliation uses commit-visible ordering),
-    // reconciled.enqueuedStatistics must become >= 1 and the characterization
-    // assertion below must be inverted.
+    // Baseline (before R3.1-02): the UPDATE below omitted statistics_revision,
+    // so reconciliation compared calculated_at > assessed_at and treated this
+    // stale aggregate as fresh (enqueuedStatistics === 0, withheld missing).
+    // With commit-ordered revisions, this same stale snapshot is detected and
+    // its enqueue is attempted.
     const pending = await createPendingAssessment();
     const tx = new SQL(testUrl, { max: 1 });
     await tx`BEGIN`;
@@ -145,7 +146,9 @@ describe('R21-05 assessed_at transaction-start ordering', () => {
       await tx`
         UPDATE app.assessment_results
            SET status = 'withheld', assessed_at = now() - interval '2 seconds',
-               feedback_status = 'not_applicable', feedback_at = now()
+               feedback_status = 'not_applicable', feedback_at = now(),
+               statistics_revision = nextval('app.assessment_statistics_revision_seq'),
+               statistics_revision_at = statement_timestamp()
          WHERE session_id = ${pending.sessionId}
       `;
       // A separate statistics recompute uses statement_timestamp() > assessed_at,
@@ -156,18 +159,24 @@ describe('R21-05 assessed_at transaction-start ordering', () => {
       await tx`COMMIT`;
 
       const [row] = (await sql`
-        SELECT ar.assessed_at, st.calculated_at, st.status_counts
+        SELECT ar.assessed_at, ar.statistics_revision, st.calculated_at,
+               st.applied_revision, st.status_counts
           FROM app.assessment_results ar
           JOIN app.student_statistics st
             ON st.student_id = ${pending.studentProfileId}
          WHERE ar.session_id = ${pending.sessionId}
       `) as Array<{
         assessed_at: Date;
+        statistics_revision: number | string;
         calculated_at: Date;
+        applied_revision: number | string;
         status_counts: { assessment?: Record<string, string> };
       }>;
       expect(row.calculated_at.getTime()).toBeGreaterThan(
         row.assessed_at.getTime(),
+      );
+      expect(Number(row.applied_revision)).toBeLessThan(
+        Number(row.statistics_revision),
       );
       expect(row.status_counts.assessment?.withheld).toBeUndefined();
 
@@ -180,8 +189,10 @@ describe('R21-05 assessed_at transaction-start ordering', () => {
         dbClient.db,
         boss,
       );
-      // Observed defect: reconciliation treats the stale aggregate as fresh.
+      // Corrected behavior: the stale aggregate is detected; send() is
+      // attempted and fails, so enqueuedStatistics stays 0 while failed >= 1.
       expect(reconciled.enqueuedStatistics).toBe(0);
+      expect(reconciled.failed).toBeGreaterThanOrEqual(1);
     } finally {
       try {
         await tx`ROLLBACK`;

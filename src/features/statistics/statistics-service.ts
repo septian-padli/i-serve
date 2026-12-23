@@ -36,6 +36,21 @@ type AppDb = DatabaseClient['db'];
 const DEFINITION_VERSION = 'synthetic-v1';
 const ALL_ACTIVITIES = ['conversation', 'activity', 'vocab_focus'] as const;
 
+/**
+ * Commit-ordered invalidation token for terminal assessment writes. The
+ * sequence is non-transactional, so its value can be observed before commit,
+ * but a statistics snapshot only counts committed rows visible to its MVCC
+ * snapshot. Recording the highest visible revision in the same snapshot as
+ * the source rows guarantees stale snapshots never appear fresh.
+ *
+ * Spread this into every Drizzle `.set()` that writes a terminal
+ * `assessment_results` row.
+ */
+export const terminalAssessmentStatisticsRevision = {
+  statisticsRevision: sql`nextval('app.assessment_statistics_revision_seq')`,
+  statisticsRevisionAt: sql`statement_timestamp()`,
+};
+
 export interface SessionAggregateSource {
   activityType: 'conversation' | 'activity' | 'vocab_focus';
   interactionStatus: string;
@@ -262,6 +277,7 @@ interface GroupedAggregateRow {
   synthetic: boolean;
   row_count: number | string;
   snapshot_at: Date | string;
+  applied_revision: number | string;
 }
 
 type AggregateBuckets = Record<AggregateGrain, SessionAggregateSource[]>;
@@ -277,7 +293,11 @@ async function queryGroupedAggregateSources(
     unitId: string;
     scenarioId: string;
   },
-): Promise<{ buckets: AggregateBuckets; calculatedAt: Date }> {
+): Promise<{
+  buckets: AggregateBuckets;
+  calculatedAt: Date;
+  appliedRevision: number;
+}> {
   const rows = (await db.execute(sql`
     WITH source AS MATERIALIZED (
       SELECT
@@ -458,7 +478,12 @@ async function queryGroupedAggregateSources(
       rubric_activity_type,
       synthetic,
       row_count,
-      statement_timestamp() AS snapshot_at
+      statement_timestamp() AS snapshot_at,
+      (
+        SELECT COALESCE(max(ar.statistics_revision), 0)
+          FROM app.assessment_results ar
+         WHERE ar.statistics_revision IS NOT NULL
+      )::bigint AS applied_revision
     FROM grouped
     ORDER BY first_created_at, grain, activity_type, interaction_status,
       assessment_status, final_score, rubric_key, rubric_version_no,
@@ -496,7 +521,11 @@ async function queryGroupedAggregateSources(
       rowCount: Number(row.row_count),
     });
   }
-  return { buckets, calculatedAt };
+  return {
+    buckets,
+    calculatedAt,
+    appliedRevision: Number(rows[0]?.applied_revision ?? 0),
+  };
 }
 
 export async function recomputeStatisticsForSession(
@@ -524,12 +553,14 @@ export async function recomputeStatisticsForSession(
 
   if (!target) return false;
 
-  const { buckets, calculatedAt } = await queryGroupedAggregateSources(db, {
-    studentId: target.studentId,
-    activityType: target.activityType as SessionAggregateSource['activityType'],
-    unitId: target.unitId,
-    scenarioId: target.scenarioId,
-  });
+  const { buckets, calculatedAt, appliedRevision } =
+    await queryGroupedAggregateSources(db, {
+      studentId: target.studentId,
+      activityType:
+        target.activityType as SessionAggregateSource['activityType'],
+      unitId: target.unitId,
+      scenarioId: target.scenarioId,
+    });
 
   const sStats = computeAggregateFromRows(buckets.student);
   const suStats = computeAggregateFromRows(buckets.student_unit);
@@ -561,7 +592,8 @@ export async function recomputeStatisticsForSession(
         activity_breakdown,
         score_series,
         metric_details,
-        calculated_at
+        calculated_at,
+        applied_revision
       )
       VALUES (
         ${keyValues},
@@ -572,7 +604,8 @@ export async function recomputeStatisticsForSession(
         (${JSON.stringify(stats.activityBreakdownObj)}::text)::jsonb,
         (${JSON.stringify(stats.scoreSeries)}::text)::jsonb,
         '{}'::jsonb,
-        ${calculatedAt}
+        ${calculatedAt},
+        ${appliedRevision}
       )
       ON CONFLICT (${sql.raw(conflictColumns)}) DO UPDATE SET
         definition_version = EXCLUDED.definition_version,
@@ -582,7 +615,8 @@ export async function recomputeStatisticsForSession(
         activity_breakdown = EXCLUDED.activity_breakdown,
         score_series = EXCLUDED.score_series,
         metric_details = EXCLUDED.metric_details,
-        calculated_at = EXCLUDED.calculated_at
+        calculated_at = EXCLUDED.calculated_at,
+        applied_revision = EXCLUDED.applied_revision
       RETURNING 1
     )`;
   await db.execute(sql`
