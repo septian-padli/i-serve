@@ -1,10 +1,10 @@
 /**
- * DB-backed CSV export integrity and concurrency tests for
- * `exportLecturerResultsCsv` and `GET /api/v1/results/export`.
+ * DB-backed CSV export integrity tests for `exportLecturerResultsCsv` and
+ * `GET /api/v1/results/export`.
  *
- * Uses controlled PostgreSQL transactions as barriers so export reads overlap
- * in-flight inserts and assessment state changes. Every test resets its own
- * schema against the isolated test database.
+ * Runs against an isolated test database with a stable Better Auth user and
+ * session seeded once in `beforeAll`; per-test cleanup truncates only session
+ * data so route cookies remain valid.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { SQL } from 'bun';
