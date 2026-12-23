@@ -87,6 +87,7 @@ export interface SeedConversation {
     objectiveKey: string;
     rule: string;
     required: boolean;
+    verifiedFactKeys?: string[];
   }>;
   expectedOutcome: { kind: string; requirements: string[] } | null;
 }

@@ -863,6 +863,19 @@ export const UNIT_FIVE: SeedUnit = {
             ],
           },
           {
+            key: 'billing-correction-confirmed',
+            trigger:
+              'The waiter corrects the bill for the incorrect salmon and cancelled chicken and prepares it in advance',
+            outcomes: [
+              {
+                key: 'bill-corrected',
+                description:
+                  'The incorrect salmon and cancelled chicken are removed; the corrected bill is prepared in advance',
+                factKeys: ['billing_correction'],
+              },
+            ],
+          },
+          {
             key: 'replacement-served',
             trigger: 'Time transition: the replacement meal is delivered',
             outcomes: [
@@ -928,6 +941,12 @@ export const UNIT_FIVE: SeedUnit = {
             objectiveKey: 'negotiate-and-notify',
             rule: 'The waiter offers a verified alternative within the time limit, corrects the bill, escalates any compensation to the supervisor and checks satisfaction afterwards.',
             required: true,
+            verifiedFactKeys: [
+              'pasta_estimate',
+              'recovery_gesture',
+              'billing_correction',
+              'follow_up',
+            ],
           },
         ],
         expectedOutcome: {
@@ -1795,6 +1814,18 @@ export const UNIT_FIVE: SeedUnit = {
             value:
               'Monitor both orders, check satisfaction after service and serve the anniversary dessert',
           },
+          {
+            key: 'replacements_served_together',
+            description: 'Replacement service coordination',
+            value:
+              'Both replacement main courses are served together in approximately twelve to fifteen minutes',
+          },
+          {
+            key: 'dessert_served',
+            description: 'Anniversary dessert service',
+            value:
+              'The authorised complimentary anniversary fruit platter is served with the stated allergy precautions',
+          },
         ],
         simulationEvents: [
           {
@@ -1875,8 +1906,8 @@ export const UNIT_FIVE: SeedUnit = {
               {
                 key: 'satisfaction-check',
                 description:
-                  'The waiter checks satisfaction; the salmon is warm and the pasta is well received',
-                factKeys: ['follow_up'],
+                  'The waiter serves both replacements together, checks satisfaction; the salmon is warm and the pasta is well received',
+                factKeys: ['follow_up', 'replacements_served_together'],
               },
             ],
           },
@@ -1888,7 +1919,7 @@ export const UNIT_FIVE: SeedUnit = {
                 key: 'anniversary-greeting',
                 description:
                   'The waiter presents the decorated fruit platter and wishes the couple a happy anniversary',
-                factKeys: ['fruit_platter_verification'],
+                factKeys: ['fruit_platter_verification', 'dessert_served'],
               },
             ],
           },
@@ -1946,6 +1977,19 @@ export const UNIT_FIVE: SeedUnit = {
             objectiveKey: 'resolve-within-authority',
             rule: 'The waiter arranges verified replacements served together, escalates compensation to the supervisor and withholds an unverified dessert while explaining the residual allergen risk.',
             required: true,
+            verifiedFactKeys: [
+              'salmon_estimate',
+              'chicken_estimate',
+              'pasta_estimate',
+              'pasta_modification',
+              'recovery_arrangement',
+              'cake_verification',
+              'dietary_alert',
+              'fruit_platter_verification',
+              'follow_up',
+              'replacements_served_together',
+              'dessert_served',
+            ],
           },
         ],
         expectedOutcome: {

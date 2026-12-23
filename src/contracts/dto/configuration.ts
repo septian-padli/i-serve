@@ -13,18 +13,42 @@ const positiveIntStringSchema = z.string().regex(/^[1-9][0-9]*$/);
 export const SIMULATION_EVENT_SOURCE_ID =
   'urn:iserve:contract:1:SimulationEvent';
 
-export const simulationEventOutcomeSchema = z.strictObject({
-  key: z.string().min(1),
-  description: z.string().min(1),
-  factKeys: z.array(z.string().min(1)).superRefine((items, ctx) => {
-    if (new Set(items).size !== items.length) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'factKeys items must be unique',
-      });
+export const simulationEventOutcomeSchema = z
+  .strictObject({
+    key: z.string().min(1),
+    description: z.string().min(1),
+    factKeys: z.array(z.string().min(1)).superRefine((items, ctx) => {
+      if (new Set(items).size !== items.length) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'factKeys items must be unique',
+        });
+      }
+    }),
+    invalidatesFactKeys: z
+      .array(z.string().min(1))
+      .superRefine((items, ctx) => {
+        if (new Set(items).size !== items.length) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'invalidatesFactKeys items must be unique',
+          });
+        }
+      })
+      .optional(),
+  })
+  .superRefine((outcome, ctx) => {
+    if (!outcome.invalidatesFactKeys) return;
+    for (const factKey of outcome.invalidatesFactKeys) {
+      if (!outcome.factKeys.includes(factKey)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['invalidatesFactKeys'],
+          message: `invalidatesFactKeys must be a subset of factKeys: ${factKey}`,
+        });
+      }
     }
-  }),
-});
+  });
 
 export const simulationEventSchema = z.strictObject({
   key: z.string().min(1),
@@ -75,6 +99,17 @@ export const conversationConfigSchema = z.strictObject({
       objectiveKey: z.string().min(1),
       rule: z.string().min(1),
       required: z.boolean(),
+      verifiedFactKeys: z
+        .array(z.string().min(1))
+        .superRefine((items, ctx) => {
+          if (new Set(items).size !== items.length) {
+            ctx.addIssue({
+              code: 'custom',
+              message: 'verifiedFactKeys items must be unique',
+            });
+          }
+        })
+        .optional(),
     }),
   ),
   expectedOutcome: z

@@ -603,7 +603,12 @@ export const UNIT_TWO: SeedUnit = {
             key: 'kitchen_chicken_verification',
             description: 'Verified chicken preparation',
             value:
-              'Chicken can be prepared without dairy or chilli, served with steamed rice and vegetables without butter',
+              'Chicken can be prepared without dairy or chilli and served with steamed rice',
+          },
+          {
+            key: 'vegetable_preparation',
+            description: 'Verified vegetable modification',
+            value: 'Vegetables can be prepared without butter',
           },
           {
             key: 'rice_substitution_charge',
@@ -670,7 +675,30 @@ export const UNIT_TWO: SeedUnit = {
                 key: 'vegetables-without-butter-confirmed',
                 description:
                   'The chef confirms the vegetables can be prepared without butter',
-                factKeys: ['kitchen_chicken_verification'],
+                factKeys: ['vegetable_preparation'],
+                invalidatesFactKeys: ['vegetable_preparation'],
+              },
+            ],
+          },
+          {
+            key: 'final-order-recap',
+            trigger:
+              'The waiter reads back the final order, the mineral water change and the serving sequence after the kitchen vegetable confirmation',
+            outcomes: [
+              {
+                key: 'recap-confirmed',
+                description:
+                  'The waiter confirms the final order recap, mineral water at room temperature, starter-then-main serving sequence and all verified kitchen dietary details with the kitchen',
+                factKeys: [
+                  'kitchen_chicken_verification',
+                  'vegetable_preparation',
+                  'rice_substitution_charge',
+                  'extra_vegetables_charge',
+                  'salad_dressing',
+                  'pumpkin_soup',
+                  'beverage_availability',
+                  'serving_sequence',
+                ],
               },
             ],
           },
@@ -730,6 +758,16 @@ export const UNIT_TWO: SeedUnit = {
             objectiveKey: 'verify-and-recap',
             rule: 'The waiter verifies dairy, chilli, substitution and charge questions before confirming, then recaps the final order including the drink change and serving sequence.',
             required: true,
+            verifiedFactKeys: [
+              'kitchen_chicken_verification',
+              'vegetable_preparation',
+              'rice_substitution_charge',
+              'extra_vegetables_charge',
+              'pumpkin_soup',
+              'salad_dressing',
+              'beverage_availability',
+              'serving_sequence',
+            ],
           },
         ],
         expectedOutcome: {
@@ -1533,6 +1571,18 @@ export const UNIT_TWO: SeedUnit = {
             description: 'Cancelled item',
             value: 'Pumpkin Soup removed from the order before confirmation',
           },
+          {
+            key: 'allergy_ticket_marked',
+            description: 'Allergy marking on the final order ticket',
+            value:
+              'Severe crustacean allergy marked on the order ticket and communicated to the chef and supervisor',
+          },
+          {
+            key: 'consultation_completed',
+            description: 'Chef or supervisor consultation',
+            value:
+              'Chef or supervisor consultation offered and arranged before final confirmation',
+          },
         ],
         simulationEvents: [
           {
@@ -1588,7 +1638,29 @@ export const UNIT_TWO: SeedUnit = {
                 key: 'consultation-arranged',
                 description:
                   'The chef or supervisor explains the precautions; the guest decides whether to proceed and may decline food if the kitchen cannot accommodate the allergy',
-                factKeys: ['chicken_preparation', 'shared_grill'],
+                factKeys: [
+                  'chicken_preparation',
+                  'shared_grill',
+                  'consultation_completed',
+                ],
+              },
+            ],
+          },
+          {
+            key: 'final-order-recap',
+            trigger:
+              'The waiter recaps the final order including the drink changes, soup cancellation, served-together constraint and allergy ticket marking',
+            outcomes: [
+              {
+                key: 'allergy-and-changes-confirmed',
+                description:
+                  'The final order recap confirms the beverages, cancelled soup, served-together time constraint and allergy marking on the ticket',
+                factKeys: [
+                  'beverages',
+                  'cancelled_item',
+                  'time_constraint',
+                  'allergy_ticket_marked',
+                ],
               },
             ],
           },
@@ -1653,11 +1725,29 @@ export const UNIT_TWO: SeedUnit = {
             objectiveKey: 'verify-preparation',
             rule: 'The waiter verifies ingredients, marinade, stock, shared equipment and cross-contact before recommending, and never gives an unsupported assurance.',
             required: true,
+            verifiedFactKeys: [
+              'fish_of_the_day',
+              'shrimp_paste',
+              'shared_grill',
+              'salmon_preparation',
+              'chicken_preparation',
+              'vegetarian_pasta_modification',
+              'preparation_estimate',
+            ],
           },
           {
             objectiveKey: 'escalate-and-confirm',
             rule: 'The waiter offers chef or supervisor consultation, absorbs every change and cancellation, and recaps the final order with the allergy marked on the ticket.',
             required: true,
+            verifiedFactKeys: [
+              'chicken_preparation',
+              'shared_grill',
+              'consultation_completed',
+              'beverages',
+              'cancelled_item',
+              'time_constraint',
+              'allergy_ticket_marked',
+            ],
           },
         ],
         expectedOutcome: {

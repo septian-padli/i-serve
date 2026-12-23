@@ -2295,6 +2295,7 @@ export interface components {
                 key: string;
                 description: string;
                 factKeys: string[];
+                invalidatesFactKeys?: string[];
             }[];
         };
         /** ScenarioContext */
@@ -2520,6 +2521,7 @@ export interface components {
                 objectiveKey: string;
                 rule: string;
                 required: boolean;
+                verifiedFactKeys?: string[];
             }[];
             expectedOutcome: {
                 kind: string;

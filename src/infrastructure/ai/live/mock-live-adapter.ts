@@ -1,10 +1,22 @@
 import { readFileSync } from 'node:fs';
 import type {
+  ObjectiveEvidenceRef,
+  ObjectiveSignalStatus,
+  SimulationEventReport,
+} from './objective-tool';
+import type {
   LiveAdapter,
   LiveSessionCallbacks,
   LiveSessionConfig,
   LiveSessionHandle,
 } from './types';
+
+export interface MockObjectiveSignalSpec {
+  turn: number;
+  objectiveKey: string;
+  status?: ObjectiveSignalStatus;
+  evidence?: ObjectiveEvidenceRef[];
+}
 
 export interface MockLiveScriptOptions {
   /** Optional path to a 24kHz 16-bit mono PCM WAV file to stream instead of synthetic bytes. */
@@ -18,7 +30,16 @@ export interface MockLiveScriptOptions {
   /** Number of Student input audio frames before triggering a reply turn. */
   framesPerStudentTurn?: number;
   /** Optional objective key to signal as 'met' on Student turn N. */
-  meetObjectiveOnTurn?: { turn: number; objectiveKey: string };
+  meetObjectiveOnTurn?: {
+    turn: number;
+    objectiveKey: string;
+    status?: ObjectiveSignalStatus;
+    evidence?: ObjectiveEvidenceRef[];
+  };
+  /** Additional candidate objective signals emitted on Student turn N. */
+  objectiveSignalsOnTurn?: MockObjectiveSignalSpec[];
+  /** Candidate simulation events recorded on Student turn N. */
+  simulationEventsOnTurn?: Array<{ turn: number } & SimulationEventReport>;
   /** Emit simulated GoAway notice on Student turn N. */
   goAwayOnTurn?: number;
   /** Emit simulated provider error on Student turn N. */
@@ -242,13 +263,39 @@ export class MockLiveAdapter implements LiveAdapter {
             callbacks.onGoAway(5000);
           }
 
+          for (const event of this.options.simulationEventsOnTurn ?? []) {
+            if (event.turn === studentTurnCount) {
+              callbacks.onSimulationEvent?.({
+                eventKey: event.eventKey,
+                outcomeKey: event.outcomeKey,
+              });
+            }
+          }
+          const signals: MockObjectiveSignalSpec[] = [];
           if (
             this.options.meetObjectiveOnTurn &&
             studentTurnCount === this.options.meetObjectiveOnTurn.turn
           ) {
-            callbacks.onObjectiveSignal({
+            signals.push({
+              turn: studentTurnCount,
               objectiveKey: this.options.meetObjectiveOnTurn.objectiveKey,
-              status: 'met',
+              status: this.options.meetObjectiveOnTurn.status ?? 'met',
+              evidence: this.options.meetObjectiveOnTurn.evidence,
+            });
+          }
+          for (const spec of this.options.objectiveSignalsOnTurn ?? []) {
+            if (spec.turn === studentTurnCount) signals.push(spec);
+          }
+          for (const spec of signals) {
+            for (const ref of spec.evidence ?? []) {
+              callbacks.onSimulationEvent?.(ref);
+            }
+            callbacks.onObjectiveSignal({
+              objectiveKey: spec.objectiveKey,
+              status: spec.status ?? 'met',
+              ...(spec.evidence !== undefined
+                ? { evidence: spec.evidence }
+                : {}),
             });
           }
 

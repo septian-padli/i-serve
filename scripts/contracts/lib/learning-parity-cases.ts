@@ -178,6 +178,7 @@ const simulationEvent = {
       key: 'suggest-alt',
       description: 'Suggest salad',
       factKeys: ['soup'],
+      invalidatesFactKeys: ['soup'],
     },
   ],
 };
@@ -204,7 +205,12 @@ const conversationConfig = {
     },
   ],
   objectiveRules: [
-    { objectiveKey: 'greet', rule: 'Say hello', required: true },
+    {
+      objectiveKey: 'greet',
+      rule: 'Say hello',
+      required: true,
+      verifiedFactKeys: ['soup'],
+    },
   ],
   expectedOutcome: { kind: 'order_confirmed', requirements: ['drink'] },
   inactivityLimitMs: '30000',

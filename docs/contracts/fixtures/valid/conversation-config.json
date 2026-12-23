@@ -46,6 +46,9 @@
               "description": "Synthetic response",
               "factKeys": [
                 "availability"
+              ],
+              "invalidatesFactKeys": [
+                "availability"
               ]
             }
           ]
@@ -62,7 +65,10 @@
         {
           "objectiveKey": "confirm",
           "rule": "Confirm changes",
-          "required": true
+          "required": true,
+          "verifiedFactKeys": [
+            "availability"
+          ]
         }
       ],
       "expectedOutcome": {
