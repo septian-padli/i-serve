@@ -46,9 +46,7 @@ describe('scoped query error classification', () => {
     expect(isValidationSettled(settled, 'key-b', 0)).toBe(false);
     expect(isValidationSettled(settled, 'key-a', 1)).toBe(false);
     for (const state of ['idle', 'pending'] as const) {
-      expect(
-        isValidationSettled({ ...base, state }, 'key-a', 0),
-      ).toBe(false);
+      expect(isValidationSettled({ ...base, state }, 'key-a', 0)).toBe(false);
     }
     expect(
       isValidationSettled(
