@@ -29,9 +29,12 @@ import {
   activityConfigurations,
   activityConfigurationVersions,
   activityQuestions,
+  aiConfigurationVersions,
   conversationConfigurations,
+  learningUnitVersions,
   learningUnits,
   practiceSessions,
+  rubricVersions,
   scenarios,
   spokenActivityConfigurations,
   vocabConfigurations,
@@ -1465,6 +1468,77 @@ export async function checkActivityReadiness(
   };
 }
 
+const SYNTHETIC_AI_CONFIG_KEY_PREFIX = 'synthetic-default-';
+const SYNTHETIC_RUBRIC_SOURCE_PREFIX = 'synthetic';
+
+async function validateAiConfigurationBinding(
+  tx: DbExecutor,
+  activityType: ActivityType,
+  aiConfigurationVersionId: string,
+): Promise<
+  | { ok: true; synthetic: boolean }
+  | { ok: false; message: string }
+> {
+  const [config] = await tx
+    .select({
+      activityType: aiConfigurationVersions.activityType,
+      sealedAt: aiConfigurationVersions.sealedAt,
+      configurationKey: aiConfigurationVersions.configurationKey,
+      rubricVersionId: aiConfigurationVersions.rubricVersionId,
+    })
+    .from(aiConfigurationVersions)
+    .where(eq(aiConfigurationVersions.id, aiConfigurationVersionId))
+    .limit(1);
+  if (!config) {
+    return { ok: false, message: 'AI configuration version was not found' };
+  }
+  if (config.activityType !== activityType) {
+    return {
+      ok: false,
+      message: `AI configuration version activity type ${config.activityType} does not match ${activityType}`,
+    };
+  }
+  if (!config.sealedAt) {
+    return {
+      ok: false,
+      message: 'AI configuration version must be sealed before publication',
+    };
+  }
+  const [rubric] = await tx
+    .select({
+      activityType: rubricVersions.activityType,
+      sealedAt: rubricVersions.sealedAt,
+      sourceReference: rubricVersions.sourceReference,
+    })
+    .from(rubricVersions)
+    .where(eq(rubricVersions.id, config.rubricVersionId))
+    .limit(1);
+  if (!rubric) {
+    return {
+      ok: false,
+      message: 'AI configuration version has no rubric version',
+    };
+  }
+  if (rubric.activityType !== activityType) {
+    return {
+      ok: false,
+      message: `Pinned rubric activity type ${rubric.activityType} does not match ${activityType}`,
+    };
+  }
+  if (!rubric.sealedAt) {
+    return {
+      ok: false,
+      message: 'Pinned rubric version must be sealed before publication',
+    };
+  }
+  const synthetic =
+    config.configurationKey.startsWith(SYNTHETIC_AI_CONFIG_KEY_PREFIX) ||
+    (rubric.sourceReference ?? '').startsWith(
+      SYNTHETIC_RUBRIC_SOURCE_PREFIX,
+    );
+  return { ok: true, synthetic };
+}
+
 export async function publishActivityConfig(
   db: DatabaseClient['db'],
   unitSlug: string,
@@ -1532,10 +1606,69 @@ export async function publishActivityConfig(
       };
     }
 
-    const aiConfigId =
-      loaded.aggregate.draft.aiConfigurationVersionId ??
-      (await resolveOrEnsureSyntheticAiConfig(tx, activityType));
-
+    const [contentLabel] = await tx
+      .select({ title: learningUnitVersions.title })
+      .from(scenarios)
+      .innerJoin(learningUnits, eq(learningUnits.id, scenarios.unitId))
+      .innerJoin(
+        learningUnitVersions,
+        eq(learningUnitVersions.unitId, learningUnits.id),
+      )
+      .where(eq(scenarios.id, loaded.ids.scenarioId))
+      .orderBy(desc(learningUnitVersions.versionNo))
+      .limit(1);
+    const syntheticContent = (contentLabel?.title ?? '').startsWith(
+      '[SYNTHETIC]',
+    );
+    let aiConfigId = loaded.aggregate.draft.aiConfigurationVersionId;
+    if (!aiConfigId) {
+      if (!syntheticContent) {
+        return {
+          ok: false,
+          failure: {
+            status: 409,
+            code: 'READINESS_FAILED',
+            detail: `${activityType} draft is not ready for publication`,
+            issues: [
+              {
+                code: 'AI_CONFIGURATION_REQUIRED',
+                path: 'configuration.aiConfigurationVersionId',
+                message:
+                  'Non-synthetic content requires an explicit sealed AI configuration version before publication; a synthetic bundle is only bound to explicitly labeled synthetic fixtures',
+              },
+            ],
+          },
+        };
+      }
+      aiConfigId = await resolveOrEnsureSyntheticAiConfig(tx, activityType);
+    }
+    const binding = await validateAiConfigurationBinding(
+      tx,
+      activityType,
+      aiConfigId,
+    );
+    if (!binding.ok || (!syntheticContent && binding.synthetic)) {
+      const message = !binding.ok
+        ? binding.message
+        : 'Non-synthetic content cannot be published with a synthetic AI configuration';
+      return {
+        ok: false,
+        failure: {
+          status: 409,
+          code: 'READINESS_FAILED',
+          detail: `${activityType} draft is not ready for publication`,
+          issues: [
+            {
+              code: !binding.ok
+                ? 'AI_CONFIGURATION_INVALID'
+                : 'AI_CONFIGURATION_REQUIRED',
+              path: 'configuration.aiConfigurationVersionId',
+              message,
+            },
+          ],
+        },
+      };
+    }
     await tx
       .update(activityConfigurationVersions)
       .set({

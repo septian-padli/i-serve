@@ -1,0 +1,381 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { SQL } from 'bun';
+import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
+import { runMigrations } from '../../scripts/database/migrate';
+import {
+  getActivityConfig,
+  publishActivityConfig,
+} from '../../src/features/learning-content/activity-config-service';
+import {
+  createDatabaseClient,
+  type DatabaseClient,
+} from '../../src/infrastructure/database/client';
+import { randomSuffix } from '../database/helpers';
+
+const originalDevUrl = process.env.DATABASE_URL;
+const testUrl = process.env.TEST_DATABASE_URL;
+if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
+if (!originalDevUrl) throw new Error('DATABASE_URL is required');
+assertIsolatedTestDatabase(testUrl, originalDevUrl);
+process.env.DATABASE_URL = testUrl;
+
+let sql: SQL;
+let dbClient: DatabaseClient;
+
+beforeAll(async () => {
+  sql = new SQL(testUrl, { max: 2 });
+  await sql`DROP SCHEMA IF EXISTS app CASCADE`;
+  await sql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
+  await sql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
+  await runMigrations(testUrl);
+  dbClient = createDatabaseClient(testUrl);
+}, 60_000);
+
+afterAll(async () => {
+  await dbClient.close();
+  await sql.close();
+  process.env.DATABASE_URL = originalDevUrl;
+});
+
+async function createConversationDraft(options: {
+  unitTitle: string;
+  aiConfigurationVersionId?: string | null;
+}): Promise<{ unitSlug: string; scenarioSlug: string; versionId: string }> {
+  const suffix = randomSuffix();
+  const unitSlug = `ai-config-unit-${suffix}`;
+  const scenarioSlug = `ai-config-scenario-${suffix}`;
+  const [unit] = await sql`
+    INSERT INTO app.learning_units (slug) VALUES (${unitSlug}) RETURNING id
+  `;
+  await sql`
+    INSERT INTO app.learning_unit_versions
+      (unit_id, version_no, sealed_at, title, summary, objectives, materials)
+    VALUES (
+      ${unit.id}, 1, now(), ${options.unitTitle}, 'AI config test unit.',
+      ${[{ key: 'u1', text: 'Describe dishes.' }]}::jsonb,
+      ${{ schemaVersion: 1, type: 'doc', content: [] }}::jsonb
+    )
+  `;
+  const [scenario] = await sql`
+    INSERT INTO app.scenarios (unit_id, slug)
+    VALUES (${unit.id}, ${scenarioSlug}) RETURNING id
+  `;
+  await sql`
+    INSERT INTO app.scenario_versions
+      (scenario_id, version_no, sealed_at, title, summary, objectives, context)
+    VALUES (
+      ${scenario.id}, 1, now(), 'Scenario', 'AI config scenario.',
+      ${[{ key: 's1', text: 'Greet the guest.' }]}::jsonb,
+      ${{ schemaVersion: 1, publicContext: { setting: 'Restaurant' } }}::jsonb
+    )
+  `;
+  const [configuration] = await sql`
+    INSERT INTO app.activity_configurations (scenario_id, activity_type)
+    VALUES (${scenario.id}, 'conversation') RETURNING id
+  `;
+  const [version] = await sql`
+    INSERT INTO app.activity_configuration_versions
+      (configuration_id, version_no, activity_type, ai_configuration_version_id)
+    VALUES (
+      ${configuration.id}, 1, 'conversation',
+      ${options.aiConfigurationVersionId ?? null}
+    )
+    RETURNING id
+  `;
+  await sql`
+    INSERT INTO app.conversation_configurations
+      (configuration_version_id, initiator, guest_profile, student_role,
+       meaning, reference_dialogues, rules, simulation_facts,
+       simulation_events, adaptive_prompts, objective_rules)
+    VALUES (
+      ${version.id}, 'student', ${{ name: 'Guest' }}::jsonb, 'waiter',
+      'Take an order.', ${[]}::jsonb, ${[]}::jsonb, ${[]}::jsonb,
+      ${[]}::jsonb, ${[]}::jsonb,
+      ${[
+        {
+          objectiveKey: 'greet',
+          rule: 'Greet the guest and confirm the order.',
+          required: true,
+        },
+      ]}::jsonb
+    )
+  `;
+  return { unitSlug, scenarioSlug, versionId: version.id };
+}
+
+async function insertAiBundle(options: {
+  activityType?: 'conversation' | 'activity' | 'vocab_focus';
+  sealedAt?: Date | null;
+  rubricSealedAt?: Date | null;
+  configurationKey?: string;
+  sourceReference?: string;
+} = {}): Promise<{ aiConfigurationVersionId: string; rubricVersionId: string }> {
+  const suffix = randomSuffix();
+  const activityType = options.activityType ?? 'conversation';
+  const [rubric] = await sql`
+    INSERT INTO app.rubric_versions
+      (activity_type, rubric_key, version_no, label, source_reference,
+       score_min, score_max, formula_key)
+    VALUES (
+      ${activityType}, ${`publish-rubric-${suffix}`}, 1,
+      'Publication rubric',
+      ${options.sourceReference ?? 'academic-source'},
+      '0', '100', 'cefr-weighted-v1'
+    )
+    RETURNING id
+  `;
+  const criteria =
+    activityType === 'conversation'
+      ? [
+          ['coherence', 'Overall Oral Production', '15'],
+          ['fluency', 'Fluency', '20'],
+          ['pronunciation', 'Pronunciation', '15'],
+          ['grammar', 'Grammar', '15'],
+          ['vocabulary', 'Vocabulary', '15'],
+          ['interaction', 'Interaction', '20'],
+        ]
+      : activityType === 'activity'
+        ? [
+            ['true_false', 'True / False', '30'],
+            ['short_answer', 'Short Answer', '30'],
+            ['sentence_completion', 'Completion', '20'],
+            ['case_study', 'Case Study', '20'],
+          ]
+        : [['pronunciation', 'Pronunciation', '100']];
+  for (let index = 0; index < criteria.length; index += 1) {
+    const [key, label, weight] = criteria[index];
+    await sql`
+      INSERT INTO app.rubric_criteria
+        (rubric_version_id, criterion_key, label, position, required,
+         rating_min, rating_max, rating_step, weight, descriptors)
+      VALUES (
+        ${rubric.id}, ${key}, ${label}, ${index + 1}, true,
+        1, 6, 1, ${weight}, ${{}}::jsonb
+      )
+    `;
+  }
+  if (options.rubricSealedAt !== null) {
+    await sql`
+      UPDATE app.rubric_versions SET sealed_at = now() WHERE id = ${rubric.id}
+    `;
+  }
+  const digest = new Bun.CryptoHasher('sha256')
+    .update(`ai-bundle-${suffix}`)
+    .digest('hex');
+  const [bundle] = await sql`
+    INSERT INTO app.ai_configuration_versions
+      (activity_type, configuration_key, version_no, rubric_version_id,
+       capabilities, config_digest, sealed_at)
+    VALUES (
+      ${activityType},
+      ${options.configurationKey ?? `ai-bundle-${suffix}`},
+      1,
+      ${rubric.id},
+      ${{ schemaVersion: 1 }}::jsonb,
+      ${digest},
+      ${options.sealedAt === null ? null : new Date()}
+    )
+    RETURNING id
+  `;
+  return {
+    aiConfigurationVersionId: bundle.id,
+    rubricVersionId: rubric.id,
+  };
+}
+
+describe('P07 AI configuration publication binding', () => {
+  test('publishes explicitly labeled synthetic content with a sealed synthetic bundle', async () => {
+    const draft = await createConversationDraft({
+      unitTitle: '[SYNTHETIC] AI Config Unit',
+    });
+    const before = await getActivityConfig(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+    );
+    expect(before.ok).toBe(true);
+    if (!before.ok) return;
+    const published = await publishActivityConfig(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+      before.etag,
+    );
+    expect(published.ok).toBe(true);
+    if (!published.ok) return;
+    const aiConfigId =
+      published.config.published?.aiConfigurationVersionId ?? null;
+    expect(aiConfigId).toBeTruthy();
+    const [bundle] = await sql`
+      SELECT configuration_key, sealed_at, rubric_version_id
+        FROM app.ai_configuration_versions
+       WHERE id = ${aiConfigId}
+    `;
+    expect(bundle.sealed_at).not.toBeNull();
+    expect(bundle.configuration_key).toBe(
+      'synthetic-default-conversation-bundle',
+    );
+    const [rubric] = await sql`
+      SELECT source_reference, sealed_at
+        FROM app.rubric_versions
+       WHERE id = ${bundle.rubric_version_id}
+    `;
+    expect(rubric.sealed_at).not.toBeNull();
+    expect(rubric.source_reference).toStartWith('synthetic');
+    // Publication is immutable: the sealed configuration cannot be mutated.
+    let message = '';
+    try {
+      await sql`
+        UPDATE app.activity_configuration_versions
+           SET sealed_at = NULL
+         WHERE id = ${draft.versionId}
+      `;
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).toContain('immutable');
+  });
+
+  test('refuses to publish non-synthetic content without an explicit AI configuration', async () => {
+    const draft = await createConversationDraft({
+      unitTitle: 'Academic Conversation Unit',
+    });
+    const before = await getActivityConfig(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+    );
+    expect(before.ok).toBe(true);
+    if (!before.ok) return;
+    const published = await publishActivityConfig(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+      before.etag,
+    );
+    expect(published.ok).toBe(false);
+    if (published.ok) return;
+    expect(published.failure.status).toBe(409);
+    expect(published.failure.code).toBe('READINESS_FAILED');
+    expect(published.failure.issues).toContainEqual(
+      expect.objectContaining({
+        code: 'AI_CONFIGURATION_REQUIRED',
+        path: 'configuration.aiConfigurationVersionId',
+      }),
+    );
+    const [row] = await sql`
+      SELECT sealed_at FROM app.activity_configuration_versions
+       WHERE id = ${draft.versionId}
+    `;
+    expect(row.sealed_at).toBeNull();
+    const [pointer] = await sql`
+      SELECT ac.published_version_id
+        FROM app.activity_configurations ac
+        JOIN app.scenarios s ON s.id = ac.scenario_id
+        JOIN app.learning_units u ON u.id = s.unit_id
+       WHERE u.slug = ${draft.unitSlug} AND s.slug = ${draft.scenarioSlug}
+    `;
+    expect(pointer.published_version_id).toBeNull();
+  });
+
+  test('rejects non-synthetic content explicitly bound to a synthetic bundle', async () => {
+    const bundle = await insertAiBundle({
+      configurationKey: 'synthetic-default-conversation-bundle',
+      sourceReference: 'synthetic-publication-test',
+    });
+    const draft = await createConversationDraft({
+      unitTitle: 'Academic Conversation Unit',
+      aiConfigurationVersionId: bundle.aiConfigurationVersionId,
+    });
+    const before = await getActivityConfig(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+    );
+    expect(before.ok).toBe(true);
+    if (!before.ok) return;
+    const published = await publishActivityConfig(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+      before.etag,
+    );
+    expect(published.ok).toBe(false);
+    if (published.ok) return;
+    expect(published.failure.issues).toContainEqual(
+      expect.objectContaining({
+        code: 'AI_CONFIGURATION_REQUIRED',
+        path: 'configuration.aiConfigurationVersionId',
+      }),
+    );
+  });
+
+  test('rejects an unsealed or mis-typed AI configuration with a clear readiness issue', async () => {
+    const unsealed = await insertAiBundle({ sealedAt: null });
+    const draft = await createConversationDraft({
+      unitTitle: '[SYNTHETIC] Publication Validation Unit',
+      aiConfigurationVersionId: unsealed.aiConfigurationVersionId,
+    });
+    const before = await getActivityConfig(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+    );
+    expect(before.ok).toBe(true);
+    if (!before.ok) return;
+    const published = await publishActivityConfig(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+      before.etag,
+    );
+    expect(published.ok).toBe(false);
+    if (published.ok) return;
+    expect(published.failure.code).toBe('READINESS_FAILED');
+    expect(published.failure.issues).toContainEqual(
+      expect.objectContaining({
+        code: 'AI_CONFIGURATION_INVALID',
+        path: 'configuration.aiConfigurationVersionId',
+      }),
+    );
+  });
+
+  test('rejects a sealed AI configuration whose rubric is still unsealed', async () => {
+    const bundle = await insertAiBundle({ rubricSealedAt: null });
+    const draft = await createConversationDraft({
+      unitTitle: '[SYNTHETIC] Rubric Seal Test Unit',
+      aiConfigurationVersionId: bundle.aiConfigurationVersionId,
+    });
+    const before = await getActivityConfig(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+    );
+    expect(before.ok).toBe(true);
+    if (!before.ok) return;
+    const published = await publishActivityConfig(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+      before.etag,
+    );
+    expect(published.ok).toBe(false);
+    if (published.ok) return;
+    expect(published.failure.issues).toContainEqual(
+      expect.objectContaining({
+        code: 'AI_CONFIGURATION_INVALID',
+        path: 'configuration.aiConfigurationVersionId',
+      }),
+    );
+  });
+});
