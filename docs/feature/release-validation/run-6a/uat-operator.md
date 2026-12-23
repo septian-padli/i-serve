@@ -14,7 +14,7 @@
 | UAT-RS-05 | Researcher | OPEN | P24-A15, P24-A18 | Persetujuan kalibrasi manusia dan toleransi penyedia | Researcher mengisi label manusia dan toleransi yang disetujui. |
 | UAT-RS-06 | Technical Operator + Project Lead | OPEN | P24-A01, P24-A02, P24-A03, P24-A04, P24-A09, P24-A14, P24-A17, P24-A19 | Lingkungan UAT, perangkat, anggaran, dan penyedia AI | Operator menerbitkan environment readiness, akun sintetis, device matrix, dan batas anggaran. |
 | UAT-RS-07 | Technical Operator + Researcher | OPEN | P24-A09, P24-A18, P24-A19 | Rollback, monitoring, dan stop conditions | Operator menetapkan prosedur rollback, monitoring, kriteria penghentian, dan jalur eskalasi defect. |
-| UAT-RS-08 | Lecturer + Researcher | PARTIALLY_VERIFIED_OFFLINE | P24-A05, P24-A17, P24-A18, P24-A19, P24-A20 | Kesiapan konten akademik Unit 2 dan Unit 5 | Researcher mengonfirmasi kesetaraan konten terbit dengan dokumen sumber. |
+| UAT-RS-08 | Lecturer + Researcher | PARTIALLY_VERIFIED_OFFLINE | P24-A05, P24-A18, P24-A19, P24-A20 | Kesiapan konten akademik Unit 2 dan Unit 5 | Researcher mengonfirmasi kesetaraan konten terbit dengan dokumen sumber. |
 | UAT-RS-09 | Technical Operator | OPEN | P24-A08, P24-A15, P24-A16, P24-A17, P24-A19 | Matriks perangkat, browser, dan kuota uji | Operator menerbitkan daftar perangkat dan browser yang disetujui beserta jadwal uji. |
 
 ## Stop conditions
@@ -23,7 +23,18 @@
 - Penyedia AI nyata dipanggil tanpa batas anggaran dan persetujuan yang ditetapkan.
 - Rekaman suara atau transkrip tersimpan permanen melanggar batas privasi.
 - Penilaian menghasilkan skor akademik padahal rubric/formula belum disetujui.
-- Penilaian duplikat, kebocoran lintas akun, atau eskalasi peranStudent ke Lecturer.
+- Penilaian duplikat, kebocoran lintas akun, atau eskalasi peran Student ke Lecturer.
+
+## Physical-device and browser checklist (mobile + desktop; Run 6B only)
+
+| Item | Approved device / browser | Evidence file | Status | Owner |
+| --- | --- | --- | --- | --- |
+| Mobile microphone denial and recovery | | | PREPARED_NOT_EXECUTED | Technical Operator |
+| Mobile 320px / 200% zoom / locale ID-EN | | | PREPARED_NOT_EXECUTED | Technical Operator |
+| Desktop microphone, reconnect and timeout | | | PREPARED_NOT_EXECUTED | Technical Operator |
+| Desktop monitoring and authorized result inspection | | | PREPARED_NOT_EXECUTED | Technical Operator |
+
+> Fill only in Run 6B after UAT-RS-06 and UAT-RS-09 are approved; Run 6A executed no physical device or browser checks.
 
 ## Environment, accounts and devices
 
@@ -49,7 +60,25 @@
 - Escalation: Catat ID skenario, langkah, bukti tanpa data pribadi, lalu eskalasi ke Technical Operator untuk bug teknis atau Researcher untuk keputusan akademik.
 - Rollback: no Run 6A schema or runtime change; revert this documentation-only commit if required. Run 6B rollback follows `docs/feature/conversation/run-3/migration-rollback.md` and `docs/DEPLOYMENT.md`.
 
-## Evidence and signoff rules
+## Incident report, defect severity and retest procedure
+
+| Field | Value (blank until Run 6B) |
+| --- | --- |
+| Incident ID / Scenario ID | |
+| Severity (release-blocking / non-blocking logged) | |
+| Reproduction steps and sanitized evidence | |
+| Decision owner (Technical Operator / Researcher) | |
+| Fix reference and retest result | |
+- Non-blocking defects are logged without blocking the Run 6B journey; release-blocking defects stop UAT and require retest before continuation.
+
+## Evidence and signoff templates (blank until Run 6B)
+
+| Sign-off role | Evidence reference | Decision | Signature | Date |
+| --- | --- | --- | --- | --- |
+| Student representative | | | | |
+| Lecturer | | | | |
+| Researcher (academic / privacy gates) | | | | |
+| Technical Operator (environment readiness) | | | | |
 
 - Never fabricate participant feedback, scores, screenshots, signatures or approvals.
 - Keep raw audio out of logs and exports; do not enable transcript persistence before approval.

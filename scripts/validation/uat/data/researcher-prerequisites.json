@@ -100,7 +100,7 @@
     },
     {
       "id": "UAT-RS-08",
-      "acceptanceIds": ["P24-A05", "P24-A17", "P24-A18", "P24-A19", "P24-A20"],
+      "acceptanceIds": ["P24-A05", "P24-A18", "P24-A19", "P24-A20"],
       "roadmapIds": ["P15", "P21", "P22"],
       "title": "Kesiapan konten akademik Unit 2 dan Unit 5",
       "owner": "Lecturer + Researcher",
@@ -126,7 +126,7 @@
     "Penyedia AI nyata dipanggil tanpa batas anggaran dan persetujuan yang ditetapkan.",
     "Rekaman suara atau transkrip tersimpan permanen melanggar batas privasi.",
     "Penilaian menghasilkan skor akademik padahal rubric/formula belum disetujui.",
-    "Penilaian duplikat, kebocoran lintas akun, atau eskalasi peranStudent ke Lecturer."
+    "Penilaian duplikat, kebocoran lintas akun, atau eskalasi peran Student ke Lecturer."
   ],
   "defectTriage": {
     "releaseBlocking": [

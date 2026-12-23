@@ -12,6 +12,24 @@
 - Voice recording persistence and transcript persistence remain disabled; no real participant processing before approval.
 - Run 6B executes this package only after M0 compiles `docs/feature/release-validation/run-6a/run-6b-prerequisites.md` and all blocking gates clear.
 
+## 1.1 Versioned environment and release-candidate identification (A02)
+
+| Field | Value (blank until Run 6B) | Owner | Status |
+| --- | --- | --- | --- |
+| Release candidate / build ID | | Technical Operator | OPEN |
+| Environment identity, version and seed hash | | Technical Operator | OPEN |
+| Content/config version binding | | Technical Operator | OPEN |
+| Provider mode and quota ceiling | | Technical Operator | OPEN |
+
+## 1.2 Physical-device and browser checklist (A17)
+
+See `uat-operator.md` "Physical-device and browser checklist" for the mobile/desktop matrix and blank Run 6B evidence fields. Run 6A executed no physical device, browser or accessibility check.
+
+## 1.3 Entry and exit criteria (A01)
+
+- Entry: approved synthetic accounts, sealed RC/environment identity, UAT-RS-01..UAT-RS-09 gates owned by Researcher and Technical Operator, and confirmed privacy/consent decision (O-12); no real participant processing before approval.
+- Exit: all executed scenarios recorded with sanitized evidence, release-blocking defects resolved and retested, and blank sign-off templates completed by the named owners; no approval or score is invented in Run 6A.
+
 ## 2. Source hierarchy and authoritative references
 
 | Area | Reference |
@@ -29,7 +47,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | P24-A01 | UAT scope and entry criteria | UAT scope and entry criteria | uat-plan.md states synthetic-only preparation, A01-A20 matrix, scope, open gates and Run 6B handoff | uat-plan.md; uat-acceptance-matrix.csv; UAT-RS-04; UAT-RS-06 | ISOLATION | PROPOSED | H4 / Technical Operator |
 | P24-A02 | Versioned environment and release-candidate identification | Versioned environment and release-candidate identification | Operator records build/version ID, environment identity and release candidate before Run 6B | uat-plan.md §4; uat-operator.md; validate-package.ts; UAT-RS-04; UAT-RS-06 | ISOLATION | PROPOSED | Technical Operator |
-| P24-A03 | Artificial test account requirements | Artificial Student and Lecturer test accounts | Synthetic accounts provisioned; no real participant identity or public Lecturer escalation | uat-plan.md §5; uat-operator.md; UAT-ST-01; UAT-LC-01; UAT-LC-05; UAT-RS-06 | MIXED | PROPOSED | Technical Operator |
+| P24-A03 | Artificial test account requirements | Artificial Student and Lecturer test accounts | Synthetic accounts provisioned; no real participant identity or public Lecturer escalation | uat-plan.md §4; uat-operator.md; UAT-ST-01; UAT-LC-01; UAT-LC-05; UAT-RS-06 | MIXED | PROPOSED | Technical Operator |
 | P24-A04 | Student invitation and authentication journey | Student invitation, verification, login, logout and password recovery | Synthetic Student completes invite/verify/login/logout/recovery without role escalation | UAT-ST-01; uat-student.md; UAT-RS-06 | MIXED | PROPOSED | Technical Operator |
 | P24-A05 | Learning catalog and scenario discovery | Published Unit -> Scenario -> optional activities visibility | Draft/invalid content absent from Student catalog; published content opens with valid readiness | UAT-ST-02; uat-student.md; UAT-RS-08 | STUDENT | PROPOSED | Lecturer / Researcher |
 | P24-A06 | Meet the Guest normal completion | Briefing, microphone readiness, live conversation, objective lifecycle and post-session assessment | Terminal outcome recorded once; withheld/pending stays non-scored while approvals are open | UAT-ST-03; uat-student.md; UAT-RS-01; UAT-RS-04 | STUDENT | PROPOSED | Researcher / Technical Operator |
@@ -41,9 +59,9 @@
 | P24-A12 | Language Boost item attempts, retry and result handling | Reference-text pronunciation, approved retry rules, independent session score | Invalid/silent audio never scored as academic zero; unrelated activity scores unchanged | UAT-ST-09; uat-student.md; UAT-RS-01; UAT-RS-02 | STUDENT | PROPOSED | Researcher / Technical Operator |
 | P24-A13 | Student results, history and withheld states | History list, per-activity detail, withheld/pending/failed/cancelled states, cross-account isolation | No combined score; own results only; version and status visible | UAT-ST-10; uat-student.md; UAT-RS-01; UAT-RS-04 | STUDENT | PROPOSED | Researcher / Technical Operator |
 | P24-A14 | Lecturer monitoring and authorized result inspection | Dashboard, unit/scenario statistics, user history and authorized session result detail | Only assigned/owned records visible; cross-student or Student-role access denied; no combined scores | UAT-LC-02; UAT-LC-03; UAT-LC-04; uat-lecturer.md; UAT-RS-06 | LECTURER | PROPOSED | Lecturer / Technical Operator |
-| P24-A15 | Research export authorization and privacy boundaries | Export authorization, de-identification, voice/transcript prohibition and stop conditions | Unauthorized export denied; no voice recording or transcript persistence; privacy gate stays OPEN | UAT-LC-05; UAT-ST-11; uat-researcher.md; uat-operator.md; UAT-RS-04; UAT-RS-05; UAT-RS-09 | MIXED | PROPOSED | Researcher / Ethics-Privacy owner |
+| P24-A15 | Research export authorization and privacy boundaries | Export authorization, de-identification, voice/transcript prohibition and stop conditions | Unauthorized export denied; no voice recording or transcript persistence; privacy gate stays OPEN | UAT-LC-06; UAT-RS-04; UAT-RS-05; UAT-RS-09; uat-researcher.md; uat-operator.md | LECTURER | PROPOSED | Researcher / Ethics-Privacy owner |
 | P24-A16 | Indonesian and English UX | Bilingual UI consistency with English exercise content | Locale switch updates UI labels/messages; reference text and questions stay English at 320px and 200% zoom | UAT-ST-11; uat-student.md; UAT-RS-09 | STUDENT | PROPOSED | Technical Operator |
-| P24-A17 | Mobile and desktop physical-device checklist | Prepared physical-device and browser checklist (not executed offline) | Device/browser matrix recorded PREPARED_NOT_EXECUTED; no claimed device validation | uat-operator.md; uat-plan.md; validate-package.ts; UAT-RS-01; UAT-RS-02; UAT-RS-05; UAT-RS-06; UAT-RS-08; UAT-RS-09 | MIXED | PROPOSED | Technical Operator |
+| P24-A17 | Mobile and desktop physical-device checklist | Prepared physical-device and browser checklist (not executed offline) | Device/browser matrix recorded PREPARED_NOT_EXECUTED; no claimed device validation | uat-operator.md (checklist perangkat fisik mobile/desktop dan matriks P19, kosong sampai Run 6B); uat-plan.md §4; UAT-RS-06; UAT-RS-09 | ISOLATION | PROPOSED | Technical Operator |
 | P24-A18 | Incident reporting, defect severity and retest procedure | Incident capture, severity classification, escalation and retest workflow | Release-blocking vs non-blocking rules, blank evidence fields and escalation path defined | uat-operator.md; uat-researcher.md; uat-plan.md; uat-scenarios.csv; UAT-RS-01; UAT-RS-02; UAT-RS-03; UAT-RS-04; UAT-RS-05; UAT-RS-07; UAT-RS-08 | ISOLATION | PROPOSED | Technical Operator / Researcher |
 | P24-A19 | UAT evidence collection and sign-off templates | Evidence capture contract and sign-off templates with blank result/decision fields | Scenario CSV and journey templates have blank actual/evidence/result; no fabricated feedback or signature | uat-scenarios.csv; uat-journeys.md; uat-operator.md; validate-package.ts; UAT-RS-04; UAT-RS-06; UAT-RS-07; UAT-RS-08; UAT-RS-09 | ISOLATION | PROPOSED | Technical Operator |
 | P24-A20 | Traceability matrix covering P01-P24 | Full P01-P24 roadmap traceability with accurate OPEN/BLOCKED status | uat-acceptance-matrix.csv tracks P01..P24 with status and evidence; validator enforces full coverage | uat-acceptance-matrix.csv; uat-roadmap-traceability.csv; validate-package.ts; coverage.ts; UAT-RS-08 | ISOLATION | PROPOSED | H4 / M0 |
@@ -53,13 +71,13 @@ Coverage: 20/20 (P24-A01..P24-A20); all rows are `PROPOSED`.
 ## 4. Participant-facing scripts (Bahasa Indonesia; English exercises)
 
 - Student: `uat-student.md` (11 scenarios, UAT-ST-01..UAT-ST-11).
-- Lecturer: `uat-lecturer.md` (5 scenarios, UAT-LC-01..UAT-LC-05).
-- Machine-readable execution sheet: `uat-scenarios.csv` (16 participant-facing rows, result columns blank).
+- Lecturer: `uat-lecturer.md` (6 scenarios, UAT-LC-01..UAT-LC-06).
+- Machine-readable execution sheet: `uat-scenarios.csv` (17 participant-facing rows, result columns blank).
 - UI copy is Indonesian or English per active locale; exercise content stays English.
 
 | ID | Audiens | Peran | P24 / Roadmap | Tujuan | Status |
 | --- | --- | --- | --- | --- | --- |
-| UAT-ST-01 | Student | Student (Mahasiswa) | P24-A04 / P01, P18 | Verifikasi undangan akun sintetis, verifikasi email, login, logout, dan pemulihan kata sandi tanpa eskalasi peran. | PROPOSED |
+| UAT-ST-01 | Student | Student (Mahasiswa) | P24-A03, P24-A04 / P01, P18 | Verifikasi undangan akun sintetis, verifikasi email, login, logout, dan pemulihan kata sandi tanpa eskalasi peran. | PROPOSED |
 | UAT-ST-02 | Student | Student (Mahasiswa) | P24-A05 / P02, P08, P16 | Verifikasi penemuan unit, materi, skenario, dan aktivitas yang dipublikasikan serta tersedia. | PROPOSED |
 | UAT-ST-03 | Student | Student (Mahasiswa) | P24-A06 / P01, P03, P09 | Verifikasi penyelesaian normal Meet the Guest dari briefing hingga penilaian pasca-sesi. | PROPOSED |
 | UAT-ST-04 | Student | Student (Mahasiswa) | P24-A07 / P01, P03, P12 | Verifikasi resolusi alternatif yang sah dan penyelesaian manual Meet the Guest serta dampaknya pada eligibilitas kontekstual. | PROPOSED |
@@ -76,8 +94,9 @@ Coverage: 20/20 (P24-A01..P24-A20); all rows are `PROPOSED`.
 | UAT-LC-01 | Lecturer | Lecturer (Dosen) | P24-A03 / P01, P16 | Verifikasi login, akses /admin, pembuatan dan penerbitan Unit, Skenario, serta aktivitas dengan kontrol konten siap/draft/invalid. | PROPOSED |
 | UAT-LC-02 | Lecturer | Lecturer (Dosen) | P24-A14 / P07, P08, P16 | Verifikasi kebijakan kesiapan akademik, penolakan konten real dengan konfigurasi synthetic, dan penyegelan konfigurasi versi persis satu kali. | PROPOSED |
 | UAT-LC-03 | Lecturer | Lecturer (Dosen) | P24-A14 / P10, P11, P16 | Verifikasi pengelolaan bank soal Catch the Point, kunci jawaban, pool teks Language Boost, dan unggahan aset audio/gambar. | PROPOSED |
-| UAT-LC-04 | Lecturer | Lecturer (Dosen) | P24-A14 / P06, P15, P16 | Verifikasi monitor aktivitas dan statistik untuk Skenario, Unit, serta detail hasil Student tanpa kebocoran lintas akun. | PROPOSED |
+| UAT-LC-04 | Lecturer | Lecturer (Dosen) | P24-A14 / P06, P15, P16, P17 | Verifikasi monitor aktivitas dan statistik untuk Skenario, Unit, serta detail hasil Student tanpa kebocoran lintas akun. | PROPOSED |
 | UAT-LC-05 | Lecturer | Lecturer (Dosen) | P24-A03 / P10, P11, P15 | Verifikasi manajemen pengguna, penangguhan/aktivasi akun, dan penolakan akses bagi akun nonaktif. | PROPOSED |
+| UAT-LC-06 | Lecturer | Lecturer (Dosen) | P24-A15 / P10, P11, P17, P20 | Verifikasi otorisasi ekspor data penelitian, de-identifikasi, dan batas privasi rekaman suara/transkrip. | PROPOSED |
 
 ## 5. Cross-audience offline journey matrix (J6-15..J6-20)
 
@@ -97,7 +116,7 @@ See `uat-journeys.md`. All six journeys are `NOT_RUN_OFFLINE`; they specify Run 
 | UAT-RS-05 | P24-A15, P24-A18 / P15, P17 | Researcher | OPEN | Persetujuan kalibrasi manusia dan toleransi penyedia | Researcher mengisi label manusia dan toleransi yang disetujui. |
 | UAT-RS-06 | P24-A01, P24-A02, P24-A03, P24-A04, P24-A09, P24-A14, P24-A17, P24-A19 / P19, P20 | Technical Operator + Project Lead | OPEN | Lingkungan UAT, perangkat, anggaran, dan penyedia AI | Operator menerbitkan environment readiness, akun sintetis, device matrix, dan batas anggaran. |
 | UAT-RS-07 | P24-A09, P24-A18, P24-A19 / P20, P22, P23 | Technical Operator + Researcher | OPEN | Rollback, monitoring, dan stop conditions | Operator menetapkan prosedur rollback, monitoring, kriteria penghentian, dan jalur eskalasi defect. |
-| UAT-RS-08 | P24-A05, P24-A17, P24-A18, P24-A19, P24-A20 / P15, P21, P22 | Lecturer + Researcher | PARTIALLY_VERIFIED_OFFLINE | Kesiapan konten akademik Unit 2 dan Unit 5 | Researcher mengonfirmasi kesetaraan konten terbit dengan dokumen sumber. |
+| UAT-RS-08 | P24-A05, P24-A18, P24-A19, P24-A20 / P15, P21, P22 | Lecturer + Researcher | PARTIALLY_VERIFIED_OFFLINE | Kesiapan konten akademik Unit 2 dan Unit 5 | Researcher mengonfirmasi kesetaraan konten terbit dengan dokumen sumber. |
 | UAT-RS-09 | P24-A08, P24-A15, P24-A16, P24-A17, P24-A19 / P19, P20 | Technical Operator | OPEN | Matriks perangkat, browser, dan kuota uji | Operator menerbitkan daftar perangkat dan browser yang disetujui beserta jadwal uji. |
 
 ## 7. Privacy, safety and stop conditions
@@ -106,7 +125,7 @@ See `uat-journeys.md`. All six journeys are `NOT_RUN_OFFLINE`; they specify Run 
 - Penyedia AI nyata dipanggil tanpa batas anggaran dan persetujuan yang ditetapkan.
 - Rekaman suara atau transkrip tersimpan permanen melanggar batas privasi.
 - Penilaian menghasilkan skor akademik padahal rubric/formula belum disetujui.
-- Penilaian duplikat, kebocoran lintas akun, atau eskalasi peranStudent ke Lecturer.
+- Penilaian duplikat, kebocoran lintas akun, atau eskalasi peran Student ke Lecturer.
 
 ## 8. Offline validation and regeneration
 
