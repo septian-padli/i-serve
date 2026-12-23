@@ -22,6 +22,7 @@ e2e/route-matrix.spec.ts,e2e,e2e,application_server;browser;postgres,true,true,f
 e2e/sign-in-methods.spec.ts,e2e,e2e,application_server;browser;postgres,true,true,false,false,true,required,true,true,e2e_full,e2e_serial,exclusive,scripts/test/test-env-runner.ts:62,high,
 e2e/student-auth.spec.ts,e2e,e2e,application_server;browser;postgres,true,true,false,false,true,required,true,true,e2e_full,e2e_serial,exclusive,scripts/test/test-env-runner.ts:62,high,
 e2e/student-journeys.spec.ts,e2e,e2e_realtime,application_server;browser;postgres;realtime_server,true,true,false,true,true,required,true,true,e2e_realtime,e2e_serial,exclusive,scripts/test/test-env-runner.ts:62,high,
+e2e/zz-run-2-1-worker-result.spec.ts,e2e,e2e_realtime,application_server;browser;postgres;realtime_server,true,true,false,true,true,required,true,true,e2e_realtime,e2e_serial,exclusive,scripts/test/test-env-runner.ts:62,high,
 e2e/ui-refinement.spec.ts,e2e,e2e,application_server;browser;postgres,true,true,false,false,true,required,true,true,e2e_full,e2e_serial,exclusive,scripts/test/test-env-runner.ts:62,high,
 e2e/vocab-focus-b05.spec.ts,e2e,e2e,application_server;browser;postgres,true,true,false,false,true,required,true,true,e2e_full,e2e_serial,exclusive,scripts/test/test-env-runner.ts:62,high,
 src/components/layout/shell-spacing.test.tsx,components,component,none,false,false,false,false,false,not_required,false,false,none,pure,proven_safe,R02/02-fast-test-inventory.csv#L28,high,

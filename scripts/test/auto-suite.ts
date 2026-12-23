@@ -215,6 +215,7 @@ const E2E_FIXTURE_PROFILES: ReadonlyArray<readonly [string, string]> = [
   ['e2e/student-journeys.spec.ts', 'e2e_realtime'],
   ['e2e/ui-refinement.spec.ts', 'e2e_full'],
   ['e2e/vocab-focus-b05.spec.ts', 'e2e_full'],
+  ['e2e/zz-run-2-1-worker-result.spec.ts', 'e2e_realtime'],
 ];
 
 function e2eEntries(): ManifestEntry[] {
