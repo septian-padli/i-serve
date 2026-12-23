@@ -15,6 +15,11 @@ import {
   isSelectableCandidate,
   type QuestionPoolRow,
 } from '../learning-content/question-eligibility';
+import {
+  contextualInsufficientCategoryFailure,
+  filterCandidatesByContextualEligibility,
+  isContextualEligibilityEnabled,
+} from '../learning-content/contextual-eligibility';
 
 type Tx = Pick<
   DatabaseClient['db'],
@@ -140,6 +145,7 @@ async function planCategorizedQuestionPackage(
     scenarioId: string;
     pool: QuestionPoolRow[];
     random: RandomIndex;
+    contextual?: boolean;
   },
 ): Promise<
   | { ok: true; slots: SelectedQuestionSlot[]; plans: CategorySelectionPlan[] }
@@ -155,11 +161,17 @@ async function planCategorizedQuestionPackage(
       (row) => !selectedKeys.has(row.questionKey),
     );
     if (candidates.length < requiredCount) {
-      return insufficientCategoryFailure(
-        questionType,
-        requiredCount,
-        candidates.length,
-      );
+      return params.contextual
+        ? contextualInsufficientCategoryFailure(
+            questionType,
+            requiredCount,
+            candidates.length,
+          )
+        : insufficientCategoryFailure(
+            questionType,
+            requiredCount,
+            candidates.length,
+          );
     }
 
     const activeCycle = await loadActiveCycle(tx, {
@@ -316,14 +328,37 @@ export async function selectCategorizedQuestionPackage(
     pool: QuestionPoolRow[];
     random?: RandomIndex;
     selectedAt?: Date;
+    prerequisiteConversationSessionId?: string;
+    configurationVersionId?: string;
+    scenarioSlug?: string;
   },
 ): Promise<SelectQuestionPackageResult> {
+  let pool = params.pool;
+  let contextual = false;
+  if (
+    isContextualEligibilityEnabled() &&
+    params.prerequisiteConversationSessionId &&
+    params.configurationVersionId &&
+    params.scenarioSlug
+  ) {
+    const filtered = await filterCandidatesByContextualEligibility(tx, {
+      pool,
+      prerequisiteConversationSessionId:
+        params.prerequisiteConversationSessionId,
+      configurationVersionId: params.configurationVersionId,
+      scenarioSlug: params.scenarioSlug,
+    });
+    if (!filtered.ok) return filtered;
+    pool = filtered.pool;
+    contextual = filtered.status === 'active';
+  }
   const random = params.random ?? defaultRandom;
   const planned = await planCategorizedQuestionPackage(tx, {
     studentId: params.studentId,
     scenarioId: params.scenarioId,
-    pool: params.pool,
+    pool,
     random,
+    contextual,
   });
   if (!planned.ok) return planned;
 
