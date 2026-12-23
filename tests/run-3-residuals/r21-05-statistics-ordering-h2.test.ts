@@ -292,67 +292,56 @@ describe('RUN 3.1 H2 — R3.1-02 R21-05 statistics ordering correction', () => {
   test('T07/T18/T15: simultaneous completed results on two connections counted exactly once', async () => {
     const first = await createPendingAssessment();
     const second = await createPendingAssessment();
-    const barrier = createBarrier();
 
-    // connA holds the shared ordering lock; connB blocks on it. Revisions
-    // are allocated and committed in lock order, never out of commit order.
+    // Deterministic barrier sits before lock acquisition: both transactions
+    // are ready and contend simultaneously, then the shared advisory xact
+    // lock serializes revision allocation and commit order. No barrier waits
+    // inside the locked section (that would deadlock on the global lock).
     const connA = new SQL(testUrl, { max: 1 });
     const connB = new SQL(testUrl, { max: 1 });
-    await connA`BEGIN`;
-    await connA`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`;
-    // Start connB only after connA owns the lock, so connB deterministically
-    // blocks waiting for connA rather than racing to acquire it first.
-    const startedB = connB`BEGIN`.then(
-      () =>
-        connB`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
-    );
-    // Wait until connB is actually blocked on the advisory lock.
-    const lockDeadline = Date.now() + BARRIER_TIMEOUT_MS;
-    for (;;) {
-      const [row] = (await statsSql`
-        SELECT count(*)::int AS blocked
-          FROM pg_stat_activity
-         WHERE datname = current_database()
-           AND wait_event_type = 'Lock'
-           AND wait_event = 'advisory'
-      `) as Array<{ blocked: number }>;
-      if (row.blocked >= 1) break;
-      if (Date.now() > lockDeadline) {
-        throw new Error('Advisory lock contention barrier timed out');
+    let arrivedCount = 0;
+    const bothArrived = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
+    const barrierTimer = setTimeout(() => {
+      bothArrived.reject(new Error('T07 contention barrier timed out'));
+    }, BARRIER_TIMEOUT_MS);
+    barrierTimer.unref?.();
+    const commitResult = async (sessionId: string, conn: SQL) => {
+      arrivedCount += 1;
+      if (arrivedCount === 2) {
+        clearTimeout(barrierTimer);
+        bothArrived.resolve();
+        released.resolve();
       }
-      await Bun.sleep(5);
+      await bothArrived.promise;
+      await released.promise;
+      await conn`BEGIN`;
+      await conn`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`;
+      await conn`
+        UPDATE app.assessment_results
+           SET status = 'completed',
+               final_score = 80,
+               weighted_mean = 80,
+               cefr_level = 'B2',
+               feedback_status = 'not_applicable',
+               assessed_at = now(),
+               feedback_at = now(),
+               statistics_revision = nextval('app.assessment_statistics_revision_seq'),
+               statistics_revision_at = statement_timestamp()
+         WHERE session_id = ${sessionId}
+      `;
+      await conn`COMMIT`;
+    };
+    try {
+      await Promise.all([
+        commitResult(first.sessionId, connA),
+        commitResult(second.sessionId, connB),
+      ]);
+    } finally {
+      clearTimeout(barrierTimer);
+      released.resolve();
+      await Promise.all([connA.close(), connB.close()]);
     }
-    barrier.arrive();
-    await connA`
-      UPDATE app.assessment_results
-         SET status = 'completed',
-             final_score = 80,
-             weighted_mean = 80,
-             cefr_level = 'B2',
-             feedback_status = 'not_applicable',
-             assessed_at = now(),
-             feedback_at = now(),
-             statistics_revision = nextval('app.assessment_statistics_revision_seq'),
-             statistics_revision_at = statement_timestamp()
-       WHERE session_id = ${first.sessionId}
-    `;
-    await connA`COMMIT`;
-    await startedB;
-    await connB`
-      UPDATE app.assessment_results
-         SET status = 'completed',
-             final_score = 80,
-             weighted_mean = 80,
-             cefr_level = 'B2',
-             feedback_status = 'not_applicable',
-             assessed_at = now(),
-             feedback_at = now(),
-             statistics_revision = nextval('app.assessment_statistics_revision_seq'),
-             statistics_revision_at = statement_timestamp()
-       WHERE session_id = ${second.sessionId}
-    `;
-    await connB`COMMIT`;
-    await Promise.all([connA.close(), connB.close()]);
 
     expect(
       await recomputeStatisticsForSession(statsDb.db, first.sessionId),
