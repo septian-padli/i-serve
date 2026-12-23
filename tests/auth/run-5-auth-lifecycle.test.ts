@@ -695,12 +695,26 @@ describe('P18-A19..A20 deterministic local OAuth adapter and auth UI', () => {
       '/api/auth/callback/google',
     );
     const headers = new Headers({ origin: BASE_URL });
-    const started = await signInMethods.startGoogleSignIn(headers, {
-      intent: 'sign_in',
-      locale: 'en',
-    });
-    // No real provider credentials are present in this offline run; the
-    // provider must fail closed without contacting any external host.
+    const savedClientId = process.env.GOOGLE_CLIENT_ID;
+    const savedClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    delete process.env.GOOGLE_CLIENT_ID;
+    delete process.env.GOOGLE_CLIENT_SECRET;
+    let started: Awaited<ReturnType<typeof signInMethods.startGoogleSignIn>>;
+    try {
+      started = await signInMethods.startGoogleSignIn(headers, {
+        intent: 'sign_in',
+        locale: 'en',
+      });
+    } finally {
+      if (savedClientId === undefined) delete process.env.GOOGLE_CLIENT_ID;
+      else process.env.GOOGLE_CLIENT_ID = savedClientId;
+      if (savedClientSecret === undefined) {
+        delete process.env.GOOGLE_CLIENT_SECRET;
+      } else {
+        process.env.GOOGLE_CLIENT_SECRET = savedClientSecret;
+      }
+    }
+    // With the provider unconfigured, it must fail closed without any host.
     expect(started).toMatchObject({
       ok: false,
       failure: { status: 503, code: 'PROVIDER_UNAVAILABLE' },
