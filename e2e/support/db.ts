@@ -129,6 +129,65 @@ export async function markEmailVerified(email: string): Promise<number> {
   });
 }
 
+export interface ConversationSessionEvidenceRow {
+  id: string;
+  interactionStatus: string;
+  endReason: string | null;
+  objectiveOutcomes: unknown;
+  objectiveSchemaVersion: number;
+  assessmentStatus: string;
+  assessmentCount: number;
+}
+/** Reads the latest conversation session evidence for a synthetic Student. */
+export async function readLatestConversationSessionEvidence(
+  email: string,
+): Promise<ConversationSessionEvidenceRow | null> {
+  return withSql(async (sql) => {
+    const rows = (await sql`
+      SELECT session.id,
+             session.interaction_status,
+             session.end_reason,
+             conversation.objective_outcomes,
+             conversation.objective_schema_version,
+             COALESCE(assessment.status, 'missing') AS assessment_status,
+             (
+               SELECT COUNT(*)
+                 FROM app.assessment_results AS counted
+                WHERE counted.session_id = session.id
+             )::int AS assessment_count
+        FROM app.practice_sessions AS session
+        JOIN app.user_profiles AS profile ON profile.id = session.student_id
+        JOIN app.users AS auth_user ON auth_user.id = profile.auth_user_id
+        LEFT JOIN app.conversation_sessions AS conversation
+          ON conversation.session_id = session.id
+        LEFT JOIN app.assessment_results AS assessment
+          ON assessment.session_id = session.id
+       WHERE auth_user.email = ${email}
+         AND session.activity_type = 'conversation'
+       ORDER BY session.created_at DESC, session.id DESC
+       LIMIT 1
+    `) as Array<{
+      id: string;
+      interaction_status: string;
+      end_reason: string | null;
+      objective_outcomes: unknown;
+      objective_schema_version: number;
+      assessment_status: string;
+      assessment_count: number;
+    }>;
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      id: row.id,
+      interactionStatus: row.interaction_status,
+      endReason: row.end_reason,
+      objectiveOutcomes: row.objective_outcomes,
+      objectiveSchemaVersion: row.objective_schema_version,
+      assessmentStatus: row.assessment_status,
+      assessmentCount: row.assessment_count,
+    };
+  });
+}
 export async function isEmailVerified(email: string): Promise<boolean> {
   const rows = await withSql(
     async (sql) =>
