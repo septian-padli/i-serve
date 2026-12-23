@@ -40,6 +40,10 @@ import type {
 } from '../../infrastructure/evidence/types';
 import { getLogger } from '../../infrastructure/observability/logger';
 import { enqueueRecomputeStatistics } from '../../infrastructure/queue/boss';
+import {
+  STATISTICS_ORDERING_LOCK_KEY,
+  terminalAssessmentStatisticsRevision,
+} from '../../features/statistics/statistics-service';
 import { purgeSessionEvidence } from './cleanup-evidence';
 
 type AppDb = DatabaseClient['db'];
@@ -283,6 +287,9 @@ async function markAssessmentFailed(
   failureCode: string,
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
+    );
     const locked = await tx.execute<{
       assessed_at: Date | null;
       processing_revision: number | string;
@@ -312,6 +319,7 @@ async function markAssessmentFailed(
         feedback: null,
         feedbackLanguage: null,
         assessedAt: sql`now()`,
+        ...terminalAssessmentStatisticsRevision,
         feedbackAt: sql`now()`,
         failureCode,
       })
@@ -841,6 +849,9 @@ export async function processAssessConversationJob(
         : null;
 
     const committed = await deps.db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
+      );
       const locked = await tx.execute<{
         assessed_at: Date | null;
         processing_revision: number | string;
@@ -884,6 +895,7 @@ export async function processAssessConversationJob(
           feedback: feedbackText,
           feedbackLanguage: feedbackText !== null ? 'en' : null,
           assessedAt: sql`now()`,
+          ...terminalAssessmentStatisticsRevision,
           feedbackAt: sql`now()`,
           scoreDetails: {
             formulaKey: 'cefr-weighted-v1',

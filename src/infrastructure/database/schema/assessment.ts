@@ -73,6 +73,17 @@ export const assessmentResults = appSchema.table(
     feedbackAt: timestamp('feedback_at', { withTimezone: true, mode: 'date' }),
     failureCode: text('failure_code'),
     processingRevision: countBigint('processing_revision').notNull().default(0),
+    /**
+     * Commit-ordered invalidation token assigned from
+     * `app.assessment_statistics_revision_seq` inside the same transaction as
+     * the terminal assessment write. Consumers compare it against the
+     * sequence value observed by their snapshot.
+     */
+    statisticsRevision: countBigint('statistics_revision'),
+    statisticsRevisionAt: timestamp('statistics_revision_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -93,6 +104,9 @@ export const assessmentResults = appSchema.table(
     index('assessment_results_assessed_idx').on(
       table.assessedAt.desc(),
       table.id,
+    ),
+    index('assessment_results_statistics_revision_idx').on(
+      table.statisticsRevision,
     ),
     foreignKey({
       name: 'assessment_results_session_fk',
@@ -174,6 +188,12 @@ export const assessmentResults = appSchema.table(
     check(
       'assessment_results_details_chk',
       sql`${table.scoreDetails} IS NULL OR jsonb_typeof(${table.scoreDetails}) = 'object'`,
+    ),
+    check(
+      'assessment_results_statistics_revision_chk',
+      sql`(${table.statisticsRevision} IS NULL) = (${table.statisticsRevisionAt} IS NULL)
+        AND (${table.statisticsRevision} IS NULL OR ${table.statisticsRevision} > 0)
+        AND (${table.statisticsRevision} IS NULL OR ${table.assessedAt} IS NOT NULL)`,
     ),
     check(
       'assessment_results_failure_chk',

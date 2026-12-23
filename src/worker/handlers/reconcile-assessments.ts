@@ -35,7 +35,8 @@ export interface AssessmentReconcileResult {
  *   from another worker is left untouched.
  * - Terminal results that affect aggregates (`completed`, `withheld`,
  *   `failed`, `not_applicable`) re-enqueue statistics only when a stored
- *   aggregate row is missing or older than `assessed_at`.
+ *   aggregate row is missing or has a lower `applied_revision` than the
+ *   result's commit-ordered `statistics_revision`.
  *
  * All transitions remain guarded by `processing_revision` in the worker, so
  * duplicate delivery cannot commit two logical results.
@@ -121,42 +122,43 @@ export async function reconcileConversationAssessments(
         JOIN app.learning_unit_versions luv ON luv.id = ps.unit_version_id
         JOIN app.scenario_versions sv ON sv.id = ps.scenario_version_id
         WHERE ar.assessed_at IS NOT NULL
+         AND ar.statistics_revision IS NOT NULL
          AND ar.status IN ('completed', 'withheld', 'failed', 'not_applicable')
          AND (
            NOT EXISTS (
              SELECT 1 FROM app.student_statistics st
               WHERE st.student_id = ps.student_id
-                AND st.calculated_at >= ar.assessed_at
+                AND st.applied_revision >= ar.statistics_revision
            )
            OR NOT EXISTS (
              SELECT 1 FROM app.student_unit_statistics sust
               WHERE sust.student_id = ps.student_id
                 AND sust.unit_id = luv.unit_id
-                AND sust.calculated_at >= ar.assessed_at
+                AND sust.applied_revision >= ar.statistics_revision
            )
            OR NOT EXISTS (
              SELECT 1 FROM app.student_activity_statistics sast
               WHERE sast.student_id = ps.student_id
                 AND sast.activity_type = ps.activity_type
-                AND sast.calculated_at >= ar.assessed_at
+                AND sast.applied_revision >= ar.statistics_revision
            )
            OR NOT EXISTS (
              SELECT 1 FROM app.unit_statistics ust
               WHERE ust.unit_id = luv.unit_id
-                AND ust.calculated_at >= ar.assessed_at
+                AND ust.applied_revision >= ar.statistics_revision
            )
            OR NOT EXISTS (
              SELECT 1 FROM app.scenario_statistics scst
               WHERE scst.scenario_id = sv.scenario_id
-                AND scst.calculated_at >= ar.assessed_at
+                AND scst.applied_revision >= ar.statistics_revision
            )
            OR NOT EXISTS (
              SELECT 1 FROM app.activity_statistics ast
               WHERE ast.activity_type = ps.activity_type
-                AND ast.calculated_at >= ar.assessed_at
+                AND ast.applied_revision >= ar.statistics_revision
            )
          )
-       ORDER BY ar.assessed_at ASC
+       ORDER BY ar.statistics_revision ASC
        LIMIT ${batchLimit}
     `)) as unknown as Array<{ session_id: string }>;
   } catch (error) {

@@ -45,6 +45,10 @@ import type {
 } from '../../infrastructure/evidence/types';
 import { getLogger } from '../../infrastructure/observability/logger';
 import { enqueueRecomputeStatistics } from '../../infrastructure/queue/boss';
+import {
+  STATISTICS_ORDERING_LOCK_KEY,
+  terminalAssessmentStatisticsRevision,
+} from '../../features/statistics/statistics-service';
 import { purgeSessionEvidence } from './cleanup-evidence';
 
 type AppDb = DatabaseClient['db'];
@@ -327,6 +331,9 @@ async function markActivityAssessmentWithheld(
     throw new Error('Expected withheld mixed-answer result');
   }
   return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
+    );
     const locked = await tx.execute<{
       assessed_at: Date | null;
       processing_revision: number | string;
@@ -357,6 +364,7 @@ async function markActivityAssessmentWithheld(
         feedback: null,
         feedbackLanguage: null,
         assessedAt: now,
+        ...terminalAssessmentStatisticsRevision,
         feedbackAt: now,
         failureCode: null,
         scoreDetails: result.scoreDetails,
@@ -373,6 +381,9 @@ async function markActivityAssessmentFailed(
   failureCode: string,
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
+    );
     const locked = await tx.execute<{
       assessed_at: Date | null;
       processing_revision: number | string;
@@ -390,7 +401,6 @@ async function markActivityAssessmentFailed(
     ) {
       return false;
     }
-
     const now = new Date();
     await tx
       .update(assessmentResults)
@@ -403,6 +413,7 @@ async function markActivityAssessmentFailed(
         feedback: null,
         feedbackLanguage: null,
         assessedAt: now,
+        ...terminalAssessmentStatisticsRevision,
         feedbackAt: now,
         failureCode,
       })
@@ -889,6 +900,9 @@ export async function processAssessActivityJob(
       }
 
       const committed = await deps.db.transaction(async (tx) => {
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
+        );
         const locked = await tx.execute<{
           assessed_at: Date | null;
           processing_revision: number | string;
@@ -918,6 +932,7 @@ export async function processAssessActivityJob(
             feedback: null,
             feedbackLanguage: null,
             assessedAt: now,
+            ...terminalAssessmentStatisticsRevision,
             feedbackAt: now,
             scoreDetails: finalResult.scoreDetails,
             failureCode: null,
@@ -1004,6 +1019,9 @@ export async function processAssessActivityJob(
         : null;
 
     const committed = await deps.db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
+      );
       const locked = await tx.execute<{
         assessed_at: Date | null;
         processing_revision: number | string;
@@ -1048,6 +1066,7 @@ export async function processAssessActivityJob(
           feedback: feedbackText,
           feedbackLanguage: feedbackText !== null ? 'en' : null,
           assessedAt: now,
+          ...terminalAssessmentStatisticsRevision,
           feedbackAt: now,
           scoreDetails: {
             formulaKey: 'cefr-weighted-v1',
