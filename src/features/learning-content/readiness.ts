@@ -3,15 +3,19 @@ import {
   and,
   desc,
   eq,
+  isNotNull,
   isNull,
+  sql,
   type DatabaseClient,
 } from '../../infrastructure/database/client';
 import {
   activityConfigurations,
   activityConfigurationVersions,
+  aiConfigurationVersions,
   conversationConfigurations,
   learningUnits,
   learningUnitVersions,
+  rubricVersions,
   scenarios,
   scenarioVersions,
   spokenActivityConfigurations,
@@ -30,6 +34,203 @@ import { loadVocabPool, isSelectableVocabCandidate } from './vocab-eligibility';
 type DbReader = Pick<DatabaseClient['db'], 'select'>;
 
 type QuestionBankMode = 'legacy' | 'categorized';
+
+const SYNTHETIC_AI_CONFIG_KEY_PREFIX = 'synthetic-default-';
+const SYNTHETIC_RUBRIC_SOURCE_PREFIX = 'synthetic';
+
+export async function validateAiConfigurationBinding(
+  db: DbReader,
+  activityType: ActivityType,
+  aiConfigurationVersionId: string,
+): Promise<{ ok: true; synthetic: boolean } | { ok: false; message: string }> {
+  const [config] = await db
+    .select({
+      activityType: aiConfigurationVersions.activityType,
+      sealedAt: aiConfigurationVersions.sealedAt,
+      configurationKey: aiConfigurationVersions.configurationKey,
+      rubricVersionId: aiConfigurationVersions.rubricVersionId,
+    })
+    .from(aiConfigurationVersions)
+    .where(eq(aiConfigurationVersions.id, aiConfigurationVersionId))
+    .limit(1);
+  if (!config) {
+    return { ok: false, message: 'AI configuration version was not found' };
+  }
+  if (config.activityType !== activityType) {
+    return {
+      ok: false,
+      message: `AI configuration version activity type ${config.activityType} does not match ${activityType}`,
+    };
+  }
+  if (!config.sealedAt) {
+    return {
+      ok: false,
+      message: 'AI configuration version must be sealed before publication',
+    };
+  }
+  if (!config.rubricVersionId) {
+    return {
+      ok: false,
+      message: 'AI configuration version has no rubric version',
+    };
+  }
+  const [rubric] = await db
+    .select({
+      activityType: rubricVersions.activityType,
+      sealedAt: rubricVersions.sealedAt,
+      sourceReference: rubricVersions.sourceReference,
+    })
+    .from(rubricVersions)
+    .where(eq(rubricVersions.id, config.rubricVersionId))
+    .limit(1);
+  if (!rubric) {
+    return {
+      ok: false,
+      message: 'AI configuration version has no rubric version',
+    };
+  }
+  if (rubric.activityType !== activityType) {
+    return {
+      ok: false,
+      message: `Pinned rubric activity type ${rubric.activityType} does not match ${activityType}`,
+    };
+  }
+  if (!rubric.sealedAt) {
+    return {
+      ok: false,
+      message: 'Pinned rubric version must be sealed before publication',
+    };
+  }
+  const synthetic =
+    config.configurationKey.startsWith(SYNTHETIC_AI_CONFIG_KEY_PREFIX) ||
+    (rubric.sourceReference ?? '').startsWith(SYNTHETIC_RUBRIC_SOURCE_PREFIX);
+  return { ok: true, synthetic };
+}
+
+async function isSyntheticContentScenario(
+  db: DbReader,
+  scenarioId: string,
+): Promise<boolean> {
+  const [contentLabel] = await db
+    .select({ title: learningUnitVersions.title })
+    .from(scenarios)
+    .innerJoin(learningUnits, eq(learningUnits.id, scenarios.unitId))
+    .innerJoin(
+      learningUnitVersions,
+      eq(learningUnitVersions.unitId, learningUnits.id),
+    )
+    .where(
+      and(
+        eq(scenarios.id, scenarioId),
+        isNotNull(learningUnitVersions.sealedAt),
+      ),
+    )
+    .orderBy(
+      sql`(${learningUnitVersions.id} = ${learningUnits.publishedVersionId}) DESC, ${learningUnitVersions.versionNo} DESC`,
+    )
+    .limit(1);
+  return (contentLabel?.title ?? '').startsWith('[SYNTHETIC]');
+}
+
+export async function evaluateActivityPublicationReadiness(
+  db: DbReader,
+  scenarioId: string,
+  activityType: ActivityType,
+): Promise<
+  Awaited<ReturnType<typeof evaluateActivityConfigReadiness>> & {
+    syntheticContent: boolean;
+    needsSyntheticDefault: boolean;
+  }
+> {
+  const content = await evaluateActivityConfigReadiness(
+    db,
+    scenarioId,
+    activityType,
+  );
+  const issues = [...content.issues];
+  const syntheticContent = await isSyntheticContentScenario(db, scenarioId);
+
+  const [cfg] = await db
+    .select({
+      id: activityConfigurations.id,
+      publishedVersionId: activityConfigurations.publishedVersionId,
+    })
+    .from(activityConfigurations)
+    .where(
+      and(
+        eq(activityConfigurations.scenarioId, scenarioId),
+        eq(activityConfigurations.activityType, activityType),
+      ),
+    )
+    .limit(1);
+  const [draft] = cfg
+    ? await db
+        .select({ id: activityConfigurationVersions.id })
+        .from(activityConfigurationVersions)
+        .where(
+          and(
+            eq(activityConfigurationVersions.configurationId, cfg.id),
+            isNull(activityConfigurationVersions.sealedAt),
+          ),
+        )
+        .limit(1)
+    : [];
+  const targetVersionId = draft?.id ?? cfg?.publishedVersionId ?? null;
+  let aiConfigurationVersionId: string | null = null;
+  if (targetVersionId) {
+    const [version] = await db
+      .select({
+        aiConfigurationVersionId:
+          activityConfigurationVersions.aiConfigurationVersionId,
+      })
+      .from(activityConfigurationVersions)
+      .where(eq(activityConfigurationVersions.id, targetVersionId))
+      .limit(1);
+    aiConfigurationVersionId = version?.aiConfigurationVersionId ?? null;
+  }
+
+  let needsSyntheticDefault = false;
+  if (!aiConfigurationVersionId) {
+    if (syntheticContent) {
+      needsSyntheticDefault = true;
+    } else {
+      issues.push({
+        code: 'AI_CONFIGURATION_REQUIRED',
+        path: 'configuration.aiConfigurationVersionId',
+        message:
+          'Non-synthetic content requires an explicit sealed AI configuration version before publication; a synthetic bundle is only bound to explicitly labeled synthetic fixtures',
+      });
+    }
+  } else {
+    const binding = await validateAiConfigurationBinding(
+      db,
+      activityType,
+      aiConfigurationVersionId,
+    );
+    if (!binding.ok) {
+      issues.push({
+        code: 'AI_CONFIGURATION_INVALID',
+        path: 'configuration.aiConfigurationVersionId',
+        message: binding.message,
+      });
+    } else if (!syntheticContent && binding.synthetic) {
+      issues.push({
+        code: 'AI_CONFIGURATION_REQUIRED',
+        path: 'configuration.aiConfigurationVersionId',
+        message:
+          'Non-synthetic content cannot be published with a synthetic AI configuration',
+      });
+    }
+  }
+
+  return {
+    ...content,
+    ready: issues.length === 0,
+    issues,
+    syntheticContent,
+    needsSyntheticDefault,
+  };
+}
 
 function normalizeConversationFacts(raw: unknown): unknown[] {
   if (Array.isArray(raw)) return raw;
@@ -491,7 +692,7 @@ export async function evaluateScenarioReadiness(
   const activities: Readiness['activities'] = [];
 
   for (const activityType of activityTypes) {
-    const res = await evaluateActivityConfigReadiness(
+    const res = await evaluateActivityPublicationReadiness(
       db,
       scenarioId,
       activityType,

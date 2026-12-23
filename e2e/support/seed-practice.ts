@@ -28,6 +28,47 @@ const VOCAB_REFERENCES = [
 function digest(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
+const E2E_RUBRIC_CRITERIA = [
+  {
+    key: 'coherence',
+    label: 'Overall Oral Production and Coherence',
+    weight: '15',
+  },
+  { key: 'fluency', label: 'Fluency and Spontaneity', weight: '20' },
+  {
+    key: 'pronunciation',
+    label: 'Pronunciation and Intelligibility',
+    weight: '15',
+  },
+  { key: 'grammar', label: 'Grammatical Range and Accuracy', weight: '15' },
+  {
+    key: 'vocabulary',
+    label: 'Vocabulary Range and Appropriateness',
+    weight: '15',
+  },
+  {
+    key: 'interaction',
+    label: 'Interactional and Pragmatic Competence',
+    weight: '20',
+  },
+] as const;
+async function insertSyntheticRubricCriteria(
+  db: Db,
+  rubricId: string,
+): Promise<void> {
+  for (let index = 0; index < E2E_RUBRIC_CRITERIA.length; index += 1) {
+    const criterion = E2E_RUBRIC_CRITERIA[index]!;
+    await db`
+      INSERT INTO app.rubric_criteria
+        (rubric_version_id, criterion_key, label, position, required,
+         rating_min, rating_max, rating_step, weight, descriptors)
+      VALUES (
+        ${rubricId}, ${criterion.key}, ${criterion.label}, ${index + 1}, true,
+        1, 6, 1, ${criterion.weight}, ${{ synthetic: true }}::jsonb
+      )
+    `;
+  }
+}
 
 async function ensureSyntheticRubric(
   db: Db,
@@ -43,20 +84,36 @@ async function ensureSyntheticRubric(
      LIMIT 1
   `;
   if (existing.length > 0) {
+    const rubricId = existing[0]!.id as string;
+    if (activityType !== 'vocab_focus') {
+      const [count] = (await db`
+        SELECT count(*)::int AS count
+          FROM app.rubric_criteria
+         WHERE rubric_version_id = ${rubricId}
+      `) as Array<{ count: number }>;
+      if (count?.count === 0) {
+        if (existing[0]!.sealed_at) {
+          throw new Error(
+            `E2E synthetic ${activityType} rubric is sealed without criteria; recreate the disposable E2E database`,
+          );
+        }
+        await insertSyntheticRubricCriteria(db, rubricId);
+      }
+    }
     if (!existing[0]!.sealed_at) {
       await db`
         UPDATE app.rubric_versions
            SET sealed_at = now()
-         WHERE id = ${existing[0]!.id}
+         WHERE id = ${rubricId}
       `;
     }
-    return existing[0]!.id as string;
+    return rubricId;
   }
 
   const [rubric] = await db`
     INSERT INTO app.rubric_versions
       (activity_type, rubric_key, version_no, label, source_reference,
-       score_min, score_max, formula_key, sealed_at)
+       score_min, score_max, formula_key)
     VALUES (
       ${activityType},
       ${rubricKey},
@@ -65,12 +122,20 @@ async function ensureSyntheticRubric(
       'synthetic-e2e-default',
       ${activityType === 'vocab_focus' ? null : '0'},
       ${activityType === 'vocab_focus' ? null : '100'},
-      ${activityType === 'vocab_focus' ? null : 'cefr-weighted-v1'},
-      now()
+      ${activityType === 'vocab_focus' ? null : 'cefr-weighted-v1'}
     )
     RETURNING id
   `;
-  return rubric!.id as string;
+  const rubricId = rubric!.id as string;
+  if (activityType !== 'vocab_focus') {
+    await insertSyntheticRubricCriteria(db, rubricId);
+  }
+  await db`
+    UPDATE app.rubric_versions
+       SET sealed_at = now()
+     WHERE id = ${rubricId}
+  `;
+  return rubricId;
 }
 
 async function ensureSyntheticAiBundle(

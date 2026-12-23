@@ -3,9 +3,11 @@ import { SQL } from 'bun';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { runMigrations } from '../../scripts/database/migrate';
 import {
+  checkActivityReadiness,
   getActivityConfig,
   publishActivityConfig,
 } from '../../src/features/learning-content/activity-config-service';
+import { evaluateScenarioReadiness } from '../../src/features/learning-content/readiness';
 import {
   createDatabaseClient,
   type DatabaseClient,
@@ -186,6 +188,111 @@ async function insertAiBundle(
 }
 
 describe('P07 AI configuration publication binding', () => {
+  test('readiness reports missing and invalid AI configuration without writing a bundle', async () => {
+    const draft = await createConversationDraft({
+      unitTitle: 'Academic Readiness Unit',
+    });
+    const [beforeCount] = (await sql`
+      SELECT count(*)::int AS count FROM app.ai_configuration_versions
+    `) as Array<{ count: number }>;
+    const blocked = await checkActivityReadiness(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+    );
+    expect(blocked.ok).toBe(true);
+    if (!blocked.ok) return;
+    expect(blocked.readiness.ready).toBe(false);
+    expect(blocked.readiness.issues).toContainEqual(
+      expect.objectContaining({
+        code: 'AI_CONFIGURATION_REQUIRED',
+        path: 'configuration.aiConfigurationVersionId',
+      }),
+    );
+    const [afterCount] = (await sql`
+      SELECT count(*)::int AS count FROM app.ai_configuration_versions
+    `) as Array<{ count: number }>;
+    expect(afterCount?.count).toBe(beforeCount?.count);
+    const editable = await getActivityConfig(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+    );
+    expect(editable.ok).toBe(true);
+    const unsealedBundle = await insertAiBundle({ sealedAt: null });
+    await sql`
+      UPDATE app.activity_configuration_versions
+         SET ai_configuration_version_id = ${unsealedBundle.aiConfigurationVersionId}
+       WHERE id = ${draft.versionId}
+    `;
+    const invalid = await checkActivityReadiness(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+    );
+    expect(invalid.ok).toBe(true);
+    if (!invalid.ok) return;
+    expect(invalid.readiness.ready).toBe(false);
+    expect(invalid.readiness.issues).toContainEqual(
+      expect.objectContaining({
+        code: 'AI_CONFIGURATION_INVALID',
+        path: 'configuration.aiConfigurationVersionId',
+      }),
+    );
+  });
+  test('scenario readiness reports publication AI binding issues per activity without blocking scenario metadata', async () => {
+    const draft = await createConversationDraft({
+      unitTitle: 'Non-Synthetic Scenario Readiness Unit',
+    });
+    const [scenario] = (await sql`
+      SELECT s.id
+        FROM app.scenarios s
+        JOIN app.learning_units u ON u.id = s.unit_id
+       WHERE u.slug = ${draft.unitSlug}
+         AND s.slug = ${draft.scenarioSlug}
+    `) as Array<{ id: string }>;
+    const readiness = await evaluateScenarioReadiness(
+      dbClient.db,
+      scenario!.id,
+    );
+    expect(readiness).not.toBeNull();
+    if (!readiness) return;
+    const conversation = readiness.activities.find(
+      (activity) => activity.activityType === 'conversation',
+    );
+    expect(conversation?.ready).toBe(false);
+    expect(conversation?.issues).toContainEqual(
+      expect.objectContaining({
+        code: 'AI_CONFIGURATION_REQUIRED',
+        path: 'configuration.aiConfigurationVersionId',
+      }),
+    );
+    expect(readiness.ready).toBe(true);
+  });
+  test('synthetic readiness stays ready without pre-creating a synthetic bundle', async () => {
+    const draft = await createConversationDraft({
+      unitTitle: '[SYNTHETIC] Readiness Synthetic Unit',
+    });
+    const [beforeCount] = (await sql`
+      SELECT count(*)::int AS count FROM app.ai_configuration_versions
+    `) as Array<{ count: number }>;
+    const readiness = await checkActivityReadiness(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+    );
+    expect(readiness.ok).toBe(true);
+    if (!readiness.ok) return;
+    expect(readiness.readiness.ready).toBe(true);
+    const [afterCount] = (await sql`
+      SELECT count(*)::int AS count FROM app.ai_configuration_versions
+    `) as Array<{ count: number }>;
+    expect(afterCount?.count).toBe(beforeCount?.count);
+  });
   test('publishes explicitly labeled synthetic content with a sealed synthetic bundle', async () => {
     const draft = await createConversationDraft({
       unitTitle: '[SYNTHETIC] AI Config Unit',
@@ -392,6 +499,44 @@ describe('P07 AI configuration publication binding', () => {
     );
   });
 
+  test('readiness and publish agree for complete non-synthetic content with a sealed AI configuration', async () => {
+    const draft = await createConversationDraft({
+      unitTitle: 'Academic Ready Publication Unit',
+    });
+    const bundle = await insertAiBundle();
+    await sql`
+      UPDATE app.activity_configuration_versions
+         SET ai_configuration_version_id = ${bundle.aiConfigurationVersionId}
+       WHERE id = ${draft.versionId}
+    `;
+    const readiness = await checkActivityReadiness(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+    );
+    expect(readiness.ok).toBe(true);
+    if (!readiness.ok) return;
+    expect(readiness.readiness.ready).toBe(true);
+    expect(readiness.readiness.issues).toEqual([]);
+
+    const before = await getActivityConfig(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+    );
+    expect(before.ok).toBe(true);
+    if (!before.ok) return;
+    const published = await publishActivityConfig(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+      before.etag,
+    );
+    expect(published.ok).toBe(true);
+  });
   test('rejects a sealed AI configuration whose rubric is still unsealed', async () => {
     const bundle = await insertAiBundle({ rubricSealedAt: null });
     const draft = await createConversationDraft({

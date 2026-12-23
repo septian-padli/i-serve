@@ -143,7 +143,11 @@ export function ResultDetailView({
   React.useEffect(() => {
     let cancelled = false;
     let unsubscribePoll: (() => void) | null = null;
-
+    const terminalAbort = new AbortController();
+    const onInvalidated = () => terminalAbort.abort();
+    if (typeof window !== 'undefined') {
+      window.addEventListener(SESSION_INVALIDATED_EVENT, onInvalidated);
+    }
     async function load() {
       // A supplied initialDetail is a render placeholder, never authority:
       // the same fresh access gate runs before anything is kept on screen.
@@ -213,7 +217,7 @@ export function ResultDetailView({
                 sessionSlug,
               );
               void m03Client
-                .getResult(sessionSlug)
+                .getResult(sessionSlug, { signal: terminalAbort.signal })
                 .then((updated) => {
                   if (!cancelled) setDetail(updated);
                 })
@@ -253,6 +257,10 @@ export function ResultDetailView({
     void load();
     return () => {
       cancelled = true;
+      terminalAbort.abort();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener(SESSION_INVALIDATED_EVENT, onInvalidated);
+      }
       unsubscribePoll?.();
       unsubscribePoll = null;
     };

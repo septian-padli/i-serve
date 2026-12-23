@@ -567,7 +567,7 @@ export async function recomputeStatisticsForSession(
         (${JSON.stringify(stats.activityBreakdownObj)}::text)::jsonb,
         (${JSON.stringify(stats.scoreSeries)}::text)::jsonb,
         '{}'::jsonb,
-        ${stats.calculatedAt}
+        now()
       )
       ON CONFLICT (${sql.raw(conflictColumns)}) DO UPDATE SET
         definition_version = EXCLUDED.definition_version,

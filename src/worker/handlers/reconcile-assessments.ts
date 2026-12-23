@@ -33,8 +33,9 @@ export interface AssessmentReconcileResult {
  *   singleton key deduplicates a job still waiting in `created`.
  * - `processing` rows are reclaimed only after `staleClaimMs`; a fresh claim
  *   from another worker is left untouched.
- * - Terminal `completed`/`withheld` results re-enqueue statistics only when a
- *   stored aggregate row is missing or older than `assessed_at`.
+ * - Terminal results that affect aggregates (`completed`, `withheld`,
+ *   `failed`, `not_applicable`) re-enqueue statistics only when a stored
+ *   aggregate row is missing or older than `assessed_at`.
  *
  * All transitions remain guarded by `processing_revision` in the worker, so
  * duplicate delivery cannot commit two logical results.
@@ -49,7 +50,6 @@ export async function reconcileConversationAssessments(
     options.staleClaimMs ?? DEFAULT_ASSESSMENT_STALE_CLAIM_MS;
   const batchLimit =
     options.batchLimit ?? DEFAULT_ASSESSMENT_RECONCILE_BATCH_LIMIT;
-  const staleCutoff = new Date(Date.now() - staleClaimMs);
   const result: AssessmentReconcileResult = {
     enqueuedPending: 0,
     enqueuedStaleProcessing: 0,
@@ -68,7 +68,10 @@ export async function reconcileConversationAssessments(
          AND ar.assessed_at IS NULL
          AND (
            ar.status = 'pending'
-           OR (ar.status = 'processing' AND ar.updated_at <= ${staleCutoff})
+           OR (
+             ar.status = 'processing'
+             AND ar.updated_at <= now() - (${staleClaimMs}::double precision * interval '1 millisecond')
+           )
          )
        ORDER BY ar.updated_at ASC
        LIMIT ${batchLimit}
@@ -117,8 +120,8 @@ export async function reconcileConversationAssessments(
         JOIN app.practice_sessions ps ON ps.id = ar.session_id
         JOIN app.learning_unit_versions luv ON luv.id = ps.unit_version_id
         JOIN app.scenario_versions sv ON sv.id = ps.scenario_version_id
-       WHERE ar.assessed_at IS NOT NULL
-         AND ar.status IN ('completed', 'withheld')
+        WHERE ar.assessed_at IS NOT NULL
+         AND ar.status IN ('completed', 'withheld', 'failed', 'not_applicable')
          AND (
            NOT EXISTS (
              SELECT 1 FROM app.student_statistics st

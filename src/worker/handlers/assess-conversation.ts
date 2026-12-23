@@ -110,6 +110,7 @@ async function claimAssessmentJob(
       assessed_at: Date | null;
       processing_revision: number | string;
       updated_at: Date;
+      claim_stale: boolean;
     }>(sql`
       SELECT ps.id AS session_id,
              ps.activity_type,
@@ -122,7 +123,8 @@ async function claimAssessmentJob(
              ar.status AS assessment_status,
              ar.assessed_at,
              ar.processing_revision,
-             ar.updated_at
+             ar.updated_at,
+             (ar.updated_at <= now() - (${staleClaimMs}::double precision * interval '1 millisecond')) AS claim_stale
         FROM app.practice_sessions ps
         JOIN app.assessment_results ar ON ar.session_id = ps.id
        WHERE ps.id = ${sessionId}
@@ -150,10 +152,7 @@ async function claimAssessmentJob(
         status: row.assessment_status,
       };
     }
-    if (
-      row.assessment_status === 'processing' &&
-      row.updated_at.getTime() > Date.now() - staleClaimMs
-    ) {
+    if (row.assessment_status === 'processing' && !row.claim_stale) {
       // Another worker still owns a fresh claim; duplicate delivery must not
       // invalidate it. Stale claims are reclaimed after `staleClaimMs`.
       return {
@@ -299,7 +298,6 @@ async function markAssessmentFailed(
       return false;
     }
 
-    const now = new Date();
     await tx
       .update(assessmentResults)
       .set({
@@ -310,8 +308,8 @@ async function markAssessmentFailed(
         feedbackStatus: 'failed',
         feedback: null,
         feedbackLanguage: null,
-        assessedAt: now,
-        feedbackAt: now,
+        assessedAt: sql`now()`,
+        feedbackAt: sql`now()`,
         failureCode,
       })
       .where(eq(assessmentResults.id, claimed.resultId));
@@ -691,6 +689,23 @@ export async function processAssessConversationJob(
 
   const claimed = claim.context;
   let shouldPurgeEvidence = false;
+  const enqueueStatistics = async (): Promise<void> => {
+    if (!deps.boss) return;
+    try {
+      await enqueueRecomputeStatistics(deps.boss, {
+        sessionId: claimed.sessionId,
+      });
+    } catch (error) {
+      // The terminal assessment is durable. Reconciliation re-enqueues a
+      // statistics recomputation when the stored aggregate lags behind it.
+      logger.warn(
+        {
+          err: error instanceof Error ? error.message : String(error),
+        },
+        'Statistics recompute enqueue failed; reconciliation will retry',
+      );
+    }
+  };
   const claimHeartbeatMs = Math.max(1000, Math.floor(staleClaimMs / 3));
   const claimHeartbeat = setInterval(() => {
     void deps.db
@@ -733,6 +748,7 @@ export async function processAssessConversationJob(
         return { outcome: 'already_terminal', status: null };
       }
       shouldPurgeEvidence = true;
+      await enqueueStatistics();
       logger.warn({ reason: 'EVIDENCE_EXPIRED' }, 'Assessment failed safely');
       return {
         outcome: 'failed',
@@ -763,6 +779,7 @@ export async function processAssessConversationJob(
         return { outcome: 'already_terminal', status: null };
       }
       shouldPurgeEvidence = true;
+      await enqueueStatistics();
       logger.warn(
         { failureCode: evaluation.failureCode },
         'Assessment failed after bounded retries',
@@ -779,10 +796,40 @@ export async function processAssessConversationJob(
       claimed.criteria,
       speechEvidence,
     );
-    const scoreOutcome = computeConversationScore(
-      claimed.criteria,
-      judgment.judgments,
-    );
+    let scoreOutcome: ReturnType<typeof computeConversationScore>;
+    try {
+      scoreOutcome = computeConversationScore(
+        claimed.criteria,
+        judgment.judgments,
+      );
+    } catch (error) {
+      logger.warn(
+        {
+          failureCode: 'ASSESSMENT_SCORING_FAILED',
+          err: error instanceof Error ? error.message : String(error),
+        },
+        'Conversation scoring failed',
+      );
+      const marked = await markAssessmentFailed(
+        deps.db,
+        claimed,
+        'ASSESSMENT_SCORING_FAILED',
+      );
+      if (!marked) {
+        logger.warn(
+          { reason: 'STALE_CLAIM' },
+          'Stale worker did not own the assessment outcome',
+        );
+        return { outcome: 'already_terminal', status: null };
+      }
+      shouldPurgeEvidence = true;
+      await enqueueStatistics();
+      return {
+        outcome: 'failed',
+        resultId: claimed.resultId,
+        failureCode: 'ASSESSMENT_SCORING_FAILED',
+      };
+    }
     const feedbackText =
       judgment.feedback !== null && judgment.feedback.trim().length > 0
         ? judgment.feedback
@@ -820,7 +867,6 @@ export async function processAssessConversationJob(
         })),
       );
 
-      const now = new Date();
       await tx
         .update(assessmentResults)
         .set({
@@ -832,8 +878,8 @@ export async function processAssessConversationJob(
             feedbackText !== null ? 'completed' : 'not_applicable',
           feedback: feedbackText,
           feedbackLanguage: feedbackText !== null ? 'en' : null,
-          assessedAt: now,
-          feedbackAt: now,
+          assessedAt: sql`now()`,
+          feedbackAt: sql`now()`,
           scoreDetails: {
             formulaKey: 'cefr-weighted-v1',
             exactRational: scoreOutcome.exactRational,
@@ -851,22 +897,7 @@ export async function processAssessConversationJob(
 
     shouldPurgeEvidence = true;
 
-    if (deps.boss) {
-      try {
-        await enqueueRecomputeStatistics(deps.boss, {
-          sessionId: claimed.sessionId,
-        });
-      } catch (error) {
-        // The terminal assessment is durable. Reconciliation re-enqueues a
-        // statistics recomputation when the stored aggregate lags behind it.
-        logger.warn(
-          {
-            err: error instanceof Error ? error.message : String(error),
-          },
-          'Statistics recompute enqueue failed; reconciliation will retry',
-        );
-      }
-    }
+    await enqueueStatistics();
 
     logger.info(
       {

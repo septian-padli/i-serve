@@ -22,6 +22,7 @@ export const E2E_SPEC_FIXTURE_REQUIREMENTS: Record<
   'e2e/r02-catalog.spec.ts': ['dashboard'],
   'e2e/navigation-locale.spec.ts': ['realtime'],
   'e2e/student-journeys.spec.ts': ['realtime'],
+  'e2e/zz-run-2-1-worker-result.spec.ts': ['realtime'],
 };
 
 export interface E2eFixtureSelection {

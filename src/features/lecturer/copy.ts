@@ -731,6 +731,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         'Catch the Point requires at least 5 distinct eligible questions before it can be enabled or published.',
       no_eligible_vocab:
         'Language Boost requires at least 1 eligible reference item before it can be enabled or published.',
+      AI_CONFIGURATION_REQUIRED:
+        'An administrator must bind a sealed AI configuration and matching sealed rubric before publishing this non-synthetic content.',
+      AI_CONFIGURATION_INVALID:
+        'The bound AI configuration or its rubric is unsealed, mismatched, or incompatible with this activity.',
     },
     learning: {
       title: 'Learning Management',
@@ -1009,6 +1013,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
           VERSION_MISSING: 'Create a configuration draft first.',
           CONFIG_MISSING: 'Create the activity configuration first.',
           SUBTYPE_MISSING: 'Save the activity configuration first.',
+          AI_CONFIGURATION_REQUIRED:
+            'An administrator must bind a sealed AI configuration and matching sealed rubric before publishing this non-synthetic content.',
+          AI_CONFIGURATION_INVALID:
+            'The bound AI configuration or its rubric is unsealed, mismatched, or incompatible with this activity.',
         },
         maxPointsUnit: 'points',
         addQuestionAction: 'Add question to bank',
@@ -1540,6 +1548,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         'Catch the Point memerlukan minimal 5 soal unik yang memenuhi syarat sebelum dapat diaktifkan atau diterbitkan.',
       no_eligible_vocab:
         'Language Boost memerlukan minimal 1 item referensi yang memenuhi syarat sebelum dapat diaktifkan atau diterbitkan.',
+      AI_CONFIGURATION_REQUIRED:
+        'Administrator harus mengikat konfigurasi AI yang telah disegel dan rubrik yang sesuai sebelum menerbitkan konten non-sintetis ini.',
+      AI_CONFIGURATION_INVALID:
+        'Konfigurasi AI atau rubrik yang terikat belum disegel, tidak cocok, atau tidak sesuai dengan aktivitas ini.',
     },
     learning: {
       title: 'Pengelolaan Pembelajaran',
@@ -1818,6 +1830,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
           VERSION_MISSING: 'Buat draf konfigurasi terlebih dahulu.',
           CONFIG_MISSING: 'Buat konfigurasi aktivitas terlebih dahulu.',
           SUBTYPE_MISSING: 'Simpan konfigurasi aktivitas terlebih dahulu.',
+          AI_CONFIGURATION_REQUIRED:
+            'Administrator harus mengikat konfigurasi AI yang telah disegel dan rubrik yang sesuai sebelum menerbitkan konten non-sintetis ini.',
+          AI_CONFIGURATION_INVALID:
+            'Konfigurasi AI atau rubrik yang terikat belum disegel, tidak cocok, atau tidak sesuai dengan aktivitas ini.',
         },
         maxPointsUnit: 'poin',
         addQuestionAction: 'Tambah soal ke bank',
