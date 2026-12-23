@@ -729,6 +729,9 @@ export async function createActivitySession(
           studentId: params.studentId,
           scenarioId: scenario.id,
           pool,
+          prerequisiteConversationSessionId: conversation.sessionId,
+          configurationVersionId: configVersion.id,
+          scenarioSlug: scenario.slug,
         });
         if (!selection.ok) {
           return { kind: 'failure', failure: selection.failure };
