@@ -1,0 +1,13 @@
+gate,command,scope,status,exit_code,duration,pass,fail,skip,notes
+G01,`bun run format:check`,Prettier matched files,PASS,0,17.6s,0,0,0,"All matched files use Prettier code style."
+G02,`bun run lint`,Repository-wide ESLint,PASS,0,29.9s,0,0,0,"0 errors; 2 pre-existing warnings (scripts/benchmark/r06/media-reuse-bench.ts:126; src/features/student/activity-practice.tsx:454)."
+G03,`bun run typecheck`,tsc --noEmit,PASS,0,11.4s,0,0,0,"No TypeScript errors."
+G04,`bun run contracts:verify && bun run contracts:fixtures && bun run contracts:test`,Contracts/fixtures/contract tests,PASS,0,9.0s,478,0,0,"contracts:verify exit 0; fixtures 77 (38 valid/39 invalid/32 roots); 478 tests pass."
+G05,`bun run test:fast`,Fast allowlist suite,PASS,0,9.8s,1340,0,0,"103 files."
+G06,`bun run test:unit`,Complete unit suite (ephemeral DB),PASS,0,139.3s,2170,0,4,"195 files; 2174 tests total."
+G07,`bun run test:integration`,Integration suite (ephemeral DB),PASS,0,7.8s,57,0,2,"7 files; 59 tests total."
+G08,"Playwright `e2e/student-journeys.spec.ts` on fresh E2E DB",Conversation browser journeys,PASS,0,42.4s,9,0,0,"Fresh iserve_p01_2_e2e_test; includes enabled synthetic microphone automatic completion; 0 EmailDeliveryError."
+G09,"Playwright full `test` on fresh E2E DB",Full serialized E2E regression,PASS,0,8.4m,157,0,0,"Fresh DB; chromium + installed cross-browser engines; 0 EmailDeliveryError; 0 failed/did-not-run."
+G10,`bun run build`,Local production build + artifact checks (mock AI),PASS,0,32.4s,8,0,0,"build key e8ce4d96fda7; BUILD_ID o-IH-N1I_YiRceqgKyg6E; test:artifacts 8 checks passed."
+G11,Process/config inspection,Application offline isolation,PASS,0,n/a,0,0,0,"Mock AI modes, keys cleared, loopback SMTP stub and synthetic MediaStream only; host-wide packet capture not performed; owned container removed."
+G12,Evidence and git reconciliation,Evidence/acceptance closure,PASS,0,n/a,0,0,0,"Tested runtime 621627a0e22a32db7538016e350499a224d93f009b7d97bf5b468fe28bb65845; docs commit separate; ADR-104; no unrelated owner files staged."
