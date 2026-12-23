@@ -291,6 +291,7 @@ const DB_EXCLUSIVE_FILES = [
   'tests/integration/pg-boss-concurrency.test.ts',
   'tests/integration/pg-boss.test.ts',
   'tests/learning-content/activities-assets-api.test.ts',
+  'tests/learning-content/ai-config-publication.test.ts',
   'tests/learning-content/historical-schema-upgrade.test.ts',
   'tests/learning-content/question-academic-metadata.test.ts',
   'tests/learning-content/student-answer-key-confidentiality.test.ts',
@@ -301,6 +302,7 @@ const DB_EXCLUSIVE_FILES = [
   'tests/vocab-focus/assess-vocab.test.ts',
   'tests/vocab-focus/vocab-api.test.ts',
   'tests/worker/assess-conversation.test.ts',
+  'tests/worker/assess-recovery.test.ts',
   'tests/realtime/gateway.test.ts',
 ] as const;
 

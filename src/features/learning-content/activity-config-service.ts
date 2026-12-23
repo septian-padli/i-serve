@@ -1475,10 +1475,7 @@ async function validateAiConfigurationBinding(
   tx: DbExecutor,
   activityType: ActivityType,
   aiConfigurationVersionId: string,
-): Promise<
-  | { ok: true; synthetic: boolean }
-  | { ok: false; message: string }
-> {
+): Promise<{ ok: true; synthetic: boolean } | { ok: false; message: string }> {
   const [config] = await tx
     .select({
       activityType: aiConfigurationVersions.activityType,
@@ -1502,6 +1499,12 @@ async function validateAiConfigurationBinding(
     return {
       ok: false,
       message: 'AI configuration version must be sealed before publication',
+    };
+  }
+  if (!config.rubricVersionId) {
+    return {
+      ok: false,
+      message: 'AI configuration version has no rubric version',
     };
   }
   const [rubric] = await tx
@@ -1533,9 +1536,7 @@ async function validateAiConfigurationBinding(
   }
   const synthetic =
     config.configurationKey.startsWith(SYNTHETIC_AI_CONFIG_KEY_PREFIX) ||
-    (rubric.sourceReference ?? '').startsWith(
-      SYNTHETIC_RUBRIC_SOURCE_PREFIX,
-    );
+    (rubric.sourceReference ?? '').startsWith(SYNTHETIC_RUBRIC_SOURCE_PREFIX);
   return { ok: true, synthetic };
 }
 

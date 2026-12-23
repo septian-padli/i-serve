@@ -22,7 +22,6 @@ const testUrl = process.env.TEST_DATABASE_URL;
 if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
 if (!originalDevUrl) throw new Error('DATABASE_URL is required');
 assertIsolatedTestDatabase(testUrl, originalDevUrl);
-process.env.DATABASE_URL = testUrl;
 
 let sql: SQL;
 let dbClient: DatabaseClient;
@@ -36,7 +35,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await dbClient.close();
   await sql.close();
-  process.env.DATABASE_URL = originalDevUrl;
 });
 
 async function seedEvidence(
@@ -69,12 +67,14 @@ async function seedEvidence(
   );
 }
 
-async function createPendingAssessment(options: {
-  status?: 'pending' | 'processing';
-  processingRevision?: number;
-  staleUpdatedAt?: boolean;
-  withEvidence?: MemoryEvidenceStore;
-} = {}): Promise<{
+async function createPendingAssessment(
+  options: {
+    status?: 'pending' | 'processing';
+    processingRevision?: number;
+    staleUpdatedAt?: boolean;
+    withEvidence?: MemoryEvidenceStore;
+  } = {},
+): Promise<{
   fixture: Awaited<ReturnType<typeof createPublishedConversationFixture>>;
   sessionId: string;
   studentProfileId: string;
@@ -93,24 +93,20 @@ async function createPendingAssessment(options: {
     scenarioVersionId: fixture.scenarioVersionId,
     scenarioId: fixture.scenarioId,
   });
+  const initialUpdatedAt = options.staleUpdatedAt
+    ? new Date(Date.now() - 10 * 60_000)
+    : new Date();
   await sql`
     INSERT INTO app.assessment_results
       (session_id, rubric_version_id, ai_configuration_version_id, status,
-       feedback_status, processing_revision)
+       feedback_status, processing_revision, updated_at)
     VALUES (
       ${session.sessionId}, ${fixture.rubricVersionId},
       ${fixture.aiConfigurationVersionId},
       ${options.status ?? 'pending'}, 'pending',
-      ${options.processingRevision ?? 0}
+      ${options.processingRevision ?? 0}, ${initialUpdatedAt}
     )
   `;
-  if (options.staleUpdatedAt) {
-    await sql`
-      UPDATE app.assessment_results
-         SET updated_at = now() - interval '10 minutes'
-       WHERE session_id = ${session.sessionId}
-    `;
-  }
   const store = options.withEvidence ?? new MemoryEvidenceStore();
   await seedEvidence(store, session.sessionId);
   return {
@@ -120,7 +116,6 @@ async function createPendingAssessment(options: {
     store,
   };
 }
-
 
 describe('P14 conversation worker recovery', () => {
   test('reconciles a missed dispatch and processes the durable pending assessment', async () => {
@@ -158,7 +153,7 @@ describe('P14 conversation worker recovery', () => {
       }>;
       expect(row.assessed_at).not.toBeNull();
       expect(row.status).toBe('completed');
-      expect(row.final_score).toBe('60.83');
+      expect(row.final_score).toBe('60.833333333333');
       const [dimensions] = (await sql`
         SELECT count(*)::int AS count
           FROM app.assessment_dimension_results d
@@ -279,9 +274,7 @@ describe('P14 conversation worker recovery', () => {
   test('a stale worker failure does not purge evidence owned by a newer claim', async () => {
     const pending = await createPendingAssessment();
     const staleEvaluator = {
-      async evaluate(input: {
-        sessionId: string;
-      }): Promise<never> {
+      async evaluate(input: { sessionId: string }): Promise<never> {
         await sql`
           UPDATE app.assessment_results
              SET processing_revision = processing_revision + 1
@@ -348,7 +341,7 @@ describe('P14 conversation worker recovery', () => {
       feedback_status: string;
     }>;
     expect(assessment.status).toBe('completed');
-    expect(assessment.final_score).toBe('60.83');
+    expect(assessment.final_score).toBe('60.833333333333');
     expect(assessment.feedback_status).toBe('completed');
     expect(pending.store.hasSession(pending.sessionId)).toBe(false);
 

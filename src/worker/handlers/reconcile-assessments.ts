@@ -59,10 +59,7 @@ export async function reconcileConversationAssessments(
 
   let assessmentRows: Array<{ session_id: string; status: string }> = [];
   try {
-    assessmentRows = await db.execute<{
-      session_id: string;
-      status: string;
-    }>(sql`
+    assessmentRows = (await db.execute(sql`
       SELECT ar.session_id, ar.status
         FROM app.assessment_results ar
         JOIN app.practice_sessions ps ON ps.id = ar.session_id
@@ -75,7 +72,7 @@ export async function reconcileConversationAssessments(
          )
        ORDER BY ar.updated_at ASC
        LIMIT ${batchLimit}
-    `);
+    `)) as unknown as Array<{ session_id: string; status: string }>;
   } catch (error) {
     result.failed += 1;
     logger.warn(
@@ -114,7 +111,7 @@ export async function reconcileConversationAssessments(
 
   let statisticsRows: Array<{ session_id: string }> = [];
   try {
-    statisticsRows = await db.execute<{ session_id: string }>(sql`
+    statisticsRows = (await db.execute(sql`
       SELECT ar.session_id
         FROM app.assessment_results ar
         JOIN app.practice_sessions ps ON ps.id = ar.session_id
@@ -158,7 +155,7 @@ export async function reconcileConversationAssessments(
          )
        ORDER BY ar.assessed_at ASC
        LIMIT ${batchLimit}
-    `);
+    `)) as unknown as Array<{ session_id: string }>;
   } catch (error) {
     result.failed += 1;
     logger.warn(

@@ -215,3 +215,7 @@ tests/verification/docker-image-packaging.test.ts,verification,pure_unit,none,fa
 tests/vocab-focus/assess-vocab.test.ts,vocab-focus,database,postgres,true,true,false,false,false,required,false,true,postgres_schema,t1_or_t2,exclusive,R02/02-fast-test-inventory.csv#L189,high,
 tests/vocab-focus/vocab-api.test.ts,vocab-focus,database,postgres,true,true,false,false,false,required,false,true,postgres_schema,t1_or_t2,exclusive,R02/02-fast-test-inventory.csv#L190,high,
 tests/worker/assess-conversation.test.ts,worker,database,postgres,true,true,false,false,false,required,false,true,postgres_schema,t1_or_t2,exclusive,R02/02-fast-test-inventory.csv#L191,high,
+tests/conversation/speech-pronunciation-policy.test.ts,conversation,pure_unit,none,false,false,false,false,false,not_required,false,false,none,pure,proven_safe,R02/02-fast-test-inventory.csv#L126,high,
+tests/learning-content/academic-parity.test.ts,learning-content,pure_unit,none,false,false,false,false,false,not_required,false,false,none,pure,proven_safe,R02/02-fast-test-inventory.csv#L171,high,
+tests/learning-content/ai-config-publication.test.ts,learning-content,database,postgres,true,true,false,false,false,required,false,true,postgres_schema,t1_or_t2,exclusive,R02/02-fast-test-inventory.csv#L191,high,
+tests/worker/assess-recovery.test.ts,worker,database,postgres,true,true,false,false,false,required,false,true,postgres_schema,t1_or_t2,exclusive,R02/02-fast-test-inventory.csv#L191,high,

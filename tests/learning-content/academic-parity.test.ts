@@ -61,9 +61,9 @@ describe('P08 approved academic source parity', () => {
 
   test('keeps supplied vocabulary counts and never invents Unit 2 translations', () => {
     expect(UNIT_TWO_VOCABULARY).toHaveLength(20);
-    expect(UNIT_TWO_VOCABULARY.every((item) => item.meaningInIndonesian === null)).toBe(
-      true,
-    );
+    expect(
+      UNIT_TWO_VOCABULARY.every((item) => item.meaningInIndonesian === null),
+    ).toBe(true);
     expect(UNIT_FIVE_VOCABULARY).toHaveLength(35);
     expect(
       UNIT_FIVE_VOCABULARY.every(
@@ -75,9 +75,7 @@ describe('P08 approved academic source parity', () => {
     for (const { unit } of UNITS) {
       for (const scenario of unit.scenarios) {
         const references = scenario.vocabFocus?.references ?? [];
-        expect(references).toHaveLength(
-          unit === UNIT_TWO ? 20 : 35,
-        );
+        expect(references).toHaveLength(unit === UNIT_TWO ? 20 : 35);
         for (const reference of references) {
           expect(reference.referenceText.trim().length).toBeGreaterThan(0);
           expect(

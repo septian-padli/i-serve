@@ -96,11 +96,9 @@ function speech(
 
 describe('P02 pronunciation speech-evidence policy', () => {
   test('keeps a provider rating when a valid speech segment carries pronunciation evidence', () => {
-    const result = enforceSpeechPronunciationPolicy(
-      judgment(),
-      CRITERIA,
-      [speech('valid', '82')],
-    );
+    const result = enforceSpeechPronunciationPolicy(judgment(), CRITERIA, [
+      speech('valid', '82'),
+    ]);
     expect(result.judgments[1]?.evidenceStatus).toBe('rated');
     expect(result.judgments[1]?.rating).toBe('4');
   });
@@ -110,11 +108,9 @@ describe('P02 pronunciation speech-evidence policy', () => {
       speech('technical_failed', null),
       speech('insufficient', null),
     ]) {
-      const result = enforceSpeechPronunciationPolicy(
-        judgment(),
-        CRITERIA,
-        [evidence],
-      );
+      const result = enforceSpeechPronunciationPolicy(judgment(), CRITERIA, [
+        evidence,
+      ]);
       const pronunciation = result.judgments.find(
         (item) => item.criterionKey === 'pronunciation',
       );
@@ -143,11 +139,9 @@ describe('P02 pronunciation speech-evidence policy', () => {
       feedback: 'Insufficient audio.',
       supportingReferences: [],
     };
-    const result = enforceSpeechPronunciationPolicy(
-      input,
-      CRITERIA,
-      [speech('valid', '82')],
-    );
+    const result = enforceSpeechPronunciationPolicy(input, CRITERIA, [
+      speech('valid', '82'),
+    ]);
     expect(result.judgments[1]?.evidenceStatus).toBe('ne');
     expect(result.judgments[1]?.feedback).toBe('Insufficient audio.');
   });

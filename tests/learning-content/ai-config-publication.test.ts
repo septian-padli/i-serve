@@ -89,7 +89,7 @@ async function createConversationDraft(options: {
        simulation_events, adaptive_prompts, objective_rules)
     VALUES (
       ${version.id}, 'student', ${{ name: 'Guest' }}::jsonb, 'waiter',
-      'Take an order.', ${[]}::jsonb, ${[]}::jsonb, ${[]}::jsonb,
+      'Take an order.', ${[]}::jsonb, ${[]}::jsonb, ${{}}::jsonb,
       ${[]}::jsonb, ${[]}::jsonb,
       ${[
         {
@@ -103,13 +103,15 @@ async function createConversationDraft(options: {
   return { unitSlug, scenarioSlug, versionId: version.id };
 }
 
-async function insertAiBundle(options: {
-  activityType?: 'conversation' | 'activity' | 'vocab_focus';
-  sealedAt?: Date | null;
-  rubricSealedAt?: Date | null;
-  configurationKey?: string;
-  sourceReference?: string;
-} = {}): Promise<{ aiConfigurationVersionId: string; rubricVersionId: string }> {
+async function insertAiBundle(
+  options: {
+    activityType?: 'conversation' | 'activity' | 'vocab_focus';
+    sealedAt?: Date | null;
+    rubricSealedAt?: Date | null;
+    configurationKey?: string;
+    sourceReference?: string;
+  } = {},
+): Promise<{ aiConfigurationVersionId: string; rubricVersionId: string }> {
   const suffix = randomSuffix();
   const activityType = options.activityType ?? 'conversation';
   const [rubric] = await sql`
@@ -284,7 +286,7 @@ describe('P07 AI configuration publication binding', () => {
 
   test('rejects non-synthetic content explicitly bound to a synthetic bundle', async () => {
     const bundle = await insertAiBundle({
-      configurationKey: 'synthetic-default-conversation-bundle',
+      configurationKey: `synthetic-default-conversation-${randomSuffix()}`,
       sourceReference: 'synthetic-publication-test',
     });
     const draft = await createConversationDraft({

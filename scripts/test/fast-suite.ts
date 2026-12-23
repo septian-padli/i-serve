@@ -78,6 +78,7 @@ export const FAST_TEST_FILES = [
   'tests/conversation/prompt-assembler.test.ts',
   'tests/conversation/scoring.test.ts',
   'tests/conversation/session-etag.test.ts',
+  'tests/conversation/speech-pronunciation-policy.test.ts',
   'tests/database/guard.test.ts',
   'tests/database/practice-fixtures.test.ts',
   'tests/database/seed-full-guard.test.ts',
@@ -91,6 +92,7 @@ export const FAST_TEST_FILES = [
   'tests/infrastructure/preflight-root.test.ts',
   'tests/infrastructure/test-smtp-preload.test.ts',
   'tests/integration/observability/logging.test.ts',
+  'tests/learning-content/academic-parity.test.ts',
   'tests/learning-content/catalog-contract.test.ts',
   'tests/realtime/binary-frame.test.ts',
   'tests/realtime/objective-evaluator.test.ts',
@@ -190,6 +192,7 @@ export const KNOWN_EXCLUDED_TEST_FILES = [
   'tests/integration/pg-boss.test.ts',
   'tests/integration/ws-loopback.test.ts',
   'tests/learning-content/activities-assets-api.test.ts',
+  'tests/learning-content/ai-config-publication.test.ts',
   'tests/learning-content/audio-generation-pipeline.test.ts',
   'tests/learning-content/gemini-tts-integration.test.ts',
   'tests/learning-content/historical-schema-upgrade.test.ts',
@@ -215,6 +218,7 @@ export const KNOWN_EXCLUDED_TEST_FILES = [
   'tests/vocab-focus/assess-vocab.test.ts',
   'tests/vocab-focus/vocab-api.test.ts',
   'tests/worker/assess-conversation.test.ts',
+  'tests/worker/assess-recovery.test.ts',
 ] as const;
 
 export class FastSelectionError extends Error {
