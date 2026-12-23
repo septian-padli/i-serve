@@ -78,6 +78,7 @@ const FAST_CONSERVATIVE: Record<string, string> = {
   'src/features/student/activity-practice.test.tsx': 'env_override',
   'src/lib/query/access-batch.test.ts': 'env_override',
   'src/lib/query/assessment-polling.test.ts': 'process_global_state',
+  'tests/privacy/research-consent.test.ts': 'env_override',
 };
 
 const FAST_TEST_ENV_TEMP = new Set<string>([
@@ -305,9 +306,12 @@ const DB_EXCLUSIVE_FILES = [
   'tests/learning-content/question-academic-metadata.test.ts',
   'tests/learning-content/student-answer-key-confidentiality.test.ts',
   'tests/learning-content/units-scenarios-api.test.ts',
+  'tests/privacy/research-consent-lifecycle.test.ts',
   'tests/results/dashboard-aggregates-api.test.ts',
   'tests/results/export-security.test.ts',
+  'tests/results/lecturer-monitoring-reconciliation.test.ts',
   'tests/results/results-statistics-api.test.ts',
+  'tests/results/student-results-states.test.ts',
   'tests/vocab-focus/assess-vocab.test.ts',
   'tests/vocab-focus/vocab-api.test.ts',
   'tests/worker/assess-conversation.test.ts',

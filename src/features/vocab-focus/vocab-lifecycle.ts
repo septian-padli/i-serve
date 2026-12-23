@@ -64,6 +64,7 @@ import {
   type DomainFailure,
 } from '../conversation/policy-gate';
 import { resolveSyntheticProvenance } from '../conversation/synthetic-provenance';
+import { requireActiveResearchConsent } from '../privacy/research-consent';
 import {
   createSessionSlug,
   requireIfMatch,
@@ -772,6 +773,16 @@ export async function createVocabSession(
       });
       if (!policyCheck.ok) {
         return { kind: 'failure', failure: policyCheck.failure };
+      }
+      // Real-participant processing additionally requires a recorded, current
+      // research consent; synthetic fixtures remain governed by provenance.
+      if (!policyCheck.synthetic) {
+        const consentCheck = await requireActiveResearchConsent(tx, {
+          subjectProfileId: params.studentId,
+        });
+        if (!consentCheck.ok) {
+          return { kind: 'failure', failure: consentCheck.failure };
+        }
       }
       // A09 scoring policy is a separate approval from privacy and rubric
       // approval. Real-participant sessions fail closed before any provider

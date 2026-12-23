@@ -2463,3 +2463,18 @@ This additive migration is `drizzle/0016_steady_vivisector.sql`, with journal/sn
 `make db-seed-full` seeds the local synthetic QA dataset without resetting; `make db-reset` confirms before dropping only `app`, `drizzle` and `pgboss`, then migrates, seeds and verifies. Full preflight requires the expected local Compose database/Garage, the local `iserve-dev-assets` bucket and the repository-supplied PCM WAV. The audio seeder creates one Garage object and asset row per question/reference, with actual file checksum, source-specific digest and dummy fixture metadata. It is not pronunciation evidence.
 
 The current Catch the Point lifecycle requires five accepted audio answers before a session can finish. Because the approved fixture policy forbids creating synthetic Student voice evidence, the requested completed/pending/withheld Catch the Point practice distribution cannot be represented. Full reset/seeding preflight fails before schema drop while this conflict remains. The partial local seeder modules are local-only; no staging or production workflow invokes them. See [full local seed table coverage](chore/full-local-database-seeder/table-coverage.md) and [dataset specification](chore/full-local-database-seeder/dataset-specification.md).
+
+## 15. P10 research consent ledger (Run 4)
+`app.research_consents` stores append-only research consent decisions. Migration `drizzle/0019_research_consents.sql` adds only this table, its foreign key, index and immutability trigger.
+| Column | Type | Null | Default / rule |
+| --- | --- | --- | --- |
+| `id` | `uuid` | NN | UUIDv7 server default; UUIDv7 check |
+| `subject_profile_id` | `uuid` | NN | FK `user_profiles.id`, ON DELETE/UPDATE RESTRICT |
+| `policy_version` | `text` | NN | non-empty; matched against `RESEARCH_CONSENT_POLICY_VERSION` |
+| `scope` | `text` | NN | `protected_processing` only |
+| `decision` | `text` | NN | `granted` or `withdrawn` |
+| `recorded_by` | `text` | NN | non-empty server actor/service label |
+| `recorded_at` | `timestamptz` | NN | server default `now()` |
+| `created_at` | `timestamptz` | NN | server default `now()` |
+**Lifecycle rules:** rows are append-only; trigger `research_consents_immutable` rejects UPDATE and DELETE. A valid consent requires the latest row for the exact subject and scope under the configured current policy version to be `granted`; missing configuration, missing/stale/withdrawn consent or malformed records fail closed. Withdrawal appends a `withdrawn` row and blocks future protected processing; it does not delete unrelated historical learning records. No historical account is backfilled as consented. Real conversation/activity/vocab session creation now requires active consent in addition to existing privacy and rubric gates; synthetic sessions remain governed by server-owned provenance. Exact retention, deletion/anonymization and researcher access policy remain O-07 decisions.
+**Rollback / recovery:** In a disposable QA database, rollback drops the trigger and function, then the `research_consents` table (and its index/FK). Production deletion is not authorized; never drop consent history to resolve an application issue. Missing table handling fails closed because consent reads fail before protected processing. Fresh migration, replay no-op and append-only trigger behavior are verified by `tests/privacy/research-consent-lifecycle.test.ts` and the database catalog test.

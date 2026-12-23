@@ -726,8 +726,19 @@ describe('B04 Catch the Point categorized flow', () => {
 
   test('completes the five-slot session and withholds the unapproved final formula while keeping separated evidence', async () => {
     const previousPrivacy = process.env.ISERVE_PRIVACY_APPROVED;
+    const previousConsentPolicy = process.env.RESEARCH_CONSENT_POLICY_VERSION;
     process.env.ISERVE_PRIVACY_APPROVED = 'true';
+    process.env.RESEARCH_CONSENT_POLICY_VERSION = 'test-consent-v1';
     try {
+      await sql`
+        INSERT INTO app.research_consents (
+          subject_profile_id, policy_version, scope, decision, recorded_by
+        )
+        VALUES (
+          ${student1ProfileId}, 'test-consent-v1', 'protected_processing',
+          'granted', 'test:integration'
+        )
+      `;
       const fixture = await categoryFixture(5, { nonSynthetic: true });
       await completeConversation(fixture);
       const { response } = await createSession(
@@ -838,6 +849,11 @@ describe('B04 Catch the Point categorized flow', () => {
         delete process.env.ISERVE_PRIVACY_APPROVED;
       } else {
         process.env.ISERVE_PRIVACY_APPROVED = previousPrivacy;
+      }
+      if (previousConsentPolicy === undefined) {
+        delete process.env.RESEARCH_CONSENT_POLICY_VERSION;
+      } else {
+        process.env.RESEARCH_CONSENT_POLICY_VERSION = previousConsentPolicy;
       }
     }
   });

@@ -208,7 +208,7 @@ describe('scheduler inventory normalization', () => {
 });
 
 describe('scheduler manifest validation and CSV reconciliation', () => {
-  test('default manifest is valid and covers all 221 CSV rows plus scheduler, FH closure and RUN 3 regression tests', () => {
+  test('default manifest is valid and covers all 225 CSV rows plus scheduler, FH closure and RUN 3 regression tests', () => {
     expect(validateManifest()).toEqual([]);
     const csvText = readFileSync(
       join(
@@ -218,10 +218,10 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
       'utf8',
     );
     const rows = parseClassificationCsv(csvText);
-    expect(rows).toHaveLength(221);
+    expect(rows).toHaveLength(225);
     const csvFiles = rows.map((row) => row.file_path ?? '');
-    expect(new Set(csvFiles).size).toBe(221);
-    expect(MANIFEST).toHaveLength(241);
+    expect(new Set(csvFiles).size).toBe(225);
+    expect(MANIFEST).toHaveLength(245);
     const lifecycleDrift: Record<string, true> = {
       'tests/test-env/locking-concurrency.test.ts': true,
       'tests/test-env/runner-shutdown.test.ts': true,
@@ -303,7 +303,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
 
   test('current repository inventory reconciles without drift or marker contradictions', () => {
     const reconciliation = reconcileManifest();
-    expect(reconciliation.discovered).toHaveLength(241);
+    expect(reconciliation.discovered).toHaveLength(245);
     expect(reconciliation.unknown).toEqual([]);
     expect(reconciliation.stale).toEqual([]);
     expect(reconciliation.duplicateFiles).toEqual([]);

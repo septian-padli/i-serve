@@ -67,6 +67,7 @@ const EXPECTED_TABLES = [
   'lecturer_invitations',
   'practice_sessions',
   'realtime_connection_tickets',
+  'research_consents',
   'rubric_criteria',
   'rubric_versions',
   'scenario_statistics',

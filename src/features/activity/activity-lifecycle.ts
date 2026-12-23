@@ -40,6 +40,7 @@ import {
   type DomainFailure,
 } from '../conversation/policy-gate';
 import { resolveSyntheticProvenance } from '../conversation/synthetic-provenance';
+import { requireActiveResearchConsent } from '../privacy/research-consent';
 import {
   createSessionSlug,
   requireIfMatch,
@@ -704,7 +705,16 @@ export async function createActivitySession(
       if (!policyCheck.ok) {
         return { kind: 'failure', failure: policyCheck.failure };
       }
-
+      // Real-participant processing additionally requires a recorded, current
+      // research consent; synthetic fixtures remain governed by provenance.
+      if (!policyCheck.synthetic) {
+        const consentCheck = await requireActiveResearchConsent(tx, {
+          subjectProfileId: params.studentId,
+        });
+        if (!consentCheck.ok) {
+          return { kind: 'failure', failure: consentCheck.failure };
+        }
+      }
       // Serialize concurrent creation for this Student and logical Scenario so
       // two attempts cannot both consume the same unused candidates or race on
       // cycle bookkeeping.

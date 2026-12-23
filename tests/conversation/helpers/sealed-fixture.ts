@@ -66,6 +66,9 @@ export async function createPublishedConversationFixture(
       closing?: boolean;
       verifiedFactKeys?: string[];
     }>;
+    /** Test-only approval marker for isolated non-synthetic gate fixtures. */
+    approvedAt?: string;
+    approvalReference?: string;
   } = {},
 ): Promise<SealedConversationFixture> {
   const synthetic = options.synthetic ?? true;
@@ -175,7 +178,11 @@ export async function createPublishedConversationFixture(
   }
 
   await sql`
-    UPDATE app.rubric_versions SET sealed_at = now() WHERE id = ${rubric.id}
+    UPDATE app.rubric_versions
+       SET sealed_at = now(),
+           approved_at = ${options.approvedAt ? new Date(options.approvedAt) : null},
+           approval_reference = ${options.approvalReference ?? null}
+     WHERE id = ${rubric.id}
   `;
 
   const configDigest = new Bun.CryptoHasher('sha256')

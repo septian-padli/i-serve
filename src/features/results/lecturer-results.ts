@@ -46,6 +46,28 @@ const SORT_FIELDS = new Set([
 ]);
 const DIRECTIONS = new Set(['asc', 'desc']);
 const MAX_CSV_ROWS = 5000;
+export const SYNTHETIC_EXPORT_COLUMNS = [
+  'record_id',
+  'participant_ref',
+  'unit_slug',
+  'unit_version',
+  'scenario_slug',
+  'scenario_version',
+  'configuration_version',
+  'activity_type',
+  'interaction_status',
+  'end_reason',
+  'assessment_status',
+  'final_score',
+  'rubric_key',
+  'rubric_version',
+  'formula_key',
+  'score_min',
+  'score_max',
+  'synthetic',
+  'created_at',
+  'assessed_at',
+] as const;
 
 export interface ParsedResultFilters {
   page: number;
@@ -582,7 +604,7 @@ export async function exportLecturerResultsCsv(
   db: AppDb,
   searchParams: URLSearchParams,
 ): Promise<
-  | { ok: true; csv: string; filename: string }
+  | { ok: true; csv: string; filename: string; rowCount: number }
   | { ok: false; failure: DomainFailure }
 > {
   if (process.env.ENABLE_SYNTHETIC_CSV_EXPORT !== 'true') {
@@ -672,30 +694,7 @@ export async function exportLecturerResultsCsv(
   }
 
   const pseudonymizer = createExportPseudonymizer();
-  const header = [
-    'record_id',
-    'participant_ref',
-    'unit_slug',
-    'unit_version',
-    'scenario_slug',
-    'scenario_version',
-    'configuration_version',
-    'activity_type',
-    'interaction_status',
-    'end_reason',
-    'assessment_status',
-    'final_score',
-    'rubric_key',
-    'rubric_version',
-    'formula_key',
-    'score_min',
-    'score_max',
-    'synthetic',
-    'created_at',
-    'assessed_at',
-  ]
-    .map(escapeCsvCell)
-    .join(',');
+  const header = SYNTHETIC_EXPORT_COLUMNS.map(escapeCsvCell).join(',');
 
   const lines = rows.map((row) =>
     [
@@ -728,5 +727,6 @@ export async function exportLecturerResultsCsv(
     ok: true,
     csv: [header, ...lines].join('\r\n'),
     filename: 'i-serve-synthetic-results.csv',
+    rowCount: rows.length,
   };
 }
