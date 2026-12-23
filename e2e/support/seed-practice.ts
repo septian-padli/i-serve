@@ -205,14 +205,60 @@ async function seedConversation(
         },
       ]}::jsonb,
       ${[{ key: 'be-polite', text: 'Greet and confirm politely.' }]}::jsonb,
-      ${{ tableAvailable: true }}::jsonb,
-      ${[]}::jsonb,
+      ${{
+        tableAvailable: true,
+        reservation_details: 'Party size, time, and guest name captured',
+      }}::jsonb,
+      ${[
+        {
+          key: 'reservation_confirmed',
+          trigger: 'The host captures and confirms the reservation details',
+          outcomes: [
+            {
+              key: 'details_confirmed',
+              description: 'Reservation details confirmed',
+              factKeys: ['reservation_details'],
+            },
+          ],
+        },
+        {
+          key: 'reservation_changed',
+          trigger: 'The caller changes the reservation details',
+          outcomes: [
+            {
+              key: 'details_changed',
+              description: 'Reservation details changed',
+              factKeys: ['reservation_details'],
+              invalidatesFactKeys: ['reservation_details'],
+            },
+          ],
+        },
+        {
+          key: 'reservation_reconfirmed',
+          trigger: 'The host reconfirms the changed reservation details',
+          requiresEventKeys: ['reservation_changed'],
+          outcomes: [
+            {
+              key: 'details_reconfirmed',
+              description: 'Changed reservation details reconfirmed',
+              factKeys: ['reservation_details'],
+            },
+          ],
+        },
+      ]}::jsonb,
       ${[]}::jsonb,
       ${[
         {
           objectiveKey: 'capture-details',
           rule: 'Capture party size, time, and guest name.',
           required: true,
+          verifiedFactKeys: ['reservation_details'],
+        },
+        {
+          objectiveKey: 'close-call',
+          rule: 'Thank the caller and close the call professionally.',
+          required: true,
+          closing: true,
         },
       ]}::jsonb
     )

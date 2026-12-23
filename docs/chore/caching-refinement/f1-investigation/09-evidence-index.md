@@ -38,7 +38,7 @@ and aggregate numbers.
 
 - `docs/chore/caching-refinement/f1-investigation/00-status.md` … `09-evidence-index.md`
 - `scripts/benchmark/r04/balanced-diagnostic.ts` + `balanced-diagnostic.test.ts`
-- `docs/DECISIONS.md` ADR-102
+- `docs/DECISIONS.md` ADR-105
 
 Historical evidence under `docs/chore/caching-refinement/` and `docs/chore/caching-refinement/r0*`
 was not modified.

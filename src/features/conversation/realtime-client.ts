@@ -147,6 +147,7 @@ export class ConversationRealtimeClient {
   private openedAtMs = Date.now();
   private stateRevision = '1';
   private activePlaybackGen: string | null = null;
+  private readonly lastReceivedAudioByGeneration = new Map<string, string>();
   private interruptedGenerations = new Set<string>();
 
   private pingTimer: ReturnType<typeof setInterval> | null = null;
@@ -219,6 +220,7 @@ export class ConversationRealtimeClient {
     this.socket = ws;
 
     ws.onopen = () => {
+      if (this.socket !== ws) return;
       this.sendControl({
         type: 'hello',
         sequence: this.nextSeq(),
@@ -257,6 +259,7 @@ export class ConversationRealtimeClient {
     };
 
     ws.onmessage = (event) => {
+      if (this.socket !== ws) return;
       if (event.data instanceof ArrayBuffer) {
         this.handleBinaryFrame(event.data);
         return;
@@ -267,6 +270,7 @@ export class ConversationRealtimeClient {
     };
 
     ws.onerror = () => {
+      if (this.socket !== ws) return;
       this.callbacks.onError?.({
         code: 'PROVIDER_UNAVAILABLE',
         message: 'Realtime voice socket connection error',
@@ -275,6 +279,7 @@ export class ConversationRealtimeClient {
     };
 
     ws.onclose = (ev) => {
+      if (this.socket !== ws) return;
       this.cleanupSocketResources();
       this.callbacks.onClose?.({ code: ev.code, reason: ev.reason });
     };
@@ -363,14 +368,7 @@ export class ConversationRealtimeClient {
     }
 
     this.playOutputPcm(frame.payload);
-    this.sendControl({
-      type: 'playback_ack',
-      sequence: this.nextSeq(),
-      payload: {
-        playbackGeneration: gen,
-        lastPlayedAudioSequence: frame.audioSequence.toString(),
-      },
-    });
+    this.lastReceivedAudioByGeneration.set(gen, frame.audioSequence.toString());
 
     if (this.playbackIdleTimer) {
       clearTimeout(this.playbackIdleTimer);
@@ -385,6 +383,17 @@ export class ConversationRealtimeClient {
       : 600;
     this.playbackIdleTimer = setTimeout(() => {
       if (this.activePlaybackGen === gen) {
+        const lastSequence = this.lastReceivedAudioByGeneration.get(gen);
+        if (lastSequence !== undefined) {
+          this.sendControl({
+            type: 'playback_ack',
+            sequence: this.nextSeq(),
+            payload: {
+              playbackGeneration: gen,
+              lastPlayedAudioSequence: lastSequence,
+            },
+          });
+        }
         this.activePlaybackGen = null;
         this.callbacks.onPlaybackIdle?.();
       }

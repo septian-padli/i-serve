@@ -1,4 +1,12 @@
 import WebSocket, { type RawData } from 'ws';
+import {
+  OBJECTIVE_SIGNAL_TOOL_DECLARATION,
+  OBJECTIVE_SIGNAL_TOOL_NAME,
+  SIMULATION_EVENT_TOOL_DECLARATION,
+  SIMULATION_EVENT_TOOL_NAME,
+  parseObjectiveSignalArgs,
+  parseSimulationEventArgs,
+} from './objective-tool';
 import type {
   LiveAdapter,
   LiveSessionCallbacks,
@@ -63,6 +71,14 @@ export function buildGeminiLiveSetupMessage(
       },
       inputAudioTranscription: {},
       outputAudioTranscription: {},
+      tools: [
+        {
+          functionDeclarations: [
+            OBJECTIVE_SIGNAL_TOOL_DECLARATION,
+            SIMULATION_EVENT_TOOL_DECLARATION,
+          ],
+        },
+      ],
       sessionResumption: config.resumptionHandle
         ? { handle: config.resumptionHandle }
         : {},
@@ -139,6 +155,23 @@ export class GeminiLiveAdapter implements LiveAdapter {
       let setupDone = false;
       let closed = false;
       let turnActive = false;
+      let transportFailureNotified = false;
+      const invokeCallback = (invoke: () => void | Promise<void>): void => {
+        try {
+          const pending = invoke();
+          if (pending && typeof pending.then === 'function') {
+            void pending.catch(() => {});
+          }
+        } catch {
+          // Provider callbacks must not break socket parsing.
+        }
+      };
+      const toolCallResponses = new Map<
+        string,
+        { id?: string; name: string; response: Record<string, unknown> }
+      >();
+      const cancelledToolCallIds = new Set<string>();
+      let providerMessageSequence = 0;
 
       const finishTurnIfActive = () => {
         if (turnActive) {
@@ -242,7 +275,7 @@ export class GeminiLiveAdapter implements LiveAdapter {
       });
 
       socket.on('message', (raw) => {
-        if (closed) return;
+        if (closed || transportFailureNotified) return;
         let parsed: unknown;
         try {
           parsed = JSON.parse(decodeRawData(raw));
@@ -260,6 +293,114 @@ export class GeminiLiveAdapter implements LiveAdapter {
         }
 
         if (!setupDone) return;
+
+        const toolCallCancellation = asRecord(root.toolCallCancellation);
+        if (toolCallCancellation && Array.isArray(toolCallCancellation.ids)) {
+          for (const id of toolCallCancellation.ids) {
+            if (typeof id === 'string' && id.length > 0) {
+              cancelledToolCallIds.add(id);
+            }
+          }
+        }
+
+        const toolCall = asRecord(root.toolCall);
+        if (toolCall && Array.isArray(toolCall.functionCalls)) {
+          type ToolCallResponse = {
+            id?: string;
+            name: string;
+            response: Record<string, unknown>;
+          };
+          const rawCalls = toolCall.functionCalls.filter((rawCall) => {
+            const call = asRecord(rawCall);
+            return Boolean(call && typeof call.name === 'string' && call.name);
+          });
+          const simulationCalls = rawCalls.filter(
+            (rawCall) => asRecord(rawCall)?.name === SIMULATION_EVENT_TOOL_NAME,
+          );
+          const otherCalls = rawCalls.filter(
+            (rawCall) => asRecord(rawCall)?.name !== SIMULATION_EVENT_TOOL_NAME,
+          );
+          const providerMessageId = (providerMessageSequence += 1);
+          const meta = { providerMessageId };
+          const callIndex = new Map<unknown, number>();
+          rawCalls.forEach((rawCall, index) => callIndex.set(rawCall, index));
+          const responseByIndex = new Map<number, ToolCallResponse>();
+          // Objective calls are observed before simulation operations in the
+          // same provider message, so objective evidence cannot cite an event
+          // accepted from the same message.
+          for (const rawCall of [...otherCalls, ...simulationCalls]) {
+            const call = asRecord(rawCall);
+            if (!call || typeof call.name !== 'string' || !call.name) continue;
+            const index = callIndex.get(rawCall);
+            if (index === undefined) continue;
+            const callId =
+              typeof call.id === 'string' && call.id.length > 0
+                ? call.id
+                : undefined;
+            if (callId && cancelledToolCallIds.has(callId)) continue;
+            if (callId && toolCallResponses.has(callId)) {
+              responseByIndex.set(index, toolCallResponses.get(callId)!);
+              continue;
+            }
+            let response: ToolCallResponse;
+            let accepted = false;
+            if (call.name === OBJECTIVE_SIGNAL_TOOL_NAME) {
+              const signal = parseObjectiveSignalArgs(call.args);
+              if (signal) {
+                accepted = true;
+                invokeCallback(() => callbacks.onObjectiveSignal(signal, meta));
+              }
+            } else if (call.name === SIMULATION_EVENT_TOOL_NAME) {
+              const event = parseSimulationEventArgs(call.args);
+              if (event) {
+                accepted = true;
+                invokeCallback(() =>
+                  callbacks.onSimulationEvent?.(event, meta),
+                );
+              }
+            }
+            if (accepted) {
+              response = {
+                ...(callId ? { id: callId } : {}),
+                name: call.name,
+                response: { result: 'acknowledged' },
+              };
+            } else {
+              const knownTool =
+                call.name === OBJECTIVE_SIGNAL_TOOL_NAME ||
+                call.name === SIMULATION_EVENT_TOOL_NAME;
+              response = {
+                ...(callId ? { id: callId } : {}),
+                name: call.name,
+                response: {
+                  result: 'rejected',
+                  reason: knownTool
+                    ? 'invalid_arguments'
+                    : 'unsupported_function',
+                },
+              };
+            }
+            if (callId) toolCallResponses.set(callId, response);
+            responseByIndex.set(index, response);
+          }
+          const orderedResponses = rawCalls
+            .map((_, index) => responseByIndex.get(index))
+            .filter(
+              (response): response is ToolCallResponse =>
+                response !== undefined,
+            );
+          if (
+            orderedResponses.length > 0 &&
+            socket.readyState === socket.OPEN &&
+            !closed
+          ) {
+            socket.send(
+              JSON.stringify({
+                toolResponse: { functionResponses: orderedResponses },
+              }),
+            );
+          }
+        }
 
         const serverContent = asRecord(root.serverContent);
         if (serverContent) {
@@ -348,6 +489,8 @@ export class GeminiLiveAdapter implements LiveAdapter {
           reject(new Error('LIVE_PROVIDER_UNAVAILABLE'));
           return;
         }
+        if (transportFailureNotified) return;
+        transportFailureNotified = true;
         callbacks.onError({
           code: 'PROVIDER_UNAVAILABLE',
           message: 'Gemini Live transport error',
@@ -363,13 +506,13 @@ export class GeminiLiveAdapter implements LiveAdapter {
           reject(new Error('LIVE_PROVIDER_UNAVAILABLE'));
           return;
         }
-        if (code !== 1000 && code !== 1001) {
-          callbacks.onError({
-            code: 'PROVIDER_UNAVAILABLE',
-            message: `Gemini Live closed (${code})`,
-            retryable: code !== 1008 && code !== 4001,
-          });
-        }
+        if (transportFailureNotified) return;
+        transportFailureNotified = true;
+        callbacks.onError({
+          code: 'PROVIDER_UNAVAILABLE',
+          message: `Gemini Live closed (${code})`,
+          retryable: code !== 1008 && code !== 4001,
+        });
       });
     });
   }

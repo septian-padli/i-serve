@@ -1,10 +1,23 @@
 import { readFileSync } from 'node:fs';
 import type {
+  ObjectiveEvidenceRef,
+  ObjectiveSignalStatus,
+  SimulationEventReport,
+} from './objective-tool';
+import { containsNonSilentPcm } from './pcm';
+import type {
   LiveAdapter,
   LiveSessionCallbacks,
   LiveSessionConfig,
   LiveSessionHandle,
 } from './types';
+
+export interface MockObjectiveSignalSpec {
+  turn: number;
+  objectiveKey: string;
+  status?: ObjectiveSignalStatus;
+  evidence?: ObjectiveEvidenceRef[];
+}
 
 export interface MockLiveScriptOptions {
   /** Optional path to a 24kHz 16-bit mono PCM WAV file to stream instead of synthetic bytes. */
@@ -17,8 +30,22 @@ export interface MockLiveScriptOptions {
   chunkDelayMs?: number;
   /** Number of Student input audio frames before triggering a reply turn. */
   framesPerStudentTurn?: number;
+  /**
+   * Mock VAD endpointing: exact digital silence resets partially accumulated
+   * input frames, so one continuous speech burst produces one student turn.
+   */
+  resetTurnCounterOnSilence?: boolean;
   /** Optional objective key to signal as 'met' on Student turn N. */
-  meetObjectiveOnTurn?: { turn: number; objectiveKey: string };
+  meetObjectiveOnTurn?: {
+    turn: number;
+    objectiveKey: string;
+    status?: ObjectiveSignalStatus;
+    evidence?: ObjectiveEvidenceRef[];
+  };
+  /** Additional candidate objective signals emitted on Student turn N. */
+  objectiveSignalsOnTurn?: MockObjectiveSignalSpec[];
+  /** Candidate simulation events recorded on Student turn N. */
+  simulationEventsOnTurn?: Array<{ turn: number } & SimulationEventReport>;
   /** Emit simulated GoAway notice on Student turn N. */
   goAwayOnTurn?: number;
   /** Emit simulated provider error on Student turn N. */
@@ -155,6 +182,7 @@ export class MockLiveAdapter implements LiveAdapter {
     let activeTurnPlaying = false;
     let bufferedFrames = 0;
     let studentTurnCount = 0;
+    let providerMessageSequence = 0;
     let emitChain = Promise.resolve();
 
     const emitGuestTurn = (text: string) => {
@@ -215,10 +243,18 @@ export class MockLiveAdapter implements LiveAdapter {
           callbacks.onInterrupted();
         }
 
-        bufferedFrames += 1;
+        // Deterministic mock VAD: exact digital silence is not speech and does
+        // not advance synthetic student turns; captured frames are still recorded.
+        if (containsNonSilentPcm(pcmInput)) {
+          bufferedFrames += 1;
+        } else if (this.options.resetTurnCounterOnSilence) {
+          bufferedFrames = 0;
+        }
         if (bufferedFrames >= framesPerTurn) {
           bufferedFrames = 0;
           studentTurnCount += 1;
+          const providerMessageId = (providerMessageSequence += 1);
+          const meta = { providerMessageId };
 
           callbacks.onInputTranscript(
             `[SYNTHETIC STUDENT TURN ${studentTurnCount}] Good evening, I have a reservation.`,
@@ -242,14 +278,43 @@ export class MockLiveAdapter implements LiveAdapter {
             callbacks.onGoAway(5000);
           }
 
+          for (const event of this.options.simulationEventsOnTurn ?? []) {
+            if (event.turn === studentTurnCount) {
+              callbacks.onSimulationEvent?.(
+                {
+                  eventKey: event.eventKey,
+                  outcomeKey: event.outcomeKey,
+                },
+                meta,
+              );
+            }
+          }
+          const signals: MockObjectiveSignalSpec[] = [];
           if (
             this.options.meetObjectiveOnTurn &&
             studentTurnCount === this.options.meetObjectiveOnTurn.turn
           ) {
-            callbacks.onObjectiveSignal({
+            signals.push({
+              turn: studentTurnCount,
               objectiveKey: this.options.meetObjectiveOnTurn.objectiveKey,
-              status: 'met',
+              status: this.options.meetObjectiveOnTurn.status ?? 'met',
+              evidence: this.options.meetObjectiveOnTurn.evidence,
             });
+          }
+          for (const spec of this.options.objectiveSignalsOnTurn ?? []) {
+            if (spec.turn === studentTurnCount) signals.push(spec);
+          }
+          for (const spec of signals) {
+            callbacks.onObjectiveSignal(
+              {
+                objectiveKey: spec.objectiveKey,
+                status: spec.status ?? 'met',
+                ...(spec.evidence !== undefined
+                  ? { evidence: spec.evidence }
+                  : {}),
+              },
+              meta,
+            );
           }
 
           emitGuestTurn(
