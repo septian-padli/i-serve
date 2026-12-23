@@ -5,7 +5,7 @@ Status: **provisional**. Run 4 was still active in the separate `conversation-pr
 ## Inspected states
 
 - Run 5 parent baseline: `423cbc4`; final runtime candidate: `b7ea665` (final evidence HEAD recorded in the final commit).
-- Run 4 worktree: `/Users/septianpadli/MyData/SoftwareDev/i-serve`, branch `conversation-production`, HEAD observed `b5a2e6028db6a150c93c5ad4cac12f8ca1287721e5488f30166483c299108e95` at final audit, with additional uncommitted modifications (see list below).
+- Run 4 worktree: `/Users/septianpadli/MyData/SoftwareDev/i-serve`, branch `conversation-production`. Snapshot used for the file/merge audit: HEAD `b5a2e6028db6a150c93c5ad4cac12f8ca1287721e5488f30166483c299108e95` plus uncommitted changes. At Run 5 final verification the same worktree had advanced to HEAD `47871a32a80fb74d4d87c0b80c882309d0ce42f6024768ee26ee5144cd8a11d1` and additional Run 4/6A worktrees existed; because Run 4 remained active, this comparison is explicitly provisional and must be refreshed by the future integration owner.
 - Run 4 committed files since baseline: 66; Run 5 changed files: 35 (before final docs); exact intersection: 4 files.
 
 ## Classification
