@@ -12,6 +12,7 @@ import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { runMigrations } from '../../scripts/database/migrate';
 import {
   createDatabaseClient,
+  createDatabaseFacade,
   type DatabaseClient,
 } from '../../src/infrastructure/database/client';
 import {
@@ -413,6 +414,83 @@ describe('CSV export consistency, concurrency and serialization', () => {
     expect(ordered[0]!.startsWith('rec_')).toBe(true);
   });
 
+  test('REPEATABLE READ snapshot excludes concurrent insert, status change and 5001st row', async () => {
+    await seedBase();
+    process.env.ENABLE_SYNTHETIC_CSV_EXPORT = 'true';
+    await insertManySynthetic(5000, '2026-12-10T10:00:00.000Z');
+    const baseline = await sql<{ id: string }[]>`
+      SELECT id FROM app.practice_sessions
+       WHERE creation_key = 'many-1' LIMIT 1
+    `;
+    const baselineId = baseline[0]!.id;
+    await insertAssessment(baselineId, 'pending', null, null);
+    const baselineRows = asRecords(await (await exportCsv()).text());
+    expect(baselineRows).toHaveLength(5000);
+    expect(
+      baselineRows.find((row) => row.assessment_status === 'pending'),
+    ).toBeDefined();
+
+    // Wrapped AppDb: begin the outer REPEATABLE READ transaction and take its
+    // snapshot with SELECT 1 before signalling the barrier. Export's own
+    // db.transaction(..., { isolationLevel: 'repeatable read' }) runs inside
+    // this single snapshot, so concurrent commits are invisible to the export.
+    const snapshot = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const barrierDb = {
+      ...dbClient.db,
+      transaction: async (
+        callback: (tx: typeof dbClient.db) => unknown,
+        config?: { isolationLevel?: string },
+      ) =>
+        dbClient.sql.begin(async (txSql) => {
+          const isolation = config?.isolationLevel ?? 'repeatable read';
+          if (
+            isolation !== 'read committed' &&
+            isolation !== 'repeatable read' &&
+            isolation !== 'serializable'
+          ) {
+            throw new Error(`Unsupported isolation level: ${isolation}`);
+          }
+          await txSql.unsafe(
+            `SET TRANSACTION ISOLATION LEVEL ${isolation.toUpperCase()}`,
+          );
+          await txSql`SELECT 1`;
+          snapshot.resolve();
+          await release.promise;
+          return callback(createDatabaseFacade(txSql as SQL));
+        }),
+    } as unknown as typeof dbClient.db;
+    const exportPromise = exportLecturerResultsCsv(
+      barrierDb,
+      new URLSearchParams(),
+    );
+    await snapshot.promise;
+
+    // Commit the 5001st qualifying row and a status change while the export
+    // transaction's snapshot is already pinned by SELECT 1.
+    await insertSession({
+      key: 'barrier-new-row',
+      createdAt: '2026-12-11T10:00:00.000Z',
+    });
+    await sql`
+      UPDATE app.assessment_results
+         SET status = 'withheld', assessed_at = '2026-12-11T10:05:00.000Z'::timestamptz
+       WHERE session_id = ${baselineId}
+    `;
+    release.resolve();
+
+    const outcome = await exportPromise;
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) throw new Error('expected snapshot export to succeed');
+    const rows = asRecords(outcome.csv);
+    expect(rows).toHaveLength(5000);
+    expect(
+      rows.find((row) => row.assessment_status === 'withheld'),
+    ).toBeUndefined();
+    expect(rows.some((row) => row.created_at.startsWith('2026-12-11'))).toBe(
+      false,
+    );
+  });
   test('5000-row cap succeeds and 5001 rejects 413', async () => {
     await seedBase();
     process.env.ENABLE_SYNTHETIC_CSV_EXPORT = 'true';
