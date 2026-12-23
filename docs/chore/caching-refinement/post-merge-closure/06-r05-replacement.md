@@ -1,43 +1,74 @@
-# R05 Replacement Status
+# R05 Replacement Status (Run 2 — Executed)
+**Historical disposition:** D02 — historical R05 aggregate remains `UNVERIFIED` and historical files
+under `docs/chore/caching-refinement/r05-evidence/` are byte-unchanged.
+**Measured candidate C:** `cae39adfc1a6eca7d9244408184b78059edeea11c63f231e922db66bc68cc39d`
+**R05 baseline:** `f4e7c914537e99bfbfc3c5985b0355cc3fd7217c6ae3d4301a0d2004340945f8` (R04-complete
+baseline documented in `docs/chore/caching-refinement/r05-closure.md:4`)
+**Private evidence:** `$HOME/i-serve-evidence/post-merge-closure-20261223-run2/benchmark-r05/`
 
-**Historical disposition:** D02 — historical R05 aggregate remains `UNVERIFIED`.
-**Candidate C:** `cae39adfc1a6eca7d9244408184b78059edeea11c63f231e922db66bc68cc39d`
+## Commands executed (isolated resources, new output dir)
+- `bun scripts/benchmark/r05/ensure-postgres.ts` (dedicated `iserve-r05-postgres`, port 5550).
+- Worktrees at baseline and C; `bun install --frozen-lockfile`; `build-snapshot.ts before|after`.
+- Base fixture seed + clone, legacy `fixture-parity.json` (`identical: true`), derived
+  `fixture-manifest-after.json` from parity (harness omits writing it; no measurement data altered).
+- `seed-scale.ts before|after` then `seed-workload.ts before|after` for scales 6/100/1000.
+- `R05_REPS=20 R05_EXTRA_COLD=30 R05_TARGETED_REPS=5 bun scripts/benchmark/r05/run-benchmark.ts`.
+- `db-flow-bench.ts before 6,100,1000` and `after 6,100,1000`.
+- `capture-plans.ts before|after`; `recompute-bench.ts before|after`.
+- `aggregate.ts`; `run-snapshot.ts after --mode targeted`; `verify-integrity.ts`.
 
-## Harness readiness (completed)
+Browser run: **1175 valid / 0 failed rows before, 1175/0 after**; targeted probes **31/31 pass**
+(5 reps). Seed summaries matched: scale 6 (3 students/16 sessions), scale 100 (102/300),
+scale 1000 (1002/3000); scale fixture checksums identical for before/after at sizes 100 and 1000.
 
-`scripts/benchmark/r05` now supports replacement execution without touching historical evidence:
+## Deterministic R05 objectives (scale 1000 unless noted)
+| Target | Baseline → C | Status |
+|---|---:|---|
+| Dashboard SQL calls | 19 → **17** (all scales 6/100/1000) | PASS |
+| Results page/deep/filtered SQL calls | 5 → **4** (all scales) | PASS |
+| Results empty-deep SQL calls | 5 → 5 (documented fallback retained) | PASS |
+| Recompute SQL calls | 13 → **3** | PASS |
+| Recompute rows touched | 2397 → **290** (−87.9%) | PASS |
+| Recompute shared blocks | 8321.4 → **323.0** (−96.1%) | PASS |
+| Recompute SQL exec time | 7.844 → **5.072 ms** (−35.3%) | PASS |
+| Recompute mean wall time (20 reps) | 16.053 → **8.672 ms** (−46.0%) | PASS |
+| Semantic checksums (six statistics tables) | all 6 identical | PASS |
+| All flows status/errors | HTTP 200; 0 failures; 36/36 comparisons | PASS |
+| Authorization/freshness | targeted 31/31; no auth/SQL count regression | PASS |
 
-- `R05_EVIDENCE_DIR` selects a new output directory outside
-  `docs/chore/caching-refinement/r05-evidence/`.
-- `R05_BASELINE_REF` overrides the pinned baseline SHA (`R05_CANDIDATE_REF` already existed).
-- `R05_REPS`, `R05_EXTRA_COLD` and `R05_TARGETED_REPS` are forwarded to the snapshot runner instead
-  of being hardcoded to 20/5.
+### Latency and concurrency (scale 1000, p50/p95 ms; 4-worker concurrency RPS)
+| Flow | p50 B→C | p95 B→C | RPS B→C | Checksum |
+|---|---:|---:|---:|---|
+| lecturer_dashboard | 67.15→65.78 (−2.0%) | 82.79→112.05 (+35.3%) | 58.0→54.6 | equal |
+| lecturer_results_page | 23.29→18.70 (−19.7%) | 31.89→21.87 (−31.4%) | 108.8→184.4 | equal |
+| lecturer_results_deep | 22.07→17.97 (−18.6%) | 33.86→21.11 (−37.7%) | 138.2→147.6 | equal |
+| lecturer_results_filtered | 9.50→7.21 (−24.1%) | 14.80→10.08 (−31.9%) | 257.7→304.6 | equal |
+| lecturer_results_empty_deep | 8.43→5.46 (−35.2%) | 11.80→9.69 (−17.9%) | 282.2→279.3 | equal |
+| lecturer_result_detail | 11.11→14.42 (+29.8%) | 17.46→22.27 (+27.5%) | 208.1→197.4 | equal |
+| student_dashboard | 72.91→68.97 (−5.4%) | 136.99→82.07 (−40.1%) | 17.6→17.1 | equal |
+| student_history | 11.47→11.24 (−2.0%) | 16.78→14.12 (−15.8%) | 230.8→206.5 | equal |
+| student_statistics | 4.07→3.86 (−5.2%) | 5.97→6.78 (+13.5%) | 424.8→448.2 | equal |
 
-Defaults preserve the historical protocol when the new variables are unset.
+Scale 100: affected p50 improved for dashboard/results page/deep/filtered/empty-deep; results page
+p95 was noisy (+154.6%, p50 −33.2%). Scale 6: affected p50 improved 24–43%. Export checksum differs
+as documented (randomized pseudonym), and unit-management checksum differs at scales 100/1000 as
+documented (time-variant/untouched route). No deterministic SQL/buffer regression is present; p95
+variability is retained as a diagnostic observation, not silently waived.
 
-## Current validation coverage (preserved)
+## EXPLAIN (ANALYZE, BUFFERS) highlights
+- Dashboard status plan: 167 shared hit blocks before and after; trend 103→100 blocks.
+- Results page old separate page 468 + count 301 blocks → merged page 462 blocks.
+- Recompute old representative source scan 385 blocks → grouped source query 293 blocks; execution
+  times recorded in `plans-before.json` / `plans-after.json`.
 
-Focused R05-area API/authorization tests were previously run on F:
-`tests/results/dashboard-aggregates-api.test.ts`, `tests/results/results-statistics-api.test.ts`,
-`tests/results/lecturer-results-search.test.ts` (3 passed on t1). Candidate C changes session
-marker parsing, 400 classification and access-denied UI; query/RBAC paths were revalidated through
-`test:fast`, benchmark lane, production build and targeted auth/cache E2E.
-
-## Replacement measurement status
-
-**NOT EXECUTED on C.** No new SQL statement count, execution latency, buffer/row statistics,
-EXPLAIN plan, scale (6/100/1000) or concurrency measurement was produced in this run.
-Historical R05 evidence under `docs/chore/caching-refinement/r05-evidence/` remains byte-unchanged
-and `UNVERIFIED`. No invented acceptance threshold is presented as historical owner approval.
-
-## Required next step
-
-Run the documented harness with a fresh output directory, e.g.:
-
-```bash
-R05_BASELINE_REF=<baseline-sha> R05_CANDIDATE_REF=cae39adfc1a6eca7d9244408184b78059edeea11c63f231e922db66bc68cc39d \
-R05_EVIDENCE_DIR=.tmp/post-merge-closure-run1/r05-evidence \
-bun scripts/benchmark/r05/run-benchmark.ts
-```
-
-Then aggregate, inspect plans/scaling and verify integrity before claiming replacement evidence.
+## Integrity and limitations
+- `source-integrity.json`: both snapshot tracked statuses clean after restoring generated
+  `next-env.d.ts`; lockfile SHA-256 identical across baseline/C.
+- `verify-integrity.ts` reports `INVESTIGATE TRACKED DIFF` **only** because the legacy
+  `historical-integrity.json` manifest is absent in the harness directory; `snapshots` are clean,
+  historical R05 evidence was never modified, and independent SHA-256 checksums are recorded.
+- `summary-scale-bench.ts` / `profile-plans.ts` still use stale unlabeled scale database names and
+  were not part of the historical R05 closure evidence path; `db-flow-bench`, `recompute-bench`,
+  `capture-plans`, and `seed-scale` provide the replacement measurements above.
+- No schema/index change, no invented threshold, and no historical R05 file was modified. New
+  replacement coverage is retained; the historical R05 aggregate stays UNVERIFIED under D02.

@@ -56,3 +56,8 @@ Recorded before executing any benchmark command or observing candidate C results
 - **Repetition arguments:** `R04_REPS=30`, `R04_EXTRA_COLD=30`, `R04_TARGETED_REPS=5`. The main runner forwards `R04_REPS` and inherits `R04_EXTRA_COLD`; it fixes targeted repetitions at 5, matching this protocol. Stale `R04_ONLY_*` selectors are explicitly unset.
 - **Baseline workaround:** baseline B may require the documented temporary type-only annotations in `scripts/benchmark/caching-closure/{evaluate,integration}.test.ts` to allow its production build. Any such patch is restricted to test-only benchmark type annotations, preserved as a diff in private evidence, restored byte-for-byte before measurement, and verified clean by `git status --porcelain`; no application runtime, SQL, API, fixture or measurement code is changed.
 - **Execution identity:** measured application candidate remains C `cae39adfc1a6eca7d9244408184b78059edeea11c63f231e922db66bc68cc39d`; later commits through final HEAD touch tests and documentation only and do not change measured application source.
+
+## Execution record (post-run note; no rule changes)
+The campaign was executed on 2026-12-23 using the settings above; before/after raw rows, aggregate,
+cohort, integrity and evaluator output are recorded in `05-f1-benchmark-results.md` and private
+evidence. No protocol threshold or decision rule was changed after results were observed.

@@ -1,32 +1,46 @@
-# Evidence Reconciliation
+# Evidence Index — Run 2
+**Private evidence root (outside Git):** `$HOME/i-serve-evidence/post-merge-closure-20261223-run2/`
+**Preserved run1:** `$HOME/i-serve-evidence/post-merge-closure-20261223-run1/`
+**Committed sanitized F1 aggregate:** `docs/chore/caching-refinement/post-merge-closure/evidence/r04-aggregate.json`
+(SHA-256 `757d71830d9d550d9cc3483616032cdf1ff6917332de2de90c878136f5c11e6a`)
 
-## Baseline unit count: 2,067 vs 2,068
+## Directory contents
+- `gates/` — G01–G18 logs including initial audio failure, targeted reproduction/fix, full
+  cross-browser rerun, build/artifacts, unit/integration, Garage, storage smoke, G17 evidence run
+  and G18 check.
+- `build-r04.log`, `build-before.log`, `build-after.log` inside benchmark subdirs — snapshot build
+  IDs and artifact checks.
+- `benchmark-r04/` — fresh isolated R04 run:
+  - `raw-observations-{before,after}.csv` (1,655 rows each), `raw-system-{before,after}.csv`,
+    `endpoint-totals-*.csv`, `measurement-run-*.json`, `measurement-execution.json`,
+    `environment.json`, `fixture-manifest-{before,after}.json`, `fixture-parity.json`,
+    `targeted-scenarios-after.json`, `source-integrity.json`, `aggregate.json`,
+    `benchmark-inputs-C.json`, `evaluation-C.json`, `evaluation-C.txt`,
+    `baseline-type-workaround.patch`, setup/build/aggregate logs.
+- `benchmark-r05/` — fresh isolated R05 run:
+  - `raw-observations-{before,after}.csv` (1,175 rows each), `raw-system-*.csv`,
+    `endpoint-totals-*.csv`, `measurement-run-*.json`, `measurement-execution.json`,
+    `environment.json`, `fixture-manifest-*.json`, `fixture-parity.json`, `aggregate.json`,
+    `db-flow-{before,after}.json`, `recompute-{before,after}.json`, `plans-{before,after}.json`,
+    `scale-fixture-{before,after}-{100,1000}.json`, `source-integrity.json`,
+    `targeted-scenarios-after.json`, setup/seed/db-flow/plans/recompute/aggregate logs.
+- `unit-evidence/` — G17 baseline B vs candidate `819db62` unit snapshots, comparison and manifest.
+- `reviews/` — run2 worker W01/W02/W03 read-only reports, and fresh independent reviewer outputs
+  (Reviewer A/B/C) when completed.
+- `SHA256SUMS` — generated checksums for private evidence at close.
 
-- Authoritative source: private `gates/G17-evidence-run.log` records FH closure baseline
-  **2,068 pass / 0 fail / 4 skip** and candidate F **2,133 pass / 0 fail / 4 skip**.
-- The separate `2,067` figure is the R09 test-optimization evidence baseline (`8fc98d5`), recorded
-  in `docs/chore/test-optimization/runs/R09/report.md` and `gates.csv`. It is not the FH closure
-  baseline. Earlier closure notes that attributed `2,067` to `final-closure/evidence-index.md`
-  were imprecise; that file never contained a unit count.
-- Historical logs were not modified. This document records the reconciliation: FH closure uses
-  2,068 (G17), R09 uses 2,067 (R09 evidence gate).
-
-## Other bookkeeping observations
-
-- G02 lint log ends with `2 problems (0 errors, 2 warnings)`; recorded exit code is 0 and changed
-  files lint cleanly.
-- G18 `--head` passed when HEAD equaled measured candidate F by design; later documentation/test
-  commits do not invalidate the F-bound evidence for F.
-- Exit codes for older gate logs were captured in the ledger, not always in the log body. Future
-  evidence collection should retain explicit exit-code lines.
-- Large archives/traces and raw benchmark rows remain in the private evidence root
-  `$HOME/i-serve-evidence/post-merge-closure-20261223-run1/`, outside Git.
-
-## Candidate evidence index (this run)
-
-| Artifact | Location | Status |
-|---|---|---|
-| Evaluator replay with supplementary checks | `$HOME/i-serve-evidence/post-merge-closure-20261223-run1/evidence/evaluation-with-supplementary.json` | strict PASS on F manifest; 3/3 supplementary checks |
-| Checkpoint | `.tmp/post-merge-closure-run1/checkpoint.md` (ignored) | local run state |
-| Historical F closure evidence | `docs/chore/caching-refinement/final-closure/` | unchanged |
-| Historical R05 evidence | `docs/chore/caching-refinement/r05-evidence/` | unchanged, UNVERIFIED |
+## Reproducing key checks
+```bash
+# F1 evaluator (manifest points to committed sanitized aggregate path)
+cp "$HOME/i-serve-evidence/post-merge-closure-20261223-run2/benchmark-r04/benchmark-inputs-C.json" \
+  .tmp/post-merge-closure-run2/benchmark-inputs-C.json
+bun scripts/benchmark/caching-closure/evaluate.ts \
+  --root "$PWD" --input .tmp/post-merge-closure-run2/benchmark-inputs-C.json \
+  --expected-candidate cae39adfc1a6eca7d9244408184b78059edeea11c63f231e922db66bc68cc39d
+# G17/G18 evidence verification (candidate source SHA before docs commit)
+bun run test:evidence -- check --dir "$HOME/i-serve-evidence/post-merge-closure-20261223-run2/unit-evidence" \
+  --baseline bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f \
+  --candidate 819db6281375cc83244d4aeb84a0488a8d64848d3d8dc1f31ead29977412ab5f
+```
+Historical evidence under `docs/chore/caching-refinement/{r01.1,r02,fix-final,r04,r05}-evidence/` and
+`final-closure/` was not modified; historical attempt adjudications remain preserved.
