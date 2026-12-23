@@ -1,6 +1,6 @@
 # RUN 3 Acceptance Matrix
 
-> Candidate: `82e3d6e7b668270ab67bda8053f5b451a4cd431cc988f0e99be903a09e060bd7` (runtime/tests); documentation follows.
+> Candidate: `9f4d956589d8b9ca8acc5f616342665f7608624c8651124fe4a0250798e13fa7` (runtime/tests); documentation follows.
 > Result labels are restricted to: PASS_OFFLINE, FIXED_AND_VERIFIED_OFFLINE, PARTIALLY_VERIFIED_OFFLINE, ALREADY_SATISFIED, BLOCKED_EXTERNAL_DECISION, BLOCKED_ENVIRONMENT, NOT_APPLICABLE, FAIL, NOT_RUN. No label implies researcher approval, real-provider accuracy, CEFR certification or production readiness.
 
 ## P04 — Catch the Point mixed-answer assessment (H1)
@@ -10,7 +10,7 @@
 | P04-A01 | Distinguish Boolean false/true/missing/invalid/unanswered | Any boolean triggered blanket withholding | `parseBooleanReferenceAnswer` + `computeComprehension` states | `mixed-answer-assessment.ts`; `tests/activity/p04-mixed-answer-assessment.test.ts` (9 pass) | FIXED_AND_VERIFIED_OFFLINE | Key accepts exact true/false (case-insensitive, optional trailing period) | Researcher key format |
 | P04-A02 | Server-side correctness from published key | None (boolean never scored) | `evaluateMixedAnswerAssessment` uses loaded `reference_answer`; strict `true`/`false` parser | `assess-activity.ts`, `p04` tests, `b04` real/synthetic DB tests | PARTIALLY_VERIFIED_OFFLINE | Only 7 of 20 supplied true/false keys parse to bare true/false; 13 are explanatory text (e.g. `False — ...`) and fail closed as invalid key. No incorrect score released; canonical key normalization is a researcher decision | Researcher (canonical true/false key representation) |
 | P04-A03 | Boolean not treated as speech evidence | Speech adapter skipped due early withhold | Boolean slots filtered out of speech path/timeline | `assess-activity.ts`, `p04` tests | PASS_OFFLINE | — | — |
-| P04-A04 | Remove whole-assessment blocking solely for Boolean; keep legitimate withholding | Early `mixed_modality_pending_b06` returned before processing | Mixed branch processes comprehension/speaking; withholds final only by explicit policy reason | `p04`, `b04` 24 pass | FIXED_AND_VERIFIED_OFFLINE | Real sessions withhold final score pending academic formula | Researcher (five-item formula) |
+| P04-A04 | Remove whole-assessment blocking solely for Boolean; keep legitimate withholding | Early `mixed_modality_pending_b06` returned before processing | Mixed branch processes comprehension/speaking; withholds final only by explicit policy reason | `p04`, `b04` 25 pass | FIXED_AND_VERIFIED_OFFLINE | Real sessions withhold final score pending academic formula | Researcher (five-item formula) |
 | P04-A05 | Separate comprehension from speaking evidence | Not represented | `scoreDetails.comprehension` vs `.speaking` | `p04`, `b04` | PASS_OFFLINE | Speaking evidence is `not_scored`/`evidence_unavailable` for withheld paths | — |
 | P04-A06 | Mixed processing without fabricated spoken evidence | Blocked | Only audio slots assessed; boolean never produces speech rows | `assess-activity.ts`, `p04` | PASS_OFFLINE | — | — |
 | P04-A07 | Authorized versioned policies only | Hardcoded `mixed_modality_pending_b06` | Versioned `synthetic-provisional-comprehension-v0`, requires persisted synthetic + sealed provenance | `mixed-answer-assessment.ts`, `p04` tests | PASS_OFFLINE | Synthetic-only; no approved real formula | Researcher (O-01/O-03) |
@@ -21,11 +21,11 @@
 | P04-A12 | Reject duplicate/unknown/mismatched/unauthorized answers | Existing API rules | Preserved; API modality/idempotency tests plus worker claim guards | `b04` (modality/idempotency), `assess-recovery` | PASS_OFFLINE | — | — |
 | P04-A13 | Prevent answer-key exposure/client score manipulation | Existing projection rules | Key only server-side; Boolean accepted value only in resume DTO; no score fields accepted from client | `student-answer-key-confidentiality` (fast), `p04` tests | PASS_OFFLINE | — | — |
 | P04-A14 | Retry/replay/concurrent idempotency | Existing claim guards | Preserved; synthetic completion enqueues stats/purges once | `assess-recovery` 12 pass; `assess-activity` | PASS_OFFLINE | Statistics R21-05 low edge open (see residuals) | M0 (low) |
-| P04-A15 | Legacy packages retain compatibility | Existing legacy tests | Legacy path unchanged; Boolean branch only when accepted boolean exists | `b04` legacy cases 24 pass | ALREADY_SATISFIED | — | — |
+| P04-A15 | Legacy packages retain compatibility | Existing legacy tests | Legacy path unchanged; Boolean branch only when accepted boolean exists | `b04` legacy cases 25 pass | ALREADY_SATISFIED | — | — |
 | P04-A16 | Student result/history projections | Existing projections | Deterministic result/history from persisted terminal row; `scoreDetails` generic | `zz-run-2-1-worker-result.spec.ts` pass; result tests | PASS_OFFLINE | — | — |
 | P04-A17 | Lecturer access and cross-account isolation | Existing authz | Preserved; browser foreign denial verified | `zz-run-2-1-worker-result.spec.ts`; fast auth tests | ALREADY_SATISFIED | — | — |
 | P04-A18 | Browser-visible results from actual worker | Existing worker journey | Production build + real worker on isolated DB; no injected terminal rows | e2e `zz-run-2-1-worker-result`, `catch-the-point` (1+1 pass) | PASS_OFFLINE | Full P04 synthetic-mixed browser path not separately scripted | — |
-| P04-A19 | Compatible with P12 selection | N/A | H1 does not alter selection; P12 filters before slot contract | `b04`, `p12-contextual-selection` 2 pass | PASS_OFFLINE | Contextual mappings draft only | Researcher |
+| P04-A19 | Compatible with P12 selection | N/A | H1 does not alter selection; P12 filters before slot contract | `b04`, `p12-contextual-selection` 3 pass | PASS_OFFLINE | Contextual mappings draft only | Researcher |
 | P04-A20 | Document unresolved academic decisions/policies/withholding reasons | Not documented | `p04-activity-assessment.md`, `academic-decisions.md` | docs | PASS_OFFLINE | — | Researcher (see register) |
 
 ## P05 — Language Boost vocabulary assessment (H2)
@@ -91,7 +91,7 @@
 | P12-A07 | Alternative legitimate resolutions | None | `verified_event.outcomeKeys` alternative support | unit tests | PASS_OFFLINE | Draft semantics | Researcher |
 | P12-A08 | Manual finished / incomplete per prerequisites | Existing prereq only | qualifying end reasons reused; manual_finish qualifies | unit/selection tests | PASS_OFFLINE | Whether manual_finish satisfies specific mapping is draft | Researcher |
 | P12-A09 | Never select unverified-fact questions when enabled | None | filter before quorum | selection test | PASS_OFFLINE | — | — |
-| P12-A10 | Preserve static behavior when disabled | Static | Default OFF; env flag + registry gate | unit/selection tests; b04 24 pass | PASS_OFFLINE | — | — |
+| P12-A10 | Preserve static behavior when disabled | Static | Default OFF; env flag + registry gate | unit/selection tests; b04 25 pass | PASS_OFFLINE | — | — |
 | P12-A11 | Preserve categories/package constraints | Existing | filtering only; quorum/order/cycles unchanged | selection test; b04 | PASS_OFFLINE | — | — |
 | P12-A12 | Insufficient eligible items explicit localized state | Generic readiness failure | bilingual `READINESS_FAILED` + `CONTEXTUAL_ELIGIBILITY_INSUFFICIENT_CANDIDATES` | selection test; unit localized test | FIXED_AND_VERIFIED_OFFLINE | Message catalog integration left in typed domain object; no public contract change | — |
 | P12-A13 | No key/private guest/eligibility leakage | Existing | selected-slot shape exposes only position/questionId/questionKey/questionType; no eligibility metadata; existing answer-key confidentiality preserved | selection test slot-shape assertion; existing confidentiality tests | PASS_OFFLINE | — | — |

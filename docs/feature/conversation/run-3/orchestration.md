@@ -46,8 +46,8 @@ The planned subagent roles in the RUN 3 brief (M0-S1/S2, H1-S1..S3, H2-S1..S3, H
 | C2 | Confirmed all four child worktrees actively implementing (H3 first, then H1, H2, H4); H5 residual QA started in parent isolated scope. |
 | C3 | H1/H2/H3/H4 committed child work; H5 committed residual tests/report; M0 integrated branches in order P06→P04→P05→P12 with `--no-ff`. |
 | C4 | Integration corrections (P05 test typing, unused vars, synthetic purge/stats, scenario slug, formatting) committed; targeted P04/P05/P06/P12 and regression suites run on disposable DBs. |
-| C5 | Independent review H5-I1..I4 launched on frozen candidate `82e3d6e7b668270ab67bda8053f5b451a4cd431cc988f0e99be903a09e060bd7`. |
-| C6 | Final gates, evidence package and final report (see `gates.csv`, `review.md`, `report.md`). |
+| C5 | Independent review H5-I1..I4 launched on frozen candidate `82e3d6e7b668270ab67bda8053f5b451a4cd431cc988f0e99be903a09e060bd7`; findings corrected in `9f4d956589d8b9ca8acc5f616342665f7608624c8651124fe4a0250798e13fa7`. |
+| C6 | Re-review H5-R1/R2 on `9f4d9565`; final gates (G01–G20), production build `1441a2664e77`, targeted Playwright 3/3, evidence package and final report. |
 
 ## Resource management
 
@@ -55,4 +55,4 @@ The planned subagent roles in the RUN 3 brief (M0-S1/S2, H1-S1..S3, H2-S1..S3, H
 - Existing test-env slots `t1`/`t2` belong to the foreign `caching-refinement` worktree and were left untouched.
 - No Docker daemon was running; no pull, install or network call was made.
 - No push, deploy, rebase, reset or deletion of owner branches/worktrees.
-- Run-owned application/test processes were stopped after use; PostgreSQL cluster remains available for owner inspection at `/tmp/iserve-r3-pg` (port 5544) and should be stopped/removed when no longer needed.
+- Run-owned application/test processes were stopped after use; the disposable local PostgreSQL cluster (`/tmp/iserve-r3-pg`, port 5544) was stopped and its data directory removed at cleanup. Run 3 child worktrees/branches are preserved for review.
