@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { SQL } from 'bun';
+import { SQL } from 'bun';
+import { e2eDatabaseUrl } from '../../tests/integration/helpers';
 
 type Db = SQL;
 
@@ -684,6 +685,50 @@ async function seedVocabFocus(
  * activity configuration seeded for a scenario. Draft-only configurations are
  * intentionally skipped.
  */
+export async function withE2eDatabase<T>(
+  fn: (db: SQL) => Promise<T>,
+): Promise<T> {
+  const sql = new SQL(e2eDatabaseUrl(), { max: 1 });
+  try {
+    return await fn(sql);
+  } finally {
+    await sql.close();
+  }
+}
+/**
+ * Binds a sealed server-created AI bundle to the unsealed draft configuration
+ * for a QA-created unit/scenario/activity so publication readiness can pass
+ * without cloning a private production bundle.
+ */
+export async function bindDraftE2eAiBundle(
+  db: Db,
+  unitSlug: string,
+  scenarioSlug: string,
+  activityType: ActivityType,
+): Promise<void> {
+  const aiConfigurationVersionId = await ensureSyntheticAiBundle(
+    db,
+    activityType,
+  );
+  const rows = await db`
+    UPDATE app.activity_configuration_versions acv
+       SET ai_configuration_version_id = ${aiConfigurationVersionId}
+      FROM app.activity_configurations ac
+      JOIN app.scenarios sc ON sc.id = ac.scenario_id
+      JOIN app.learning_units lu ON lu.id = sc.unit_id
+     WHERE acv.configuration_id = ac.id
+       AND lu.slug = ${unitSlug}
+       AND sc.slug = ${scenarioSlug}
+       AND ac.activity_type = ${activityType}
+       AND acv.sealed_at IS NULL
+    RETURNING acv.id
+  `;
+  if (rows.length === 0) {
+    throw new Error(
+      `No unsealed ${activityType} configuration draft found for ${unitSlug}/${scenarioSlug}`,
+    );
+  }
+}
 export async function registerPublishedE2eProvenance(
   db: Db,
   unitSlug: string,

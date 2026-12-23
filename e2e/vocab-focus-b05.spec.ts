@@ -10,6 +10,11 @@ import {
   signIn,
   uniqueStudentEmail,
 } from './support/auth';
+import {
+  bindDraftE2eAiBundle,
+  registerPublishedE2eProvenance,
+  withE2eDatabase,
+} from './support/seed-practice';
 
 const UNIT_SLUG = 'vocab-focus-b05';
 const SCENARIO_SLUG = 'vocab-learning';
@@ -102,6 +107,12 @@ test.describe.serial('B05 Language Boost browser verification', () => {
       page.getByText('Language Boost settings saved.', { exact: true }),
     ).toBeVisible();
     await expect(page.locator('#vocab-settings-item-count')).toHaveValue('3');
+    await withE2eDatabase((db) =>
+      bindDraftE2eAiBundle(db, UNIT_SLUG, SCENARIO_SLUG, 'vocab_focus'),
+    );
+    await page.reload();
+    await page.getByRole('tab', { name: /Language Boost/ }).click();
+    await expect(page.locator('#vocab-settings-item-count')).toHaveValue('3');
 
     for (const text of REFERENCE_TEXTS) {
       const row = referenceRow(page, text);
@@ -136,7 +147,9 @@ test.describe.serial('B05 Language Boost browser verification', () => {
       await availability.click();
     }
     await expect(availability).toBeChecked();
-
+    await withE2eDatabase((db) =>
+      registerPublishedE2eProvenance(db, UNIT_SLUG, SCENARIO_SLUG),
+    );
     await clearBrowserCookies(page);
     await page.context().grantPermissions(['microphone']);
     const studentEmail = uniqueStudentEmail();
