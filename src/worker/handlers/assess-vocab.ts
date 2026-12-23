@@ -1,5 +1,10 @@
 import type { PgBoss } from 'pg-boss';
 import {
+  aggregateVocabScores,
+  validateVocabAssessmentPolicy,
+  type VocabAssessmentPolicy,
+} from '../../features/vocab-focus/vocab-scoring';
+import {
   and,
   asc,
   eq,
@@ -126,18 +131,32 @@ async function claimVocabAssessmentJob(
       assessed_at: Date | null;
       processing_revision: number | string;
       synthetic: boolean;
+      item_count: number | null;
+      minimum_score: string | null;
+      max_academic_attempts: number | null;
+      selection_policy: unknown;
+      progression_policy: unknown;
     }>(sql`
       SELECT ps.id AS session_id,
              ps.activity_type,
              ps.interaction_status,
              ps.ai_configuration_version_id,
              ps.synthetic,
+             vc.item_count,
+             vc.minimum_score,
+             vc.max_academic_attempts,
+             vc.selection_policy,
+             vc.progression_policy,
              ar.id AS result_id,
              ar.status AS assessment_status,
              ar.assessed_at,
              ar.processing_revision
         FROM app.practice_sessions ps
         JOIN app.assessment_results ar ON ar.session_id = ps.id
+        JOIN app.activity_configuration_versions acv
+          ON acv.id = ps.activity_configuration_version_id
+        JOIN app.vocab_configurations vc
+          ON vc.configuration_version_id = acv.id
        WHERE ps.id = ${sessionId}
        FOR UPDATE
     `);
@@ -163,6 +182,16 @@ async function claimVocabAssessmentJob(
         status: row.assessment_status,
       };
     }
+    const policyValidation = validateVocabAssessmentPolicy({
+      itemCount: row.item_count,
+      minimumScore: row.minimum_score,
+      maxAcademicAttempts: row.max_academic_attempts,
+      selectionPolicy: row.selection_policy,
+      progressionPolicy: row.progression_policy,
+    });
+    if (!policyValidation.ok) {
+      throw new Error(policyValidation.failure.detail);
+    }
 
     const nextRevision = Number(row.processing_revision) + 1;
     await tx
@@ -187,6 +216,7 @@ async function claimVocabAssessmentJob(
         processingRevision: nextRevision,
         aiConfigurationVersionId: row.ai_configuration_version_id,
         synthetic: row.synthetic,
+        policy: policyValidation.policy,
       },
     };
   });
@@ -207,6 +237,14 @@ export async function processAssessVocabJob(
   }
 
   const claimed = claim.context;
+  // Existing synthetic sessions without an explicit policy retain the
+  // provisional average aggregation; real sessions never aggregate.
+  const effectivePolicy: VocabAssessmentPolicy | null = claimed.synthetic
+    ? (claimed.policy ?? {
+        aggregation: 'average',
+        roundingDecimals: 0,
+      } as VocabAssessmentPolicy)
+    : null;
 
   const itemRows = await deps.db
     .select({
@@ -284,10 +322,8 @@ export async function processAssessVocabJob(
   // real-content sessions remain withheld rather than presenting an invented
   // final score as academically valid.
   const finalScore =
-    claimed.synthetic && scorableValues.length > 0
-      ? formatDecimalScore(
-          scorableValues.reduce((acc, v) => acc + v, 0) / scorableValues.length,
-        )
+    claimed.synthetic && effectivePolicy && scorableValues.length > 0
+      ? aggregateVocabScores(scorableValues, effectivePolicy)
       : null;
 
   const generateFeedback =
