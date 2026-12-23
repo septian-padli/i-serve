@@ -551,7 +551,7 @@ export class ConversationSessionRuntime {
       await this.liveHandle.triggerAiGreeting();
     }
 
-    if (this.objectiveEvaluator?.snapshot(false, false).allRequiredMet) {
+    if (this.objectivesComplete()) {
       this.requestObjectiveCompletion(this.completedGuestTurnCount);
     }
   }
@@ -1049,7 +1049,10 @@ export class ConversationSessionRuntime {
           payload: { objectives: evaluation.objectives },
         });
       }
-      if (!evaluation.allRequiredMet && this.objectiveCompletionPending) {
+      if (
+        (!evaluation.allRequiredMet || !evaluation.closingMet) &&
+        this.objectiveCompletionPending
+      ) {
         this.cancelObjectiveCompletion();
       }
       return;
@@ -1083,7 +1086,7 @@ export class ConversationSessionRuntime {
           });
         }
       }
-      if (evaluation.allRequiredMet) {
+      if (evaluation.allRequiredMet && evaluation.closingMet) {
         this.requestObjectiveCompletion(arrivalTurn);
       } else if (this.objectiveCompletionPending) {
         this.cancelObjectiveCompletion();
@@ -1092,9 +1095,14 @@ export class ConversationSessionRuntime {
     }
   }
 
+  private objectivesComplete(): boolean {
+    const snapshot = this.objectiveEvaluator?.snapshot(false, false);
+    return Boolean(snapshot?.allRequiredMet && snapshot.closingMet);
+  }
+
   private requestObjectiveCompletion(arrivalTurn: number): void {
     if (!this.isActiveRuntime() || this.objectiveCompletionPending) return;
-    if (!this.objectiveEvaluator?.snapshot(false, false).allRequiredMet) {
+    if (!this.objectivesComplete()) {
       return;
     }
     this.objectiveCompletionPending = true;
@@ -1132,7 +1140,7 @@ export class ConversationSessionRuntime {
       this.objectiveSignalsInFlight > 0 ||
       !this.objectiveCompletionPending ||
       !this.isActiveRuntime() ||
-      !this.objectiveEvaluator?.snapshot(false, false).allRequiredMet
+      !this.objectivesComplete()
     ) {
       return;
     }
@@ -1149,7 +1157,7 @@ export class ConversationSessionRuntime {
     if (
       !this.objectiveCompletionPending ||
       !this.isActiveRuntime() ||
-      !this.objectiveEvaluator?.snapshot(false, false).allRequiredMet
+      !this.objectivesComplete()
     ) {
       return;
     }
@@ -1215,7 +1223,7 @@ export class ConversationSessionRuntime {
       if (!this.objectiveCompletionPending) return;
       if (this.objectiveSignalsInFlight > 0) return;
       if (this.guestTurnActive) return;
-      if (!this.objectiveEvaluator?.snapshot(false, false).allRequiredMet) {
+      if (!this.objectivesComplete()) {
         this.cancelObjectiveCompletion();
         return;
       }
