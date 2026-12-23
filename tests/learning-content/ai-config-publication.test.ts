@@ -7,7 +7,12 @@ import {
   getActivityConfig,
   publishActivityConfig,
 } from '../../src/features/learning-content/activity-config-service';
-import { evaluateScenarioReadiness } from '../../src/features/learning-content/readiness';
+import {
+  evaluateScenarioReadiness,
+  isSyntheticPublicationTuple,
+} from '../../src/features/learning-content/readiness';
+import { registerSyntheticProvenance } from '../../src/features/conversation/synthetic-provenance';
+import { createDatabaseFacade } from '../../src/infrastructure/database/client';
 import {
   createDatabaseClient,
   type DatabaseClient,
@@ -49,7 +54,7 @@ async function createConversationDraft(options: {
   const [unit] = await sql`
     INSERT INTO app.learning_units (slug) VALUES (${unitSlug}) RETURNING id
   `;
-  await sql`
+  const [unitVersion] = await sql`
     INSERT INTO app.learning_unit_versions
       (unit_id, version_no, sealed_at, title, summary, objectives, materials)
     VALUES (
@@ -57,6 +62,12 @@ async function createConversationDraft(options: {
       ${[{ key: 'u1', text: 'Describe dishes.' }]}::jsonb,
       ${{ schemaVersion: 1, type: 'doc', content: [] }}::jsonb
     )
+    RETURNING id
+  `;
+  await sql`
+    UPDATE app.learning_units
+       SET published_version_id = ${unitVersion.id}
+     WHERE id = ${unit.id}
   `;
   const [scenario] = await sql`
     INSERT INTO app.scenarios (unit_id, slug)
@@ -277,7 +288,7 @@ describe('P07 AI configuration publication binding', () => {
     );
     expect(readiness.ready).toBe(true);
   });
-  test('synthetic readiness stays ready without pre-creating a synthetic bundle', async () => {
+  test('title label alone never creates synthetic readiness or a synthetic bundle', async () => {
     const draft = await createConversationDraft({
       unitTitle: '[SYNTHETIC] Readiness Synthetic Unit',
     });
@@ -292,20 +303,37 @@ describe('P07 AI configuration publication binding', () => {
     );
     expect(readiness.ok).toBe(true);
     if (!readiness.ok) return;
-    expect(readiness.readiness.ready).toBe(true);
+    expect(readiness.readiness.ready).toBe(false);
+    expect(readiness.readiness.issues).toContainEqual(
+      expect.objectContaining({ code: 'AI_CONFIGURATION_REQUIRED' }),
+    );
     const [afterCount] = (await sql`
       SELECT count(*)::int AS count FROM app.ai_configuration_versions
     `) as Array<{ count: number }>;
     expect(afterCount?.count).toBe(beforeCount?.count);
   });
-  test('publishes explicitly labeled synthetic content with a sealed synthetic bundle', async () => {
+  test('publishes trusted synthetic provenance with a sealed synthetic bundle', async () => {
     await insertAiBundle({
       configurationKey: `unrelated-real-${randomSuffix()}`,
       sourceReference: 'real-source-unrelated',
     });
+    const bundle = await insertAiBundle({
+      configurationKey: `synthetic-default-conversation-${randomSuffix()}`,
+      sourceReference: 'synthetic-publication-test',
+    });
     const draft = await createConversationDraft({
       unitTitle: '[SYNTHETIC] AI Config Unit',
+      aiConfigurationVersionId: bundle.aiConfigurationVersionId,
     });
+    const [unitRow] = (await sql`
+      SELECT published_version_id FROM app.learning_units WHERE slug = ${draft.unitSlug}
+    `) as Array<{ published_version_id: string }>;
+    const [scenarioRow] = (await sql`
+      SELECT id FROM app.scenarios WHERE slug = ${draft.scenarioSlug}
+    `) as Array<{ id: string }>;
+    const [scenarioVersion] = (await sql`
+      SELECT id FROM app.scenario_versions WHERE scenario_id = ${scenarioRow.id}
+    `) as Array<{ id: string }>;
     const before = await getActivityConfig(
       dbClient.db,
       draft.unitSlug,
@@ -323,22 +351,29 @@ describe('P07 AI configuration publication binding', () => {
     );
     expect(published.ok).toBe(true);
     if (!published.ok) return;
+    await registerSyntheticProvenance(createDatabaseFacade(sql), {
+      activityType: 'conversation',
+      unitVersionId: unitRow.published_version_id,
+      scenarioVersionId: scenarioVersion.id,
+      configurationVersionId: draft.versionId,
+      aiConfigurationVersionId: bundle.aiConfigurationVersionId,
+      rubricVersionId: bundle.rubricVersionId,
+      registeredBy: 'server:test-fixture',
+    });
     const aiConfigId =
       published.config.published?.aiConfigurationVersionId ?? null;
-    expect(aiConfigId).toBeTruthy();
-    const [bundle] = await sql`
+    expect(aiConfigId).toBe(bundle.aiConfigurationVersionId);
+    const [bundleRow] = await sql`
       SELECT configuration_key, sealed_at, rubric_version_id
         FROM app.ai_configuration_versions
        WHERE id = ${aiConfigId}
     `;
-    expect(bundle.sealed_at).not.toBeNull();
-    expect(bundle.configuration_key).toBe(
-      'synthetic-default-conversation-bundle',
-    );
+    expect(bundleRow.sealed_at).not.toBeNull();
+    expect(bundleRow.configuration_key).toStartWith('synthetic-default-conversation');
     const [rubric] = await sql`
       SELECT source_reference, sealed_at
         FROM app.rubric_versions
-       WHERE id = ${bundle.rubric_version_id}
+       WHERE id = ${bundleRow.rubric_version_id}
     `;
     expect(rubric.sealed_at).not.toBeNull();
     expect(rubric.source_reference).toStartWith('synthetic');
@@ -442,7 +477,7 @@ describe('P07 AI configuration publication binding', () => {
     );
   });
 
-  test('rejects non-synthetic content explicitly bound to a synthetic bundle', async () => {
+  test('content titled [SYNTHETIC] without provenance cannot obtain synthetic classification', async () => {
     const bundle = await insertAiBundle({
       configurationKey: `synthetic-default-conversation-${randomSuffix()}`,
       sourceReference: 'synthetic-publication-test',
@@ -466,14 +501,27 @@ describe('P07 AI configuration publication binding', () => {
       'conversation',
       before.etag,
     );
-    expect(published.ok).toBe(false);
-    if (published.ok) return;
-    expect(published.failure.issues).toContainEqual(
-      expect.objectContaining({
-        code: 'AI_CONFIGURATION_REQUIRED',
-        path: 'configuration.aiConfigurationVersionId',
+    expect(published.ok).toBe(true);
+    if (!published.ok) return;
+    const [unitRow] = (await sql`
+      SELECT published_version_id FROM app.learning_units WHERE slug = ${draft.unitSlug}
+    `) as Array<{ published_version_id: string }>;
+    const [scenarioRow] = (await sql`
+      SELECT id FROM app.scenarios WHERE slug = ${draft.scenarioSlug}
+    `) as Array<{ id: string }>;
+    const [scenarioVersion] = (await sql`
+      SELECT id FROM app.scenario_versions WHERE scenario_id = ${scenarioRow.id}
+    `) as Array<{ id: string }>;
+    expect(
+      await isSyntheticPublicationTuple(createDatabaseFacade(sql), {
+        activityType: 'conversation',
+        unitVersionId: unitRow.published_version_id,
+        scenarioVersionId: scenarioVersion.id,
+        configurationVersionId: draft.versionId,
+        aiConfigurationVersionId: bundle.aiConfigurationVersionId,
+        rubricVersionId: bundle.rubricVersionId,
       }),
-    );
+    ).toBe(false);
   });
 
   test('rejects a sealed rubric without criteria as an invalid AI configuration', async () => {

@@ -27,6 +27,7 @@ import {
   assertConversationCreationAllowed,
   type DomainFailure,
 } from './policy-gate';
+import { resolveSyntheticProvenance } from './synthetic-provenance';
 import { createSessionSlug, requireIfMatch, sessionEtag } from './session-etag';
 import { OBJECTIVE_STATE_SCHEMA_VERSION } from './objective-evaluator';
 import {
@@ -384,9 +385,16 @@ export async function createConversationSession(
         };
       }
 
+      const provenance = await resolveSyntheticProvenance(tx, {
+        activityType: 'conversation',
+        unitVersionId: unitVersion.id,
+        scenarioVersionId: scenarioVersion.id,
+        configurationVersionId: configVersion.id,
+        aiConfigurationVersionId: aiBundle.id,
+        rubricVersionId: rubric.id,
+      });
       const policyCheck = assertConversationCreationAllowed({
-        unitTitle: unitVersion.title,
-        rubricSourceReference: rubric.sourceReference,
+        provenance,
         rubricApprovedAt: rubric.approvedAt,
       });
       if (!policyCheck.ok) {

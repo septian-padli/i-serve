@@ -8,7 +8,6 @@ import {
 } from '../../src/infrastructure/database/client';
 import { evaluateActivityPublicationReadiness } from '../../src/features/learning-content/readiness';
 import { validateAiConfigurationBinding } from '../../src/features/learning-content/readiness';
-import { isSyntheticFixture } from '../../src/features/conversation/policy-gate';
 
 const originalDevUrl = process.env.DATABASE_URL;
 const testUrl = process.env.TEST_DATABASE_URL;
@@ -110,8 +109,8 @@ async function insertSealedBundle(options: {
   return { rubricId: rubric.id, configId: config.id };
 }
 
-describe('R21-06 mutable synthetic label and authoritative classification', () => {
-  test('sealed publication classification uses the unit title, not an unsealed draft title', async () => {
+describe('R21-06 synthetic classification requires server-owned provenance', () => {
+  test('sealed publication classification uses the published title version, not an unsealed draft title', async () => {
     const sealed = await createSealedUnitAndScenario(
       'Real Hospitality Conversation Unit',
     );
@@ -131,17 +130,13 @@ describe('R21-06 mutable synthetic label and authoritative classification', () =
       'conversation',
     );
     expect(readiness.syntheticContent).toBe(false);
-    expect(readiness.needsSyntheticDefault).toBe(false);
     expect(readiness.ready).toBe(false);
     expect(readiness.issues.map((issue) => issue.code)).toContain(
       'AI_CONFIGURATION_REQUIRED',
     );
   });
 
-  test('authoritative synthetic classification comes from sealed config key or rubric source, not the title', async () => {
-    const realTitle = await createSealedUnitAndScenario(
-      'Real Hospitality Conversation Unit',
-    );
+  test('synthetic config key and rubric source never grant synthetic classification on their own', async () => {
     const syntheticTitle = await createSealedUnitAndScenario(
       '[SYNTHETIC] Fixture Conversation Unit',
     );
@@ -150,61 +145,57 @@ describe('R21-06 mutable synthetic label and authoritative classification', () =
       sourceReference: 'synthetic-rubric-source',
       rubricLabel: 'R21-06 Synthetic Rubric',
     });
-    const realBundleByKey = await insertSealedBundle({
+    const realBundle = await insertSealedBundle({
       configurationKey: `real-config-${randomSuffix()}`,
       sourceReference: 'real-primary-extraction',
       rubricLabel: 'R21-06 Real Rubric',
     });
-    const realBundleByRubric = await insertSealedBundle({
-      configurationKey: `real-config-${randomSuffix()}`,
-      sourceReference: 'synthetic-derived-rubric',
-      rubricLabel: 'R21-06 Mixed Rubric',
-    });
 
-    const byKey = await validateAiConfigurationBinding(
-      dbClient.db,
-      'conversation',
-      syntheticBundle.configId,
-    );
-    expect(byKey).toEqual({ ok: true, synthetic: true });
-
-    const byRubric = await validateAiConfigurationBinding(
-      dbClient.db,
-      'conversation',
-      realBundleByRubric.configId,
-    );
-    expect(byRubric).toEqual({ ok: true, synthetic: true });
-
-    const authoritativeReal = await validateAiConfigurationBinding(
-      dbClient.db,
-      'conversation',
-      realBundleByKey.configId,
-    );
-    expect(authoritativeReal).toEqual({ ok: true, synthetic: false });
-
-    // Session-creation policy still requires BOTH the mutable title prefix
-    // and a sealed synthetic rubric source; title alone is insufficient.
     expect(
-      isSyntheticFixture({
-        unitTitle: '[SYNTHETIC] Fixture Conversation Unit',
-        rubricSourceReference: 'real-primary-extraction',
-        rubricApprovedAt: null,
-      }),
-    ).toBe(false);
+      await validateAiConfigurationBinding(
+        dbClient.db,
+        'conversation',
+        syntheticBundle.configId,
+      ),
+    ).toEqual({ ok: true });
     expect(
-      isSyntheticFixture({
-        unitTitle: 'Real Hospitality Conversation Unit',
-        rubricSourceReference: 'synthetic-rubric-source',
-        rubricApprovedAt: null,
-      }),
-    ).toBe(false);
-    expect(
-      isSyntheticFixture({
-        unitTitle: '[SYNTHETIC] Fixture Conversation Unit',
-        rubricSourceReference: 'synthetic-rubric-source',
-        rubricApprovedAt: null,
-      }),
-    ).toBe(true);
-    expect(realTitle.scenarioId).not.toBe(syntheticTitle.scenarioId);
+      await validateAiConfigurationBinding(
+        dbClient.db,
+        'conversation',
+        realBundle.configId,
+      ),
+    ).toEqual({ ok: true });
+
+    // A `[SYNTHETIC]` title plus synthetic-looking config key and rubric source
+    // still yields non-synthetic publication classification without provenance.
+    const [scenarioVersion] = (await sql`
+      INSERT INTO app.scenario_versions
+        (scenario_id, version_no, sealed_at, title, summary, objectives, context)
+      VALUES (
+        ${syntheticTitle.scenarioId}, 1, now(), 'Scenario', 'Summary',
+        ${[]}::jsonb, '{}'::jsonb
+      )
+      RETURNING id
+    `) as Array<{ id: string }>;
+    await sql`
+      UPDATE app.scenarios SET published_version_id = ${scenarioVersion.id}
+       WHERE id = ${syntheticTitle.scenarioId}
+    `;
+    const [activity] = (await sql`
+      INSERT INTO app.activity_configurations (scenario_id, activity_type)
+      VALUES (${syntheticTitle.scenarioId}, 'conversation')
+      RETURNING id
+    `) as Array<{ id: string }>;
+    await sql`
+      INSERT INTO app.activity_configuration_versions
+        (configuration_id, version_no, activity_type, ai_configuration_version_id)
+      VALUES (${activity.id}, 1, 'conversation', ${syntheticBundle.configId})
+    `;
+    const readiness = await evaluateActivityPublicationReadiness(
+      dbClient.db,
+      syntheticTitle.scenarioId,
+      'conversation',
+    );
+    expect(readiness.syntheticContent).toBe(false);
   });
 });

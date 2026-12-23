@@ -20,6 +20,7 @@ import {
   scenarios,
   scenarioVersions,
   spokenActivityConfigurations,
+  syntheticProvenance,
   vocabConfigurations,
 } from '../../infrastructure/database/schema';
 import {
@@ -30,20 +31,26 @@ import {
 import { findUnreadyLinkedAssetIds } from './rich-text';
 import { verifiedFactDependencyIssues } from './verified-fact-dependencies';
 import type { ActivityType } from './synthetic-ai-config';
+import {
+  resolveSyntheticProvenance,
+  type SyntheticVersionTuple,
+} from '../conversation/synthetic-provenance';
 import { loadVocabPool, isSelectableVocabCandidate } from './vocab-eligibility';
 
 type DbReader = Pick<DatabaseClient['db'], 'select'>;
 
 type QuestionBankMode = 'legacy' | 'categorized';
 
-const SYNTHETIC_AI_CONFIG_KEY_PREFIX = 'synthetic-default-';
-const SYNTHETIC_RUBRIC_SOURCE_PREFIX = 'synthetic';
-
+/**
+ * Structural validation of the AI bundle binding. Synthetic status is never
+ * inferred from mutable configuration keys or rubric source prefixes; callers
+ * resolve server-owned provenance for the exact sealed version tuple.
+ */
 export async function validateAiConfigurationBinding(
   db: DbReader,
   activityType: ActivityType,
   aiConfigurationVersionId: string,
-): Promise<{ ok: true; synthetic: boolean } | { ok: false; message: string }> {
+): Promise<{ ok: true } | { ok: false; message: string }> {
   const [config] = await db
     .select({
       activityType: aiConfigurationVersions.activityType,
@@ -79,7 +86,6 @@ export async function validateAiConfigurationBinding(
     .select({
       activityType: rubricVersions.activityType,
       sealedAt: rubricVersions.sealedAt,
-      sourceReference: rubricVersions.sourceReference,
     })
     .from(rubricVersions)
     .where(eq(rubricVersions.id, config.rubricVersionId))
@@ -113,35 +119,20 @@ export async function validateAiConfigurationBinding(
       message: 'Pinned rubric version has no criteria',
     };
   }
-  const synthetic =
-    config.configurationKey.startsWith(SYNTHETIC_AI_CONFIG_KEY_PREFIX) ||
-    (rubric.sourceReference ?? '').startsWith(SYNTHETIC_RUBRIC_SOURCE_PREFIX);
-  return { ok: true, synthetic };
+  return { ok: true };
 }
 
-async function isSyntheticContentScenario(
+/**
+ * Resolves synthetic content classification for publication from the exact
+ * draft/published version tuple's server-owned provenance. A `[SYNTHETIC]`
+ * title or synthetic-looking config key never grants synthetic status.
+ */
+export async function isSyntheticPublicationTuple(
   db: DbReader,
-  scenarioId: string,
+  tuple: SyntheticVersionTuple,
 ): Promise<boolean> {
-  const [contentLabel] = await db
-    .select({ title: learningUnitVersions.title })
-    .from(scenarios)
-    .innerJoin(learningUnits, eq(learningUnits.id, scenarios.unitId))
-    .innerJoin(
-      learningUnitVersions,
-      eq(learningUnitVersions.unitId, learningUnits.id),
-    )
-    .where(
-      and(
-        eq(scenarios.id, scenarioId),
-        isNotNull(learningUnitVersions.sealedAt),
-      ),
-    )
-    .orderBy(
-      sql`(${learningUnitVersions.id} = ${learningUnits.publishedVersionId}) DESC, ${learningUnitVersions.versionNo} DESC`,
-    )
-    .limit(1);
-  return (contentLabel?.title ?? '').startsWith('[SYNTHETIC]');
+  const provenance = await resolveSyntheticProvenance(db, tuple);
+  return provenance.status === 'authorized' && provenance.synthetic;
 }
 
 export async function evaluateActivityPublicationReadiness(
@@ -151,7 +142,6 @@ export async function evaluateActivityPublicationReadiness(
 ): Promise<
   Awaited<ReturnType<typeof evaluateActivityConfigReadiness>> & {
     syntheticContent: boolean;
-    needsSyntheticDefault: boolean;
   }
 > {
   const content = await evaluateActivityConfigReadiness(
@@ -160,7 +150,31 @@ export async function evaluateActivityPublicationReadiness(
     activityType,
   );
   const issues = [...content.issues];
-  const syntheticContent = await isSyntheticContentScenario(db, scenarioId);
+
+  const [unitParent] = await db
+    .select({
+      publishedVersionId: learningUnits.publishedVersionId,
+    })
+    .from(scenarios)
+    .innerJoin(learningUnits, eq(learningUnits.id, scenarios.unitId))
+    .where(eq(scenarios.id, scenarioId))
+    .limit(1);
+  const [unitVersion] = unitParent?.publishedVersionId
+    ? await db
+        .select({ id: learningUnitVersions.id, sealedAt: learningUnitVersions.sealedAt })
+        .from(learningUnitVersions)
+        .where(eq(learningUnitVersions.id, unitParent.publishedVersionId))
+        .limit(1)
+    : [];
+  const [scenarioVersion] = await db
+    .select({
+      id: scenarioVersions.id,
+      sealedAt: scenarioVersions.sealedAt,
+    })
+    .from(scenarioVersions)
+    .where(eq(scenarioVersions.scenarioId, scenarioId))
+    .orderBy(desc(scenarioVersions.versionNo))
+    .limit(1);
 
   const [cfg] = await db
     .select({
@@ -188,31 +202,39 @@ export async function evaluateActivityPublicationReadiness(
         .limit(1)
     : [];
   const targetVersionId = draft?.id ?? cfg?.publishedVersionId ?? null;
-  let aiConfigurationVersionId: string | null = null;
+  let targetVersion:
+    | {
+        id: string;
+        aiConfigurationVersionId: string | null;
+        rubricVersionId: string | null;
+      }
+    | undefined;
   if (targetVersionId) {
-    const [version] = await db
+    [targetVersion] = await db
       .select({
+        id: activityConfigurationVersions.id,
         aiConfigurationVersionId:
           activityConfigurationVersions.aiConfigurationVersionId,
+        rubricVersionId: aiConfigurationVersions.rubricVersionId,
       })
       .from(activityConfigurationVersions)
+      .leftJoin(
+        aiConfigurationVersions,
+        eq(
+          aiConfigurationVersions.id,
+          activityConfigurationVersions.aiConfigurationVersionId,
+        ),
+      )
       .where(eq(activityConfigurationVersions.id, targetVersionId))
       .limit(1);
-    aiConfigurationVersionId = version?.aiConfigurationVersionId ?? null;
   }
-
-  let needsSyntheticDefault = false;
+  const aiConfigurationVersionId = targetVersion?.aiConfigurationVersionId ?? null;
   if (!aiConfigurationVersionId) {
-    if (syntheticContent) {
-      needsSyntheticDefault = true;
-    } else {
-      issues.push({
-        code: 'AI_CONFIGURATION_REQUIRED',
-        path: 'configuration.aiConfigurationVersionId',
-        message:
-          'Non-synthetic content requires an explicit sealed AI configuration version before publication; a synthetic bundle is only bound to explicitly labeled synthetic fixtures',
-      });
-    }
+    issues.push({
+      code: 'AI_CONFIGURATION_REQUIRED',
+      path: 'configuration.aiConfigurationVersionId',
+      message: 'An explicit sealed AI configuration version is required before publication',
+    });
   } else {
     const binding = await validateAiConfigurationBinding(
       db,
@@ -225,14 +247,26 @@ export async function evaluateActivityPublicationReadiness(
         path: 'configuration.aiConfigurationVersionId',
         message: binding.message,
       });
-    } else if (!syntheticContent && binding.synthetic) {
-      issues.push({
-        code: 'AI_CONFIGURATION_REQUIRED',
-        path: 'configuration.aiConfigurationVersionId',
-        message:
-          'Non-synthetic content cannot be published with a synthetic AI configuration',
-      });
     }
+  }
+
+  let syntheticContent = false;
+  if (
+    unitVersion?.sealedAt &&
+    scenarioVersion?.sealedAt &&
+    targetVersion &&
+    aiConfigurationVersionId &&
+    targetVersion.rubricVersionId
+  ) {
+    const provenance = await resolveSyntheticProvenance(db, {
+      activityType,
+      unitVersionId: unitVersion.id,
+      scenarioVersionId: scenarioVersion.id,
+      configurationVersionId: targetVersion.id,
+      aiConfigurationVersionId,
+      rubricVersionId: targetVersion.rubricVersionId,
+    });
+    syntheticContent = provenance.status === 'authorized' && provenance.synthetic;
   }
 
   return {
@@ -240,7 +274,6 @@ export async function evaluateActivityPublicationReadiness(
     ready: issues.length === 0,
     issues,
     syntheticContent,
-    needsSyntheticDefault,
   };
 }
 
