@@ -1299,6 +1299,16 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **References:** [P01.1 evidence](feature/conversation/objective-lifecycle/p01-1/report.md), [P01.2 evidence](feature/conversation/objective-lifecycle/p01-2/report.md), [objective-evaluator.ts](../src/features/conversation/objective-evaluator.ts), [session-runtime.ts](../src/realtime/session-runtime.ts).
 - **Supersedes / superseded by:** Clarifies ADR-102 and ADR-103 and supersedes the open-decision status of R01 and R06 within the owner-approved engineering boundaries above; does not supersede O-04 researcher approval or live-provider validation obligations.
 
+### ADR-105 — F1 warm catalog latency root cause and diagnostic-only remediation (`INTERNAL`)
+
+- **Date / owner:** 2026-12-23; investigation executed under the F1 assignment; final acceptance remains pending owner approval.
+- **Context:** Fixed-order R04 run 2 reported B (`bb7e2df`) → C (`cae39ad`) warm catalog content-ready p50 +33.33% and p95 +61.84% with unchanged authorization GET (5→5) and SQL (39→39). Earlier F (`13d7f48`) attempts varied from INVESTIGATE to PASS on identical code.
+- **Decision:** Do not change application code, cache TTLs, validation, invalidation or acceptance thresholds. Retain C as the measured application candidate. Record shared-host browser scheduling contention under fixed sequential B-then-C order, amplified by journey-total percentiles, as the root cause. Add only a diagnostic counterbalanced runner (`scripts/benchmark/r04/balanced-diagnostic.ts`) and documentation under `docs/chore/caching-refinement/f1-investigation/`.
+- **Rationale / alternatives:** Counterbalanced ABBA/BAAB diagnostic (48 warm reps/candidate) showed catalog step p50 +3.2% (CI −7.5..+12.9 ms), p95 −1.2%, journey p50 +3.4%, p95 +5.5%, identical requests/access/SQL and zero failures; trace showed fast RSC/access responses separated by ~300 ms client scheduling gaps with no long tasks. Reverting `8cdceb2`/`d64b2db`/`7f51495` was rejected as unproven and would restore or remove hardening/fixes. Weakening validation or changing TTL/thresholds was rejected as a security/acceptance violation.
+- **Consequences:** No production runtime change; R05 evidence remains reusable; any future acceptance should add pre-registered counterbalanced diagnostic evidence and host-quiescence controls (owner approval required). Formal final acceptance was not executed or claimed.
+- **References:** [00-status.md](chore/caching-refinement/f1-investigation/00-status.md), [04-root-cause.md](chore/caching-refinement/f1-investigation/04-root-cause.md), [08-final-acceptance-readiness.md](chore/caching-refinement/f1-investigation/08-final-acceptance-readiness.md), `scripts/benchmark/r04/balanced-diagnostic.ts`.
+- **Supersedes / superseded by:** Extends ADR-101 closure context; does not change ADR-097–ADR-101 decisions.
+
 ## 4. Future Decision Entry Template
 
 Use the next stable ADR ID; do not reuse or silently rewrite a superseded decision. Record dates and explicit approvals when known. Link the replacing record when a decision changes.
