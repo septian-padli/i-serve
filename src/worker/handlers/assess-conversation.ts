@@ -54,7 +54,11 @@ export interface AssessConversationDependencies {
   evaluatorAdapter: ConversationEvaluatorAdapter;
   boss?: PgBoss;
   maxEvaluatorRetries?: number;
+  /** Processing claims older than this are eligible for reconciliation. */
+  staleClaimMs?: number;
 }
+
+export const DEFAULT_ASSESSMENT_STALE_CLAIM_MS = 5 * 60_000;
 
 export type AssessConversationOutcome =
   | { outcome: 'already_terminal' | 'not_ready'; status: string | null }
@@ -82,6 +86,7 @@ interface ClaimedSessionContext {
 async function claimAssessmentJob(
   db: AppDb,
   sessionId: string,
+  staleClaimMs: number = DEFAULT_ASSESSMENT_STALE_CLAIM_MS,
 ): Promise<
   | { kind: 'claimed'; context: ClaimedSessionContext }
   | {
@@ -103,6 +108,7 @@ async function claimAssessmentJob(
       assessment_status: string;
       assessed_at: Date | null;
       processing_revision: number | string;
+      updated_at: Date;
     }>(sql`
       SELECT ps.id AS session_id,
              ps.activity_type,
@@ -114,7 +120,8 @@ async function claimAssessmentJob(
              ar.rubric_version_id,
              ar.status AS assessment_status,
              ar.assessed_at,
-             ar.processing_revision
+             ar.processing_revision,
+             ar.updated_at
         FROM app.practice_sessions ps
         JOIN app.assessment_results ar ON ar.session_id = ps.id
        WHERE ps.id = ${sessionId}
@@ -136,6 +143,18 @@ async function claimAssessmentJob(
       };
     }
     if (row.interaction_status !== 'finished') {
+      return {
+        kind: 'skip',
+        outcome: 'not_ready',
+        status: row.assessment_status,
+      };
+    }
+    if (
+      row.assessment_status === 'processing' &&
+      row.updated_at.getTime() > Date.now() - staleClaimMs
+    ) {
+      // Another worker still owns a fresh claim; duplicate delivery must not
+      // invalidate it. Stale claims are reclaimed after `staleClaimMs`.
       return {
         kind: 'skip',
         outcome: 'not_ready',
@@ -647,7 +666,11 @@ export async function processAssessConversationJob(
     sessionId: payload.sessionId,
   });
 
-  const claim = await claimAssessmentJob(deps.db, payload.sessionId);
+  const claim = await claimAssessmentJob(
+    deps.db,
+    payload.sessionId,
+    deps.staleClaimMs,
+  );
   if (claim.kind === 'skip') {
     return { outcome: claim.outcome, status: claim.status };
   }
@@ -668,8 +691,19 @@ export async function processAssessConversationJob(
       (evidence.segments.length === 0 && evidence.timeline.length === 0);
 
     if (evidenceMissingOrExpired || !evidence) {
+      const marked = await markAssessmentFailed(
+        deps.db,
+        claimed,
+        'EVIDENCE_EXPIRED',
+      );
+      if (!marked) {
+        logger.warn(
+          { reason: 'STALE_CLAIM' },
+          'Stale worker did not own the assessment outcome',
+        );
+        return { outcome: 'already_terminal', status: null };
+      }
       shouldPurgeEvidence = true;
-      await markAssessmentFailed(deps.db, claimed, 'EVIDENCE_EXPIRED');
       logger.warn({ reason: 'EVIDENCE_EXPIRED' }, 'Assessment failed safely');
       return {
         outcome: 'failed',
@@ -687,8 +721,19 @@ export async function processAssessConversationJob(
     );
 
     if (!evaluation.ok) {
+      const marked = await markAssessmentFailed(
+        deps.db,
+        claimed,
+        evaluation.failureCode,
+      );
+      if (!marked) {
+        logger.warn(
+          { reason: 'STALE_CLAIM', failureCode: evaluation.failureCode },
+          'Stale worker did not own the assessment outcome',
+        );
+        return { outcome: 'already_terminal', status: null };
+      }
       shouldPurgeEvidence = true;
-      await markAssessmentFailed(deps.db, claimed, evaluation.failureCode);
       logger.warn(
         { failureCode: evaluation.failureCode },
         'Assessment failed after bounded retries',
@@ -774,9 +819,20 @@ export async function processAssessConversationJob(
     shouldPurgeEvidence = true;
 
     if (deps.boss) {
-      await enqueueRecomputeStatistics(deps.boss, {
-        sessionId: claimed.sessionId,
-      });
+      try {
+        await enqueueRecomputeStatistics(deps.boss, {
+          sessionId: claimed.sessionId,
+        });
+      } catch (error) {
+        // The terminal assessment is durable. Reconciliation re-enqueues a
+        // statistics recomputation when the stored aggregate lags behind it.
+        logger.warn(
+          {
+            err: error instanceof Error ? error.message : String(error),
+          },
+          'Statistics recompute enqueue failed; reconciliation will retry',
+        );
+      }
     }
 
     logger.info(

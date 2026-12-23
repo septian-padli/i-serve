@@ -7,7 +7,10 @@ import { getLogger } from '../infrastructure/observability/logger';
 import { ensureConversationQueues } from '../infrastructure/queue/boss';
 import { reconcileGeneratedAudioOrphans } from '../features/learning-content/audio-generation-pipeline';
 import { processAssessActivityJob } from './handlers/assess-activity';
-import { processAssessConversationJob } from './handlers/assess-conversation';
+import {
+  processAssessConversationJob,
+  type AssessConversationOutcome,
+} from './handlers/assess-conversation';
 import {
   processAssessVocabJob,
   type AssessVocabDependencies,
@@ -16,6 +19,7 @@ import {
   processCleanupEvidenceJob,
   sweepOrphanedEvidence,
 } from './handlers/cleanup-evidence';
+import { reconcileConversationAssessments } from './handlers/reconcile-assessments';
 import { processRecomputeStatisticsJob } from './handlers/recompute-statistics';
 import {
   ASSESS_ACTIVITY_QUEUE,
@@ -40,6 +44,8 @@ export interface ConversationWorkerOptions {
   evaluatorAdapter: ConversationEvaluatorAdapter;
   pollingIntervalSeconds?: number;
   orphanSweepIntervalMs?: number;
+  assessmentReconcileIntervalMs?: number;
+  assessmentStaleClaimMs?: number;
   audioOrphanSweepIntervalMs?: number;
   audioOrphanGraceMs?: number;
   audioOrphanBatchLimit?: number;
@@ -54,6 +60,10 @@ export interface ConversationWorkerOptions {
   maxEvaluatorRetries?: number;
   vocabFeedbackGenerator?: AssessVocabDependencies['feedbackGenerator'];
   onStatisticsRecomputed?: (sessionId: string) => Promise<void> | void;
+  onAssessmentProcessed?: (
+    sessionId: string,
+    outcome: AssessConversationOutcome,
+  ) => void;
 }
 
 export interface ConversationWorker {
@@ -70,6 +80,8 @@ export function createConversationWorker(
     options.pollingIntervalSeconds ?? 0.5,
   );
   let sweepTimer: ReturnType<typeof setInterval> | null = null;
+  let assessmentReconcileTimer: ReturnType<typeof setInterval> | null = null;
+  let assessmentReconcileInFlight: Promise<void> | null = null;
   let audioOrphanTimer: ReturnType<typeof setInterval> | null = null;
   let audioOrphanInFlight: Promise<void> | null = null;
   let started = false;
@@ -92,7 +104,7 @@ export function createConversationWorker(
               );
               continue;
             }
-            await processAssessConversationJob(
+            const outcome = await processAssessConversationJob(
               {
                 db: options.db,
                 boss: options.boss,
@@ -100,9 +112,11 @@ export function createConversationWorker(
                 speechAdapter: options.speechAdapter,
                 evaluatorAdapter: options.evaluatorAdapter,
                 maxEvaluatorRetries: options.maxEvaluatorRetries,
+                staleClaimMs: options.assessmentStaleClaimMs,
               },
               parsed.data,
             );
+            options.onAssessmentProcessed?.(parsed.data.sessionId, outcome);
           }
         },
       );
@@ -201,6 +215,50 @@ export function createConversationWorker(
       }
 
       if (
+        options.assessmentReconcileIntervalMs !== undefined &&
+        options.assessmentReconcileIntervalMs > 0
+      ) {
+        const runAssessmentReconcile = () => {
+          if (assessmentReconcileInFlight) return;
+          assessmentReconcileInFlight = reconcileConversationAssessments(
+            options.db,
+            options.boss,
+            { staleClaimMs: options.assessmentStaleClaimMs },
+          )
+            .then((result) => {
+              if (
+                result.enqueuedPending > 0 ||
+                result.enqueuedStaleProcessing > 0 ||
+                result.enqueuedStatistics > 0 ||
+                result.failed > 0
+              ) {
+                logger.info(
+                  { component: 'assessment-reconcile', ...result },
+                  'Conversation assessment reconciliation finished',
+                );
+              }
+            })
+            .catch((error: unknown) => {
+              logger.warn(
+                {
+                  component: 'assessment-reconcile',
+                  err: error instanceof Error ? error.message : String(error),
+                },
+                'Conversation assessment reconciliation failed',
+              );
+            })
+            .finally(() => {
+              assessmentReconcileInFlight = null;
+            });
+        };
+        assessmentReconcileTimer = setInterval(
+          runAssessmentReconcile,
+          options.assessmentReconcileIntervalMs,
+        );
+        assessmentReconcileTimer.unref?.();
+      }
+
+      if (
         options.audioOrphanSweepIntervalMs !== undefined &&
         options.audioOrphanSweepIntervalMs > 0
       ) {
@@ -244,12 +302,19 @@ export function createConversationWorker(
         clearInterval(sweepTimer);
         sweepTimer = null;
       }
+      if (assessmentReconcileTimer !== null) {
+        clearInterval(assessmentReconcileTimer);
+        assessmentReconcileTimer = null;
+      }
       if (audioOrphanTimer !== null) {
         clearInterval(audioOrphanTimer);
         audioOrphanTimer = null;
       }
       if (!started) return;
       started = false;
+      if (assessmentReconcileInFlight) {
+        await assessmentReconcileInFlight.catch(() => undefined);
+      }
       if (audioOrphanInFlight) {
         await audioOrphanInFlight.catch(() => undefined);
       }
