@@ -1003,19 +1003,50 @@ export function writeDrillEvidence(
 if (import.meta.main) {
   const sourceUrl = process.env.TEST_DATABASE_URL;
   const targetUrl = process.env.DRILL_TARGET_DATABASE_URL;
-  if (!sourceUrl || !targetUrl) {
-    throw new Error(
-      'TEST_DATABASE_URL and DRILL_TARGET_DATABASE_URL are required',
+  try {
+    if (!sourceUrl || !targetUrl) {
+      throw new Error(
+        'TEST_DATABASE_URL and DRILL_TARGET_DATABASE_URL are required',
+      );
+    }
+    let sourcePort: string | undefined;
+    try {
+      sourcePort = new URL(sourceUrl).port || '5432';
+    } catch {
+      sourcePort = undefined;
+    }
+    const report = await runBackupRestoreDrill({
+      sourceUrl,
+      targetUrl,
+      devUrl: process.env.DATABASE_URL,
+      allowedPort: process.env.DRILL_ALLOWED_PORT ?? sourcePort,
+      container: process.env.DRILL_PG_CONTAINER,
+    });
+    console.log(JSON.stringify(report, null, 2));
+    if (report.status !== 'pass') process.exitCode = 1;
+  } catch (error) {
+    const secrets = [sourceUrl, targetUrl].flatMap((value) => {
+      if (!value) return [];
+      try {
+        const password = new URL(value).password;
+        return password ? [password] : [];
+      } catch {
+        return [];
+      }
+    });
+    console.log(
+      JSON.stringify(
+        {
+          status: 'fail',
+          error: sanitizeDiagnostic(
+            error instanceof Error ? error.message : String(error),
+            secrets,
+          ),
+        },
+        null,
+        2,
+      ),
     );
+    process.exitCode = 1;
   }
-  const sourcePort = new URL(sourceUrl).port || '5432';
-  const report = await runBackupRestoreDrill({
-    sourceUrl,
-    targetUrl,
-    devUrl: process.env.DATABASE_URL,
-    allowedPort: process.env.DRILL_ALLOWED_PORT ?? sourcePort,
-    container: process.env.DRILL_PG_CONTAINER,
-  });
-  console.log(JSON.stringify(report, null, 2));
-  if (report.status !== 'pass') process.exitCode = 1;
 }

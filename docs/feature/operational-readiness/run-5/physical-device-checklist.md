@@ -34,4 +34,4 @@ Status: **NOT_RUN**. No physical iPhone, iPad or Android device was connected or
 
 ## Recording results
 
-Append a dated evidence file under `docs/feature/run-5-h1/` with device/OS/browser versions, observed pass/fail per step, and screenshots or logs only if they contain no real participant audio or credentials.
+Append a dated evidence file under `docs/feature/operational-readiness/run-5/` with device/OS/browser versions, observed pass/fail per step, and screenshots or logs only if they contain no real participant audio or credentials.

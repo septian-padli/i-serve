@@ -423,11 +423,9 @@ describe('Run 5 H2 - conversation resilience client', () => {
       sequence: '2',
       payload: { playbackGeneration: '21' },
     });
-    expect(first.client.currentConnectionEpoch).toBe('2');
     expect(first.client.currentPlaybackGeneration).toBe('21');
 
     first.client.connect(TICKET);
-    expect(first.client.currentConnectionEpoch).toBe('0');
     expect(first.client.currentStateRevision).toBe('1');
     expect(first.client.currentPlaybackGeneration).toBeNull();
     expect(oldStream.stoppedTracks).toBe(1);
@@ -458,7 +456,6 @@ describe('Run 5 H2 - conversation resilience client', () => {
         resumed: true,
       },
     });
-    expect(first.client.currentConnectionEpoch).toBe('4');
     secondSocket.emitBinary(audioFrame(21n));
     expect(first.client.hasActivePlaybackAudio()).toBe(false);
     secondSocket.emit({

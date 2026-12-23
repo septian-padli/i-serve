@@ -63,7 +63,6 @@ export interface UiDictionary {
     requiredIndicator: string;
     settings: string;
     dismissDialog: string;
-    loadingContent: string;
   };
   landmarks: {
     primaryNav: string;
@@ -289,7 +288,6 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       requiredIndicator: 'Required',
       settings: 'Settings',
       dismissDialog: 'Close dialog',
-      loadingContent: 'Loading content...',
     },
     landmarks: {
       primaryNav: 'Primary navigation',
@@ -546,7 +544,6 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       requiredIndicator: 'Wajib diisi',
       settings: 'Pengaturan',
       dismissDialog: 'Tutup dialog',
-      loadingContent: 'Memuat konten...',
     },
     landmarks: {
       primaryNav: 'Navigasi utama',

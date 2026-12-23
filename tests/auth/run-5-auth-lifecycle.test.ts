@@ -67,6 +67,7 @@ const logRecords: Array<Record<string, unknown>> = [];
 const allLogRecords: string[] = [];
 let logSink: ((chunk: string) => void) | null = null;
 let originalStderrWrite: typeof process.stderr.write | null = null;
+let originalStdoutWrite: typeof process.stdout.write | null = null;
 let originalConsoleError: typeof console.error | null = null;
 
 function uniqueEmail(label: string): string {
@@ -273,6 +274,17 @@ beforeAll(async () => {
     originalWrite(chunk);
   };
   process.stderr.write = logSink as typeof process.stderr.write;
+  originalStdoutWrite = process.stdout.write;
+  const boundStdoutWrite = originalStdoutWrite.bind(process.stdout);
+  process.stdout.write = ((chunk: string | Uint8Array, ...args: unknown[]) => {
+    const text =
+      typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+    logRecords.push({ raw: text });
+    allLogRecords.push(text);
+    return (
+      boundStdoutWrite as (chunk: unknown, ...rest: unknown[]) => boolean
+    )(chunk, ...args);
+  }) as typeof process.stdout.write;
   originalConsoleError = console.error;
   console.error = (...args: unknown[]) => {
     const line = args.map(String).join(' ');
@@ -289,6 +301,7 @@ beforeEach(() => {
 });
 afterAll(async () => {
   if (originalStderrWrite) process.stderr.write = originalStderrWrite;
+  if (originalStdoutWrite) process.stdout.write = originalStdoutWrite;
   if (originalConsoleError) console.error = originalConsoleError;
   setMailer(null);
   try {

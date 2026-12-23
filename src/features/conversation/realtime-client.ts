@@ -180,10 +180,6 @@ export class ConversationRealtimeClient {
     return this.stateRevision;
   }
 
-  get currentConnectionEpoch(): string {
-    return this.connectionEpoch;
-  }
-
   get currentPlaybackGeneration(): string | null {
     return this.activePlaybackGen;
   }

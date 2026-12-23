@@ -19,7 +19,7 @@ Scope: localization parity, rendered-markup accessibility checks, localization a
 | P22-A11 | Touch target usability | PARTIALLY_VERIFIED_OFFLINE | Rendered shared Button keeps `min-h-11`; live header icon controls keep static `min-h-11 w-11`; full-app touch audit not run. |
 | P22-A12 | Loading states | ALREADY_SATISFIED | Existing `LoadingState`/skeletons in `src/components/ui/state-feedback.tsx`; targeted existing suites pass in full gate. |
 | P22-A13 | Empty states | ALREADY_SATISFIED | Existing `EmptyState` preserved; not redesigned. |
-| P22-A14 | Error states | FIXED_AND_VERIFIED_OFFLINE | `ErrorState` accepts `locale` and renders localized retry copy in rendered-markup test; live view passes its locale. Remaining call sites owned by concurrent Run 4 were not edited. |
+| P22-A14 | Error states | PARTIALLY_VERIFIED_OFFLINE | `ErrorState` accepts `locale` and renders localized retry copy in rendered-markup test; live view passes its locale. Many other in-tree call sites (e.g. `student-dashboard.tsx`, `data-table.tsx`) still rely on the `en` default and need adoption; this is not limited to Run 4-owned screens. |
 | P22-A15 | Recovery actions and retry behavior | PARTIALLY_VERIFIED_OFFLINE | Rendered ErrorState retry action localized; recovery journeys in G16/G17. |
 | P22-A16 | Disabled, processing and submission feedback | PARTIALLY_VERIFIED_OFFLINE | Existing shared primitives and server guards preserved; not exhaustively re-audited. |
 | P22-A17 | Prevent duplicate actions from repeated clicks | PARTIALLY_VERIFIED_OFFLINE | Server-side idempotency/guards unchanged (P13/P18 tests); no new browser duplicate-click audit in this task. |
