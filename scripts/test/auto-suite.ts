@@ -258,6 +258,10 @@ const DB_EXCLUSIVE_FILES = [
   'tests/activity/activity-api.test.ts',
   'tests/activity/assess-activity.test.ts',
   'tests/activity/b04-catch-the-point.test.ts',
+  'tests/activity/p12-contextual-selection.test.ts',
+  'tests/run-3-residuals/r21-03-04-withheld-statistics.test.ts',
+  'tests/run-3-residuals/r21-05-assessed-at-ordering.test.ts',
+  'tests/run-3-residuals/r21-06-synthetic-label.test.ts',
   'tests/auth/account-security-email.test.ts',
   'tests/auth/auth-email-lifecycle-integration.test.ts',
   'tests/auth/auth.test.ts',
@@ -318,9 +322,12 @@ const DB_CONSERVATIVE_FILES = [
 
 const PURE_CONSERVATIVE_FILES = [
   'src/components/patterns/data-table/use-data-table-url-state.test.ts',
+  'tests/activity/p04-mixed-answer-assessment.test.ts',
   'tests/auth/email-verification-email.test.ts',
   'tests/auth/invitations-email-template.test.ts',
   'tests/auth/password-recovery-email.test.ts',
+  'tests/calibration/compare.test.ts',
+  'tests/calibration/oracle.test.ts',
   'tests/database/assessment-fixtures.test.ts',
   'tests/database/reset.test.ts',
   'tests/database/seed-anchor.test.ts',
@@ -330,10 +337,13 @@ const PURE_CONSERVATIVE_FILES = [
   'tests/infrastructure/config/tts-provider-config.test.ts',
   'tests/infrastructure/queue-boss-startup-timeout.test.ts',
   'tests/integration/ws-loopback.test.ts',
+  'tests/learning-content/p12-contextual-eligibility.test.ts',
   'tests/learning-content/student-catalog-view.test.ts',
   'tests/results/lecturer-results-search.test.ts',
+  'tests/run-3-residuals/r21-01-02-abort-stale.test.ts',
   'tests/storage/backup-object.test.ts',
   'tests/storage/purge-staging-guard.test.ts',
+  'tests/vocab-focus/p05-policy.test.ts',
 ] as const;
 
 const PURE_ENV_OVERRIDE_FILES = [

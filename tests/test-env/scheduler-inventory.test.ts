@@ -208,7 +208,7 @@ describe('scheduler inventory normalization', () => {
 });
 
 describe('scheduler manifest validation and CSV reconciliation', () => {
-  test('default manifest is valid and covers all 221 CSV rows plus 4 scheduler tests and 2 FH closure e2e specs', () => {
+  test('default manifest is valid and covers all 221 CSV rows plus scheduler, FH closure and RUN 3 regression tests', () => {
     expect(validateManifest()).toEqual([]);
     const csvText = readFileSync(
       join(
@@ -221,7 +221,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     expect(rows).toHaveLength(221);
     const csvFiles = rows.map((row) => row.file_path ?? '');
     expect(new Set(csvFiles).size).toBe(221);
-    expect(MANIFEST).toHaveLength(227);
+    expect(MANIFEST).toHaveLength(237);
     const lifecycleDrift: Record<string, true> = {
       'tests/test-env/locking-concurrency.test.ts': true,
       'tests/test-env/runner-shutdown.test.ts': true,
@@ -280,6 +280,16 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         ...SCHEDULER_TEST_FILES,
         'e2e/fh13-banner-refresh.spec.ts',
         'e2e/fh14-session-isolation.spec.ts',
+        'tests/activity/p04-mixed-answer-assessment.test.ts',
+        'tests/activity/p12-contextual-selection.test.ts',
+        'tests/calibration/compare.test.ts',
+        'tests/calibration/oracle.test.ts',
+        'tests/learning-content/p12-contextual-eligibility.test.ts',
+        'tests/run-3-residuals/r21-01-02-abort-stale.test.ts',
+        'tests/run-3-residuals/r21-03-04-withheld-statistics.test.ts',
+        'tests/run-3-residuals/r21-05-assessed-at-ordering.test.ts',
+        'tests/run-3-residuals/r21-06-synthetic-label.test.ts',
+        'tests/vocab-focus/p05-policy.test.ts',
       ].sort(),
     );
     expect(
@@ -289,7 +299,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
 
   test('current repository inventory reconciles without drift or marker contradictions', () => {
     const reconciliation = reconcileManifest();
-    expect(reconciliation.discovered).toHaveLength(227);
+    expect(reconciliation.discovered).toHaveLength(237);
     expect(reconciliation.unknown).toEqual([]);
     expect(reconciliation.stale).toEqual([]);
     expect(reconciliation.duplicateFiles).toEqual([]);
@@ -326,7 +336,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     ).toBe(true);
   });
 
-  test('31 non-DB non-fast pure/component files route to a slot backend', () => {
+  test('37 non-DB non-fast pure/component files route to a slot backend', () => {
     const routed = MANIFEST.filter(
       (entry) =>
         entry.backend !== 'fast' &&
@@ -340,8 +350,8 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
       routed.filter(
         ({ file }) => !SCHEDULER_TEST_FILES.some((path) => path === file),
       ),
-    ).toHaveLength(31);
-    expect(routed).toHaveLength(31 + SCHEDULER_TEST_FILES.length);
+    ).toHaveLength(37);
+    expect(routed).toHaveLength(37 + SCHEDULER_TEST_FILES.length);
     expect(routed.every((entry) => entry.needsSlot)).toBe(true);
     expect(
       routed.every(
