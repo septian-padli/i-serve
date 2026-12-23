@@ -1,5 +1,7 @@
 # P01 — Conversation Objective Lifecycle Post-Execution Evidence
 
+> **P01.1 errata (2026-12-23):** This file preserves historical P01 evidence and is not rewritten. P01-A04's "PASS (offline)" claim is superseded by [P01.1 evidence](p01-1/report.md): a two-step server ledger did not establish independent occurrence truth, and P01-A15's prompt restriction alone was not authoritative enforcement. P01.1 adds application-operation prerequisites, learner-interaction and provider-message gates, closing objectives, v3 evidence authority and browser automatic-completion coverage; semantic root-event truth remains an explicit owner decision. Read P01.1 for current acceptance status.
+>
 > Status: IMPLEMENTED / VERIFIED OFFLINE / SCENARIO VALIDATED OFFLINE / READY FOR LIVE VALIDATION (pending explicit owner approval)
 > Real-provider validation: NOT RUN; requires separate owner approval.
 > Acceptance mapping: P01-A01–P01-A35 below. Offline validation does not prove Gemini model behavior, live latency/cost, objective-recognition accuracy or academic approval.
