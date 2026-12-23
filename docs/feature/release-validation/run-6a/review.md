@@ -58,11 +58,20 @@
 - Capacity tests: 20 pass, 0 fail; pure simulation default, smoke opt-in guard verified.
 - UAT tests: 27 pass, 0 fail; validator CLI exit 0 baseline / 1 mutated; route, dependency,
   bidirectional coverage and roadmap CSV checks pass.
-- All validation tests: 134 pass? (see final gates), 0 fail; full package docs regenerated.
+- All validation tests: 134 pass, 0 fail, 1358 expect calls across 15 files; full
+  package docs regenerated and idempotent.
+- H5 coordinator post-fix re-review (`review-H5-rereview.md`): all code/evidence
+  findings fixed except H5-04 doc completion and snapshot freshness at the moment of
+  that audit; `gates.csv`, `review.md`, `README.md`, final `report.md` and refreshed
+  compatibility snapshot 2026-12-23T23:44:29Z now exist (G21 PASS), so the remaining
+  doc items are closed in the final evidence commit.
 - H5-I1 re-review: verdicts P03 `PARTIALLY_VERIFIED_OFFLINE`, P15 `PASS_OFFLINE` with
-  caveats; only H5I1-05 doc count finding remained, fixed by final report rewrite.
+  caveats; H5I1-01/02/04 fixed, H5I1-03 blocked external decision, H5I1-05 doc count
+  fixed by final report rewrite.
 - H5-I2 re-review: verdicts P23 `PASS_OFFLINE` conditional on external gates, P24
-  `PASS_OFFLINE preparation (not pilot-ready)`; C-01/C-03 fixed, C-02 deferred info.
+  `PASS_OFFLINE preparation (not pilot-ready)`; all P23/P24 findings fixed; C-01/C-03
+  fixed, C-02 deferred info; compatibility snapshot refreshed to final local refs
+  (`conversation-production` `47871a3`, `conversation-resilience` `1c594ec`).
 
 ## 5. Remaining blockers / non-approvals
 

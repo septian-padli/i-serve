@@ -3,6 +3,8 @@
 > Project: i-Serve English Learning | Branch: `offline-pre-validation` |
 > Repository: `septian-padli/i-serve` | Date: 2026-12-24 |
 > Mode: strict offline, synthetic fixtures, deterministic mocks, no live provider.
+> Verified candidate SHA (all final gates): `603a3ac116f8e94a4b1253152d3a3084b9258388efffac090a8a1559ca15ce50`.
+> The final evidence-only commit following this file adds no runtime or test behavior.
 
 ## 1. Executive summary
 
@@ -22,10 +24,10 @@ approval, physical devices or participant acceptance.
 
 | Domain | Verdict | Summary |
 | --- | --- | --- |
-| P03 — Offline speech validation | **COMPLETE OFFLINE — LIVE PENDING** | 49 tests pass; CLI summary 17 PASS_OFFLINE, 2 PREPARED_NOT_EXECUTED (A12 retry/aggregation policy, A19 real-provider matrix), 1 BLOCKED_ENVIRONMENT (A20 Azure config/privacy/research). Real Azure accuracy unverified. |
-| P15 — Cost/usage accounting | **COMPLETE OFFLINE — ACTUAL COST PENDING** | 30 tests pass; 18 PASS_OFFLINE, A17 PARTIALLY_VERIFIED_OFFLINE (existing guards; global cost kill-switch/max duration open), A20 PREPARED_NOT_EXECUTED. Actual pricing `UNCONFIGURED`. |
-| P23 — Capacity/defensive readiness | **PREPARED OFFLINE — PRODUCTION/SECURITY PENDING** | 19 tests pass; 9 PASS_OFFLINE, 7 FIXED_AND_VERIFIED_OFFLINE, 3 PARTIALLY_VERIFIED_OFFLINE, A08 BLOCKED_ENVIRONMENT (real smoke NOT_RUN). No production capacity or final security approval. |
-| P24 — UAT preparation | **PREPARED — NOT EXECUTED** | 17 scenarios, researcher prerequisites UAT-RS-01..09, device checklist, incident/retest and sign-off templates; 21 tests + package validator pass. No participant UAT, feedback or signature. |
+| P03 — Offline speech validation | **PARTIALLY VERIFIED OFFLINE — LIVE PENDING** | 50 tests pass; CLI summary 14 PASS_OFFLINE, 1 PARTIALLY_VERIFIED_OFFLINE (A13), 4 PREPARED_NOT_EXECUTED (A12/A17/A18/A19), 1 BLOCKED_ENVIRONMENT (A20). A17/A18 verified by `determinism.test.ts` but kept PREPARED in generated probe; A13 has no caller cancellation hook; out-of-range partial-valid adapter classification awaits researcher decision. Real Azure accuracy unverified. |
+| P15 — Cost/usage accounting | **PASS OFFLINE — ACTUAL COST PENDING** | 32 tests pass; 18 PASS_OFFLINE, A17 PARTIALLY_VERIFIED_OFFLINE (existing guards; global cost kill-switch/max-duration OPEN), A20 PREPARED_NOT_EXECUTED. Actual pricing `UNCONFIGURED`. |
+| P23 — Capacity/defensive readiness | **PREPARED OFFLINE — PRODUCTION/SECURITY PENDING** | 20 tests pass; 9 PASS_OFFLINE, 7 FIXED_AND_VERIFIED_OFFLINE, 3 PARTIALLY_VERIFIED_OFFLINE, A08 BLOCKED_ENVIRONMENT (real smoke NOT_RUN). Exact loopback allowlist, smoke opt-in guard, bounds/cancellation/cleanup and redaction verified. No production capacity or final security approval. |
+| P24 — UAT preparation | **PREPARED — NOT EXECUTED** | 17 scenarios (UAT-ST-01..11, UAT-LC-01..06), prerequisites UAT-RS-01..09, blank device checklist, incident/retest and sign-off templates; 27 tests + validator CLI pass. Route literals verified against `src/app/(lecturer)/admin`; Run 4/5 dependency ownership enforced; P01–P24 traceability CSV validated. No participant UAT, feedback or signature. |
 
 ## 3. Branch, SHA and local delivery
 
@@ -35,8 +37,9 @@ approval, physical devices or participant acceptance.
 | Initial HEAD | `423cbc48931e1beb1d9b0e83d1fcf172bc3ce2cdea415e86dd94539a5f2e22ea` |
 | Child base | `423cbc4` |
 | Integration merges | `5b5ef5c` (H3), `85697b2` (H1), `65f6232` (H2), `1239dac` (H4), `5fc801e` (H4 corrections) |
-| Candidate before final evidence | `94cee54` (plus final H5-related commits) |
-| Final HEAD | Recorded in `gates.csv` / final chat after final commit |
+| Integration hygiene | `bcc3962` (fast-suite/format/types), `154b929` (initial evidence docs), `94cee54` (H4 format/status) |
+| H5 review corrections | `ad7bd08` (primary H5 fix commit), `603a3ac` (H5 re-review evidence/gates/cleanup) |
+| Final evidence-only commit | Adds this final report/gates update; see `git log --oneline -1` / final handover |
 | Remote operations | None (no push, fetch, pull, rebase, reset, deploy) |
 
 ## 4. Worktrees, harnesses and models
@@ -45,174 +48,150 @@ See [orchestration.md](orchestration.md) and [worktree-integration.md](worktree-
 WT1–WT4 were created as Orca child worktrees of WT0 with dedicated branches
 `validation-r6-speech`, `validation-r6-cost`, `validation-r6-capacity`,
 `validation-r6-uat`. H1–H4 resolved to `9router/opg/hy4-flash` with fallback false;
-M0 used `9router/opg/deepseek-v4.1-flash` after explicit override. All implementation
-subagents used `9router/opg/subq-savant-1.4-free`; H5-I1/I2 initial sessions hit
-upstream `410 ModelDeprecated` and recovery reviewers used the H5 authorized route
-`9router/opg/hy4-flash` with documented deviation (no silent substitution).
+M0 used `9router/opg/deepseek-v4.1-flash` after explicit override. Implementation
+subagents used `9router/opg/subq-savant-1.4-free`. H5-I1/I2 initial sessions hit
+upstream `410 ModelDeprecated`; recovery reviewers and H5 coordinator used the
+H5-authorized route `9router/opg/hy4-flash` with explicit deviation recorded (no silent
+substitution to another provider or `subq-savant-1.5`).
 
-## 5. Subagents
+## 5. Subagents and parallel implementation
 
-See [orchestration.md](orchestration.md) §3. Fourteen role assignments (M0-S1/S2,
-H1-S1/S2/S3, H2-S1/S2/S3, H3-S1/S2, H4-S1/S2, H5-I1/I2) produced read-only findings;
-material findings were delegated to harnesses or fixed by M0 and recorded in child
-commits and `review.md`.
+Fourteen role assignments (M0-S1/S2, H1-S1/S2/S3, H2-S1/S2/S3, H3-S1/S2, H4-S1/S2,
+H5-I1/I2) produced read-only findings; material findings were fixed by harnesses/M0 and
+recorded in `orchestration.md` §3, child commits, and `review.md`.
 
-## 6. Parallel implementation evidence
+- H1: `bf28a4c`, `421d55c`, `93ba161` — speech harness, 50 tests.
+- H2: `2ed4c60`, `e7731a6` — cost harness/oracle/scenarios, 32 tests (2 added in M0 H5 fix).
+- H3: `bbc7b13`, `44a8c4e`, `349c2da`, `35463d5` — capacity/defensive harness, 20 tests (1 added in M0 H5 fix).
+- H4: `69fea15`, `58c0fc2`, `55de9b0`, `7a12faf` — UAT package, 27 tests (5 added in M0 H5 fix).
+- M0: shared offline isolation check (5 tests), integration merges, fast-suite registration, final evidence.
 
-- H1: 3 commits (`bf28a4c`, `421d55c`, `93ba161`), 49 tests, speech validation + fixture matrix.
-- H2: 2 commits (`2ed4c60`, `e7731a6`), 30 tests, cost accounting + scenarios + oracle.
-- H3: 4 commits (`bbc7b13`, `44a8c4e`, `349c2da`, `35463d5`), 19 tests, capacity harness + defensive evidence.
-- H4: 4 commits (`69fea15`, `58c0fc2`, `55de9b0`, `7a12faf`), 21 tests + validator, UAT package.
-- M0: shared offline isolation check (5 tests), integration merges, fast-suite registration, formatting, final evidence.
+## 6. Run 4 / Run 5 isolation and compatibility
 
-## 7. Run 4 / Run 5 isolation
+Final snapshot (2026-12-23T23:44:29Z) is in
+[run-4-5-compatibility.md](run-4-5-compatibility.md): Run 4 local ref
+`conversation-production` `47871a3` (74 changed files), Run 5 integrated
+`conversation-resilience` `1c594ec` (46 changed files), common base `423cbc4`. Run 6A
+touched 78 files in isolated validation/docs paths plus `scripts/test/fast-suite.ts`;
+only the fast-suite allowlist overlaps. Run 4 adds 4 allowlist lines
+(`tests/privacy/research-consent.test.ts` in fast; three tests in known-excluded); the
+integration must union them with Run 6A's 15 validation entries and rerun
+`assertManifestValid`/`test:fast`. Other worktrees' private/uncommitted contents were
+not read; comparison is provisional while concurrent runs remain active.
 
-Snapshot comparison is in [run-4-5-compatibility.md](run-4-5-compatibility.md). Run 6A
-touched 70 files in isolated validation/docs paths plus `scripts/test/fast-suite.ts`;
-only the fast-suite allowlist overlapped with Run 4's changed files (`conversation-production`
-snapshot `f043209`) and none overlapped Run 5 refs. No unattached runtime `src/**`,
-schema, migration, API contract or provider config change was made. Other worktrees'
-private files and uncommitted contents were not read. Comparison is provisional while
-concurrent runs are active.
-
-## 8. P03 speech validation harness and results
+## 7. P03 speech validation harness and results
 
 Evidence: [speech-validation.md](speech-validation.md), [speech-fixture-matrix.md](speech-fixture-matrix.md).
 Commands: `AI_PROVIDER_MODE=mock AI_SPEECH_MODE=mock bun --no-env-file test tests/validation/speech`
-(49 pass, 0 fail, 5 files); `bun scripts/validation/speech/run.ts --format json`
-(exit 0; summary 17/2/1). Fixtures are deterministic synthetic WAV/PCM and fake Azure
-responses injected through `fetchImpl`; no network. Real Azure accuracy is not claimed.
-A01–A20 statuses are in `acceptance.md` §2 and the domain matrix.
+(50 pass, 0 fail, 5 files); `bun scripts/validation/speech/run.ts --format json`
+(exit 0; 14 PASS / 1 PARTIAL / 4 PREPARED / 1 BLOCKED). Fixtures are deterministic
+synthetic WAV/PCM and fake Azure responses through injected `fetchImpl`; no network.
+Real Azure accuracy is not claimed. A01–A20 rows are in `acceptance.md` §2 and the
+domain matrix.
 
-## 9. P15 cost accounting and simulation
+## 8. P15 cost accounting and simulation
 
 Evidence: [cost-accounting.md](cost-accounting.md), [cost-scenarios.md](cost-scenarios.md).
 Commands: `AI_PROVIDER_MODE=mock bun --no-env-file test tests/validation/cost`
-(30 pass, 0 fail, 4 files); `bun scripts/validation/cost/run.ts --json`
+(32 pass, 0 fail, 4 files); `bun scripts/validation/cost/run.ts --json`
 (exit 0, deterministic; actual pricing `UNCONFIGURED`). Covers provider-independent
-usage inventory, rational arithmetic with HALF_UP to micro-units, independent BigInt
-oracle, replay keyed only by operationKey/replayOf (never correlationKey), retry
-accounting, cache hits, missing/partial usage, budget block/warn and report hygiene.
-No actual provider pricing or spend was measured.
+usage inventory, BigInt rational arithmetic/HALF_UP micro-units, independent oracle,
+replay keyed only by operationKey/replayOf (never correlationKey), retries, cache hits,
+missing/partial usage, single-event/unknown-first budget tests and report hygiene.
+Illustrative rates only; no actual provider pricing or spend measured.
 
-## 10. Synthetic prices versus unknown actual costs
-
-`pricing.illustrative.v1.json` is explicitly labelled illustrative synthetic rates
-(`actualPricingStatus: UNCONFIGURED`, USD, precision 1,000,000 micro-units). It is not
-a price quote, invoice or budget approval. Real Azure/Gemini/TTS price cards, tiers,
-currency, failed-request billing policy and budget caps require owner approval and
-Run 6B measurement (see `run-6b-prerequisites.md` and `remaining-decisions.md`).
-
-## 11. P23 capacity and defensive readiness
+## 9. P23 capacity and defensive readiness
 
 Evidence: [capacity-readiness.md](capacity-readiness.md), [defensive-readiness.md](defensive-readiness.md).
-Commands: `bun --no-env-file test tests/validation/capacity/capacity-readiness.test.ts`
-(19 pass, 0 fail); `bun scripts/validation/capacity/run.ts --simulate` (exit 0, mode
-`simulation`, `networkIo=false`, target `simulation://local`, bounded sessions/retries).
-A08 real loopback smoke is NOT_RUN/BLOCKED_ENVIRONMENT; A09/A13/A17 are partial.
-Only pure simulation metrics exist; no production capacity or final security approval.
+Commands: `bun --no-env-file test tests/validation/capacity` (20 pass, 0 fail);
+`bun scripts/validation/capacity/run.ts --simulate` (exit 0, mode `simulation`,
+`networkIo=false`, target `simulation://local`, bounded sessions/retries). A08 real
+loopback smoke is NOT_RUN/BLOCKED_ENVIRONMENT; A09/A13/A17 partial. J6-11..J6-14 mapping
+aligned to Run 6A brief. Pure simulation only; no production capacity or final security
+approval.
 
-## 12. P24 UAT package
+## 10. P24 UAT package
 
-Evidence: UAT plan and role documents in `docs/feature/release-validation/run-6a/`.
-17 scenarios (UAT-ST-01..11 student, UAT-LC-01..06 lecturer), 9 researcher
-prerequisites, mobile/desktop device checklist, incident/retest and blank sign-off
-templates, P24 acceptance matrix and P01–P24 traceability. All actual-result/evidence/
-signature fields are blank; scenario status is `PROPOSED`; P24 IDs are
-`PREPARED_NOT_EXECUTED`. No participant UAT was executed.
+Evidence: UAT plan and role docs in `docs/feature/release-validation/run-6a/`.
+17 scenarios, 9 researcher prerequisites, blank physical-device checklist/matrix
+(`OPEN` until Run 6B), incident/retest template, blank sign-off template, corrected
+`/admin` routes, Run 4/5 dependency ownership checks, P24 matrix and P01–P24 roadmap
+traceability CSV. 27 tests + validator CLI exit 0; `generate.ts` regenerates 9 docs
+idempotently. All actual/evidence/outcome/defect/retest fields blank; statuses
+`PROPOSED`; P24 acceptance `PREPARED_NOT_EXECUTED`. No participant UAT executed.
 
-## 13–16. Acceptance matrices
+## 11. Quality gates summary
 
-Full per-ID matrices are in `acceptance.md` (§2 P03, §3 P15, §4 P23, §5 P24) and the
-domain documents/CSV; final chat provides the row-level summaries and status counts.
-No status implies live accuracy, actual pricing, production security or participant
-acceptance.
+Full ledger: [gates.csv](gates.csv). Final run on candidate `603a3ac`:
+G01 format PASS; G02 lint PASS (0 errors, 10 pre-existing warnings); G03 typecheck PASS;
+G04 contracts PASS (10 baseline warnings); G05 fast suite 1489 pass/0 fail/120 files;
+G06 speech 50 pass + CLI exit 0; G07 cost 32 pass + CLI exit 0; G08 capacity 20 pass +
+CLI exit 0; G09 defensive 108 pass; G10 UAT 27 pass + validator exit 0; G11 all
+validation 134 pass/1358 expects/15 files; G12 existing assessment regression 63 pass;
+G13 full unit NOT_RUN (isolated changes + host contention); G14 integration NOT_RUN
+(no runtime integration changes); G15 browser NOT_RUN (no UI changes; resource
+contention); G16 independent review/re-review PASS; G17 isolation/secret scan PASS;
+G18 compatibility audit PASS (provisional snapshot); G19 child ancestry PASS;
+G20 roadmap traceability PASS; G21 evidence completeness PASS.
 
-## 17. Cross-domain journeys J6-01..J6-20
+## 12. Initial failures, retries and corrections
 
-Full mapping: [cross-domain-journeys.md](cross-domain-journeys.md). J6-01..J6-14 are
-verified offline (with A09/A13/A17 partials documented); J6-15..J6-19 are
-PREPARED_NOT_EXECUTED; J6-20 traceability is PASS_OFFLINE via the UAT validator and
-`roadmap-traceability.md`.
+- H1 initial matrix used its own A01–A20 semantics; corrected in `421d55c`; recursive
+  CLI hang in `probes.ts` fixed in `93ba161`; later H5 speech findings fixed in
+  `ad7bd08` (A13 partial, A17/A18 prepared, out-of-range P02 regression).
+- H2 initially treated shared `correlationKey` as replay; fixed in `e7731a6`
+  (dedupe only operationKey/replayOf); H5 budget unknown-first/single-event fixes in
+  `ad7bd08`.
+- H3 semantic/defensive rows and capacity metric/cleanup/bounds/redaction issues fixed
+  in `44a8c4e`/`349c2da`/`35463d5`; H5 canonical statuses, exact allowlist, smoke guard
+  and J6 mapping fixed in `94cee54`/`ad7bd08`/`603a3ac`.
+- H4 initial P24 IDs and mapping gaps fixed in `58c0fc2`/`55de9b0`/`7a12faf`; H5
+  found non-existent `/admin` routes, validator CLI no-op, traceability gaps, stale
+  Run 6B text, dependency labels and device-status ambiguity; all fixed and re-reviewed
+  in `ad7bd08`/`603a3ac`.
+- M0 shared helper types, fast-suite registration, duplicate UAT import and formatting
+  fixed in `bcc3962`/`94cee54`/`603a3ac`.
+- H5 original reviewer route returned 410 deprecated; recovery on H5-authorized
+  `hy4-flash` documented; no silent model substitution.
 
-## 18. Quality gates
+## 13. Independent review
 
-See [gates.csv](gates.csv) (G00–G21). Executed offline: format, typecheck, lint,
-contracts verify, fast suite, all validation tests, targeted defensive and existing
-assessment/speech regression tests, CLIs, isolation check, independent review.
-Not run: full unit/integration (infrastructure/resource), full browser suite (no UI
-runtime changes, resource contention). These remain release/integration gates for the
-combined candidate.
+See [review.md](review.md). H5 coordinator, H5-I1 and H5-I2 reviewed the integrated
+candidate and post-fix re-review verified the corrections: P03 `PARTIALLY_VERIFIED_OFFLINE`
+(live pending), P15 `PASS_OFFLINE` with caveats, P23 `PASS_OFFLINE` conditional on
+external gates, P24 `PASS_OFFLINE preparation (not pilot-ready)`. Allowed and documented
+residual items: A13 no caller cancellation hook; A17/A18 test-verified but PREPARED in
+generated probe; out-of-range adapter status researcher decision; live provider,
+pricing, production capacity/security and participant UAT all pending Run 6B.
 
-## 19. Initial failures, retries and corrections
+## 14. Roadmap traceability P01–P24
 
-- H1 first matrix used its own A01–A20 semantics; corrected to brief IDs in `421d55c`.
-- H1 CLI hung due recursive `runCli` from `probes.ts`; fixed in `93ba161` (exit 0).
-- H2 initially treated shared `correlationKey` as replay; fixed in `e7731a6` (dedupe only operationKey/replayOf; retry priced; partial usage/report hygiene fixed).
-- H3 initial defensive rows mis-mapped A16–A18 and over-claimed; corrected in `44a8c4e`; capacity metric/cleanup/bounds/redaction fixes in `349c2da`/`35463d5`, canonical status labels normalized by M0.
-- H4 initially used non-brief P24 IDs; corrected in `58c0fc2`/`55de9b0`; mapping/dependency/A15/UAT templates fixed in `7a12faf`; M0 fixed a duplicate import and formatting after merge (`94cee54`).
-- M0 shared helper had TypeScript `NodeJS.ProcessEnv` errors after integration; fixed and rechecked (`bcc3962`/`94cee54`).
-- H5-I1/I2 initial model sessions returned `410 ModelDeprecated`; recovery reviewers launched on H5 route `9router/opg/hy4-flash` (documented deviation).
+See [roadmap-traceability.md](roadmap-traceability.md) and
+`uat-roadmap-traceability.csv` (24 unique IDs enforced by validator). All 24 IDs are
+traced to existing offline evidence, Run 6A validation, or explicit pending Run 4/Run 5/
+decision dependencies.
 
-## 20. Independent review
+## 15. Run 6B prerequisites and remaining decisions
 
-See [review.md](review.md). H5 coordinator and recovery reviewers (`H5-I1`, `H5-I2`)
-audited the integrated candidate; findings, dispositions and re-review are recorded
-there. No finding is marked fixed without a post-fix check.
+See [run-6b-prerequisites.md](run-6b-prerequisites.md) and
+[remaining-decisions.md](remaining-decisions.md): integrated Run 4/5 candidate, confirmed
+release SHA, academic decisions, provider config approval, privacy/consent, authorized
+test accounts, actual pricing/budget, environment/devices, rollback/monitoring/stop
+conditions, and explicit live-activation approval are required. No live provider path
+or credential is enabled by this package.
 
-## 21. Run 4 / Run 5 compatibility
+## 16. Residual limitations and verdict
 
-See [run-4-5-compatibility.md](run-4-5-compatibility.md): common base `423cbc4`; only
-`scripts/test/fast-suite.ts` overlaps; recommended sequence is integrate Run 4 + Run 5
-candidate first, then Run 6A validation, union fast-suite entries, rerun targeted and
-full release gates. Audit is provisional.
+P03 offline contract/fixture tooling is verified with declared partial/prepared items;
+P15 deterministic synthetic accounting is verified with actual pricing `UNCONFIGURED`;
+P23 bounded simulation and defensive evidence are offline-ready with production/security
+validation pending; P24 UAT package is prepared with no executed participant UAT.
+Full unit/integration/browser/production-build gates were not run under offline
+low-resource constraints and remain integrated-release gates.
 
-## 22. Roadmap traceability P01–P24
+**FINAL VERDICT: RUN 6A OFFLINE PRE-VALIDATION COMPLETE — READY FOR INTEGRATION AND
+FUTURE AUTHORIZED RUN 6B WITH EXPLICIT LIVE, CAPACITY, SECURITY AND UAT DEPENDENCIES.**
 
-See [roadmap-traceability.md](roadmap-traceability.md). All 24 IDs are traced to
-existing offline evidence, Run 6A validation, or explicit pending Run 4/Run 5/decision
-dependencies; UAT validator enforces 24/24 coverage.
-
-## 23–27. Prerequisites and decisions
-
-Future live validation requires integrated Run 4/5 candidate, confirmed release SHA,
-academic decisions, provider config approval, privacy/consent approval, authorized
-test accounts, cost budget and actual prices, approved region/device readiness,
-rollback/monitoring and explicit stop conditions. See
-[run-6b-prerequisites.md](run-6b-prerequisites.md) and
-[remaining-decisions.md](remaining-decisions.md). Required owner/researcher decisions
-include D6A-01..D6A-10 (academic policies, Azure locale/mode, privacy/consent, actual
-pricing/budget, Run 6B environment/accounts, devices, security/capacity scope, Run 4/5
-integration, explicit live activation, UAT sign-off).
-
-## 28. Evidence files
-
-See [README.md](README.md) for the complete evidence index and reproducible commands.
-
-## 29. Resource cleanup and Git state
-
-- No Docker, PostgreSQL, browser, SMTP or load-test resource was started by Run 6A.
-- No other run's process, container, slot, database or worktree was stopped or mutated.
-- Child worktrees `Run6A-Speech`, `Run6A-Cost`, `Run6A-Capacity`, `Run6A-UAT` and their
-  branches remain preserved for ancestry inspection; no push/deploy.
-- WT0 slot metadata was not mutated; `.local/run6a` scratch role reports remain
-  external to git (not committed); no secret/private data committed.
-- `git status` after final commit is clean except untracked `.local/` scratch.
-
-## 30. Recommended next integration
-
-1. Complete Run 4/Run 5 gates and obtain final candidate SHAs.
-2. Integrate Run 4 + Run 5 candidate first; then merge `offline-pre-validation` (or
-   the validation paths) and union `scripts/test/fast-suite.ts`.
-3. Rerun `tests/validation`, `test:fast`, targeted Run 4/5 suites and full release
-   gates; confirm no secret/PII and offline isolation remain intact.
-4. Execute Run 6B only after explicit approvals in `run-6b-prerequisites.md`.
-
-## 31. Handover to main i-Serve chat
-
-Starting point: `docs/feature/release-validation/run-6a/README.md`,
-`report.md`, `acceptance.md`, `review.md`, `gates.csv`, and
-`run-6b-prerequisites.md`. Bring the owner/researcher decision register
-(`remaining-decisions.md`), and the compatibility/merge sequence. Treat all live
-provider, actual pricing, production capacity/security, device and participant UAT
-claims as unverified until an approved Run 6B provides evidence.
+No claim is made for Azure accuracy, Gemini behavior, actual provider pricing, real
+cost measurement, production capacity, final security approval, physical devices,
+executed participant UAT, researcher approval, owner acceptance or production readiness.

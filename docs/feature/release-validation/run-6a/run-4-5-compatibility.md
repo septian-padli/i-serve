@@ -6,17 +6,17 @@
 
 ## 1. Final snapshot (refreshed after H5-I2/H5 findings)
 
-- Snapshot time: `2026-12-23T23:31:20Z` (local refs read via `git rev-parse` / `git diff`).
-- Run 6A candidate: WT0 `Offline-Pre-Validation`, branch `offline-pre-validation`, HEAD
-  `ad7bd08...` at snapshot; 75 changed files since baseline (isolated validation/docs
+- Snapshot time: `2026-12-23T23:44:29Z` (final refresh; local refs read via `git rev-parse` / `git diff`).
+- Run 6A candidate: WT0 `Offline-Pre-Validation`, branch `offline-pre-validation`, verified
+  runtime candidate `603a3ac...`; 78 changed files since baseline (isolated validation/docs
   plus `scripts/test/fast-suite.ts`).
 - Common baseline of Run 6A, Run 4 and Run 5 local refs: `423cbc48931e1beb1d9b0e83d1fcf172bc3ce2cdea415e86dd94539a5f2e22ea`.
 - `dev-padli` remains at `ec702ac...` (merge-base `25a04e0...`, different baseline).
 
 | Ref | Snapshot SHA | Merge-base with Run 6A | Files changed since base | Overlap with Run 6A files |
 | --- | --- | --- | --- | --- |
-| `conversation-production` (Run 4) | `b5a2e60` | `423cbc4` | 66 | 1: `scripts/test/fast-suite.ts` |
-| `conversation-resilience` (Run 5 integration) | `b7ea665` | `423cbc4` | 36 | 0 |
+| `conversation-production` (Run 4) | `47871a3` | `423cbc4` | 74 | 1: `scripts/test/fast-suite.ts` |
+| `conversation-resilience` (Run 5 integration) | `1c594ec` | `423cbc4` | 46 | 0 |
 | `ops-r5-auth` | `0ea3b2f` | `423cbc4` | 2 | 0 |
 | `ops-r5-media` | `a16a0bd` | `423cbc4` | 6 | 0 |
 | `ops-r5-recovery` | `a20dc36` | `423cbc4` | 6 | 0 |
