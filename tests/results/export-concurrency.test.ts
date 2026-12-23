@@ -350,6 +350,7 @@ describe('CSV export consistency, concurrency and serialization', () => {
     expect(problemSchema.parse(await disabled.json()).code).toBe(
       'EXPORT_POLICY_REQUIRED',
     );
+
     process.env.ENABLE_SYNTHETIC_CSV_EXPORT = 'true';
     const anonymous = await exportRoute.GET(
       new Request(`${BASE_URL}/api/v1/results/export`),
