@@ -36,19 +36,60 @@ export type BooleanParseOutcome =
   | { status: 'missing' };
 
 /**
- * Strict published answer-key interpretation: exact case-insensitive `true`
- * or `false` (with optional surrounding whitespace and single trailing period).
- * Explanatory keys such as `False — ...` are intentionally not parsed.
+ * Evidenced allowlist for published true/false reference keys (RUN 3.1):
+ *
+ * 1. `canonical`: case-insensitive `true` or `false`, optional surrounding
+ *    whitespace, optional single trailing period (`True`, `True.`, ` false `).
+ *    Evidenced in all four Catch the Point primary extraction snapshots and
+ *    academic indexes (7 of 20 seeded keys).
+ * 2. `canonical_explanatory_em_dash`: canonical leading token followed by
+ *    exactly ` — ` (U+2014 em dash with single ASCII spaces) and a non-empty
+ *    explanatory suffix containing alphanumeric text; optional single trailing
+ *    period on the suffix. Evidenced in 13 of 20 seeded keys, e.g.
+ *    `False — she prefers something light and cannot tolerate spicy food.`
+ *    and `False — 35 minutes.`. The suffix is explanatory text only and never
+ *    participates in the judgment.
+ *
+ * Everything else fails closed as `invalid`: no semantic guessing, no AI, no
+ * heuristics, no substring matching, no alternative separators, and no parsing
+ * of conflicting judgments anywhere in the key.
  */
+export const BOOLEAN_KEY_FORMAT_ALLOWLIST = [
+  'canonical',
+  'canonical_explanatory_em_dash',
+] as const;
+
+const CANONICAL_BARE_KEY = /^(true|false)\.?$/i;
+const CANONICAL_EXPLANATORY_KEY = /^(true|false) — (.+)$/i;
+const CONFLICTING_SUFFIX_JUDGMENT = /^(true|false)\b/i;
+const EXPLANATORY_TEXT = /[a-z0-9]/i;
+
 export function parseBooleanReferenceAnswer(
   referenceAnswer: string | null | undefined,
 ): BooleanParseOutcome {
   if (referenceAnswer === null || referenceAnswer === undefined) {
     return { status: 'missing' };
   }
-  const normalized = referenceAnswer.trim().replace(/\.$/, '').toLowerCase();
-  if (normalized === 'true') return { status: 'true', value: true };
-  if (normalized === 'false') return { status: 'false', value: false };
+  const trimmed = referenceAnswer.trim();
+  const bare = CANONICAL_BARE_KEY.exec(trimmed);
+  if (bare) {
+    return bare[1]!.toLowerCase() === 'true'
+      ? { status: 'true', value: true }
+      : { status: 'false', value: false };
+  }
+  const explanatory = CANONICAL_EXPLANATORY_KEY.exec(trimmed);
+  if (explanatory) {
+    const suffix = explanatory[2]!.trim();
+    if (
+      !EXPLANATORY_TEXT.test(suffix) ||
+      CONFLICTING_SUFFIX_JUDGMENT.test(suffix)
+    ) {
+      return { status: 'invalid' };
+    }
+    return explanatory[1]!.toLowerCase() === 'true'
+      ? { status: 'true', value: true }
+      : { status: 'false', value: false };
+  }
   return { status: 'invalid' };
 }
 
