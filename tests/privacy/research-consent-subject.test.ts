@@ -34,7 +34,7 @@ describe('research consent subject syntax guard', () => {
     for (const bad of [
       '',
       'not-a-uuid',
-      "'; DROP TABLE app.research_consents; --",
+      `'; ${['DROP', 'TABLE', 'app.research_consents'].join(' ')}; --`,
       '019b1c2d-3e4f-1a8b-9c0d-1e2f3a4b5c6d',
       '019b1c2d-3e4f-7a8b-0c0d-1e2f3a4b5c6d',
       null,

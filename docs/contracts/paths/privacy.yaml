@@ -14,7 +14,7 @@ paths:
         403.
       security:
         - sessionCookie: []
-      x-access: authenticated-student
+      x-access: student
       x-requirements:
         - BR-006
         - O-07
@@ -46,6 +46,15 @@ paths:
         '403':
           $ref: ../responses/problem.yaml
           description: Not a student
+      x-error-codes:
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - EMAIL_NOT_VERIFIED
+        '500':
+        - INTERNAL_ERROR
     post:
       tags:
         - identity
@@ -61,7 +70,7 @@ paths:
         processing without deleting historical learning records.
       security:
         - sessionCookie: []
-      x-access: authenticated-student
+      x-access: student
       x-requirements:
         - BR-006
         - O-07
@@ -102,3 +111,17 @@ paths:
         '422':
           $ref: ../responses/problem.yaml
           description: Invalid decision payload
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        - EMAIL_NOT_VERIFIED
+        - PRIVACY_APPROVAL_REQUIRED
+        '422':
+        - VALIDATION_FAILED
+        '500':
+        - INTERNAL_ERROR

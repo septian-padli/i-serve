@@ -294,7 +294,6 @@ test.describe
     page,
   }) => {
     const sql = new SQL(e2eDatabaseUrl(), { max: 1 });
-    const studentEmail = `h5r41-${MARKER.toLowerCase()}@example.test`;
     try {
       // Unsigned-in access is rejected before any role check.
       const anonymousContext = await browser.newContext();

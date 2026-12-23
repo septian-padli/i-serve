@@ -8,7 +8,6 @@ import {
 } from '../../src/infrastructure/database/client';
 import type { ResultPage } from '../../src/contracts/dto';
 import {
-  exportLecturerResultsCsv,
   getLecturerResultDetail,
   listLecturerResults,
 } from '../../src/features/results/lecturer-results';
@@ -28,13 +27,7 @@ let dbClient: DatabaseClient;
 let studentAId = '';
 let studentBId = '';
 let studentASlug = '';
-let studentBSlug = '';
 let lecturerAId = '';
-let lecturerBId = '';
-let convUnitSlug = '';
-let convScenarioSlug = '';
-let activityUnitSlug = '';
-let activityScenarioSlug = '';
 let convFixtureIds: FixtureIds | null = null;
 const sessionSlugs: Record<string, string> = {};
 let lastPage: ResultPage | null = null;
@@ -285,9 +278,7 @@ beforeAll(async () => {
   dbClient = createDatabaseClient(testUrl, { max: 2 });
 
   const lecturerA = await createProfile(sql, 'lecturer');
-  const lecturerB = await createProfile(sql, 'lecturer');
   lecturerAId = lecturerA.profileId;
-  lecturerBId = lecturerB.profileId;
   const studentA = await createProfile(sql, 'student');
   const studentB = await createProfile(sql, 'student');
   studentAId = studentA.profileId;
@@ -297,7 +288,6 @@ beforeAll(async () => {
      WHERE id IN (${studentAId}, ${studentBId})
   `) as Array<{ id: string; slug: string }>;
   studentASlug = profileRows.find((row) => row.id === studentAId)!.slug;
-  studentBSlug = profileRows.find((row) => row.id === studentBId)!.slug;
 
   // Distinguish search targets by literal markers while keeping names realistic.
   await sql`
@@ -314,14 +304,10 @@ beforeAll(async () => {
     questionCount: 5,
     lecturerProfileId: lecturerAId,
   });
-  convUnitSlug = conv.unitSlug;
-  convScenarioSlug = conv.scenarioSlug;
   convFixtureIds = {
     rubricVersionId: conv.rubricVersionId,
     aiConfigurationVersionId: conv.aiConfigurationVersionId,
   };
-  activityUnitSlug = activity.unitSlug;
-  activityScenarioSlug = activity.scenarioSlug;
 
   const s1 = await insertSession({
     key: 'a-zero',

@@ -50,6 +50,15 @@ const serverEnv = {
    * not stop startup; no real participant data is processed by these runs.
    */
   AI_ALLOW_SYNTHETIC_IN_PRODUCTION: 'true',
+  // Run 4.1 E2E-only synthetic test fixtures (never production approval):
+  // the consent policy text is test copy, and unconfigured deployments still
+  // fail closed because no consent row exists for real accounts.
+  ISERVE_PRIVACY_APPROVED: 'true',
+  RESEARCH_CONSENT_POLICY_VERSION: 'r41-browser-consent-v1',
+  RESEARCH_CONSENT_POLICY_TEXT_EN:
+    '[SYNTHETIC RUN 4.1 TEST POLICY - NOT LEGAL CONSENT TEXT] Used only by isolated offline browser tests to exercise the consent surface.',
+  RESEARCH_CONSENT_POLICY_TEXT_ID:
+    '[KEBIJAKAN UJI SINTETIS RUN 4.1 - BUKAN TEKS PERSETUJUAN HUKUM] Hanya dipakai pengujian browser offline terisolasi untuk menguji permukaan persetujuan.',
   // Offline provider configuration: never activate live AI from a developer's
   // shell or .env during E2E runs. Every capability is pinned explicitly so
   // ambient per-capability overrides cannot change the matrix.

@@ -1988,6 +1988,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/privacy/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the authenticated student's research consent status
+         * @description Returns the server-configured research consent policy text and the caller's effective consent state. Subject identity comes solely from the authenticated session; query and body fields are ignored. When the policy is unconfigured, `policy.configured` is false, `policy.text` is null and consent is inactive with state `invalid`. Other roles receive 403.
+         */
+        get: operations["getResearchConsentStatus"];
+        put?: never;
+        /**
+         * Append an explicit research consent grant or withdrawal
+         * @description Accepts strictly `{ "decision": "granted" | "withdrawn" }`. The server derives the subject and recorder from the authenticated student identity and appends a row to the append-only consent ledger under the configured current policy version; unknown fields are rejected. Missing policy configuration fails closed with 403 `PRIVACY_APPROVAL_REQUIRED`. Withdrawal blocks future protected processing without deleting historical learning records.
+         */
+        post: operations["recordResearchConsentDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -3704,6 +3728,34 @@ export interface components {
             }[];
             catalog?: {
                 revision: string;
+            };
+        };
+        /** ResearchConsentDecision */
+        ResearchConsentDecision: {
+            /** @enum {string} */
+            decision: "granted" | "withdrawn";
+        };
+        /** ResearchConsentStatus */
+        ResearchConsentStatus: {
+            policy: {
+                configured: boolean;
+                version: string | null;
+                /** @constant */
+                scope: "protected_processing";
+                text: {
+                    en: string;
+                    id: string;
+                } | null;
+            };
+            consent: {
+                active: boolean;
+                /** @enum {string} */
+                state: "active" | "missing" | "withdrawn" | "stale_policy" | "scope_mismatch" | "invalid";
+                effectiveRecordId: string | null;
+                effectiveDecision: ("granted" | "withdrawn") | null;
+                effectivePolicyVersion: string | null;
+                /** Format: date-time */
+                recordedAt: string | null;
             };
         };
     };
@@ -9073,6 +9125,64 @@ export interface operations {
             500: components["responses"]["Problem"];
             /** @description Dependency unavailable */
             503: components["responses"]["Problem"];
+        };
+    };
+    getResearchConsentStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current policy and consent status */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchConsentStatus"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: components["responses"]["Problem"];
+            /** @description Not a student */
+            403: components["responses"]["Problem"];
+        };
+    };
+    recordResearchConsentDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResearchConsentDecision"];
+            };
+        };
+        responses: {
+            /** @description Updated policy and consent status */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchConsentStatus"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: components["responses"]["Problem"];
+            /** @description Not a student or policy unconfigured */
+            403: components["responses"]["Problem"];
+            /** @description Invalid decision payload */
+            422: components["responses"]["Problem"];
         };
     };
     getHealth: {

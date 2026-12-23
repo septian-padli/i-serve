@@ -20,7 +20,6 @@ import {
   SYNTHETIC_EXPORT_COLUMNS,
 } from '../../src/features/results/lecturer-results';
 import { problemSchema } from '../../src/contracts/dto';
-import { createExportPseudonymizer } from '../../src/features/results/export-pseudonym';
 import {
   createPublishedConversationFixture,
   type SealedConversationFixture,
@@ -120,13 +119,6 @@ function cookieHeader(response: Response): string {
     .map((value) => value.split(';', 1)[0])
     .filter(Boolean)
     .join('; ');
-}
-
-async function resetSchema() {
-  await sql`DROP SCHEMA IF EXISTS app CASCADE`;
-  await sql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
-  await sql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
-  await runMigrations(testUrl!);
 }
 
 /**

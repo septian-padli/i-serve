@@ -144,7 +144,8 @@ export function ResearchConsentSection({
   }, [copy.errorBody]);
 
   React.useEffect(() => {
-    void loadStatus();
+    const timer = setTimeout(() => void loadStatus(), 0);
+    return () => clearTimeout(timer);
   }, [loadStatus]);
 
   async function submitDecision(
@@ -244,11 +245,6 @@ export function ResearchConsentSection({
             {feedback ? (
               <p role="status" className="text-xs text-foreground">
                 {feedback}
-              </p>
-            ) : null}
-            {error ? (
-              <p role="alert" className="text-xs text-destructive">
-                {error}
               </p>
             ) : null}
 
