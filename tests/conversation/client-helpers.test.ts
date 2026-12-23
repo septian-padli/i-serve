@@ -322,7 +322,8 @@ describe('mic-check helpers', () => {
     });
     expect(await requestMicrophoneCheck()).toEqual({
       status: 'denied',
-      reason: 'Permission denied',
+      reason:
+        'Permission denied Enable microphone permission in browser settings, then retry.',
     });
 
     setGlobal('navigator', {
@@ -336,7 +337,7 @@ describe('mic-check helpers', () => {
     });
     expect(await requestMicrophoneCheck()).toEqual({
       status: 'unsupported',
-      reason: 'Requested device not found',
+      reason: 'Requested device not found Connect an input device, then retry.',
     });
   });
 });
