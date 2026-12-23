@@ -33,6 +33,15 @@
 - Voice recording persistence and transcript persistence remain disabled pending O-12 approval (UAT-RS-04).
 - No Docker, database, external network, provider call or browser was used in Run 6A.
 
+## Versioned environment and release-candidate record (blank until Run 6B)
+
+| Field | Value | Owner | Status |
+| --- | --- | --- | --- |
+| Build / release candidate ID | | Technical Operator | OPEN |
+| Environment identity and version | | Technical Operator | OPEN |
+| Synthetic account inventory | | Technical Operator | OPEN |
+| Approved physical device / browser matrix | | Technical Operator | OPEN |
+
 ## Defect triage and rollback
 
 - Release-blocking: Eskalasi peran atau otorisasi lintas akun; Penyimpanan rekaman/transkrip tanpa izin; Skor rekaan atau kunci jawaban bocor ke klien; Penilaian duplikat atau kehilangan sesi terminal; Pelanggaran stop condition dari daftar researcher-prerequisites.json.

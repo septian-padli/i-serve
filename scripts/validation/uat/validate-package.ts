@@ -1,4 +1,4 @@
-import { P24_UAT_COVERAGE, type P24CoverageRow } from "./coverage";
+import { P24_UAT_COVERAGE, type P24CoverageRow } from './coverage';
 
 export type ValidationResult = {
   readonly ok: boolean;
@@ -59,10 +59,13 @@ export type UatBundle = {
 };
 
 const ACCEPTANCE_IDS = Object.freeze(
-  Array.from({ length: 20 }, (_, i) => `P24-A${String(i + 1).padStart(2, "0")}`),
+  Array.from(
+    { length: 20 },
+    (_, i) => `P24-A${String(i + 1).padStart(2, '0')}`,
+  ),
 );
 const ROADMAP_IDS = Object.freeze(
-  Array.from({ length: 24 }, (_, i) => `P${String(i + 1).padStart(2, "0")}`),
+  Array.from({ length: 24 }, (_, i) => `P${String(i + 1).padStart(2, '0')}`),
 );
 const VALID_PREREQUISITE_STATUSES: Record<string, true> = {
   OPEN: true,
@@ -71,23 +74,32 @@ const VALID_PREREQUISITE_STATUSES: Record<string, true> = {
 };
 
 const REQUIRED_FIELDS = [
-  "role",
-  "objective",
-  "preconditions",
-  "environment",
-  "testData",
-  "expectedResult",
-  "decisionOwner",
-  "privacyLimitations",
-  "statusLabel",
+  'role',
+  'objective',
+  'preconditions',
+  'environment',
+  'testData',
+  'expectedResult',
+  'decisionOwner',
+  'privacyLimitations',
+  'statusLabel',
 ] as const;
 
-const BLANK_UNTIL_UAT_FIELDS = ["actualResult", "evidence", "outcome", "defectRef", "retest"] as const;
+const BLANK_UNTIL_UAT_FIELDS = [
+  'actualResult',
+  'evidence',
+  'outcome',
+  'defectRef',
+  'retest',
+] as const;
 
 const PLAN_LEVEL_ACCEPTANCE_IDS: Record<string, true> = {
-  "P24-A01": true,
-  "P24-A02": true,
-  "P24-A20": true,
+  'P24-A01': true,
+  'P24-A02': true,
+  'P24-A17': true,
+  'P24-A18': true,
+  'P24-A19': true,
+  'P24-A20': true,
 };
 
 export function validateUatPackage(bundle: UatBundle): ValidationResult {
@@ -100,34 +112,46 @@ export function validateUatPackage(bundle: UatBundle): ValidationResult {
   for (const id of ROADMAP_IDS) roadmapById[id] = [];
   for (const row of P24_UAT_COVERAGE) coverageById[row.id] = row;
 
-  const scenarios: Scenario[] = [...bundle.student.scenarios, ...bundle.lecturer.scenarios];
+  const scenarios: Scenario[] = [
+    ...bundle.student.scenarios,
+    ...bundle.lecturer.scenarios,
+  ];
   for (const scenario of scenarios) {
     if (!scenario.id) {
-      errors.push("scenario missing id");
+      errors.push('scenario missing id');
       continue;
     }
-    if (seenIds[scenario.id]) errors.push(`duplicate scenario id: ${scenario.id}`);
+    if (seenIds[scenario.id])
+      errors.push(`duplicate scenario id: ${scenario.id}`);
     seenIds[scenario.id] = true;
 
     for (const field of REQUIRED_FIELDS) {
-      if (typeof scenario[field] !== "string" || scenario[field].trim() === "") {
+      if (
+        typeof scenario[field] !== 'string' ||
+        scenario[field].trim() === ''
+      ) {
         errors.push(`${scenario.id} missing required field ${field}`);
       }
     }
-    if (!Array.isArray(scenario.acceptanceIds) || scenario.acceptanceIds.length === 0) {
+    if (
+      !Array.isArray(scenario.acceptanceIds) ||
+      scenario.acceptanceIds.length === 0
+    ) {
       errors.push(`${scenario.id} missing acceptanceIds`);
     }
     if (!Array.isArray(scenario.steps) || scenario.steps.length === 0) {
       errors.push(`${scenario.id} missing steps`);
     }
-    if (scenario.statusLabel !== "PROPOSED") {
+    if (scenario.statusLabel !== 'PROPOSED') {
       errors.push(`${scenario.id} statusLabel must be PROPOSED`);
     }
     for (const field of BLANK_UNTIL_UAT_FIELDS) {
-      if (typeof scenario[field] !== "string") {
+      if (typeof scenario[field] !== 'string') {
         errors.push(`${scenario.id} missing required field ${field}`);
-      } else if (scenario.participantFacing && scenario[field].trim() !== "") {
-        errors.push(`${scenario.id} outcome/actualResult/evidence must stay blank before live UAT`);
+      } else if (scenario.participantFacing && scenario[field].trim() !== '') {
+        errors.push(
+          `${scenario.id} outcome/actualResult/evidence must stay blank before live UAT`,
+        );
       }
     }
     if (!/\b(synthetic|example\.test|mock)\b/i.test(scenario.testData)) {
@@ -146,9 +170,13 @@ export function validateUatPackage(bundle: UatBundle): ValidationResult {
         continue;
       }
       const audience = coverageById[id].audience;
-      const scenarioAudience = bundle.student.scenarios.includes(scenario) ? "STUDENT" : "LECTURER";
-      if (audience !== "MIXED" && audience !== scenarioAudience) {
-        errors.push(`${scenario.id} acceptance id ${id} belongs to ${audience} audience`);
+      const scenarioAudience = bundle.student.scenarios.includes(scenario)
+        ? 'STUDENT'
+        : 'LECTURER';
+      if (audience !== 'MIXED' && audience !== scenarioAudience) {
+        errors.push(
+          `${scenario.id} acceptance id ${id} belongs to ${audience} audience`,
+        );
       }
       if (acceptanceById[id].includes(scenario.id)) {
         errors.push(`${scenario.id} duplicate acceptance id ${id}`);
@@ -160,20 +188,33 @@ export function validateUatPackage(bundle: UatBundle): ValidationResult {
   const prerequisiteIds: Record<string, true> = {};
   for (const prereq of bundle.researcher.prerequisites) {
     if (!prereq.id) {
-      errors.push("prerequisite missing id");
+      errors.push('prerequisite missing id');
       continue;
     }
-    if (prerequisiteIds[prereq.id]) errors.push(`duplicate prerequisite id: ${prereq.id}`);
+    if (prerequisiteIds[prereq.id])
+      errors.push(`duplicate prerequisite id: ${prereq.id}`);
     prerequisiteIds[prereq.id] = true;
-    for (const field of ["title", "owner", "status", "evidenceOrDecision", "impact", "activationCondition"] as const) {
-      if (typeof prereq[field] !== "string" || prereq[field].trim() === "") {
+    for (const field of [
+      'title',
+      'owner',
+      'status',
+      'evidenceOrDecision',
+      'impact',
+      'activationCondition',
+    ] as const) {
+      if (typeof prereq[field] !== 'string' || prereq[field].trim() === '') {
         errors.push(`${prereq.id} missing required field ${field}`);
       }
     }
     if (!VALID_PREREQUISITE_STATUSES[prereq.status]) {
-      errors.push(`${prereq.id} status must be one of OPEN, BLOCKED_EXTERNAL_DECISION, PARTIALLY_VERIFIED_OFFLINE`);
+      errors.push(
+        `${prereq.id} status must be one of OPEN, BLOCKED_EXTERNAL_DECISION, PARTIALLY_VERIFIED_OFFLINE`,
+      );
     }
-    if (!Array.isArray(prereq.acceptanceIds) || prereq.acceptanceIds.length === 0) {
+    if (
+      !Array.isArray(prereq.acceptanceIds) ||
+      prereq.acceptanceIds.length === 0
+    ) {
       errors.push(`${prereq.id} missing acceptanceIds`);
     }
     for (const id of prereq.roadmapIds ?? []) {
@@ -192,14 +233,21 @@ export function validateUatPackage(bundle: UatBundle): ValidationResult {
     }
   }
 
-  for (const id of Object.keys(PLAN_LEVEL_ACCEPTANCE_IDS)) acceptanceById[id].push("uat-plan.md");
-  roadmapById["P24"].push("uat-plan.md");
+  for (const id of Object.keys(PLAN_LEVEL_ACCEPTANCE_IDS))
+    acceptanceById[id].push('uat-plan.md');
+  roadmapById['P24'].push('uat-plan.md');
 
-  const uncovered = ACCEPTANCE_IDS.filter((id) => acceptanceById[id].length === 0);
-  if (uncovered.length > 0) errors.push(`uncovered acceptance ids: ${uncovered.join(", ")}`);
+  const uncovered = ACCEPTANCE_IDS.filter(
+    (id) => acceptanceById[id].length === 0,
+  );
+  if (uncovered.length > 0)
+    errors.push(`uncovered acceptance ids: ${uncovered.join(', ')}`);
 
-  const uncoveredRoadmap = ROADMAP_IDS.filter((id) => roadmapById[id].length === 0);
-  if (uncoveredRoadmap.length > 0) errors.push(`uncovered roadmap ids: ${uncoveredRoadmap.join(", ")}`);
+  const uncoveredRoadmap = ROADMAP_IDS.filter(
+    (id) => roadmapById[id].length === 0,
+  );
+  if (uncoveredRoadmap.length > 0)
+    errors.push(`uncovered roadmap ids: ${uncoveredRoadmap.join(', ')}`);
 
   const seenStop: Record<string, true> = {};
   for (const stop of bundle.researcher.stopConditions ?? []) {
@@ -207,9 +255,31 @@ export function validateUatPackage(bundle: UatBundle): ValidationResult {
     seenStop[stop] = true;
   }
   if ((bundle.researcher.stopConditions ?? []).length === 0) {
-    errors.push("researcher stopConditions must not be empty");
+    errors.push('researcher stopConditions must not be empty');
   }
-
+  const coverageByIds = new Map(P24_UAT_COVERAGE.map((row) => [row.id, row]));
+  for (const scenario of scenarios) {
+    for (const id of scenario.acceptanceIds) {
+      const row = coverageByIds.get(id);
+      if (!row) continue;
+      if (!row.scenarioIds.includes(scenario.id)) {
+        errors.push(
+          `${scenario.id} claims ${id} absent from coverage scenarioIds`,
+        );
+      }
+    }
+  }
+  for (const prereq of bundle.researcher.prerequisites) {
+    for (const id of prereq.acceptanceIds) {
+      const row = coverageByIds.get(id);
+      if (!row) continue;
+      if (!row.prerequisiteIds.includes(prereq.id)) {
+        errors.push(
+          `${prereq.id} claims ${id} absent from coverage prerequisiteIds`,
+        );
+      }
+    }
+  }
   return {
     ok: errors.length === 0,
     errors,
