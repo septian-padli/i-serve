@@ -50,6 +50,7 @@ describe('P24 A01-A20 UAT coverage', () => {
     expect(audienceIsolation.map((r) => r.id)).toEqual([
       'P24-A01',
       'P24-A02',
+      'P24-A17',
       'P24-A18',
       'P24-A19',
       'P24-A20',
@@ -57,6 +58,7 @@ describe('P24 A01-A20 UAT coverage', () => {
     const planLevel = new Set([
       'P24-A01',
       'P24-A02',
+      'P24-A17',
       'P24-A18',
       'P24-A19',
       'P24-A20',

@@ -66,7 +66,7 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     acceptanceCriteria:
       'Synthetic accounts provisioned; no real participant identity or public Lecturer escalation',
     evidence:
-      'uat-plan.md §5; uat-operator.md; UAT-ST-01; UAT-LC-01; UAT-LC-05; UAT-RS-06',
+      'uat-plan.md §4; uat-operator.md; UAT-ST-01; UAT-LC-01; UAT-LC-05; UAT-RS-06',
     audience: 'MIXED',
     scenarioIds: ['UAT-ST-01', 'UAT-LC-01', 'UAT-LC-05'],
     prerequisiteIds: ['UAT-RS-06'],
@@ -233,9 +233,9 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     acceptanceCriteria:
       'Unauthorized export denied; no voice recording or transcript persistence; privacy gate stays OPEN',
     evidence:
-      'UAT-LC-05; UAT-ST-11; uat-researcher.md; uat-operator.md; UAT-RS-04; UAT-RS-05; UAT-RS-09',
-    audience: 'MIXED',
-    scenarioIds: ['UAT-LC-05', 'UAT-ST-11'],
+      'UAT-LC-06; UAT-RS-04; UAT-RS-05; UAT-RS-09; uat-researcher.md; uat-operator.md',
+    audience: 'LECTURER',
+    scenarioIds: ['UAT-LC-06'],
     prerequisiteIds: ['UAT-RS-04', 'UAT-RS-05', 'UAT-RS-09'],
     status: 'PROPOSED',
     owner: 'Researcher / Ethics-Privacy owner',
@@ -261,24 +261,10 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     acceptanceCriteria:
       'Device/browser matrix recorded PREPARED_NOT_EXECUTED; no claimed device validation',
     evidence:
-      'uat-operator.md; uat-plan.md; validate-package.ts; UAT-RS-01; UAT-RS-02; UAT-RS-05; UAT-RS-06; UAT-RS-08; UAT-RS-09',
-    audience: 'MIXED',
-    scenarioIds: [
-      'UAT-ST-11',
-      'UAT-LC-01',
-      'UAT-LC-02',
-      'UAT-LC-03',
-      'UAT-LC-04',
-      'UAT-LC-05',
-    ],
-    prerequisiteIds: [
-      'UAT-RS-01',
-      'UAT-RS-02',
-      'UAT-RS-05',
-      'UAT-RS-06',
-      'UAT-RS-08',
-      'UAT-RS-09',
-    ],
+      'uat-operator.md (checklist perangkat fisik mobile/desktop dan matriks P19, kosong sampai Run 6B); uat-plan.md §4; UAT-RS-06; UAT-RS-09',
+    audience: 'ISOLATION',
+    scenarioIds: [],
+    prerequisiteIds: ['UAT-RS-06', 'UAT-RS-09'],
     status: 'PROPOSED',
     owner: 'Technical Operator',
   },

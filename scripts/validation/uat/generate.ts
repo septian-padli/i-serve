@@ -8,6 +8,7 @@ import {
   renderStudentMarkdown,
 } from './render';
 import { J6_15_TO_J6_20 } from './journeys';
+import { P01_TO_P24_TRACEABILITY } from './roadmap-trace';
 import { validateUatPackage, type UatBundle } from './validate-package';
 
 const DATA_DIR = import.meta.dir + '/data';
@@ -94,7 +95,20 @@ function renderOperatorMarkdown(bundle: UatBundle): string {
   }
   lines.push('', '## Stop conditions', '');
   for (const stop of bundle.researcher.stopConditions) lines.push(`- ${stop}`);
-  lines.push('', '## Environment, accounts and devices', '');
+  lines.push('', '## Physical-device and browser checklist (mobile + desktop; Run 6B only)', '');
+  lines.push('| Item | Approved device / browser | Evidence file | Status | Owner |');
+  lines.push('| --- | --- | --- | --- | --- |');
+  lines.push('| Mobile microphone denial and recovery | | | PREPARED_NOT_EXECUTED | Technical Operator |');
+  lines.push('| Mobile 320px / 200% zoom / locale ID-EN | | | PREPARED_NOT_EXECUTED | Technical Operator |');
+  lines.push('| Desktop microphone, reconnect and timeout | | | PREPARED_NOT_EXECUTED | Technical Operator |');
+  lines.push('| Desktop monitoring and authorized result inspection | | | PREPARED_NOT_EXECUTED | Technical Operator |');
+  lines.push(
+    '',
+    '> Fill only in Run 6B after UAT-RS-06 and UAT-RS-09 are approved; Run 6A executed no physical device or browser checks.',
+    '',
+    '## Environment, accounts and devices',
+    '',
+  );
   lines.push(
     '- Synthetic accounts only; public self-registration never grants Lecturer access.',
   );
@@ -136,7 +150,27 @@ function renderOperatorMarkdown(bundle: UatBundle): string {
   lines.push(
     '- Rollback: no Run 6A schema or runtime change; revert this documentation-only commit if required. Run 6B rollback follows `docs/feature/conversation/run-3/migration-rollback.md` and `docs/DEPLOYMENT.md`.',
   );
-  lines.push('', '## Evidence and signoff rules', '');
+  lines.push('', '## Incident report, defect severity and retest procedure', '');
+  lines.push('| Field | Value (blank until Run 6B) |');
+  lines.push('| --- | --- |');
+  lines.push('| Incident ID / Scenario ID | |');
+  lines.push('| Severity (release-blocking / non-blocking logged) | |');
+  lines.push('| Reproduction steps and sanitized evidence | |');
+  lines.push('| Decision owner (Technical Operator / Researcher) | |');
+  lines.push('| Fix reference and retest result | |');
+  lines.push(
+    '- Non-blocking defects are logged without blocking the Run 6B journey; release-blocking defects stop UAT and require retest before continuation.',
+    '',
+    '## Evidence and signoff templates (blank until Run 6B)',
+    '',
+    '| Sign-off role | Evidence reference | Decision | Signature | Date |',
+    '| --- | --- | --- | --- | --- |',
+    '| Student representative | | | | |',
+    '| Lecturer | | | | |',
+    '| Researcher (academic / privacy gates) | | | | |',
+    '| Technical Operator (environment readiness) | | | | |',
+    '',
+  );
   lines.push(
     '- Never fabricate participant feedback, scores, screenshots, signatures or approvals.',
   );

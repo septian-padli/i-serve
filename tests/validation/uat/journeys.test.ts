@@ -52,6 +52,7 @@ describe('J6-15..J6-20 offline journey matrix', () => {
       'UAT-LC-03',
       'UAT-LC-04',
       'UAT-LC-05',
+      'UAT-LC-06',
     ]);
     const definedAcceptance = new Set(
       Array.from({ length: 20 }, (_, i) =>
@@ -73,6 +74,7 @@ describe('J6-15..J6-20 offline journey matrix', () => {
     const isolation = new Set([
       'P24-A01',
       'P24-A02',
+      'P24-A17',
       'P24-A18',
       'P24-A19',
       'P24-A20',

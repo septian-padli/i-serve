@@ -14,7 +14,7 @@
 | UAT-RS-05 | P24-A15, P24-A18 / P15, P17 | Researcher | OPEN | Persetujuan kalibrasi manusia dan toleransi penyedia | Researcher mengisi label manusia dan toleransi yang disetujui. |
 | UAT-RS-06 | P24-A01, P24-A02, P24-A03, P24-A04, P24-A09, P24-A14, P24-A17, P24-A19 / P19, P20 | Technical Operator + Project Lead | OPEN | Lingkungan UAT, perangkat, anggaran, dan penyedia AI | Operator menerbitkan environment readiness, akun sintetis, device matrix, dan batas anggaran. |
 | UAT-RS-07 | P24-A09, P24-A18, P24-A19 / P20, P22, P23 | Technical Operator + Researcher | OPEN | Rollback, monitoring, dan stop conditions | Operator menetapkan prosedur rollback, monitoring, kriteria penghentian, dan jalur eskalasi defect. |
-| UAT-RS-08 | P24-A05, P24-A17, P24-A18, P24-A19, P24-A20 / P15, P21, P22 | Lecturer + Researcher | PARTIALLY_VERIFIED_OFFLINE | Kesiapan konten akademik Unit 2 dan Unit 5 | Researcher mengonfirmasi kesetaraan konten terbit dengan dokumen sumber. |
+| UAT-RS-08 | P24-A05, P24-A18, P24-A19, P24-A20 / P15, P21, P22 | Lecturer + Researcher | PARTIALLY_VERIFIED_OFFLINE | Kesiapan konten akademik Unit 2 dan Unit 5 | Researcher mengonfirmasi kesetaraan konten terbit dengan dokumen sumber. |
 | UAT-RS-09 | P24-A08, P24-A15, P24-A16, P24-A17, P24-A19 / P19, P20 | Technical Operator | OPEN | Matriks perangkat, browser, dan kuota uji | Operator menerbitkan daftar perangkat dan browser yang disetujui beserta jadwal uji. |
 
 ## Rincian dampak dan aktivasi
@@ -86,7 +86,7 @@
 
 - **Pemilik:** Lecturer + Researcher
 - **Status:** PARTIALLY_VERIFIED_OFFLINE
-- **Cakupan:** P24-A05, P24-A17, P24-A18, P24-A19, P24-A20 (P15, P21, P22)
+- **Cakupan:** P24-A05, P24-A18, P24-A19, P24-A20 (P15, P21, P22)
 - **Referensi / keputusan:** ADR-043; 80 soal / 100 poin / 55 kosakata / worked example; binary DOCX asli absen (P08)
 - **Dampak:** Sumber terindeks terverifikasi, tetapi provenance dokumen biner asli belum tertutup; UAT nyata tidak boleh mengklaim validitas akademik penuh.
 - **Kondisi aktivasi:** Researcher mengonfirmasi kesetaraan konten terbit dengan dokumen sumber.
@@ -106,7 +106,7 @@
 - Penyedia AI nyata dipanggil tanpa batas anggaran dan persetujuan yang ditetapkan.
 - Rekaman suara atau transkrip tersimpan permanen melanggar batas privasi.
 - Penilaian menghasilkan skor akademik padahal rubric/formula belum disetujui.
-- Penilaian duplikat, kebocoran lintas akun, atau eskalasi peranStudent ke Lecturer.
+- Penilaian duplikat, kebocoran lintas akun, atau eskalasi peran Student ke Lecturer.
 
 ## Triase defect
 

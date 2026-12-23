@@ -19,6 +19,7 @@ export type Scenario = {
   roadmapIds: string[];
   role: string;
   objective: string;
+  dependency?: string;
   preconditions: string;
   environment: string;
   testData: string;
@@ -95,6 +96,7 @@ const BLANK_UNTIL_UAT_FIELDS = [
 const PLAN_LEVEL_ACCEPTANCE_IDS: Record<string, true> = {
   'P24-A01': true,
   'P24-A02': true,
+  'P24-A17': true,
   'P24-A18': true,
   'P24-A19': true,
   'P24-A20': true,
@@ -136,6 +138,14 @@ export function validateUatPackage(bundle: UatBundle): ValidationResult {
       ) {
         errors.push(`${scenario.id} missing required field ${field}`);
       }
+    }
+    if (
+      typeof scenario.dependency !== 'string' ||
+      !/Run (4|5) dependency/i.test(scenario.dependency)
+    ) {
+      errors.push(
+        `${scenario.id} dependency must mark pending Run 4/Run 5 dependency`,
+      );
     }
     if (
       !Array.isArray(scenario.acceptanceIds) ||
@@ -235,6 +245,25 @@ export function validateUatPackage(bundle: UatBundle): ValidationResult {
         acceptanceById[id].push(prereq.id);
       }
     }
+  }
+
+  for (const row of P24_UAT_COVERAGE) {
+    for (const id of row.scenarioIds) {
+      if (!seenIds[id]) errors.push(`${row.id} references unknown scenario ${id}`);
+    }
+    for (const id of row.prerequisiteIds) {
+      if (!prerequisiteIds[id])
+        errors.push(`${row.id} references unknown prerequisite ${id}`);
+    }
+    if (row.audience !== 'ISOLATION' && row.scenarioIds.length === 0)
+      errors.push(`${row.id} must reference at least one scenario`);
+    if (row.audience === 'ISOLATION' && row.scenarioIds.length > 0)
+      errors.push(`${row.id} is ISOLATION and must not reference scenarios`);
+    if (
+      row.prerequisiteIds.length === 0 ||
+      !row.prerequisiteIds.every((id) => prerequisiteIds[id])
+    )
+      acceptanceById[row.id] = [];
   }
 
   for (const id of Object.keys(PLAN_LEVEL_ACCEPTANCE_IDS))

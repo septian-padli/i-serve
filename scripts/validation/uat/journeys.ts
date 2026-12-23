@@ -103,14 +103,15 @@ export const J6_15_TO_J6_20: readonly Journey[] = [
     title: 'Kesiapan akademik, konfigurasi tersegel, bank konten, dan aset',
     audience: 'LECTURER',
     acceptanceIds: ['P24-A03', 'P24-A14', 'P24-A15'],
-    scenarioIds: ['UAT-LC-02', 'UAT-LC-03', 'UAT-LC-04', 'UAT-LC-05'],
+    scenarioIds: ['UAT-LC-02', 'UAT-LC-03', 'UAT-LC-04', 'UAT-LC-05', 'UAT-LC-06'],
     steps: [
       'Periksa /admin/learning/readiness, publikasikan [SYNTHETIC], dan uji penolakan konten real tanpa config sah.',
       'Kelola bank soal, kunci ekspositori tidak kanonik, pool vocab, dan aset mock.',
       'Periksa statistik, detail hasil, penangguhan/aktivasi akun, dan penolakan eskalasi peran.',
+      'Uji otorisasi ekspor CSV sintetis, de-identifikasi, dan penolakan ekspor lintas wewenang/peran Student sesuai batas privasi O-12.',
     ],
     expectedResult:
-      'Konfigurasi tersegel tidak berubah; kunci tidak kanonik gagal tertutup; akun nonaktif ditolak server; tidak ada eskalasi peran.',
+      'Konfigurasi tersegel tidak berubah; kunci tidak kanonik gagal tertutup; akun nonaktif ditolak server; tidak ada eskalasi peran atau ekspor tidak terotorisasi.',
     evidence:
       'ID konfigurasi/versi, pesan kegagalan, status akun; tanpa data participant nyata.',
     participantLimitation:
@@ -121,17 +122,18 @@ export const J6_15_TO_J6_20: readonly Journey[] = [
     id: 'J6-20',
     title: 'Bilingual UI, aksesibilitas, dan serah terima Run 6B',
     audience: 'MIXED',
-    acceptanceIds: ['P24-A16', 'P24-A17'],
-    scenarioIds: ['UAT-ST-11', 'UAT-LC-02'],
+    acceptanceIds: ['P24-A16', 'P24-A17', 'P24-A18', 'P24-A19', 'P24-A20'],
+    scenarioIds: ['UAT-ST-11'],
     steps: [
       'Uji bahasa ID/EN, latihan English, 320px, 200% zoom, Dark default/Light optional pada perangkat sesuai matriks P19.',
-      'Verifikasi semua prasyarat UAT-RS-01..UAT-RS-09 sebelum eksekusi Run 6B.',
-      'Serahkan paket ke M0 untuk kompilasi `docs/feature/release-validation/run-6a/run-6b-prerequisites.md` (M0-owned artifact).',
+      'Lengkapi checklist perangkat fisik mobile/desktop di uat-operator.md dan uat-plan.md; verifikasi semua prasyarat UAT-RS-01..UAT-RS-09 sebelum eksekusi Run 6B.',
+      'Catat insiden dengan severity dan jalur retest pada template uat-operator.md/uat-researcher.md; kumpulkan bukti kolom kosong tanpa tanda tangan rekaan.',
+      'Serahkan paket ke M0 untuk kompilasi `docs/feature/release-validation/run-6a/run-6b-prerequisites.md` (M0-owned artifact) bersama matriks P01-P24.',
     ],
     expectedResult:
-      'UI mengikuti locale tanpa mengubah latihan; tampilan terbaca; gerbang akademik/privasi tetap OPEN/BLOCKED sampai disetujui pemilik.',
+      'UI mengikuti locale tanpa mengubah latihan; checklist perangkat fisik dan alur insiden/evidence/sign-off siap pakai; gerbang akademik/privasi tetap OPEN/BLOCKED sampai disetujui pemilik.',
     evidence:
-      'Tangkapan layar sintetis pada ukuran disetujui, matriks prasyarat bertanda OPEN/BLOCKED, tanpa tanda tangan rekaan.',
+      'Checklist perangkat fisik, template insiden dan sign-off, matriks prasyarat bertanda OPEN/BLOCKED, uat-acceptance-matrix.csv, tanpa tanda tangan rekaan.',
     participantLimitation:
       'Synthetic UI content only; no participant feedback or signoff simulated.',
     status: 'NOT_RUN_OFFLINE',

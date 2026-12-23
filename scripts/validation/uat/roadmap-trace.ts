@@ -15,7 +15,7 @@ export const P01_TO_P24_TRACEABILITY: readonly RoadmapTraceRow[] = [
     id: 'P02',
     area: 'Speaking assessment',
     status: 'ALREADY_SATISFIED_OFFLINE',
-    evidenceOrDecision: 'UAT-ST-09; P24-A12; P24-A10 mixed-answer boundary',
+    evidenceOrDecision: 'UAT-ST-10; P24-A12; P24-A10 mixed-answer boundary',
   },
   {
     id: 'P03',
@@ -57,25 +57,26 @@ export const P01_TO_P24_TRACEABILITY: readonly RoadmapTraceRow[] = [
     area: 'Academic content readiness',
     status: 'PARTIALLY_VERIFIED_OFFLINE',
     evidenceOrDecision:
-      'UAT-ST-02, UAT-LC-01; P24-A05, A18; source gap and researcher decisions pending',
+      'UAT-ST-02, UAT-LC-01; P24-A05; source gap and researcher decisions pending',
   },
   {
     id: 'P09',
     area: 'Learning audio',
     status: 'NOT_RUN',
-    evidenceOrDecision: 'UAT-ST-02; P24-A05; Run 5 dependency',
+    evidenceOrDecision:
+      'UAT-ST-02, UAT-ST-03, UAT-ST-05, UAT-ST-07, UAT-ST-09; P24-A05; Run 5 dependency (P09 learning audio)',
   },
   {
     id: 'P10',
     area: 'Privacy, consent and data lifecycle',
     status: 'BLOCKED_EXTERNAL_DECISION',
-    evidenceOrDecision: 'UAT-LC-05, UAT-ST-11; P24-A15; UAT-RS-04, UAT-RS-05',
+    evidenceOrDecision: 'UAT-LC-06; P24-A15; UAT-RS-04, UAT-RS-05',
   },
   {
     id: 'P11',
     area: 'CSV export',
     status: 'NOT_RUN',
-    evidenceOrDecision: 'UAT-LC-05; P24-A15; Run 4 dependency',
+    evidenceOrDecision: 'UAT-LC-06; P24-A15; Run 4 dependency (P10/P11)',
   },
   {
     id: 'P12',
@@ -93,7 +94,7 @@ export const P01_TO_P24_TRACEABILITY: readonly RoadmapTraceRow[] = [
     id: 'P14',
     area: 'Worker recovery/reliability',
     status: 'ALREADY_SATISFIED_OFFLINE',
-    evidenceOrDecision: 'UAT-ST-03, UAT-ST-06; P24-A06, A09',
+    evidenceOrDecision: 'UAT-ST-03, UAT-ST-06; P24-A06, A09; P14 recovery boundary',
   },
   {
     id: 'P15',
@@ -111,14 +112,13 @@ export const P01_TO_P24_TRACEABILITY: readonly RoadmapTraceRow[] = [
     id: 'P17',
     area: 'Lecturer monitoring',
     status: 'NOT_RUN',
-    evidenceOrDecision:
-      'UAT-LC-02, UAT-LC-03, UAT-LC-04; P24-A14; Run 4 dependency',
+    evidenceOrDecision: 'UAT-LC-04, UAT-LC-06; P24-A14; Run 4 dependency (P17)',
   },
   {
     id: 'P18',
     area: 'Authentication',
     status: 'PARTIALLY_VERIFIED_OFFLINE',
-    evidenceOrDecision: 'UAT-ST-01, UAT-LC-05; P24-A04, A15; Run 5 dependency',
+    evidenceOrDecision: 'UAT-ST-01, UAT-LC-05; P24-A03, A04; Run 5 dependency',
   },
   {
     id: 'P19',
