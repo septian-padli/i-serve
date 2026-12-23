@@ -7,6 +7,7 @@ import { MockAzureSpeechAdapter } from '../../src/infrastructure/ai/speech/mock-
 import { MemoryEvidenceStore } from '../../src/infrastructure/evidence/memory-evidence-store';
 import {
   createDatabaseClient,
+  speechAssessments,
   type DatabaseClient,
 } from '../../src/infrastructure/database/client';
 import { recomputeStatisticsForSession } from '../../src/features/statistics/statistics-service';
@@ -401,6 +402,174 @@ describe('P14 conversation worker recovery', () => {
     expect(row.status).toBe('completed');
     expect(Number(row.processing_revision)).toBe(1);
     expect(row.assessed_at).not.toBeNull();
+  }, 30_000);
+
+  test('releases a claim after an unexpected processing error so a retry can run immediately', async () => {
+    const pending = await createPendingAssessment();
+    let failOnce = true;
+    const flakyStore = new Proxy(pending.store, {
+      get(target, prop) {
+        if (prop === 'loadSessionEvidence') {
+          return (...args: Parameters<typeof target.loadSessionEvidence>) => {
+            if (failOnce) {
+              failOnce = false;
+              throw new Error('EVIDENCE_STORE_UNAVAILABLE');
+            }
+            return target.loadSessionEvidence(...args);
+          };
+        }
+        const value = Reflect.get(target, prop, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    await expect(
+      processAssessConversationJob(
+        {
+          db: dbClient.db,
+          evidenceStore: flakyStore,
+          speechAdapter: new MockAzureSpeechAdapter({ defaultMode: 'valid' }),
+          evaluatorAdapter: new MockGeminiEvaluatorAdapter({
+            defaultStep: { mode: 'worked_example' },
+          }),
+        },
+        { sessionId: pending.sessionId },
+      ),
+    ).rejects.toThrow('EVIDENCE_STORE_UNAVAILABLE');
+    const [released] = (await sql`
+      SELECT status, processing_revision, assessed_at
+        FROM app.assessment_results
+       WHERE session_id = ${pending.sessionId}
+    `) as Array<{
+      status: string;
+      processing_revision: number | string;
+      assessed_at: Date | null;
+    }>;
+    expect(released.status).toBe('pending');
+    expect(Number(released.processing_revision)).toBe(1);
+    expect(released.assessed_at).toBeNull();
+    expect(pending.store.hasSession(pending.sessionId)).toBe(true);
+
+    const retry = await processAssessConversationJob(
+      {
+        db: dbClient.db,
+        evidenceStore: pending.store,
+        speechAdapter: new MockAzureSpeechAdapter({ defaultMode: 'valid' }),
+        evaluatorAdapter: new MockGeminiEvaluatorAdapter({
+          defaultStep: { mode: 'worked_example' },
+        }),
+      },
+      { sessionId: pending.sessionId },
+    );
+    expect(retry.outcome).toBe('completed');
+    expect(pending.store.hasSession(pending.sessionId)).toBe(false);
+  }, 30_000);
+
+  test('propagates speech persistence failure and preserves evidence for retry', async () => {
+    const pending = await createPendingAssessment();
+    let failOnce = true;
+    const flakyDb = new Proxy(dbClient.db, {
+      get(target, prop) {
+        if (prop === 'insert') {
+          return (...args: unknown[]) => {
+            const table = args[0];
+            if (failOnce && table === speechAssessments) {
+              failOnce = false;
+              throw new Error('SPEECH_INSERT_FAILED');
+            }
+            return (target.insert as (...input: unknown[]) => unknown)(...args);
+          };
+        }
+        const value = Reflect.get(target, prop, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    const deps = {
+      db: flakyDb as typeof dbClient.db,
+      evidenceStore: pending.store,
+      speechAdapter: new MockAzureSpeechAdapter({ defaultMode: 'valid' }),
+      evaluatorAdapter: new MockGeminiEvaluatorAdapter({
+        defaultStep: { mode: 'worked_example' },
+      }),
+    };
+    await expect(
+      processAssessConversationJob(deps, { sessionId: pending.sessionId }),
+    ).rejects.toThrow('SPEECH_INSERT_FAILED');
+    expect(pending.store.hasSession(pending.sessionId)).toBe(true);
+    const [row] = (await sql`
+      SELECT status, assessed_at
+        FROM app.assessment_results
+       WHERE session_id = ${pending.sessionId}
+    `) as Array<{ status: string; assessed_at: Date | null }>;
+    expect(row.status).toBe('pending');
+    expect(row.assessed_at).toBeNull();
+
+    const retry = await processAssessConversationJob(
+      { ...deps, db: dbClient.db },
+      { sessionId: pending.sessionId },
+    );
+    expect(retry.outcome).toBe('completed');
+    const [dimensions] = (await sql`
+      SELECT count(*)::int AS count
+        FROM app.assessment_dimension_results d
+        JOIN app.assessment_results ar ON ar.id = d.result_id
+       WHERE ar.session_id = ${pending.sessionId}
+    `) as Array<{ count: number }>;
+    expect(dimensions.count).toBe(6);
+    expect(pending.store.hasSession(pending.sessionId)).toBe(false);
+  }, 30_000);
+
+  test('a reclaimed claim prevents stale worker success from overwriting the newer result', async () => {
+    const pending = await createPendingAssessment();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const baseEvaluator = new MockGeminiEvaluatorAdapter({
+      defaultStep: { mode: 'worked_example' },
+    });
+    const slowEvaluator = {
+      async evaluate(input: Parameters<typeof baseEvaluator.evaluate>[0]) {
+        entered.resolve();
+        await release.promise;
+        return baseEvaluator.evaluate(input);
+      },
+    };
+    const deps = {
+      db: dbClient.db,
+      evidenceStore: pending.store,
+      speechAdapter: new MockAzureSpeechAdapter({ defaultMode: 'valid' }),
+      evaluatorAdapter: slowEvaluator,
+      staleClaimMs: 300,
+    };
+    const stale = processAssessConversationJob(deps, {
+      sessionId: pending.sessionId,
+    });
+    await entered.promise;
+    await Bun.sleep(400);
+    const fresh = await processAssessConversationJob(
+      { ...deps, evaluatorAdapter: baseEvaluator },
+      { sessionId: pending.sessionId },
+    );
+    expect(fresh.outcome).toBe('completed');
+    release.resolve();
+    const staleOutcome = await stale;
+    expect(staleOutcome.outcome).toBe('already_terminal');
+
+    const [result] = (await sql`
+      SELECT status, processing_revision
+        FROM app.assessment_results
+       WHERE session_id = ${pending.sessionId}
+    `) as Array<{
+      status: string;
+      processing_revision: number | string;
+    }>;
+    expect(result.status).toBe('completed');
+    expect(Number(result.processing_revision)).toBe(2);
+    const [dimensions] = (await sql`
+      SELECT count(*)::int AS count
+        FROM app.assessment_dimension_results d
+        JOIN app.assessment_results ar ON ar.id = d.result_id
+       WHERE ar.session_id = ${pending.sessionId}
+    `) as Array<{ count: number }>;
+    expect(dimensions.count).toBe(6);
   }, 30_000);
 
   test('records failed terminal assessments in statistics and reconciliation recovers them', async () => {

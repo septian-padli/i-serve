@@ -261,6 +261,7 @@ interface GroupedAggregateRow {
   rubric_activity_type: string | null;
   synthetic: boolean;
   row_count: number | string;
+  snapshot_at: Date | string;
 }
 
 type AggregateBuckets = Record<AggregateGrain, SessionAggregateSource[]>;
@@ -276,7 +277,7 @@ async function queryGroupedAggregateSources(
     unitId: string;
     scenarioId: string;
   },
-): Promise<AggregateBuckets> {
+): Promise<{ buckets: AggregateBuckets; calculatedAt: Date }> {
   const rows = (await db.execute(sql`
     WITH source AS MATERIALIZED (
       SELECT
@@ -456,7 +457,8 @@ async function queryGroupedAggregateSources(
       rubric_score_max,
       rubric_activity_type,
       synthetic,
-      row_count
+      row_count,
+      statement_timestamp() AS snapshot_at
     FROM grouped
     ORDER BY first_created_at, grain, activity_type, interaction_status,
       assessment_status, final_score, rubric_key, rubric_version_no,
@@ -464,6 +466,9 @@ async function queryGroupedAggregateSources(
       rubric_activity_type, synthetic
   `)) as unknown as GroupedAggregateRow[];
 
+  const calculatedAt = rows[0]?.snapshot_at
+    ? new Date(rows[0].snapshot_at)
+    : new Date();
   const buckets: AggregateBuckets = {
     student: [],
     student_unit: [],
@@ -491,7 +496,7 @@ async function queryGroupedAggregateSources(
       rowCount: Number(row.row_count),
     });
   }
-  return buckets;
+  return { buckets, calculatedAt };
 }
 
 export async function recomputeStatisticsForSession(
@@ -519,7 +524,7 @@ export async function recomputeStatisticsForSession(
 
   if (!target) return false;
 
-  const buckets = await queryGroupedAggregateSources(db, {
+  const { buckets, calculatedAt } = await queryGroupedAggregateSources(db, {
     studentId: target.studentId,
     activityType: target.activityType as SessionAggregateSource['activityType'],
     unitId: target.unitId,
@@ -567,7 +572,7 @@ export async function recomputeStatisticsForSession(
         (${JSON.stringify(stats.activityBreakdownObj)}::text)::jsonb,
         (${JSON.stringify(stats.scoreSeries)}::text)::jsonb,
         '{}'::jsonb,
-        now()
+        ${calculatedAt}
       )
       ON CONFLICT (${sql.raw(conflictColumns)}) DO UPDATE SET
         definition_version = EXCLUDED.definition_version,

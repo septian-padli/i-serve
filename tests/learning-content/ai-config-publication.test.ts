@@ -112,6 +112,7 @@ async function insertAiBundle(
     rubricSealedAt?: Date | null;
     configurationKey?: string;
     sourceReference?: string;
+    withCriteria?: boolean;
   } = {},
 ): Promise<{ aiConfigurationVersionId: string; rubricVersionId: string }> {
   const suffix = randomSuffix();
@@ -146,7 +147,11 @@ async function insertAiBundle(
             ['case_study', 'Case Study', '20'],
           ]
         : [['pronunciation', 'Pronunciation', '100']];
-  for (let index = 0; index < criteria.length; index += 1) {
+  for (
+    let index = 0;
+    options.withCriteria !== false && index < criteria.length;
+    index += 1
+  ) {
     const [key, label, weight] = criteria[index];
     await sql`
       INSERT INTO app.rubric_criteria
@@ -294,6 +299,10 @@ describe('P07 AI configuration publication binding', () => {
     expect(afterCount?.count).toBe(beforeCount?.count);
   });
   test('publishes explicitly labeled synthetic content with a sealed synthetic bundle', async () => {
+    await insertAiBundle({
+      configurationKey: `unrelated-real-${randomSuffix()}`,
+      sourceReference: 'real-source-unrelated',
+    });
     const draft = await createConversationDraft({
       unitTitle: '[SYNTHETIC] AI Config Unit',
     });
@@ -467,6 +476,28 @@ describe('P07 AI configuration publication binding', () => {
     );
   });
 
+  test('rejects a sealed rubric without criteria as an invalid AI configuration', async () => {
+    const bundle = await insertAiBundle({ withCriteria: false });
+    const draft = await createConversationDraft({
+      unitTitle: 'Academic Empty Rubric Unit',
+      aiConfigurationVersionId: bundle.aiConfigurationVersionId,
+    });
+    const readiness = await checkActivityReadiness(
+      dbClient.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'conversation',
+    );
+    expect(readiness.ok).toBe(true);
+    if (!readiness.ok) return;
+    expect(readiness.readiness.ready).toBe(false);
+    expect(readiness.readiness.issues).toContainEqual(
+      expect.objectContaining({
+        code: 'AI_CONFIGURATION_INVALID',
+        path: 'configuration.aiConfigurationVersionId',
+      }),
+    );
+  });
   test('rejects an unsealed or mis-typed AI configuration with a clear readiness issue', async () => {
     const unsealed = await insertAiBundle({ sealedAt: null });
     const draft = await createConversationDraft({

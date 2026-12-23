@@ -80,6 +80,7 @@ export function createConversationWorker(
     options.pollingIntervalSeconds ?? 0.5,
   );
   let sweepTimer: ReturnType<typeof setInterval> | null = null;
+  let orphanSweepInFlight: Promise<void> | null = null;
   let assessmentReconcileTimer: ReturnType<typeof setInterval> | null = null;
   let assessmentReconcileInFlight: Promise<void> | null = null;
   let audioOrphanTimer: ReturnType<typeof setInterval> | null = null;
@@ -210,8 +211,26 @@ export function createConversationWorker(
         options.orphanSweepIntervalMs > 0
       ) {
         sweepTimer = setInterval(() => {
-          void sweepOrphanedEvidence(options.db, options.evidenceStore);
+          if (orphanSweepInFlight) return;
+          orphanSweepInFlight = sweepOrphanedEvidence(
+            options.db,
+            options.evidenceStore,
+          )
+            .then(() => undefined)
+            .catch((error: unknown) => {
+              logger.warn(
+                {
+                  component: 'orphan-sweep',
+                  err: error instanceof Error ? error.message : String(error),
+                },
+                'Orphaned evidence sweep failed',
+              );
+            })
+            .finally(() => {
+              orphanSweepInFlight = null;
+            });
         }, options.orphanSweepIntervalMs);
+        sweepTimer.unref?.();
       }
 
       if (
@@ -317,6 +336,9 @@ export function createConversationWorker(
       }
       if (audioOrphanInFlight) {
         await audioOrphanInFlight.catch(() => undefined);
+      }
+      if (orphanSweepInFlight) {
+        await orphanSweepInFlight.catch(() => undefined);
       }
       await options.boss.stop({ graceful: true, close: false });
       logger.info('Conversation pg-boss worker stopped');

@@ -15,6 +15,7 @@ import {
   conversationConfigurations,
   learningUnits,
   learningUnitVersions,
+  rubricCriteria,
   rubricVersions,
   scenarios,
   scenarioVersions,
@@ -99,6 +100,17 @@ export async function validateAiConfigurationBinding(
     return {
       ok: false,
       message: 'Pinned rubric version must be sealed before publication',
+    };
+  }
+  const [criterion] = await db
+    .select({ id: rubricCriteria.id })
+    .from(rubricCriteria)
+    .where(eq(rubricCriteria.rubricVersionId, config.rubricVersionId))
+    .limit(1);
+  if (!criterion) {
+    return {
+      ok: false,
+      message: 'Pinned rubric version has no criteria',
     };
   }
   const synthetic =

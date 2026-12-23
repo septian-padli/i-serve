@@ -214,6 +214,9 @@ export function scheduleCatalogSearch(
     clearTimeout: (handle) => window.clearTimeout(handle),
   },
 ): () => void {
+  // Clearing the field settles immediately in `catalogSearchInputChange`.
+  // A delayed empty-search callback would reset a later pagination click.
+  if (input === '') return () => undefined;
   const handle = timers.setTimeout(() => {
     settle({ search: input, page: 1 });
   }, CATALOG_SEARCH_DEBOUNCE_MS);

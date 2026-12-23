@@ -13,7 +13,10 @@ import {
   type RubricCriterionSpec,
 } from '../../features/conversation/scoring';
 import type { ConversationEvaluatorAdapter } from '../../infrastructure/ai/evaluator/types';
-import type { SpeechAssessmentAdapter } from '../../infrastructure/ai/speech/types';
+import type {
+  SpeechAssessmentAdapter,
+  SpeechAssessmentCallResult,
+} from '../../infrastructure/ai/speech/types';
 import {
   and,
   asc,
@@ -400,8 +403,9 @@ async function assessSpeechSegments(
     const startedAt = new Date();
     const pcmBytes = concatUint8Arrays(segment.pcmChunks, segment.byteSize);
 
+    let callResult: SpeechAssessmentCallResult;
     try {
-      const callResult = await deps.speechAdapter.assessSegment({
+      callResult = await deps.speechAdapter.assessSegment({
         sessionId: claimed.sessionId,
         aiConfigurationVersionId: claimed.aiConfigurationVersionId,
         segmentNo: segment.segmentNo,
@@ -411,119 +415,6 @@ async function assessSpeechSegments(
         channels: segment.channels,
         pcmBytes,
       });
-      const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
-
-      const validation = validateSpeechEvidence(callResult.evidence, {
-        sessionId: claimed.sessionId,
-        aiConfigurationVersionId: claimed.aiConfigurationVersionId,
-        segmentNo: segment.segmentNo,
-      });
-
-      if (!validation.ok) {
-        await deps.db
-          .insert(speechAssessments)
-          .values({
-            conversationSessionId: claimed.sessionId,
-            aiConfigurationVersionId: claimed.aiConfigurationVersionId,
-            segmentNo: segment.segmentNo,
-            requestKey,
-            status: 'technical_failed',
-            provider: 'azure',
-            actualModel: callResult.actualModel,
-            locale: 'en-US',
-            assessmentMode: 'unscripted',
-            segmentStartMs: Math.max(0, Math.trunc(segment.startMs)),
-            segmentEndMs: Math.max(
-              Math.max(0, Math.trunc(segment.startMs)),
-              Math.trunc(segment.endMs),
-            ),
-            failureCode: validation.code,
-          })
-          .onConflictDoNothing({ target: speechAssessments.requestKey });
-        await deps.db
-          .insert(aiUsageRecords)
-          .values({
-            sessionId: claimed.sessionId,
-            aiConfigurationVersionId: claimed.aiConfigurationVersionId,
-            operationKey,
-            capability: 'speech_assessment',
-            provider: 'azure',
-            actualModel: callResult.actualModel,
-            providerRequestId: callResult.providerRequestId,
-            status: 'failed',
-            startedAt,
-            endedAt,
-            usageMetrics: callResult.usageMetrics,
-            failureCode: validation.code,
-          })
-          .onConflictDoNothing({ target: aiUsageRecords.operationKey });
-        continue;
-      }
-
-      const ev = validation.evidence;
-      const isTechnicalFailed = ev.status === 'technical_failed';
-      await deps.db
-        .insert(speechAssessments)
-        .values({
-          conversationSessionId: claimed.sessionId,
-          aiConfigurationVersionId: claimed.aiConfigurationVersionId,
-          segmentNo: ev.segmentNo,
-          requestKey,
-          status: ev.status,
-          provider: ev.provider,
-          actualModel: ev.actualModel,
-          locale: ev.locale,
-          assessmentMode: ev.assessmentMode,
-          accuracyScore: isTechnicalFailed
-            ? null
-            : (ev.metrics?.accuracyScore ?? null),
-          fluencyScore: isTechnicalFailed
-            ? null
-            : (ev.metrics?.fluencyScore ?? null),
-          completenessScore: isTechnicalFailed
-            ? null
-            : (ev.metrics?.completenessScore ?? null),
-          prosodyScore: isTechnicalFailed
-            ? null
-            : (ev.metrics?.prosodyScore ?? null),
-          pronunciationScore: isTechnicalFailed
-            ? null
-            : (ev.metrics?.pronunciationScore ?? null),
-          audioDurationMs:
-            ev.audioDurationMs !== null ? Number(ev.audioDurationMs) : null,
-          segmentStartMs: Math.max(0, Math.trunc(segment.startMs)),
-          segmentEndMs: Math.max(
-            Math.max(0, Math.trunc(segment.startMs)),
-            Math.trunc(segment.endMs),
-          ),
-          metricsDetails: isTechnicalFailed
-            ? null
-            : { words: ev.metrics?.words ?? [] },
-          failureCode: ev.status === 'valid' ? null : ev.failureCode,
-        })
-        .onConflictDoNothing({ target: speechAssessments.requestKey });
-
-      await deps.db
-        .insert(aiUsageRecords)
-        .values({
-          sessionId: claimed.sessionId,
-          aiConfigurationVersionId: claimed.aiConfigurationVersionId,
-          operationKey,
-          capability: 'speech_assessment',
-          provider: 'azure',
-          actualModel: ev.actualModel ?? callResult.actualModel,
-          providerRequestId: callResult.providerRequestId,
-          status: isTechnicalFailed ? 'failed' : 'succeeded',
-          startedAt,
-          endedAt,
-          usageMetrics: callResult.usageMetrics,
-          failureCode: isTechnicalFailed
-            ? (ev.failureCode ?? 'SPEECH_PROVIDER_ERROR')
-            : null,
-        })
-        .onConflictDoNothing({ target: aiUsageRecords.operationKey });
-
-      results.push(ev);
     } catch {
       const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
       await deps.db
@@ -559,7 +450,121 @@ async function assessSpeechSegments(
           failureCode: 'SPEECH_PROVIDER_ERROR',
         })
         .onConflictDoNothing({ target: aiUsageRecords.operationKey });
+      continue;
     }
+    const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
+
+    const validation = validateSpeechEvidence(callResult.evidence, {
+      sessionId: claimed.sessionId,
+      aiConfigurationVersionId: claimed.aiConfigurationVersionId,
+      segmentNo: segment.segmentNo,
+    });
+
+    if (!validation.ok) {
+      await deps.db
+        .insert(speechAssessments)
+        .values({
+          conversationSessionId: claimed.sessionId,
+          aiConfigurationVersionId: claimed.aiConfigurationVersionId,
+          segmentNo: segment.segmentNo,
+          requestKey,
+          status: 'technical_failed',
+          provider: 'azure',
+          actualModel: callResult.actualModel,
+          locale: 'en-US',
+          assessmentMode: 'unscripted',
+          segmentStartMs: Math.max(0, Math.trunc(segment.startMs)),
+          segmentEndMs: Math.max(
+            Math.max(0, Math.trunc(segment.startMs)),
+            Math.trunc(segment.endMs),
+          ),
+          failureCode: validation.code,
+        })
+        .onConflictDoNothing({ target: speechAssessments.requestKey });
+      await deps.db
+        .insert(aiUsageRecords)
+        .values({
+          sessionId: claimed.sessionId,
+          aiConfigurationVersionId: claimed.aiConfigurationVersionId,
+          operationKey,
+          capability: 'speech_assessment',
+          provider: 'azure',
+          actualModel: callResult.actualModel,
+          providerRequestId: callResult.providerRequestId,
+          status: 'failed',
+          startedAt,
+          endedAt,
+          usageMetrics: callResult.usageMetrics,
+          failureCode: validation.code,
+        })
+        .onConflictDoNothing({ target: aiUsageRecords.operationKey });
+      continue;
+    }
+
+    const ev = validation.evidence;
+    const isTechnicalFailed = ev.status === 'technical_failed';
+    await deps.db
+      .insert(speechAssessments)
+      .values({
+        conversationSessionId: claimed.sessionId,
+        aiConfigurationVersionId: claimed.aiConfigurationVersionId,
+        segmentNo: ev.segmentNo,
+        requestKey,
+        status: ev.status,
+        provider: ev.provider,
+        actualModel: ev.actualModel,
+        locale: ev.locale,
+        assessmentMode: ev.assessmentMode,
+        accuracyScore: isTechnicalFailed
+          ? null
+          : (ev.metrics?.accuracyScore ?? null),
+        fluencyScore: isTechnicalFailed
+          ? null
+          : (ev.metrics?.fluencyScore ?? null),
+        completenessScore: isTechnicalFailed
+          ? null
+          : (ev.metrics?.completenessScore ?? null),
+        prosodyScore: isTechnicalFailed
+          ? null
+          : (ev.metrics?.prosodyScore ?? null),
+        pronunciationScore: isTechnicalFailed
+          ? null
+          : (ev.metrics?.pronunciationScore ?? null),
+        audioDurationMs:
+          ev.audioDurationMs !== null ? Number(ev.audioDurationMs) : null,
+        segmentStartMs: Math.max(0, Math.trunc(segment.startMs)),
+        segmentEndMs: Math.max(
+          Math.max(0, Math.trunc(segment.startMs)),
+          Math.trunc(segment.endMs),
+        ),
+        metricsDetails: isTechnicalFailed
+          ? null
+          : { words: ev.metrics?.words ?? [] },
+        failureCode: ev.status === 'valid' ? null : ev.failureCode,
+      })
+      .onConflictDoNothing({ target: speechAssessments.requestKey });
+
+    await deps.db
+      .insert(aiUsageRecords)
+      .values({
+        sessionId: claimed.sessionId,
+        aiConfigurationVersionId: claimed.aiConfigurationVersionId,
+        operationKey,
+        capability: 'speech_assessment',
+        provider: 'azure',
+        actualModel: ev.actualModel ?? callResult.actualModel,
+        providerRequestId: callResult.providerRequestId,
+        status: isTechnicalFailed ? 'failed' : 'succeeded',
+        startedAt,
+        endedAt,
+        usageMetrics: callResult.usageMetrics,
+        failureCode: isTechnicalFailed
+          ? (ev.failureCode ?? 'SPEECH_PROVIDER_ERROR')
+          : null,
+      })
+      .onConflictDoNothing({ target: aiUsageRecords.operationKey });
+
+    results.push(ev);
   }
 
   return results;
@@ -915,6 +920,33 @@ export async function processAssessConversationJob(
       resultId: claimed.resultId,
       cefrLevel: scoreOutcome.cefrLevel,
     };
+  } catch (error) {
+    try {
+      await deps.db
+        .update(assessmentResults)
+        .set({ status: 'pending', feedbackStatus: 'pending' })
+        .where(
+          and(
+            eq(assessmentResults.id, claimed.resultId),
+            eq(
+              assessmentResults.processingRevision,
+              claimed.processingRevision,
+            ),
+            isNull(assessmentResults.assessedAt),
+          ),
+        );
+    } catch (releaseError) {
+      logger.warn(
+        {
+          err:
+            releaseError instanceof Error
+              ? releaseError.message
+              : String(releaseError),
+        },
+        'Failed to release assessment claim after worker error',
+      );
+    }
+    throw error;
   } finally {
     clearInterval(claimHeartbeat);
     if (shouldPurgeEvidence) {

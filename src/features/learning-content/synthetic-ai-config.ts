@@ -76,22 +76,6 @@ export async function resolveOrEnsureSyntheticAiConfig(
     return existingKey.id;
   }
 
-  const [anySealed] = await tx
-    .select({ id: aiConfigurationVersions.id })
-    .from(aiConfigurationVersions)
-    .where(
-      and(
-        eq(aiConfigurationVersions.activityType, activityType),
-        isNotNull(aiConfigurationVersions.sealedAt),
-      ),
-    )
-    .orderBy(desc(aiConfigurationVersions.versionNo))
-    .limit(1);
-
-  if (anySealed) {
-    return anySealed.id;
-  }
-
   const now = options.createdAt ?? new Date();
   const rubricKey = SYNTHETIC_RUBRIC_KEYS[activityType];
   const [existingRubric] = await tx

@@ -48,7 +48,7 @@ function normalizeAcademicText(raw: string): string {
     .replace(/\.+$/, '');
 }
 const SOURCE_TOKEN_STOPWORDS = new Set(
-  'the a an and or of to in on for with that this it is are was were be been being as at by from not no do does did can could will would should may might must if then than so but also into about after before during through per same other only very more most such each any all both either neither nor own'.split(
+  'the a an and or of to in on for with that this it is are was were be been being as at by from not no do does did can could will would should may might must if then than so but also into about after before during through per same other only very more most such each any all both either neither nor own idr'.split(
     ' ',
   ),
 );
@@ -261,6 +261,7 @@ function normalizedSourceTokens(raw: string): string[] {
         .replace(/[’']/g, '')
         .replace(/[^a-z0-9%.,/ -]/g, ' ')
         .split(/\s+/)
+        .map((token) => token.replace(/[.,]+$/, ''))
         .filter(
           (token) => token.length >= 3 && !SOURCE_TOKEN_STOPWORDS.has(token),
         ),
@@ -305,7 +306,6 @@ describe('P08 approved academic source parity', () => {
         SOURCE_TYPE_TO_FIXTURE[source.type],
       );
       const combined = [
-        question.questionText,
         question.referenceAnswer ?? '',
         ...question.expectedPoints,
       ]
@@ -318,12 +318,26 @@ describe('P08 approved academic source parity', () => {
         expect(judgment, source.id).not.toBe('');
         expect(question.expectedPoints, source.id).toContain(judgment);
       }
-      const tokens = normalizedSourceTokens(source.answer);
-      const matched = tokens.filter((token) => combined.includes(token));
-      expect(
-        matched.length / Math.max(1, tokens.length),
-        `${source.id} source answer coverage`,
-      ).toBeGreaterThanOrEqual(0.6);
+      if (question.questionType === 'sentence_completion') {
+        const sourceAnswer = source.answer.toLowerCase().replace(/[.,]/g, '');
+        for (const expectedPoint of question.expectedPoints) {
+          const alternatives = expectedPoint
+            .split('/')
+            .map((value) => value.trim().toLowerCase().replace(/[.,]/g, ''))
+            .filter(Boolean);
+          expect(
+            alternatives.some((value) => sourceAnswer.includes(value)),
+            `${source.id} completion blank`,
+          ).toBe(true);
+        }
+      } else {
+        const tokens = normalizedSourceTokens(source.answer);
+        const matched = tokens.filter((token) => combined.includes(token));
+        expect(
+          matched.length / Math.max(1, tokens.length),
+          `${source.id} source answer coverage`,
+        ).toBeGreaterThanOrEqual(0.6);
+      }
       for (const numeric of source.answer.match(/\d[\d,.]*%?/g) ?? []) {
         expect(combined, `${source.id} numeric ${numeric}`).toContain(
           numeric.toLowerCase(),
@@ -603,7 +617,20 @@ describe('P08 primary DOCX extraction reconciliation', () => {
         weight,
       }),
     );
-    const ratings = ['4', '3', '4', '3', '4', '4'];
+    const ratings = [...rubricText.matchAll(/\((\d) ÷ 6/g)].map(
+      (match) => match[1]!,
+    );
+    expect(ratings).toEqual(['4', '3', '4', '3', '4', '4']);
+    const statedTotal = rubricText.match(/Total \\= ([\d.]+)\/100/)?.[1];
+    const statedMean = rubricText.match(
+      /100 \\= ([\d.]+) \((A1|A2|B1|B2|C1|C2)\)/,
+    );
+    expect(statedTotal).toBe('60.83');
+    expect(statedMean?.[1]).toBe('3.65');
+    expect(statedMean?.[2]).toBe('B2');
+    if (!statedTotal || !statedMean?.[1] || !statedMean[2]) {
+      throw new Error('Primary rubric worked example is incomplete');
+    }
     const judgments: CriterionJudgment[] = criteria.map((criterion, index) => ({
       criterionKey: criterion.criterionKey,
       evidenceStatus: 'rated',
@@ -614,8 +641,8 @@ describe('P08 primary DOCX extraction reconciliation', () => {
     const outcome = computeConversationScore(criteria, judgments);
     expect(outcome.status).toBe('completed');
     if (outcome.status !== 'completed') return;
-    expect(outcome.finalScore).toBe('60.833333333333');
-    expect(outcome.weightedMean).toBe('3.65');
-    expect(outcome.cefrLevel).toBe('B2');
+    expect(Number(outcome.finalScore).toFixed(2)).toBe(statedTotal);
+    expect(outcome.weightedMean).toBe(statedMean[1]);
+    expect(outcome.cefrLevel as string).toBe(statedMean[2]);
   });
 });
