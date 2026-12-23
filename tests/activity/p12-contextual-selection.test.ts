@@ -21,7 +21,8 @@ import { createConversationSessionFixture } from './helpers/conversation-fixture
 
 const testUrl = process.env.TEST_DATABASE_URL;
 const devUrl = process.env.DATABASE_URL;
-if (!testUrl || !devUrl) throw new Error('TEST_DATABASE_URL and DATABASE_URL are required');
+if (!testUrl || !devUrl)
+  throw new Error('TEST_DATABASE_URL and DATABASE_URL are required');
 assertIsolatedTestDatabase(testUrl, devUrl);
 process.env.DATABASE_URL = testUrl;
 const previousFlag = process.env[CONTEXTUAL_ELIGIBILITY_ACTIVATION_FLAG];
@@ -54,7 +55,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   unregisterDraftContextualRuleSet(fixture.configurationVersionId);
-  if (previousFlag === undefined) delete process.env[CONTEXTUAL_ELIGIBILITY_ACTIVATION_FLAG];
+  if (previousFlag === undefined)
+    delete process.env[CONTEXTUAL_ELIGIBILITY_ACTIVATION_FLAG];
   else process.env[CONTEXTUAL_ELIGIBILITY_ACTIVATION_FLAG] = previousFlag;
   client?.close();
   await sql?.close();
@@ -62,7 +64,10 @@ afterAll(async () => {
 
 describe('P12 contextual eligibility in categorized selection (DB-backed)', () => {
   test('static bank unchanged with default OFF', async () => {
-    const pool = await loadQuestionPool(client.db, fixture.configurationVersionId);
+    const pool = await loadQuestionPool(
+      client.db,
+      fixture.configurationVersionId,
+    );
     const result = await client.db.transaction(async (tx) =>
       selectCategorizedQuestionPackage(tx, {
         studentId,
@@ -76,9 +81,14 @@ describe('P12 contextual eligibility in categorized selection (DB-backed)', () =
   });
 
   test('fails atomically with localized actionable state when enabled rules exhaust a category quorum', async () => {
-    const pool = await loadQuestionPool(client.db, fixture.configurationVersionId);
+    const pool = await loadQuestionPool(
+      client.db,
+      fixture.configurationVersionId,
+    );
     const conversationId = await createFixtureConversation();
-    const sourceKeyUnderTest = (await sql`SELECT source_key FROM app.activity_questions WHERE configuration_version_id = ${fixture.configurationVersionId} ORDER BY position LIMIT 1 OFFSET 1`)[0].source_key as string;
+    const sourceKeyUnderTest = (
+      await sql`SELECT source_key FROM app.activity_questions WHERE configuration_version_id = ${fixture.configurationVersionId} ORDER BY position LIMIT 1 OFFSET 1`
+    )[0].source_key as string;
 
     process.env[CONTEXTUAL_ELIGIBILITY_ACTIVATION_FLAG] = 'true';
     registerDraftContextualRuleSet(fixture.configurationVersionId, {

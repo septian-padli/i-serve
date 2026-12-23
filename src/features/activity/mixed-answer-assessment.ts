@@ -1,5 +1,11 @@
-import { isSyntheticFixture, type PolicyCheckInput } from '../conversation/policy-gate';
-import { formatRationalDecimal, normalizeRational } from '../conversation/scoring';
+import {
+  isSyntheticFixture,
+  type PolicyCheckInput,
+} from '../conversation/policy-gate';
+import {
+  formatRationalDecimal,
+  normalizeRational,
+} from '../conversation/scoring';
 
 /**
  * P04 mixed-answer assessment boundary.
@@ -147,10 +153,15 @@ export type MixedAnswerResult =
       scoreDetails: MixedAnswerScoreDetails;
     };
 
-function classifyCompletion(input: MixedAnswerInput): MixedAnswerScoreDetails['completion'] {
-  const accepted = input.slots.filter((slot) => slot.status === 'accepted').length;
+function classifyCompletion(
+  input: MixedAnswerInput,
+): MixedAnswerScoreDetails['completion'] {
+  const accepted = input.slots.filter(
+    (slot) => slot.status === 'accepted',
+  ).length;
   if (accepted === 0) {
-    return input.interactionStatus === 'cancelled' || input.interactionStatus === 'failed'
+    return input.interactionStatus === 'cancelled' ||
+      input.interactionStatus === 'failed'
       ? 'abandoned'
       : 'incomplete';
   }
@@ -186,7 +197,8 @@ function computeComprehension(
     maxComprehensionPoints += 1;
     const key = parseBooleanReferenceAnswer(slot.referenceAnswer);
     const accepted = slot.status === 'accepted';
-    const validAnswer = slot.answerType === 'boolean' && typeof slot.booleanValue === 'boolean';
+    const validAnswer =
+      slot.answerType === 'boolean' && typeof slot.booleanValue === 'boolean';
     let state: ComprehensionItemState;
 
     if (key.status === 'missing' || key.status === 'invalid') {
@@ -211,7 +223,8 @@ function computeComprehension(
       questionId: slot.questionId,
       state,
       answer: validAnswer ? slot.booleanValue : null,
-      expectedAnswer: key.status === 'true' || key.status === 'false' ? key.value : null,
+      expectedAnswer:
+        key.status === 'true' || key.status === 'false' ? key.value : null,
     });
   }
 
@@ -256,15 +269,23 @@ export function evaluateMixedAnswerAssessment(
   const acceptedAudioSlots = input.slots.filter(
     (slot) => slot.status === 'accepted' && slot.answerType === 'audio',
   ).length;
-  const audioSlots = input.slots.filter((slot) => slot.answerType === 'audio').length;
-  const booleanSlots = input.slots.filter((slot) => slot.answerType === 'boolean').length;
+  const audioSlots = input.slots.filter(
+    (slot) => slot.answerType === 'audio',
+  ).length;
+  const booleanSlots = input.slots.filter(
+    (slot) => slot.answerType === 'boolean',
+  ).length;
   const acceptedSlots = acceptedBooleanSlots + acceptedAudioSlots;
   const completion = classifyCompletion(input);
   const comprehension = computeComprehension(input.slots);
   const speaking: SpeakingAssessment = {
     kind: 'speaking',
-    status: input.speechEvidenceCount > 0 ? 'not_scored' : 'evidence_unavailable',
-    assessedAudioSlotCount: Math.min(input.speechEvidenceCount, acceptedAudioSlots),
+    status:
+      input.speechEvidenceCount > 0 ? 'not_scored' : 'evidence_unavailable',
+    assessedAudioSlotCount: Math.min(
+      input.speechEvidenceCount,
+      acceptedAudioSlots,
+    ),
     audioSlotCount: audioSlots,
     policyId: MIXED_ANSWER_POLICY_ID,
     policyVersion: MIXED_ANSWER_POLICY_VERSION,
@@ -275,7 +296,8 @@ export function evaluateMixedAnswerAssessment(
     policyId: MIXED_ANSWER_POLICY_ID,
     policyVersion: MIXED_ANSWER_POLICY_VERSION,
     policyScope: MIXED_ANSWER_POLICY_SCOPE,
-    approvedForRealParticipants: MIXED_ANSWER_POLICY_APPROVED_FOR_REAL_PARTICIPANTS,
+    approvedForRealParticipants:
+      MIXED_ANSWER_POLICY_APPROVED_FOR_REAL_PARTICIPANTS,
     synthetic,
     completion,
     submission: {
@@ -318,7 +340,10 @@ export function evaluateMixedAnswerAssessment(
   // Explicit synthetic-only provisional calculation: comprehension percentage,
   // with genuine zero preserved separately from missing/withheld scores.
   const finalScore = formatRationalDecimal(
-    normalizeRational(BigInt(comprehension.correct * 100), BigInt(comprehension.maxComprehensionPoints ?? 1)),
+    normalizeRational(
+      BigInt(comprehension.correct * 100),
+      BigInt(comprehension.maxComprehensionPoints ?? 1),
+    ),
     2,
   );
   return {

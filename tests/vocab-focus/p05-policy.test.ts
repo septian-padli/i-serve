@@ -34,7 +34,10 @@ function validConfig(
     itemCount: 3,
     minimumScore: '80',
     maxAcademicAttempts: 2,
-    selectionPolicy: { policyKey: 'synthetic-v1', assessmentPolicy: validPolicy() },
+    selectionPolicy: {
+      policyKey: 'synthetic-v1',
+      assessmentPolicy: validPolicy(),
+    },
     progressionPolicy: { policyKey: 'synthetic-v1' },
     ...overrides,
   };
@@ -47,17 +50,72 @@ describe('P05 synthetic-only vocabulary assessment policy', () => {
     if (ok.ok) expect(ok.policy?.aggregation).toBe('best');
 
     const invalidCases: Array<Partial<VocabConfigPolicySource> | undefined> = [
-      { selectionPolicy: { policyKey: 'x', assessmentPolicy: { ...validPolicy(), version: 99 } } },
-      { selectionPolicy: { policyKey: 'x', assessmentPolicy: { ...validPolicy(), approvalState: 'approved' } } },
-      { selectionPolicy: { policyKey: 'x', assessmentPolicy: { ...validPolicy(), scope: 'real_participants' } } },
-      { selectionPolicy: { policyKey: 'x', assessmentPolicy: { ...validPolicy(), aggregation: 'median' } } },
-      { selectionPolicy: { policyKey: 'x', assessmentPolicy: { ...validPolicy(), maxAcademicAttempts: 0 } } },
-      { selectionPolicy: { policyKey: 'x', assessmentPolicy: { ...validPolicy(), retryThreshold: '101' } } },
-      { selectionPolicy: { policyKey: 'x', assessmentPolicy: { ...validPolicy(), retryThreshold: '70' } } },
-      { selectionPolicy: { policyKey: 'x', assessmentPolicy: { ...validPolicy(), roundingDecimals: 7 } } },
-      { selectionPolicy: { policyKey: 'x', assessmentPolicy: { ...validPolicy(), textKinds: ['word', 'word'] } } },
-      { selectionPolicy: { policyKey: 'x', assessmentPolicy: { ...validPolicy(), minimumScore: '90' } } },
-      { selectionPolicy: { policyKey: 'x', assessmentPolicy: { ...validPolicy(), extra: true } } },
+      {
+        selectionPolicy: {
+          policyKey: 'x',
+          assessmentPolicy: { ...validPolicy(), version: 99 },
+        },
+      },
+      {
+        selectionPolicy: {
+          policyKey: 'x',
+          assessmentPolicy: { ...validPolicy(), approvalState: 'approved' },
+        },
+      },
+      {
+        selectionPolicy: {
+          policyKey: 'x',
+          assessmentPolicy: { ...validPolicy(), scope: 'real_participants' },
+        },
+      },
+      {
+        selectionPolicy: {
+          policyKey: 'x',
+          assessmentPolicy: { ...validPolicy(), aggregation: 'median' },
+        },
+      },
+      {
+        selectionPolicy: {
+          policyKey: 'x',
+          assessmentPolicy: { ...validPolicy(), maxAcademicAttempts: 0 },
+        },
+      },
+      {
+        selectionPolicy: {
+          policyKey: 'x',
+          assessmentPolicy: { ...validPolicy(), retryThreshold: '101' },
+        },
+      },
+      {
+        selectionPolicy: {
+          policyKey: 'x',
+          assessmentPolicy: { ...validPolicy(), retryThreshold: '70' },
+        },
+      },
+      {
+        selectionPolicy: {
+          policyKey: 'x',
+          assessmentPolicy: { ...validPolicy(), roundingDecimals: 7 },
+        },
+      },
+      {
+        selectionPolicy: {
+          policyKey: 'x',
+          assessmentPolicy: { ...validPolicy(), textKinds: ['word', 'word'] },
+        },
+      },
+      {
+        selectionPolicy: {
+          policyKey: 'x',
+          assessmentPolicy: { ...validPolicy(), minimumScore: '90' },
+        },
+      },
+      {
+        selectionPolicy: {
+          policyKey: 'x',
+          assessmentPolicy: { ...validPolicy(), extra: true },
+        },
+      },
       { progressionPolicy: { unknownField: 1 } },
       { selectionPolicy: ['not-an-object'] },
     ];
@@ -67,7 +125,12 @@ describe('P05 synthetic-only vocabulary assessment policy', () => {
       );
       expect(result.ok, JSON.stringify(overrides)).toBe(false);
     }
-    expect(VOCAB_AGGREGATION_MODES).toEqual(['best', 'latest', 'average', 'first']);
+    expect(VOCAB_AGGREGATION_MODES).toEqual([
+      'best',
+      'latest',
+      'average',
+      'first',
+    ]);
   });
 
   test('A17 rounds half-up at explicit decimals without float drift', () => {
@@ -81,11 +144,33 @@ describe('P05 synthetic-only vocabulary assessment policy', () => {
 
   test('A03/A17 aggregate configured item scores by best, latest, first and average', () => {
     const scores = ['72.5', '85.125', '90'];
-    expect(aggregateVocabScores(scores, { aggregation: 'best', roundingDecimals: 2 })).toBe('90.00');
-    expect(aggregateVocabScores(scores, { aggregation: 'latest', roundingDecimals: 1 })).toBe('90.0');
-    expect(aggregateVocabScores(scores, { aggregation: 'first', roundingDecimals: 0 })).toBe('72');
-    expect(aggregateVocabScores(scores, { aggregation: 'average', roundingDecimals: 2 })).toBe('82.54');
-    expect(aggregateVocabScores([], { aggregation: 'average', roundingDecimals: 2 })).toBeNull();
+    expect(
+      aggregateVocabScores(scores, {
+        aggregation: 'best',
+        roundingDecimals: 2,
+      }),
+    ).toBe('90.00');
+    expect(
+      aggregateVocabScores(scores, {
+        aggregation: 'latest',
+        roundingDecimals: 1,
+      }),
+    ).toBe('90.0');
+    expect(
+      aggregateVocabScores(scores, {
+        aggregation: 'first',
+        roundingDecimals: 0,
+      }),
+    ).toBe('72');
+    expect(
+      aggregateVocabScores(scores, {
+        aggregation: 'average',
+        roundingDecimals: 2,
+      }),
+    ).toBe('82.54');
+    expect(
+      aggregateVocabScores([], { aggregation: 'average', roundingDecimals: 2 }),
+    ).toBeNull();
   });
 
   test('A02/A11/A12 normalize speech evidence without turning failures into zero', () => {

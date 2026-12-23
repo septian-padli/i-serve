@@ -41,22 +41,40 @@ const BASE_INPUT = {
 
 describe('P04 Boolean answer-key parsing', () => {
   test('accepts only exact case-insensitive true/false forms', () => {
-    expect(parseBooleanReferenceAnswer('True')).toEqual({ status: 'true', value: true });
-    expect(parseBooleanReferenceAnswer(' true. ')).toEqual({ status: 'true', value: true });
-    expect(parseBooleanReferenceAnswer('FALSE')).toEqual({ status: 'false', value: false });
-    expect(parseBooleanReferenceAnswer('false')).toEqual({ status: 'false', value: false });
+    expect(parseBooleanReferenceAnswer('True')).toEqual({
+      status: 'true',
+      value: true,
+    });
+    expect(parseBooleanReferenceAnswer(' true. ')).toEqual({
+      status: 'true',
+      value: true,
+    });
+    expect(parseBooleanReferenceAnswer('FALSE')).toEqual({
+      status: 'false',
+      value: false,
+    });
+    expect(parseBooleanReferenceAnswer('false')).toEqual({
+      status: 'false',
+      value: false,
+    });
   });
 
   test('distinguishes missing and invalid keys', () => {
     expect(parseBooleanReferenceAnswer(null)).toEqual({ status: 'missing' });
-    expect(parseBooleanReferenceAnswer(undefined)).toEqual({ status: 'missing' });
+    expect(parseBooleanReferenceAnswer(undefined)).toEqual({
+      status: 'missing',
+    });
     expect(parseBooleanReferenceAnswer('')).toEqual({ status: 'invalid' });
     expect(parseBooleanReferenceAnswer('maybe')).toEqual({ status: 'invalid' });
-    expect(parseBooleanReferenceAnswer('False — she prefers light food')).toEqual({
+    expect(
+      parseBooleanReferenceAnswer('False — she prefers light food'),
+    ).toEqual({
       status: 'invalid',
     });
     expect(parseBooleanReferenceAnswer('1')).toEqual({ status: 'invalid' });
-    expect(parseBooleanReferenceAnswer('true; false')).toEqual({ status: 'invalid' });
+    expect(parseBooleanReferenceAnswer('true; false')).toEqual({
+      status: 'invalid',
+    });
   });
 });
 
@@ -100,7 +118,9 @@ describe('P04 mixed-answer assessment policy', () => {
       ],
     });
     expect(result.kind).toBe('synthetic_provisional');
-    expect(result.kind === 'synthetic_provisional' && result.finalScore).toBe('0');
+    expect(result.kind === 'synthetic_provisional' && result.finalScore).toBe(
+      '0',
+    );
     expect(result.scoreDetails.comprehension).toMatchObject({
       status: 'scored',
       answered: 1,
@@ -124,9 +144,13 @@ describe('P04 mixed-answer assessment policy', () => {
         ],
       });
       expect(result.kind).toBe('withheld');
-      expect(result.scoreDetails.withheldReason).toBe(WITHHELD_REASONS.invalidAnswerKey);
+      expect(result.scoreDetails.withheldReason).toBe(
+        WITHHELD_REASONS.invalidAnswerKey,
+      );
       expect(result.scoreDetails.comprehension.earnedPoints).toBeNull();
-      expect(result.scoreDetails.comprehension.maxComprehensionPoints).toBeNull();
+      expect(
+        result.scoreDetails.comprehension.maxComprehensionPoints,
+      ).toBeNull();
     }
   });
 
@@ -146,7 +170,9 @@ describe('P04 mixed-answer assessment policy', () => {
       ],
     });
     expect(result.kind).toBe('withheld');
-    expect(result.scoreDetails.withheldReason).toBe(WITHHELD_REASONS.invalidAnswerKey);
+    expect(result.scoreDetails.withheldReason).toBe(
+      WITHHELD_REASONS.invalidAnswerKey,
+    );
     expect(result.scoreDetails.comprehension.answered).toBe(0);
     expect(result.scoreDetails.comprehension.invalidRepresentations).toBe(1);
   });
@@ -164,12 +190,16 @@ describe('P04 mixed-answer assessment policy', () => {
       ],
     });
     expect(result.kind).toBe('withheld');
-    expect(result.scoreDetails.withheldReason).toBe(WITHHELD_REASONS.finalFormulaUnapproved);
+    expect(result.scoreDetails.withheldReason).toBe(
+      WITHHELD_REASONS.finalFormulaUnapproved,
+    );
     expect(result.scoreDetails.approvedForRealParticipants).toBe(
       MIXED_ANSWER_POLICY_APPROVED_FOR_REAL_PARTICIPANTS,
     );
     expect(result.scoreDetails.policyId).toBe(MIXED_ANSWER_POLICY_ID);
-    expect(result.scoreDetails).not.toHaveProperty('provisionalSyntheticFinalScore');
+    expect(result.scoreDetails).not.toHaveProperty(
+      'provisionalSyntheticFinalScore',
+    );
   });
 
   test('client synthetic flag cannot activate synthetic policy without authoritative provenance', () => {
@@ -191,7 +221,9 @@ describe('P04 mixed-answer assessment policy', () => {
     });
     expect(result.kind).toBe('withheld');
     expect(result.scoreDetails.synthetic).toBe(false);
-    expect(result.scoreDetails.withheldReason).toBe(WITHHELD_REASONS.finalFormulaUnapproved);
+    expect(result.scoreDetails.withheldReason).toBe(
+      WITHHELD_REASONS.finalFormulaUnapproved,
+    );
   });
 
   test('partial and abandoned submissions withhold with separated evidence', () => {
@@ -206,7 +238,9 @@ describe('P04 mixed-answer assessment policy', () => {
       ],
     });
     expect(partial.kind).toBe('withheld');
-    expect(partial.scoreDetails.withheldReason).toBe(WITHHELD_REASONS.incomplete);
+    expect(partial.scoreDetails.withheldReason).toBe(
+      WITHHELD_REASONS.incomplete,
+    );
     expect(partial.scoreDetails.completion).toBe('partial');
     expect(partial.scoreDetails.comprehension.correct).toBe(1);
 
@@ -217,7 +251,9 @@ describe('P04 mixed-answer assessment policy', () => {
       slots: [1, 2, 3, 4, 5].map((p) => slot(p, { status: 'pending' })),
     });
     expect(abandoned.kind).toBe('withheld');
-    expect(abandoned.scoreDetails.withheldReason).toBe(WITHHELD_REASONS.inactivity);
+    expect(abandoned.scoreDetails.withheldReason).toBe(
+      WITHHELD_REASONS.inactivity,
+    );
     expect(abandoned.scoreDetails.completion).toBe('abandoned');
     expect(abandoned.scoreDetails.speaking.status).toBe('evidence_unavailable');
   });

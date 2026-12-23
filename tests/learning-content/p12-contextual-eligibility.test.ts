@@ -89,7 +89,9 @@ const validRuleSet: ContextualRuleSet = {
       schemaVersion: CONTEXTUAL_ELIGIBILITY_SCHEMA_VERSION,
       sourceKey: 'U2-C1-13',
       scenarioSlug: 'taking-order',
-      requires: [{ kind: 'verified_fact', factKey: 'kitchen_chicken_verification' }],
+      requires: [
+        { kind: 'verified_fact', factKey: 'kitchen_chicken_verification' },
+      ],
     },
   ],
 };
@@ -257,9 +259,10 @@ describe('P12 contextual eligibility rule validation (P12-A01, P12-A16)', () => 
     expect(failure.status).toBe(409);
     expect(failure.code).toBe('READINESS_FAILED');
     expect(failure.issues?.[0].message).toContain('tidak dikenal');
-    expect(contextualInsufficientCategoryFailure('true_false', 2, 1).failure.issues?.[0].code).toBe(
-      'CONTEXTUAL_ELIGIBILITY_INSUFFICIENT_CANDIDATES',
-    );
+    expect(
+      contextualInsufficientCategoryFailure('true_false', 2, 1).failure
+        .issues?.[0].code,
+    ).toBe('CONTEXTUAL_ELIGIBILITY_INSUFFICIENT_CANDIDATES');
   });
 });
 
@@ -284,9 +287,7 @@ describe('P12 verified conversation evidence derivation (P12-A02..A09)', () => {
       'salad_dressing',
     ]);
     expect(facts.authoritativeObjectiveKeys.size).toBe(0);
-    expect(
-      isRuleSatisfied(validRuleSet.rules[0], facts),
-    ).toBe(true);
+    expect(isRuleSatisfied(validRuleSet.rules[0], facts)).toBe(true);
   });
 
   test('respects invalidations until a later confirming event', () => {
@@ -312,10 +313,12 @@ describe('P12 verified conversation evidence derivation (P12-A02..A09)', () => {
       objectives: new Map([['verify-and-recap', 'met']]),
       objectiveSchemaVersion: OBJECTIVE_STATE_SCHEMA_VERSION,
     });
-    expect(reconfirmed.verifiedFactKeys.has('vegetable_preparation')).toBe(true);
-    expect(
-      reconfirmed.authoritativeObjectiveKeys.has('verify-and-recap'),
-    ).toBe(true);
+    expect(reconfirmed.verifiedFactKeys.has('vegetable_preparation')).toBe(
+      true,
+    );
+    expect(reconfirmed.authoritativeObjectiveKeys.has('verify-and-recap')).toBe(
+      true,
+    );
   });
 
   test('never treats pending, unknown, malformed or wrong-version objectives as met', () => {
@@ -426,7 +429,10 @@ describe('P12 activation flag and server-owned registry (P12-A03, P12-A10)', () 
       rules: [],
       verifiedFactKeys: ['kitchen_chicken_verification'],
     };
-    expect(z.object({ schemaVersion: z.literal(1) }).safeParse(clientPayload).success).toBe(true);
+    expect(
+      z.object({ schemaVersion: z.literal(1) }).safeParse(clientPayload)
+        .success,
+    ).toBe(true);
     expect(validateContextualRuleSet(clientPayload).length).toBeGreaterThan(0);
   });
 });
@@ -489,16 +495,12 @@ describe('P12 selection-filter integration (P12-A09, P12-A10, P12-A11)', () => {
       ],
     });
     try {
-      const { filterCandidatesByContextualEligibility } = await import(
-        '../../src/features/learning-content/contextual-eligibility'
-      );
+      const { filterCandidatesByContextualEligibility } =
+        await import('../../src/features/learning-content/contextual-eligibility');
       const result = await filterCandidatesByContextualEligibility(
         db as never,
         {
-          pool: [
-            { sourceKey: 'U2-C1-13' },
-            { sourceKey: 'U2-C1-14' },
-          ] as never,
+          pool: [{ sourceKey: 'U2-C1-13' }, { sourceKey: 'U2-C1-14' }] as never,
           prerequisiteConversationSessionId: 'conv-1',
           configurationVersionId: 'active-config',
           scenarioSlug: 'taking-order',
@@ -507,7 +509,9 @@ describe('P12 selection-filter integration (P12-A09, P12-A10, P12-A11)', () => {
       expect(result.ok).toBe(true);
       if (result.ok) {
         expect(result.status).toBe('active');
-        expect(result.pool.map((row) => (row as { sourceKey?: string }).sourceKey)).toEqual(['U2-C1-14']);
+        expect(
+          result.pool.map((row) => (row as { sourceKey?: string }).sourceKey),
+        ).toEqual(['U2-C1-14']);
       }
     } finally {
       unregisterDraftContextualRuleSet('active-config');
@@ -521,12 +525,15 @@ describe('P12 selection-filter integration (P12-A09, P12-A10, P12-A11)', () => {
     const previous = process.env[flag];
     delete process.env[flag];
     try {
-      const { filterCandidatesByContextualEligibility } = await import(
-        '../../src/features/learning-content/contextual-eligibility'
-      );
+      const { filterCandidatesByContextualEligibility } =
+        await import('../../src/features/learning-content/contextual-eligibility');
       const pool = [{ sourceKey: 'U2-C1-13' }] as never[];
       const result = await filterCandidatesByContextualEligibility(
-        { select: () => { throw new Error('DB must not be queried when disabled'); } } as never,
+        {
+          select: () => {
+            throw new Error('DB must not be queried when disabled');
+          },
+        } as never,
         {
           pool,
           prerequisiteConversationSessionId: 'conv-1',

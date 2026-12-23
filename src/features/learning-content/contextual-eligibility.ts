@@ -73,16 +73,12 @@ const contextualRuleSchema = z
   })
   .strict();
 
-const contextualRuleSetSchema = z
-  .object({
-    schemaVersion: z.number().int(),
-    rules: z.array(contextualRuleSchema),
-  })
-  .strict();
-
 export type ContextualRequirement = z.infer<typeof contextualRequirementSchema>;
 export type ContextualEligibilityRule = z.infer<typeof contextualRuleSchema>;
-export type ContextualRuleSet = z.infer<typeof contextualRuleSetSchema>;
+export type ContextualRuleSet = {
+  schemaVersion: number;
+  rules: ContextualEligibilityRule[];
+};
 
 export interface SealedScenarioEvidenceConfig {
   factKeys: ReadonlySet<string>;
@@ -119,89 +115,9 @@ export interface VerifiedConversationFacts {
   authoritativeObjectiveKeys: ReadonlySet<string>;
 }
 
-type DbReader = Pick<DatabaseClient['db'], 'select'>;
-
 /** Server-side activation guard; default OFF. */
 export function isContextualEligibilityEnabled(): boolean {
   return process.env[CONTEXTUAL_ELIGIBILITY_ACTIVATION_FLAG] === 'true';
-}
-
-function semanticRuleIssues(
-  rule: ContextualEligibilityRule,
-  rulePath: string,
-  config?: SealedScenarioEvidenceConfig,
-): ContextualEligibilityIssue[] {
-  const issues: ContextualEligibilityIssue[] = [];
-  const seen = new Set<string>();
-  const requiredFacts = new Set<string>();
-
-  rule.requires.forEach((requirement, index) => {
-    const reqPath = `${rulePath}.requires[${index}]`;
-    if (requirement.kind === 'verified_fact') {
-      requiredFacts.add(requirement.factKey);
-      if (config && !config.factKeys.has(requirement.factKey)) {
-        issues.push({
-          code: 'UNKNOWN_FACT_KEY',
-          path: `${reqPath}.factKey`,
-          message: `Unknown sealed factKey ${requirement.factKey}`,
-        });
-      }
-    } else if (requirement.kind === 'verified_event') {
-      const outcomes = config?.events.get(requirement.eventKey);
-      if (config && !outcomes) {
-        issues.push({
-          code: 'UNKNOWN_EVENT_KEY',
-          path: `${reqPath}.eventKey`,
-          message: `Unknown sealed eventKey ${requirement.eventKey}`,
-        });
-      }
-      for (const outcomeKey of requirement.outcomeKeys ?? []) {
-        if (config && !outcomes?.has(outcomeKey)) {
-          issues.push({
-            code: 'UNKNOWN_EVENT_KEY',
-            path: `${reqPath}.outcomeKeys`,
-            message: `Unknown sealed outcomeKey ${outcomeKey} for event ${requirement.eventKey}`,
-          });
-        }
-      }
-    } else if (
-      config &&
-      !config.objectiveCoverage.has(requirement.objectiveKey)
-    ) {
-      issues.push({
-        code: 'UNKNOWN_OBJECTIVE_KEY',
-        path: `${reqPath}.objectiveKey`,
-        message: `Unknown sealed objectiveKey ${requirement.objectiveKey}`,
-      });
-    }
-    const identity = JSON.stringify(requirement);
-    if (seen.has(identity)) {
-      issues.push({
-        code: 'DUPLICATE_REQUIREMENT',
-        path: reqPath,
-        message: `Duplicate contextual requirement ${identity}`,
-      });
-    }
-    seen.add(identity);
-  });
-
-  for (const factKey of rule.negatesFactKeys ?? []) {
-    if (requiredFacts.has(factKey)) {
-      issues.push({
-        code: 'CONTRADICTORY_REQUIREMENT',
-        path: `${rulePath}.negatesFactKeys`,
-        message: `Fact ${factKey} cannot be both required and negated`,
-      });
-    }
-    if (config && !config.factKeys.has(factKey)) {
-      issues.push({
-        code: 'UNKNOWN_FACT_KEY',
-        path: `${rulePath}.negatesFactKeys`,
-        message: `Unknown sealed factKey ${factKey}`,
-      });
-    }
-  }
-  return issues;
 }
 
 const looseRuleSetSchema = z
@@ -210,16 +126,6 @@ const looseRuleSetSchema = z
     rules: z.unknown(),
   })
   .strict();
-const looseRuleSchema = z
-  .object({
-    schemaVersion: z.unknown(),
-    sourceKey: z.string(),
-    scenarioSlug: z.string(),
-    requires: z.array(z.unknown()),
-    negatesFactKeys: z.array(z.string()).optional(),
-  })
-  .strict();
-
 /** Validates an untrusted rule set against the sealed conversation config. */
 export function validateContextualRuleSet(
   input: unknown,
@@ -289,7 +195,10 @@ export function validateContextualRuleSet(
       const code: ContextualEligibilityIssueCode = (() => {
         if (issue.code === 'too_small') return 'EMPTY_REQUIREMENT_KEY';
         if (issue.path.includes('kind')) return 'UNKNOWN_REQUIREMENT_KIND';
-        if (issue.path.includes('factKey') || issue.path.includes('negatesFactKeys'))
+        if (
+          issue.path.includes('factKey') ||
+          issue.path.includes('negatesFactKeys')
+        )
           return 'UNKNOWN_FACT_KEY';
         if (issue.path.includes('eventKey')) return 'UNKNOWN_EVENT_KEY';
         if (issue.path.includes('objectiveKey')) return 'UNKNOWN_OBJECTIVE_KEY';
@@ -342,7 +251,10 @@ export function validateContextualRuleSet(
           });
         }
         for (const outcomeKey of requirement.outcomeKeys ?? []) {
-          if (config && !config.events.get(requirement.eventKey)?.has(outcomeKey)) {
+          if (
+            config &&
+            !config.events.get(requirement.eventKey)?.has(outcomeKey)
+          ) {
             issues.push({
               code: 'UNKNOWN_EVENT_KEY',
               path: `${reqPath}/outcomeKeys`,
@@ -596,8 +508,7 @@ export function sealedEvidenceConfigFromConversationConfig(
         );
         const invalidates = Array.isArray(outcome.invalidatesFactKeys)
           ? outcome.invalidatesFactKeys.filter(
-              (key): key is string =>
-                typeof key === 'string' && key.length > 0,
+              (key): key is string => typeof key === 'string' && key.length > 0,
             )
           : [];
         outcomes.set(outcome.key, {
@@ -734,7 +645,10 @@ export function deriveVerifiedConversationFacts(
     for (const factKey of outcome.factKeys) {
       if (!config.factKeys.has(factKey)) continue;
       const latestInvalidation = latestInvalidationByFact.get(factKey);
-      if (latestInvalidation !== undefined && eventSequence <= latestInvalidation) {
+      if (
+        latestInvalidation !== undefined &&
+        eventSequence <= latestInvalidation
+      ) {
         continue;
       }
       verifiedFactKeys.add(factKey);
@@ -749,7 +663,9 @@ export function deriveVerifiedConversationFacts(
     const objective = config.objectiveCoverage.get(objectiveKey);
     if (!objective) continue;
     if (
-      objective.verifiedFactKeys.some((factKey) => !verifiedFactKeys.has(factKey))
+      objective.verifiedFactKeys.some(
+        (factKey) => !verifiedFactKeys.has(factKey),
+      )
     ) {
       continue;
     }
@@ -768,11 +684,15 @@ export function isRuleSatisfied(
     } else if (requirement.kind === 'verified_event') {
       const accepted = requirement.outcomeKeys
         ? requirement.outcomeKeys.some((outcomeKey) =>
-            facts.acceptedEvents.has(`${requirement.eventKey}\u0000${outcomeKey}`),
+            facts.acceptedEvents.has(
+              `${requirement.eventKey}\u0000${outcomeKey}`,
+            ),
           )
         : facts.acceptedEvents.has(requirement.eventKey);
       if (!accepted) return false;
-    } else if (!facts.authoritativeObjectiveKeys.has(requirement.objectiveKey)) {
+    } else if (
+      !facts.authoritativeObjectiveKeys.has(requirement.objectiveKey)
+    ) {
       return false;
     }
   }
@@ -913,7 +833,10 @@ export async function filterCandidatesByContextualEligibility(
     return { ok: true, pool: params.pool, status: 'active' };
   }
   const evidence = row
-    ? parseConversationEvidence(row.objectiveOutcomes, row.objectiveSchemaVersion)
+    ? parseConversationEvidence(
+        row.objectiveOutcomes,
+        row.objectiveSchemaVersion,
+      )
     : null;
   const verified = evidence
     ? deriveVerifiedConversationFacts(sealedConfig, evidence)

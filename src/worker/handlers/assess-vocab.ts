@@ -233,10 +233,11 @@ export async function processAssessVocabJob(
   // Existing synthetic sessions without an explicit policy retain the
   // provisional average aggregation; real sessions never aggregate.
   const effectivePolicy: VocabAssessmentPolicy | null = claimed.synthetic
-    ? (claimed.policy ?? {
+    ? (claimed.policy ??
+      ({
         aggregation: 'average',
         roundingDecimals: 0,
-      } as VocabAssessmentPolicy)
+      } as VocabAssessmentPolicy))
     : null;
 
   const itemRows = await deps.db

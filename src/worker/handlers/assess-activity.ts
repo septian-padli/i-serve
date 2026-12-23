@@ -821,22 +821,25 @@ export async function processAssessActivityJob(
       (slot) => slot.answerType === 'audio' && slot.acceptedAnswerId !== null,
     );
     const hasBooleanAnswer = claimed.slots.some(
-      (slot) => slot.answerType === 'boolean' && slot.answerStatus === 'accepted',
+      (slot) =>
+        slot.answerType === 'boolean' && slot.answerStatus === 'accepted',
     );
 
     if (hasBooleanAnswer) {
       // Mixed answers are processed independently: Boolean slots carry
       // comprehension evidence only, never speech evidence.
-      const slotInputs: ComprehensionSlotInput[] = claimed.slots.map((slot) => ({
-        position: slot.position,
-        questionId: slot.questionId,
-        questionType: slot.questionType,
-        configurationVersionId: slot.configurationVersionId,
-        referenceAnswer: slot.referenceAnswer,
-        answerType: slot.answerType ?? 'audio',
-        status: slot.answerStatus ?? 'pending',
-        booleanValue: slot.booleanValue,
-      }));
+      const slotInputs: ComprehensionSlotInput[] = claimed.slots.map(
+        (slot) => ({
+          position: slot.position,
+          questionId: slot.questionId,
+          questionType: slot.questionType,
+          configurationVersionId: slot.configurationVersionId,
+          referenceAnswer: slot.referenceAnswer,
+          answerType: slot.answerType ?? 'audio',
+          status: slot.answerStatus ?? 'pending',
+          booleanValue: slot.booleanValue,
+        }),
+      );
       const mixedResult = evaluateMixedAnswerAssessment({
         synthetic: claimed.synthetic,
         policyCheck: {

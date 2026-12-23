@@ -122,8 +122,7 @@ export function aggregateVocabScores(
       );
       const total = exact.reduce((acc, s) => acc + rescale(s, scale), 0n);
       const divisor =
-        BigInt(exact.length) *
-        10n ** BigInt(scale - policy.roundingDecimals);
+        BigInt(exact.length) * 10n ** BigInt(scale - policy.roundingDecimals);
       const quotient = total / divisor;
       const remainder = total % divisor;
       const rounded = remainder * 2n >= divisor ? quotient + 1n : quotient;
@@ -208,10 +207,7 @@ export function validateVocabAssessmentPolicy(
   if (progression && !progression.success) {
     return { ok: false, failure: policyFailure('malformed progressionPolicy') };
   }
-  if (
-    input.selectionPolicy === null ||
-    input.selectionPolicy === undefined
-  ) {
+  if (input.selectionPolicy === null || input.selectionPolicy === undefined) {
     return { ok: true, policy: null };
   }
 

@@ -516,6 +516,7 @@ export async function createActivitySession(
       const [scenario] = await tx
         .select({
           id: scenarios.id,
+          slug: scenarios.slug,
           publishedVersionId: scenarios.publishedVersionId,
         })
         .from(scenarios)
