@@ -92,7 +92,7 @@ Final package: 17 scenarios (UAT-ST-01..11, UAT-LC-01..06), researcher prerequis
 UAT-RS-01..09, blank physical-device checklist/matrix (`OPEN` until Run 6B), incident
 and retest template, blank sign-off template, valid route literals checked against
 `src/app/(lecturer)/admin`, dependency labels checked against Run 4/5 ownership, and
-P01–P24 traceability CSV validated (24 unique rows). 26 UAT tests pass; validator CLI
+P01–P24 traceability CSV validated (24 unique rows). 27 UAT tests pass; validator CLI
 (`bun scripts/validation/uat/validate-package.ts`) exits 0 on baseline and 1 on mutated
 data; `generate.ts` regenerates nine docs and exits 0.
 
