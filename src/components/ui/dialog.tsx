@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
+import { getUiCopy } from '@/lib/ui/i18n';
 import { Button } from './button';
 import { Heading } from './typography';
 
@@ -25,7 +26,7 @@ export function Dialog({
   onOpenChange,
   title,
   description,
-  closeLabel = 'Close',
+  closeLabel,
   closeOnBackdropClick = true,
   closeOnEscape = true,
   maxWidthClassName = 'max-w-lg',
@@ -37,6 +38,7 @@ export function Dialog({
   const pressedOutsideRef = React.useRef(false);
   const titleId = React.useId();
   const descriptionId = React.useId();
+  const fallbackCloseLabel = getUiCopy('en').actions.dismissDialog;
 
   React.useEffect(() => {
     const dialog = dialogRef.current;
@@ -124,7 +126,7 @@ export function Dialog({
           type="button"
           variant="ghost"
           size="icon"
-          aria-label={closeLabel}
+          aria-label={closeLabel ?? fallbackCloseLabel}
           onClick={() => dialogRef.current?.close()}
         >
           <X className="size-4" aria-hidden="true" />

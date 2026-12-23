@@ -1232,7 +1232,8 @@ export function ConversationLiveView({
     (obj) =>
       objectiveProgress.find((item) => item.key === obj.key)?.status === 'met',
   ).length;
-
+  // C09: listed public objectives exclude the internal closing requirement.
+  // Do not imply full session completion while the live stage is still active.
   const isLiveStagePhase =
     phase === 'ready' ||
     phase === 'connecting' ||
@@ -1249,6 +1250,13 @@ export function ConversationLiveView({
     sessionStatus?.assessmentStatus === 'completed' &&
     parsedScore !== null &&
     Number.isFinite(parsedScore);
+
+  const allListedObjectivesMet =
+    objectives.length > 0 && metCount === objectives.length;
+  const awaitingClosing =
+    phase === 'listening' ||
+    phase === 'guest-speaking' ||
+    phase === 'interrupted';
 
   const summaryTitle =
     phase === 'finishing' || phase === 'assessment-pending'
@@ -1372,10 +1380,10 @@ export function ConversationLiveView({
                   variant="outline"
                   size="sm"
                   aria-pressed={captionsEnabled}
-                  aria-label={copy.conversation.live.captionsToggleLabel}
+                  aria-label={`${copy.conversation.live.captionsToggleLabel}: ${captionsEnabled ? copy.conversation.live.captionsOn : copy.conversation.live.captionsOff}`}
                   onClick={() => setCaptionsEnabled((prev) => !prev)}
                   className={cn(
-                    'w-11 shrink-0 gap-1.5 px-0 sm:w-auto sm:px-3',
+                    'min-h-11 w-11 shrink-0 gap-1.5 px-0 sm:w-auto sm:px-3',
                     captionsEnabled && CONVERSATION_SOFT_BUTTON_CLASS,
                   )}
                 >
@@ -1389,13 +1397,13 @@ export function ConversationLiveView({
                   type="button"
                   variant="outline"
                   size="sm"
-                  aria-label={copy.conversation.live.objectivesButton(
+                  aria-label={`${copy.conversation.live.objectivesButton(
                     metCount,
                     objectives.length,
-                  )}
+                  )}, ${copy.conversation.live.objectivesListedLabel}`}
                   onClick={() => setObjectivesOpen(true)}
                   className={cn(
-                    'w-11 shrink-0 gap-1.5 px-0 sm:w-auto sm:px-3',
+                    'min-h-11 w-11 shrink-0 gap-1.5 px-0 sm:w-auto sm:px-3',
                     CONVERSATION_SOFT_BUTTON_CLASS,
                   )}
                 >
@@ -1409,6 +1417,15 @@ export function ConversationLiveView({
                 </Button>
               </div>
             </div>
+            {awaitingClosing && allListedObjectivesMet ? (
+              <p
+                role="status"
+                aria-live="polite"
+                className="text-pretty text-xs text-muted-foreground"
+              >
+                {copy.conversation.live.objectivesAwaitingClosingNote}
+              </p>
+            ) : null}
           </div>
         </header>
       ) : null}

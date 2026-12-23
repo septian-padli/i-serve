@@ -241,6 +241,8 @@ export interface StudentUiCopy {
     live: {
       exitLabel: string;
       objectivesButton: (met: number, total: number) => string;
+      objectivesListedLabel: string;
+      objectivesAwaitingClosingNote: string;
       objectivesSheetTitle: string;
       objectivesSheetDescription: string;
       transcriptLabel: string;
@@ -928,6 +930,9 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       live: {
         exitLabel: 'Exit',
         objectivesButton: (met, total) => `${met}/${total} Objectives`,
+        objectivesListedLabel: 'Listed objectives',
+        objectivesAwaitingClosingNote:
+          'All listed objectives are met. Session completion is still pending.',
         objectivesSheetTitle: 'Scenario brief & objectives',
         objectivesSheetDescription:
           'Review your role and target points without leaving the call.',
@@ -1706,6 +1711,9 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       live: {
         exitLabel: 'Keluar',
         objectivesButton: (met, total) => `${met}/${total} Target`,
+        objectivesListedLabel: 'Target terdaftar',
+        objectivesAwaitingClosingNote:
+          'Semua target terdaftar tercapai. Penyelesaian sesi masih menunggu.',
         objectivesSheetTitle: 'Ringkasan skenario & target',
         objectivesSheetDescription:
           'Lihat peran dan poin target Anda tanpa meninggalkan sesi.',
