@@ -29,6 +29,7 @@
 | 2 | H1 P03 offline speech validation | `bf28a4c`, `421d55c`, `93ba161` | `85697b2` (`--no-ff`) |
 | 3 | H2 P15 cost accounting | `2ed4c60`, `e7731a6` | `65f6232` (`--no-ff`) |
 | 4 | H4 P24 UAT preparation | `69fea15`, `58c0fc2`, `55de9b0` | `1239dac` (`--no-ff`) |
+| 4b | H4 review corrections | `7a12faf` | `5fc801e` (`--no-ff`) |
 | 5 | M0 integration fixes (fast-suite registration, Prettier, shared type fix) | WT0 direct edits | `bcc3962` |
 | 6 | M0 evidence drafts (offline isolation, traceability, compat, etc.) | WT0 direct edits | `154b929` |
 
@@ -56,6 +57,15 @@ allowlist and fixed its own shared helper types after typecheck.
   deployment was executed.
 - Child worktrees and branches remain preserved for ancestry inspection and future
   integration; they were not removed automatically.
+- Post-integration discovery (final state check): `validation-r6-uat` advanced by two
+  additional H4 commits (`de04d25`, `f269da4`, timestamp 2026-12-24 06:15 +0700) after
+  the merge of `7a12faf` (`5fc801e`). Those two commits touch the same UAT package
+  paths where WT0 already contains the H5-reviewed fixes (`ad7bd08`/`603a3ac`) and were
+  not merged to avoid overwriting verified corrections; they remain preserved on
+  `validation-r6-uat` (clean worktree) for explicit future comparison/integration.
+  Integrated ancestry check therefore holds for `validation-r6-speech`,
+  `validation-r6-cost`, `validation-r6-capacity` and for H4 through `7a12faf`; full
+  `validation-r6-uat` branch tip is intentionally not an ancestor of final WT0 HEAD.
 - `node_modules` in each child is a read-only symlink to the WT0 dependency tree; no
   package installation or download occurred.
 - The detailed final HEAD and gate outcomes are in `report.md` and `gates.csv`.

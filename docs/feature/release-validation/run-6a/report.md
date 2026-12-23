@@ -63,8 +63,8 @@ recorded in `orchestration.md` §3, child commits, and `review.md`.
 - H1: `bf28a4c`, `421d55c`, `93ba161` — speech harness, 50 tests.
 - H2: `2ed4c60`, `e7731a6` — cost harness/oracle/scenarios, 32 tests (2 added in M0 H5 fix).
 - H3: `bbc7b13`, `44a8c4e`, `349c2da`, `35463d5` — capacity/defensive harness, 20 tests (1 added in M0 H5 fix).
-- H4: `69fea15`, `58c0fc2`, `55de9b0`, `7a12faf` — UAT package, 27 tests (5 added in M0 H5 fix).
-- M0: shared offline isolation check (5 tests), integration merges, fast-suite registration, final evidence.
+- H4: `69fea15`, `58c0fc2`, `55de9b0`, `7a12faf` — UAT package, 27 tests (5 added in M0 H5 fix). H4 branch later advanced by `de04d25`, `f269da4` (06:15 +0700) after integration; preserved unmerged on `validation-r6-uat` as superseded by the reviewed WT0 UAT fixes (`ad7bd08`/`603a3ac`), recorded in `worktree-integration.md` §4 and `gates.csv` G19.
+- M0: shared offline isolation check (5 tests), integration merges, fast-suite registration, final evidence; H5 recovery reviewers `H5-I1`/`H5-I2` and coordinator closure note are in `.local/run6a/` (external to git).
 
 ## 6. Run 4 / Run 5 isolation and compatibility
 
