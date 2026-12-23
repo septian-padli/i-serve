@@ -4,6 +4,7 @@ import type {
   ProviderJudgment,
 } from '../../contracts/dto';
 import {
+  enforceSpeechPronunciationPolicy,
   validateProviderJudgment,
   validateSpeechEvidence,
 } from '../../features/conversation/judgment-validator';
@@ -700,14 +701,18 @@ export async function processAssessConversationJob(
       };
     }
 
+    const judgment = enforceSpeechPronunciationPolicy(
+      evaluation.judgment,
+      claimed.criteria,
+      speechEvidence,
+    );
     const scoreOutcome = computeConversationScore(
       claimed.criteria,
-      evaluation.judgment.judgments,
+      judgment.judgments,
     );
     const feedbackText =
-      evaluation.judgment.feedback !== null &&
-      evaluation.judgment.feedback.trim().length > 0
-        ? evaluation.judgment.feedback
+      judgment.feedback !== null && judgment.feedback.trim().length > 0
+        ? judgment.feedback
         : null;
 
     const committed = await deps.db.transaction(async (tx) => {

@@ -21,6 +21,50 @@ export type SpeechEvidenceValidationResult =
   | { ok: true; evidence: NormalizedSpeechEvidence }
   | { ok: false; code: 'INVALID_SPEECH_EVIDENCE'; reasons: string[] };
 
+/**
+ * Pronunciation ratings require usable provider speech evidence. When no
+ * valid speech segment carries a pronunciation score, a provider rating for
+ * the pronunciation criterion is withheld as `ne` instead of fabricating
+ * evidence. Missing ratings are never invented and other criteria keep the
+ * provider's validated judgments.
+ */
+export function enforceSpeechPronunciationPolicy(
+  judgment: ProviderJudgment,
+  criteria: readonly RubricCriterionSpec[],
+  speechEvidence: readonly NormalizedSpeechEvidence[],
+): ProviderJudgment {
+  const pronunciation = criteria.find(
+    (criterion) => criterion.criterionKey === 'pronunciation',
+  );
+  if (!pronunciation) return judgment;
+  const hasUsableSpeech = speechEvidence.some(
+    (evidence) =>
+      evidence.status === 'valid' &&
+      evidence.metrics !== null &&
+      evidence.metrics.pronunciationScore !== null,
+  );
+  if (hasUsableSpeech) return judgment;
+  let changed = false;
+  const judgments = judgment.judgments.map((item) => {
+    if (
+      item.criterionKey !== 'pronunciation' ||
+      item.evidenceStatus !== 'rated'
+    ) {
+      return item;
+    }
+    changed = true;
+    return {
+      ...item,
+      evidenceStatus: 'ne' as const,
+      rating: null,
+      feedback:
+        'Pronunciation cannot be rated without usable speech assessment evidence.',
+      supportingReferences: [],
+    };
+  });
+  return changed ? { ...judgment, judgments } : judgment;
+}
+
 const ZERO_R = { num: 0n, den: 1n };
 const HUNDRED_R = { num: 100n, den: 1n };
 
