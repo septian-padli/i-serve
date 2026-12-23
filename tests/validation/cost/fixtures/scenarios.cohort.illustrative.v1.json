@@ -5,7 +5,7 @@
     "ILLUSTRATIVE SYNTHETIC DEMAND ONLY: 4 students x 2 classes x 1 pilot cohort, each running 1 synthetic Meet the Guest + 1 Catch the Point + 1 Language Boost practice.",
     "One synthetic cached Learning TTS asset reuse is included to show cache-hit exclusion.",
     "One retry with upstreamAttempted=true is included to show per-attempt accounting; one replay duplicates a successful operationKey and is excluded.",
-    "Budget ceiling 400000 micro-units (0.40 USD in illustrative synthetic currency units) with block policy is synthetic and NOT an approved spending limit.",
+    "Budget ceiling 80000000 micro-units (80 USD in illustrative synthetic currency units) with block policy is synthetic and NOT an approved spending limit.",
     "Pricing fixture illustrative-synthetic-rates-v1 is synthetic; actual provider pricing remains UNCONFIGURED."
   ],
   "budget": {

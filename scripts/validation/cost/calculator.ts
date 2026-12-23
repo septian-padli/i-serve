@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { PricingEntry } from './pricing';
+import { billableUnitsForEntry, type PricingEntry } from './pricing';
 import {
   ACTIVITY_TYPES,
   BILLABLE_UNITS,
@@ -14,10 +14,12 @@ import {
 } from './types';
 
 /**
- * Opaque grouping labels only. Pattern intentionally excludes '@', whitespace,
- * quotes and punctuation so transcripts, names and emails cannot enter reports.
+ * Opaque grouping labels only. Strict prefixes exclude real names, emails,
+ * whitespace and quotes so transcripts and personal identifiers cannot enter reports.
  */
-const OPAQUE_REF = /^[A-Za-z0-9_:-]{1,64}$/;
+const OPAQUE_STUDENT_REF = /^STU-[0-9]{1,6}$/;
+const OPAQUE_CLASS_REF = /^CLS-[A-Za-z0-9]{1,8}$/;
+const OPAQUE_COHORT_REF = /^PILOT-[A-Za-z0-9_-]{1,24}$/;
 
 const UsageEventSchema = z
   .strictObject({
@@ -29,18 +31,23 @@ const UsageEventSchema = z
     status: z.enum(USAGE_STATUSES),
     upstreamAttempted: z.boolean().nullable(),
     usage: z
-      .partialRecord(
-        z.enum(BILLABLE_UNITS),
-        z.number().int().nonnegative().finite(),
+      .strictObject(
+        Object.fromEntries(
+          BILLABLE_UNITS.map((unit) => [
+            unit,
+            z.number().int().nonnegative().finite().optional(),
+          ]),
+        ) as Record<BillableUnit, z.ZodOptional<z.ZodNumber>>,
       )
       .nullable(),
+    usageComplete: z.boolean().optional(),
     activityType: z.enum(ACTIVITY_TYPES).optional(),
     cacheHit: z.boolean().optional(),
     replayOf: z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/).optional(),
     retryOf: z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/).optional(),
-    studentRef: z.string().regex(OPAQUE_REF).optional(),
-    classRef: z.string().regex(OPAQUE_REF).optional(),
-    cohort: z.string().regex(OPAQUE_REF).optional(),
+    studentRef: z.string().regex(OPAQUE_STUDENT_REF).optional(),
+    classRef: z.string().regex(OPAQUE_CLASS_REF).optional(),
+    cohort: z.string().regex(OPAQUE_COHORT_REF).optional(),
   })
   .superRefine((event, ctx) => {
     if (event.usage !== null && Object.keys(event.usage).length === 0) {
@@ -48,6 +55,13 @@ const UsageEventSchema = z
         code: 'custom',
         path: ['usage'],
         message: 'usage object must not be empty; use null when usage is missing',
+      });
+    }
+    if (event.usageComplete === false && event.usage !== null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['usageComplete'],
+        message: 'usageComplete=false events must report usage: null; partial usage is never priced',
       });
     }
     if (event.replayOf !== undefined && event.replayOf === event.operationKey) {
@@ -148,6 +162,8 @@ export function priceUsageEvent(
     outcome: { kind: 'NOT_CHARGED', reason: 'local_rejection' },
     cacheHit: event.cacheHit === true,
     replay: false,
+    blockedByBudget: false,
+    blockedOutcome: null,
     retryOf: event.retryOf ?? null,
     activityType: event.activityType ?? null,
     studentRef: event.studentRef ?? null,
@@ -155,31 +171,43 @@ export function priceUsageEvent(
     cohort: event.cohort ?? null,
   };
 
+  // Dedupe replays only by explicit replayOf or an identical operationKey.
+  // correlationKey is operation identity shared by retries/distinct billable calls.
   if (event.replayOf !== undefined || options.knownReplays?.has(event.operationKey)) {
     return { ...base, replay: true, outcome: { kind: 'NOT_CHARGED', reason: 'replay' } };
   }
   if (event.cacheHit === true) {
     return { ...base, outcome: { kind: 'NOT_CHARGED', reason: 'cache_hit' } };
   }
+  // upstreamAttempted=false means no provider call regardless of terminal status.
+  if (event.upstreamAttempted === false) {
+    return { ...base, outcome: { kind: 'NOT_CHARGED', reason: 'local_rejection' } };
+  }
 
-  const upstreamAttempted = event.upstreamAttempted !== false;
-  const unconfigured = (reason: 'actual_pricing_unconfigured' | 'missing_pricing_for_tuple' | 'missing_usage' | 'local_rejection'): EventCostResult => ({
+  const unconfigured = (
+    reason:
+      | 'actual_pricing_unconfigured'
+      | 'missing_pricing_for_tuple'
+      | 'missing_usage'
+      | 'incomplete_usage'
+      | 'in_flight_usage',
+  ): EventCostResult => ({
     ...base,
     outcome: {
       kind: 'UNCONFIGURED',
       reason,
       currency: fixture.currency,
-      attempted: upstreamAttempted,
+      attempted: true,
     },
   });
 
   if (mode === 'actual' && fixture.actualPricingStatus === 'UNCONFIGURED') {
     return unconfigured('actual_pricing_unconfigured');
   }
-  if (event.status === 'failed' && event.upstreamAttempted === false) {
-    return unconfigured('local_rejection');
+  if (event.status === 'started') {
+    return unconfigured('in_flight_usage');
   }
-  if (event.usage === null) {
+  if (event.usageComplete === false || event.usage === null) {
     return unconfigured('missing_usage');
   }
 
@@ -201,6 +229,14 @@ export function priceUsageEvent(
         `incompatible unit "${unit}" for ${event.provider}/${event.capability}/${event.actualModel}`,
       );
     }
+  }
+  // Every unit declared by the matched tuple must be reported: partial usage
+  // would silently treat omitted units as zero.
+  const missingUnits = billableUnitsForEntry(entry).filter(
+    (unit) => event.usage?.[unit] === undefined,
+  );
+  if (missingUnits.length > 0) {
+    return unconfigured('incomplete_usage');
   }
 
   const costMicroUnits = computeEventCostMicroUnits(event, fixture, entry);

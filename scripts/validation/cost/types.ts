@@ -38,7 +38,7 @@ export const ACTIVITY_TYPES = [
 ] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
-export const USAGE_STATUSES = ['succeeded', 'failed', 'uncertain'] as const;
+export const USAGE_STATUSES = ['started', 'succeeded', 'failed', 'uncertain'] as const;
 export type UsageStatus = (typeof USAGE_STATUSES)[number];
 
 export interface RationalRate {
@@ -72,7 +72,11 @@ export interface PricingFixture {
 export interface UsageEvent {
   /** Unique external invocation identity (ai_usage_records.operation_key). */
   operationKey: string;
-  /** Stable request identity shared by retry attempts and failed telemetry. */
+  /**
+   * Stable operation identity shared by retry attempts and failed telemetry.
+   * NEVER a dedupe/replay key: distinct billable calls may share it, and each
+   * retry attempt is charged independently.
+   */
   correlationKey?: string;
   provider: UsageProvider;
   capability: UsageCapability;
@@ -83,8 +87,14 @@ export interface UsageEvent {
    * before any provider call; `null` means unknown and is billed conservatively.
    */
   upstreamAttempted: boolean | null;
-  /** null means usage was not reported: never silently converted to zero. */
+  /**
+   * null means usage was not reported: never silently converted to zero.
+   * A partial object (missing units declared by the matched pricing entry)
+   * is explicitly rejected as incomplete usage.
+   */
   usage: Partial<Record<BillableUnit, number>> | null;
+  /** Explicit marker that the reporter could not supply complete usage. */
+  usageComplete?: boolean;
   activityType?: ActivityType;
   cacheHit?: boolean;
   /** operationKey whose billable usage this event duplicates (e.g. replay). */
@@ -113,7 +123,8 @@ export type CostOutcome =
         | 'actual_pricing_unconfigured'
         | 'missing_pricing_for_tuple'
         | 'missing_usage'
-        | 'local_rejection';
+        | 'incomplete_usage'
+        | 'in_flight_usage';
       currency: string;
       attempted: boolean;
     }
@@ -127,6 +138,9 @@ export interface EventCostResult {
   outcome: CostOutcome;
   cacheHit: boolean;
   replay: boolean;
+  blockedByBudget: boolean;
+  /** Outcome before the budget block, kept visible for unknown-cost telemetry. */
+  blockedOutcome: CostOutcome | null;
   retryOf: string | null;
   activityType: ActivityType | null;
   studentRef: string | null;
@@ -136,9 +150,15 @@ export interface EventCostResult {
 
 export interface BudgetPolicy {
   currency: string;
-  /** Synthetic illustrative ceiling in micro currency units. */
+  /** Synthetic illustrative ceiling in micro currency units (non-negative). */
   limitMicroUnits: bigint;
   onExceed: 'block' | 'warn';
+  /**
+   * When true, `block` treats attempted UNCONFIGURED events as over-budget
+   * triggers and a warning as exceeded, so unknown-cost traffic is not inert.
+   * Defaults to false in policy; explicitly set true to fail closed.
+   */
+  blockOnUnknownCost?: boolean;
 }
 
 export interface SimulationResult {
@@ -151,6 +171,7 @@ export interface SimulationResult {
     replaysSkipped: number;
     retries: number;
     blockedEvents: number;
+    blockedUnconfiguredEvents: number;
     preventedMicroUnits: bigint;
     byActivity: Record<string, bigint>;
     byProvider: Record<string, bigint>;
@@ -163,9 +184,11 @@ export interface SimulationResult {
   actualPricingStatus: 'UNCONFIGURED';
   budget: {
     limitMicroUnits: string;
-    onExceed: 'block' | 'warn';
-    exceeded: boolean;
-  } | null;
+  onExceed: 'block' | 'warn';
+  exceeded: boolean;
+  /** Whether the block policy also treats attempted unknown-cost events as a trigger. */
+  blockOnUnknownCost: boolean;
+} | null;
 }
 
 export type PricingMode = 'illustrative' | 'actual';

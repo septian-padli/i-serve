@@ -4,7 +4,8 @@
   "assumptions": [
     "ILLUSTRATIVE SYNTHETIC DEMAND ONLY - session counts, durations and token volumes are not measured pilot traffic.",
     "No Gemini/Azure/TTS provider calls were made; all events are synthetic fixtures with opaque non-personal references.",
-    "Pricing fixture illustrative-synthetic-rates-v1 is synthetic; actual provider pricing remains UNCONFIGURED."
+    "Pricing fixture illustrative-synthetic-rates-v1 is synthetic; actual provider pricing remains UNCONFIGURED.",
+    "correlationKey groups distinct billable calls of the same operation (for example live, speech assessment and evaluator); it never triggers replay dedupe."
   ],
   "budget": null,
   "events": [
@@ -125,6 +126,19 @@
       "upstreamAttempted": true,
       "usage": { "ttsCharacters": 1200, "requests": 1 },
       "activityType": "learning_tts",
+      "studentRef": "STU-001",
+      "classRef": "CLS-A",
+      "cohort": "PILOT-SYNTHETIC"
+    },
+    {
+      "operationKey": "act:speech_assessment:standalone:1",
+      "provider": "azure",
+      "capability": "speech_assessment",
+      "actualModel": "synthetic-speech-v1",
+      "status": "succeeded",
+      "upstreamAttempted": true,
+      "usage": { "audioDurationMs": 30000, "requests": 1 },
+      "activityType": "speech_assessment",
       "studentRef": "STU-001",
       "classRef": "CLS-A",
       "cohort": "PILOT-SYNTHETIC"

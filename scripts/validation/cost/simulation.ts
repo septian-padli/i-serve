@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { assertPricingCurrencies, priceUsageEvent } from './calculator';
+import { assertPricingCurrencies, priceUsageEvent, UsageValidationError } from './calculator';
 import { loadPricingFixture } from './pricing';
 import type { BudgetPolicy, EventCostResult, PricingFixture, UsageEvent } from './types';
 
@@ -28,6 +28,7 @@ function emptyTotals() {
     replaysSkipped: 0,
     retries: 0,
     blockedEvents: 0,
+    blockedUnconfiguredEvents: 0,
     preventedMicroUnits: 0n,
     byActivity: {} as Record<string, bigint>,
     byProvider: {} as Record<string, bigint>,
@@ -44,54 +45,60 @@ function emptyTotals() {
  */
 export function simulateCost(input: SimulationInput) {
   const { events, fixture, budget = null, mode = 'illustrative' } = input;
-  if (budget !== null) assertPricingCurrencies(fixture, budget.currency);
+  if (budget !== null) {
+    assertPricingCurrencies(fixture, budget.currency);
+    if (budget.limitMicroUnits < 0n) {
+      throw new UsageValidationError('budget.limitMicroUnits must be non-negative');
+    }
+  }
+  const blockOnUnknownCost = budget?.blockOnUnknownCost === true;
 
   const totals = emptyTotals();
   const results: EventCostResult[] = [];
+  // Replay identity is operationKey only (plus explicit replayOf); never correlationKey.
   const seenOperationKeys = new Set<string>();
-  const seenCorrelationKeys = new Set<string>();
   let budgetExceeded = false;
+  let blocked = false;
 
   for (const rawEvent of events) {
     const event = rawEvent;
-    const duplicate =
-      seenOperationKeys.has(event.operationKey) ||
-      (event.correlationKey !== undefined &&
-        seenCorrelationKeys.has(event.correlationKey)) ||
-      (event.replayOf !== undefined && seenOperationKeys.has(event.replayOf));
     const priced = priceUsageEvent(event, fixture, {
       mode,
       knownReplays: seenOperationKeys,
     });
-    const isReplay = priced.replay || duplicate;
-    const finalResult: EventCostResult = isReplay
-      ? { ...priced, replay: true, outcome: { kind: 'NOT_CHARGED', reason: 'replay' } }
-      : priced;
-
-    if (!isReplay) {
+    const finalResult: EventCostResult = priced;
+    if (!priced.replay) {
       seenOperationKeys.add(event.operationKey);
-      if (event.correlationKey !== undefined) {
-        seenCorrelationKeys.add(event.correlationKey);
-      }
     }
     if (finalResult.retryOf !== null) totals.retries += 1;
 
-    if (budget !== null && budget.onExceed === 'block' && !isReplay) {
-      const wouldCharge =
-        finalResult.outcome.kind === 'PRICED' ||
-        (finalResult.outcome.kind === 'UNCONFIGURED' &&
-          finalResult.outcome.attempted);
-      if (budgetExceeded && wouldCharge) {
-        totals.blockedEvents += 1;
-        if (finalResult.outcome.kind === 'PRICED') {
-          totals.preventedMicroUnits += finalResult.outcome.costMicroUnits;
-        }
-        results.push({
-          ...finalResult,
-          outcome: { kind: 'NOT_CHARGED', reason: 'local_rejection' },
-        });
-        continue;
+    const unknownCost =
+      finalResult.outcome.kind === 'UNCONFIGURED' &&
+      finalResult.outcome.attempted;
+    const isChargeable =
+      finalResult.outcome.kind === 'PRICED' || (unknownCost && blockOnUnknownCost);
+
+    if (
+      budget !== null &&
+      budget.onExceed === 'block' &&
+      !priced.replay &&
+      finalResult.outcome.kind !== 'NOT_CHARGED' &&
+      isChargeable &&
+      (blocked || budgetExceeded)
+    ) {
+      blocked = true;
+      totals.blockedEvents += 1;
+      if (unknownCost) totals.blockedUnconfiguredEvents += 1;
+      if (finalResult.outcome.kind === 'PRICED') {
+        totals.preventedMicroUnits += finalResult.outcome.costMicroUnits;
       }
+      results.push({
+        ...finalResult,
+        blockedByBudget: true,
+        blockedOutcome: finalResult.outcome,
+        outcome: { kind: 'NOT_CHARGED', reason: 'local_rejection' },
+      });
+      continue;
     }
 
     results.push(finalResult);
@@ -108,12 +115,18 @@ export function simulateCost(input: SimulationInput) {
     } else {
       totals.notChargedEvents += 1;
       if (finalResult.outcome.reason === 'cache_hit') totals.cacheHits += 1;
-      if (finalResult.outcome.reason === 'replay' || isReplay) {
+      if (finalResult.outcome.reason === 'replay') {
         totals.replaysSkipped += 1;
       }
     }
-    if (budget !== null && totals.pricedMicroUnits > budget.limitMicroUnits) {
-      budgetExceeded = true;
+    if (budget !== null && !budgetExceeded) {
+      if (totals.pricedMicroUnits > budget.limitMicroUnits) {
+        budgetExceeded = true;
+      } else if (blockOnUnknownCost && unknownCost && totals.pricedMicroUnits >= budget.limitMicroUnits) {
+        // When cost is unknown, block/warn conservatively as soon as the known
+        // spend reaches the ceiling so unknown-cost calls cannot run unbounded.
+        budgetExceeded = true;
+      }
     }
   }
 
@@ -130,6 +143,7 @@ export function simulateCost(input: SimulationInput) {
             limitMicroUnits: budget.limitMicroUnits.toString(),
             onExceed: budget.onExceed,
             exceeded: budgetExceeded,
+            blockOnUnknownCost,
           },
   };
 }
@@ -142,6 +156,7 @@ export interface SerializedTotals {
   replaysSkipped: number;
   retries: number;
   blockedEvents: number;
+  blockedUnconfiguredEvents: number;
   preventedMicroUnits: string;
   byActivity: Record<string, string>;
   byProvider: Record<string, string>;
@@ -160,6 +175,7 @@ export interface SerializedSimulation {
     limitMicroUnits: string;
     onExceed: 'block' | 'warn';
     exceeded: boolean;
+    blockOnUnknownCost: boolean;
   } | null;
 }
 
@@ -177,6 +193,7 @@ export function serializeSimulation(result: ReturnType<typeof simulateCost>): Se
       replaysSkipped: totals.replaysSkipped,
       retries: totals.retries,
       blockedEvents: totals.blockedEvents,
+      blockedUnconfiguredEvents: totals.blockedUnconfiguredEvents,
       preventedMicroUnits: totals.preventedMicroUnits.toString(),
       byActivity: serializeMap(totals.byActivity),
       byProvider: serializeMap(totals.byProvider),

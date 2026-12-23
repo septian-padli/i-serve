@@ -7,37 +7,44 @@ import {
   type BillableUnit,
   type PricingFixture,
   type PricingMode,
+  type PricingEntry,
 } from './types';
 
-export type PricingEntry = z.infer<typeof PricingEntrySchema>;
+export type { PricingEntry };
 
 const CURRENCY_PATTERN = /^[A-Z]{3}$/;
 const POSITIVE_INT_STRING = /^[1-9][0-9]*$/;
 
-const RationalRateSchema = z.object({
+const OPAQUE_LABEL = /^[A-Za-z0-9_ .:,-]{1,160}$/;
+
+const RationalRateSchema = z.strictObject({
   numerator: z.string().regex(POSITIVE_INT_STRING),
   denominator: z.string().regex(POSITIVE_INT_STRING),
 });
 
-const PricingEntrySchema = z.object({
+const PricingEntrySchema = z.strictObject({
   provider: z.enum(USAGE_PROVIDERS),
   capability: z.enum(USAGE_CAPABILITIES),
-  model: z.string().min(1),
-    units: z
-      .partialRecord(z.enum(BILLABLE_UNITS), RationalRateSchema)
-      .refine((units) => Object.keys(units).length > 0, {
-        message: 'units must declare at least one billable dimension',
-      }),
+  model: z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/),
+  units: z
+    .strictObject(
+      Object.fromEntries(
+        BILLABLE_UNITS.map((unit) => [unit, RationalRateSchema.optional()]),
+      ) as unknown as Record<string, typeof RationalRateSchema | undefined>,
+    )
+    .refine((units) => Object.values(units).some((rate) => rate !== undefined), {
+      message: 'units must declare at least one billable dimension',
+    }),
 });
 
 const PricingFixtureSchema = z
-  .object({
-    fixtureId: z.string().min(1),
+  .strictObject({
+    fixtureId: z.string().regex(/^[A-Za-z0-9_.:-]{1,128}$/),
     version: z.number().int().positive(),
-    label: z.string().min(1),
+    label: z.string().regex(OPAQUE_LABEL),
     actualPricingStatus: z.literal('UNCONFIGURED'),
     currency: z.string().regex(CURRENCY_PATTERN),
-    precision: z.object({
+    precision: z.strictObject({
       microUnitsPerCurrencyUnit: z.literal(1_000_000),
       rounding: z.literal('HALF_UP'),
     }),

@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import { priceUsageEvent, validateUsageEvent } from '../../../scripts/validation/cost/calculator';
+import {
+  priceUsageEvent,
+  assertPricingCurrencies,
+  validateUsageEvent,
+} from '../../../scripts/validation/cost/calculator';
+import { assertReportHygiene, runCli } from '../../../scripts/validation/cost/run';
+import { parseScenarioFile } from '../../../scripts/validation/cost/scenarios';
 import { serializeSimulation, simulateCost } from '../../../scripts/validation/cost/simulation';
+import { loadJsonFixture } from './helpers/fixtures';
 import type { UsageEvent } from '../../../scripts/validation/cost/types';
 
 const fixture = {
@@ -46,21 +53,35 @@ function usage(overrides: Partial<UsageEvent> = {}): UsageEvent {
 }
 
 describe('P15-A10..A13 retries, cache, replay and failed upstream attempts', () => {
-  test('retry after upstream attempt is charged per configured synthetic model', () => {
-    const first = usage({ operationKey: 'op:retry:1', status: 'failed' });
+  test('retry sharing correlationKey is charged per attempt (never deduped)', () => {
+    const correlationKey = 'corr:stable-attempt';
+    const first = usage({ operationKey: 'op:retry:1', correlationKey, status: 'failed' });
     const retry = usage({
       operationKey: 'op:retry:1:attempt:2',
+      correlationKey,
       retryOf: 'op:retry:1',
       usage: { inputTokens: 1000, outputTokens: 0, requests: 1 },
     });
     const result = simulateCost({ events: [first, retry], fixture });
-      expect(result.totals.pricedMicroUnits).toBe(8000n);
+    expect(result.totals.pricedMicroUnits).toBe(8000n);
     expect(result.totals.retries).toBe(1);
+    expect(result.totals.replaysSkipped).toBe(0);
     expect(result.events[0].outcome).toMatchObject({ chargeClass: 'upstream_attempt' });
     expect(result.events[1].outcome).toMatchObject({ chargeClass: 'provider_generation' });
   });
 
-  test('local-rejection failure with upstreamAttempted=false is not charged as provider usage', () => {
+  test('distinct billable calls sharing correlationKey are all charged', () => {
+    const correlationKey = 'corr:shared-request';
+    const events = [
+      usage({ operationKey: 'op:live', correlationKey }),
+      usage({ operationKey: 'op:evaluator', correlationKey }),
+    ];
+    const result = simulateCost({ events, fixture });
+    expect(result.totals.pricedMicroUnits).toBe(10000n);
+    expect(result.totals.replaysSkipped).toBe(0);
+  });
+
+  test('local-rejection failure with upstreamAttempted=false is NOT_CHARGED, not UNCONFIGURED', () => {
     const rejected = usage({
       operationKey: 'op:local-reject',
       status: 'failed',
@@ -68,11 +89,17 @@ describe('P15-A10..A13 retries, cache, replay and failed upstream attempts', () 
     });
     const result = simulateCost({ events: [rejected], fixture });
     expect(result.totals.pricedMicroUnits).toBe(0n);
-    expect(result.events[0].outcome).toMatchObject({
-      kind: 'UNCONFIGURED',
-      reason: 'local_rejection',
-      attempted: false,
-    });
+    expect(result.totals.unconfiguredEvents).toBe(0);
+    expect(result.totals.notChargedEvents).toBe(1);
+    expect(result.events[0].outcome).toEqual({ kind: 'NOT_CHARGED', reason: 'local_rejection' });
+  });
+
+  test('upstreamAttempted=false never prices, regardless of terminal status', () => {
+    const result = priceUsageEvent(
+      usage({ operationKey: 'op:no-upstream', status: 'succeeded', upstreamAttempted: false }),
+      fixture,
+    );
+    expect(result.outcome).toEqual({ kind: 'NOT_CHARGED', reason: 'local_rejection' });
   });
 
   test('uncertain status or upstreamAttempted=null is billed conservatively', () => {
@@ -90,28 +117,45 @@ describe('P15-A10..A13 retries, cache, replay and failed upstream attempts', () 
   test('cache hit is distinguished from provider generation and not double-charged', () => {
     const hit = usage({
       operationKey: 'op:tts-hit',
+      correlationKey: 'corr:tts-hit',
       capability: 'tts',
       actualModel: 'synthetic-tts-v1',
       usage: { ttsCharacters: 1000 },
       cacheHit: true,
     });
-    const result = simulateCost({ events: [hit], fixture });
+    const secondHit = usage({
+      operationKey: 'op:tts-hit:2',
+      correlationKey: 'corr:tts-hit',
+      capability: 'tts',
+      actualModel: 'synthetic-tts-v1',
+      usage: { ttsCharacters: 1000 },
+      cacheHit: true,
+    });
+    const result = simulateCost({ events: [hit, secondHit], fixture });
     expect(result.totals.pricedMicroUnits).toBe(0n);
-    expect(result.totals.cacheHits).toBe(1);
+    expect(result.totals.cacheHits).toBe(2);
+    expect(result.totals.replaysSkipped).toBe(0);
     expect(result.events[0].outcome).toEqual({ kind: 'NOT_CHARGED', reason: 'cache_hit' });
+    expect(result.events[1].outcome).toEqual({ kind: 'NOT_CHARGED', reason: 'cache_hit' });
   });
 
-  test('replay with same operationKey or correlationKey is skipped once', () => {
+  test('replay dedupe uses identical operationKey or explicit replayOf only', () => {
     const base = usage({
       operationKey: 'op:stable',
       correlationKey: 'corr:stable',
     });
     const replayKey = usage({ operationKey: 'op:stable' });
-    const replayCorr = usage({ operationKey: 'op:stable:redelivery', correlationKey: 'corr:stable' });
+    const distinctWithSameCorr = usage({ operationKey: 'op:stable:distinct', correlationKey: 'corr:stable' });
     const explicitReplay = usage({ operationKey: 'op:explicit', replayOf: 'op:stable' });
-    const result = simulateCost({ events: [base, replayKey, replayCorr, explicitReplay], fixture });
-    expect(result.totals.pricedMicroUnits).toBe(5000n);
-    expect(result.totals.replaysSkipped).toBe(3);
+    const result = simulateCost({
+      events: [base, replayKey, distinctWithSameCorr, explicitReplay],
+      fixture,
+    });
+    expect(result.totals.pricedMicroUnits).toBe(10000n);
+    expect(result.totals.replaysSkipped).toBe(2);
+    expect(result.events[1].outcome).toEqual({ kind: 'NOT_CHARGED', reason: 'replay' });
+    expect(result.events[2].outcome).toMatchObject({ kind: 'PRICED' });
+    expect(result.events[3].outcome).toEqual({ kind: 'NOT_CHARGED', reason: 'replay' });
   });
 });
 
@@ -130,6 +174,8 @@ describe('P15-A16 budget cap simulation', () => {
     expect(result.totals.preventedMicroUnits).toBe(10000n);
     expect(result.budget?.exceeded).toBe(true);
     expect(result.events[2].outcome).toEqual({ kind: 'NOT_CHARGED', reason: 'local_rejection' });
+    expect(result.events[2].blockedByBudget).toBe(true);
+    expect(result.events[2].blockedOutcome).toMatchObject({ kind: 'PRICED', costMicroUnits: 5000n });
   });
 
   test('warn policy records overage without blocking', () => {
@@ -146,14 +192,41 @@ describe('P15-A16 budget cap simulation', () => {
     expect(result.budget?.exceeded).toBe(true);
   });
 
-  test('incompatible budget currency is rejected', () => {
+  test('incompatible budget currency and negative limit are rejected', () => {
+    expect(() =>
+      assertPricingCurrencies(fixture, 'EUR'),
+    ).toThrow(Error);
     expect(() =>
       simulateCost({
         events: [usage()],
         fixture,
-        budget: { currency: 'EUR', limitMicroUnits: 1000n, onExceed: 'block' },
+        budget: { currency: 'USD', limitMicroUnits: -1n, onExceed: 'block' },
       }),
-    ).toThrow();
+    ).toThrow(Error);
+  });
+
+  test('blockOnUnknownCost keeps attempted UNCONFIGURED events visible and blocks on known overage', () => {
+    const events = [
+      usage({ operationKey: 'op:known:1' }),
+      usage({ operationKey: 'op:known:2' }),
+      usage({ operationKey: 'op:unknown:1', usage: null }),
+    ];
+    const budget = {
+      currency: 'USD',
+      limitMicroUnits: 5000n,
+      onExceed: 'block' as const,
+      blockOnUnknownCost: true,
+    };
+    const result = simulateCost({ events, fixture, budget });
+    expect(result.budget?.exceeded).toBe(true);
+    expect(result.totals.unconfiguredEvents).toBe(0);
+    expect(result.totals.blockedEvents).toBe(1);
+    expect(result.totals.blockedUnconfiguredEvents).toBe(1);
+    expect(result.events[2].blockedByBudget).toBe(true);
+    expect(result.events[2].blockedOutcome).toMatchObject({
+      kind: 'UNCONFIGURED',
+      reason: 'missing_usage',
+    });
   });
 });
 
@@ -169,5 +242,27 @@ describe('P15-A19 report content hygiene', () => {
     );
     expect(serialized).not.toMatch(/@|transcript|password|api[_-]?key|Bearer/i);
     expect(serialized).toContain('STU-001');
+  });
+
+  test('full CLI --json and --scenario reports enforce hygiene and reject PII/credential markers', () => {
+    const jsonReport = runCli(['--json']);
+    expect(jsonReport).not.toMatch(/@|transcript|password|api[_-]?key|Bearer|secret|token=/i);
+    expect(jsonReport).toContain('UNCONFIGURED');
+    const textReport = runCli([]);
+    expect(textReport).not.toMatch(/@|transcript|password|api[_-]?key|Bearer|secret|token=/i);
+
+    expect(() => assertReportHygiene('{"description":"student@example.com"}')).toThrow();
+    expect(() => assertReportHygiene('{"assumptions":["api_key=abc"]}')).toThrow();
+
+    const base = loadJsonFixture('scenarios.activities.illustrative.v1.json') as Record<string, unknown>;
+    expect(() =>
+      parseScenarioFile({ ...base, description: 'Contact student@example.com for api_key=abc123' }),
+    ).toThrow();
+    expect(() =>
+      parseScenarioFile({ ...base, assumptions: ['Bearer secret-token=xyz'] }),
+    ).toThrow();
+    expect(() =>
+      parseScenarioFile({ ...base, description: 'Synthetic description; password=123' }),
+    ).toThrow();
   });
 });

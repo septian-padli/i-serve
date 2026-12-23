@@ -8,8 +8,8 @@
 | Class | Statement | Source |
 |---|---|---|
 | Illustrative rate assumption | Exact rational synthetic rates per billable dimension, e.g. `liveInputAudioMs = 1/60000`, `liveOutputAudioMs = 2/60000`, `inputTokens = 5/1e6`, `outputTokens = 15/1e6`, `requests = 1/1000` (google/live); `audioDurationMs = 1/15000` (azure/speech_assessment); `inputTokens = 2/1e6`, `outputTokens = 10/1e6`, `requests = 1/1000` (google/evaluator). | `pricing.illustrative.v1.json` |
-| Illustrative demand assumption | 1 synthetic student (`STU-001`), 1 synthetic class (`CLS-A`), one sequence of 9 events covering 4 priced activities, 1 cache hit, 2 replays. | `scenarios.activities.illustrative.v1.json` |
-| Illustrative cohort assumption | 4 synthetic students (`STU-001..STU-004`), 2 synthetic classes (`CLS-A`, `CLS-B`), 1 synthetic pilot cohort (`PILOT-SYNTHETIC`), 16 events including 1 cache hit, 1 retry, 1 replay, 1 unreported usage and a `block` cap of `80,000,000` micro-units (~80 illustrative USD). | `scenarios.cohort.illustrative.v1.json` |
+| Illustrative demand assumption | 1 synthetic student (`STU-001`), 1 synthetic class (`CLS-A`), one sequence of 11 events covering all 5 `byActivity` keys, 1 cache hit, 0 replays; `correlationKey` groups 3 distinct billable calls in `meet_the_guest` and never triggers replay dedupe. | `scenarios.activities.illustrative.v1.json` |
+| Illustrative cohort assumption | 4 synthetic students (`STU-001..STU-004`), 2 synthetic classes (`CLS-A`, `CLS-B`), 1 synthetic pilot cohort (`PILOT-SYNTHETIC`), 16 events including 1 cache hit, 1 retry, 1 explicit replay, 1 unreported usage and a `block` cap of `80,000,000` micro-units (~80 illustrative USD); `blockOnUnknownCost` defaults to `false` and is documented as inert on unknown-cost events. | `scenarios.cohort.illustrative.v1.json` |
 | Measured fact | **None for cost, usage volume, conversion rate, latency or pricing.** Only deterministic execution of the offline calculator is verified. | This run |
 
 Reproduce with `AI_PROVIDER_MODE=mock bun scripts/validation/cost/run.ts --json`.
@@ -20,17 +20,18 @@ Aggregated priced micro-units by activity (opaque synthetic IDs, no raw content)
 
 | Activity (`activityType`) | Illustrative priced micro-units | Billable dimensions exercised |
 |---|---:|---|
-| `meet_the_guest` | 8,016,000 | `liveInputAudioMs`, `liveOutputAudioMs`, `inputTokens`, `outputTokens`, `requests` (google/live) |
+| `meet_the_guest` | 24,035,000 | `liveInputAudioMs`, `liveOutputAudioMs`, `inputTokens`, `outputTokens`, `requests` (google/live); `audioDurationMs`, `requests` (azure/speech_assessment); `inputTokens`, `outputTokens`, `requests` (google/evaluator) — three distinct billable calls sharing `correlationKey` |
 | `catch_the_point` | 10,015,400 | `audioDurationMs`, `requests` (azure/speech_assessment); `inputTokens`, `outputTokens`, `requests` (google/evaluator); one `tts` cache hit not charged |
 | `language_boost` | 3,009,000 | `audioDurationMs`, `requests` (azure/speech_assessment); `inputTokens`, `outputTokens` (google/vocab_feedback) |
 | `learning_tts` | 5,800 | `ttsCharacters`, `requests` (google/tts) |
-| **Total priced** | **21,046,200** | — |
+| `speech_assessment` | 2,001,000 | `audioDurationMs`, `requests` (azure/speech_assessment) |
+| **Total priced** | **39,066,200** | — |
 
-Event policy counts: `unconfiguredEvents=0`, `cacheHits=1`, `replaysSkipped=2`, `retries=0`, `blockedEvents=0`, `preventedMicroUnits=0`, `budget=null`.
+Event policy counts: `unconfiguredEvents=0`, `notChargedEvents=1`, `cacheHits=1`, `replaysSkipped=0`, `retries=0`, `blockedEvents=0`, `blockedUnconfiguredEvents=0`, `preventedMicroUnits=0`, `budget=null`.
 
-By provider: `google=8,042,200`, `azure=13,004,000`. By student: `STU-001=21,046,200`. By class: `CLS-A=21,046,200`. By cohort: `PILOT-SYNTHETIC=21,046,200`.
+By provider: `google=8,060,200`, `azure=31,006,000`. By student: `STU-001=39,066,200`. By class: `CLS-A=39,066,200`. By cohort: `PILOT-SYNTHETIC=39,066,200`.
 
-Speech assessment is a capability/dimension rather than a separate `activityType` enum value; it contributes to `catch_the_point`, `language_boost` and `meet_the_guest` through `azure/speech_assessment`.
+`speech_assessment` is reconciled as an explicit `activityType` enum value and as a capability/dimension contributing to `meet_the_guest`, `catch_the_point` and `language_boost` through `azure/speech_assessment`.
 
 ## 3. Per-student, per-class and pilot-cohort scenario (`cohort-pilot-illustrative-v1`)
 
@@ -49,13 +50,13 @@ Budget policy (synthetic): `{ currency: "USD", limitMicroUnits: "80000000", onEx
 | Provider | `azure` | 61,337,334 |
 | Activity | `meet_the_guest` | 92,280,117 |
 
-Totals: `pricedMicroUnits=92,280,117`, `unconfiguredEvents=0`, `cacheHits=1`, `replaysSkipped=1`, `retries=1`, `blockedEvents=2`, `preventedMicroUnits=15,000`, `budget.exceeded=true`.
+Totals: `pricedMicroUnits=92,280,117`, `unconfiguredEvents=1`, `notChargedEvents=2`, `cacheHits=1`, `replaysSkipped=1`, `retries=1`, `blockedEvents=1`, `blockedUnconfiguredEvents=0`, `preventedMicroUnits=15,000`, `budget.exceeded=true`.
 
-The cap triggers after the `80,000,000` threshold is crossed: the last `google/evaluator` event (`15,000` micro-units) and the subsequent unreported-usage event are locally rejected (`NOT_CHARGED(local_rejection)`), so the reported priced total can exceed the cap by the single event that crossed it while no further chargeable events are admitted. This is deliberate conservative boundary behavior, not an invoice or approved spend limit.
+The cap triggers after the `80,000,000` threshold is crossed: the last `google/evaluator` event (`15,000` micro-units) is locally rejected (`NOT_CHARGED(local_rejection)`) with `blockedOutcome` preserved, while the final unreported-usage event stays visible as `UNCONFIGURED(missing_usage)` because `blockOnUnknownCost` is `false` (default). The reported priced total can exceed the cap by the single event that crossed it while no further chargeable events are admitted. This is deliberate conservative boundary behavior, not an invoice or approved spend limit.
 
 ## 4. Budget threshold simulation policy notes
 
-- `onExceed: "block"`: after the threshold is crossed, subsequent PRICED or attempted-UNCONFIGURED events become `NOT_CHARGED(local_rejection)`; `blockedEvents` and `preventedMicroUnits` record avoided simulated usage. Cache hits and replays are never charged regardless of budget.
+- `onExceed: "block"`: after the threshold is crossed, subsequent PRICED events become `NOT_CHARGED(local_rejection)`; `blockedEvents` and `preventedMicroUnits` record avoided simulated usage. With `blockOnUnknownCost: true`, attempted `UNCONFIGURED` events are also blocked and counted in `blockedUnconfiguredEvents` with their original `blockedOutcome` preserved; with the default `false`, unknown-cost events remain visible in `unconfiguredEvents` and are inert under the cap (documented policy gap for real budget enforcement). Cache hits and replays are never charged regardless of budget.
 - `onExceed: "warn"`: all events are priced and `budget.exceeded` reports the overage.
 - `blocks`/`warn` thresholds are synthetic numbers chosen to exercise the state machine; they are **not** approved budgets. No global production kill-switch exists in `src/**` (`docs/AI_ARCHITECTURE.md` `CON-06`, `POC-06` open).
 
