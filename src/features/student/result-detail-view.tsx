@@ -90,6 +90,7 @@ export function ResultDetailView({
   const queryClient = useQueryClient();
 
   const allowInitial = typeof window === 'undefined';
+  const [renderedSlug, setRenderedSlug] = React.useState(sessionSlug);
   const [detail, setDetail] = React.useState<ResultDetail | null>(
     allowInitial ? (initialDetail ?? null) : null,
   );
@@ -109,6 +110,39 @@ export function ResultDetailView({
   const [showAllSpeech, setShowAllSpeech] = React.useState(false);
   const [reloadNonce, setReloadNonce] = React.useState(0);
   const accessContext = useAccessValidationContext(reloadNonce);
+  const loadGenerationRef = React.useRef(0);
+  const pollStopRef = React.useRef<(() => void) | null>(null);
+  const terminalAbortRef = React.useRef<AbortController | null>(null);
+
+  const cancelActiveWork = React.useCallback(() => {
+    loadGenerationRef.current += 1;
+    pollStopRef.current?.();
+    pollStopRef.current = null;
+    terminalAbortRef.current?.abort();
+    terminalAbortRef.current = null;
+  }, []);
+
+  // Synchronous state reset on the session slug boundary prevents a stale
+  // detail from rendering while session B loads and invalidates delayed A work.
+  if (renderedSlug !== sessionSlug) {
+    setRenderedSlug(sessionSlug);
+    setLoadState(
+      allowInitial
+        ? initialDetail === undefined
+          ? 'loading'
+          : initialDetail === null
+            ? 'not_found'
+            : 'ready'
+        : 'loading',
+    );
+    setDetail(allowInitial ? (initialDetail ?? null) : null);
+    setCachedSummary(null);
+  }
+
+  React.useLayoutEffect(
+    () => cancelActiveWork,
+    [sessionSlug, cancelActiveWork],
+  );
 
   // Keep only an allowlisted finalized summary in the shared cache; every
   // other terminal (or non-terminal) shape clears any earlier copy.
@@ -141,13 +175,34 @@ export function ResultDetailView({
   }, [detail, queryClient, profile.slug, sessionSlug, accessContext]);
 
   React.useEffect(() => {
+    const generation = loadGenerationRef.current;
+    const isCurrent = () =>
+      !cancelled && generation === loadGenerationRef.current;
     let cancelled = false;
-    let unsubscribePoll: (() => void) | null = null;
     const terminalAbort = new AbortController();
+    terminalAbortRef.current = terminalAbort;
     const onInvalidated = () => terminalAbort.abort();
     if (typeof window !== 'undefined') {
       window.addEventListener(SESSION_INVALIDATED_EVENT, onInvalidated);
     }
+
+    const stopPolling = () => {
+      pollStopRef.current?.();
+      pollStopRef.current = null;
+    };
+
+    async function refreshTerminalResult() {
+      if (!isCurrent()) return;
+      try {
+        const updated = await m03Client.getResult(sessionSlug, {
+          signal: terminalAbort.signal,
+        });
+        if (isCurrent()) setDetail(updated);
+      } catch {
+        // Keep the last validated result when the terminal refresh fails.
+      }
+    }
+
     async function load() {
       // A supplied initialDetail is a render placeholder, never authority:
       // the same fresh access gate runs before anything is kept on screen.
@@ -157,7 +212,7 @@ export function ResultDetailView({
         const snapshot = await fetchAccessSnapshot(request, {
           context: accessContext,
         });
-        if (cancelled) return;
+        if (!isCurrent()) return;
         if (
           snapshot.scope.profileSlug !== profile.slug ||
           snapshot.scope.role !== 'student'
@@ -191,18 +246,44 @@ export function ResultDetailView({
             Date.now(),
           ),
         );
-        const fetched = await m03Client.getResult(sessionSlug);
-        if (cancelled) return;
+        const loadAbort = new AbortController();
+        terminalAbortRef.current = loadAbort;
+        const onLoadInvalidated = () => loadAbort.abort();
+        if (typeof window !== 'undefined') {
+          window.addEventListener(SESSION_INVALIDATED_EVENT, onLoadInvalidated);
+        }
+        let fetched;
+        try {
+          fetched = await m03Client.getResult(sessionSlug, {
+            signal: loadAbort.signal,
+          });
+        } finally {
+          if (typeof window !== 'undefined') {
+            window.removeEventListener(
+              SESSION_INVALIDATED_EVENT,
+              onLoadInvalidated,
+            );
+          }
+        }
+        if (!isCurrent()) return;
+        if (terminalAbortRef.current === loadAbort) {
+          terminalAbortRef.current = terminalAbort;
+        }
         setDetail(fetched);
         setLoadState('ready');
 
+        // The polling controller stops itself on terminal status and
+        // pollAfterMs: null. Only the initial pending detail subscribes.
         const isPending =
           fetched.session.status.interactionStatus === 'finished' &&
-          (fetched.assessment === null ||
-            fetched.assessment.status === 'pending' ||
-            fetched.assessment.status === 'processing');
+          (fetched.session.status.assessmentStatus === null ||
+            fetched.session.status.assessmentStatus === 'pending' ||
+            fetched.session.status.assessmentStatus === 'processing' ||
+            fetched.session.status.feedbackStatus === 'pending' ||
+            fetched.session.status.feedbackStatus === 'processing');
 
-        if (isPending) {
+        if (isPending && isCurrent()) {
+          stopPolling();
           const unsubscribe = subscribeAssessmentPolling({
             scope: { profileSlug: profile.slug, role: 'student' },
             sessionSlug,
@@ -210,27 +291,23 @@ export function ResultDetailView({
             fetchStatus: (signal) =>
               m03Client.getSessionStatus(sessionSlug, { signal }),
             onTerminal: () => {
-              if (cancelled) return;
+              if (!isCurrent()) return;
+              stopPolling();
               notifyStudentSessionMutation(
                 queryClient,
                 profile.slug,
                 sessionSlug,
               );
-              void m03Client
-                .getResult(sessionSlug, { signal: terminalAbort.signal })
-                .then((updated) => {
-                  if (!cancelled) setDetail(updated);
-                })
-                .catch(() => {
-                  // Keep the last validated result if refresh fails.
-                });
+              void refreshTerminalResult();
             },
           });
-          unsubscribePoll = unsubscribe;
-          if (cancelled) unsubscribe();
+          pollStopRef.current = unsubscribe;
+          if (!isCurrent()) unsubscribe();
+        } else {
+          stopPolling();
         }
       } catch (err) {
-        if (cancelled) return;
+        if (!isCurrent()) return;
         if (isSessionInvalidatingFailure(err)) {
           clearResultSummary(queryClient, profile.slug, sessionSlug);
           setDetail(null);
@@ -257,12 +334,14 @@ export function ResultDetailView({
     void load();
     return () => {
       cancelled = true;
+      stopPolling();
       terminalAbort.abort();
+      if (terminalAbortRef.current === terminalAbort) {
+        terminalAbortRef.current = null;
+      }
       if (typeof window !== 'undefined') {
         window.removeEventListener(SESSION_INVALIDATED_EVENT, onInvalidated);
       }
-      unsubscribePoll?.();
-      unsubscribePoll = null;
     };
   }, [
     sessionSlug,
@@ -296,6 +375,9 @@ export function ResultDetailView({
           }}
         />
         <LoadingState label={copy.learning.loadingLabel} />
+        <p role="status" aria-live="polite" className="sr-only">
+          {copy.learning.loadingLabel}
+        </p>
       </div>
     );
   }
@@ -372,9 +454,8 @@ export function ResultDetailView({
   const isNumericZero =
     scoreValue !== null && scoreValue.trim() !== '' && Number(scoreValue) === 0;
 
-  const isCancelled =
-    summary.status.interactionStatus === 'cancelled' ||
-    assessmentStatus === 'not_applicable';
+  const isCancelled = summary.status.interactionStatus === 'cancelled';
+  const isNotApplicable = assessmentStatus === 'not_applicable';
   const isFailed =
     assessmentStatus === 'failed' ||
     summary.status.interactionStatus === 'failed';
@@ -383,6 +464,7 @@ export function ResultDetailView({
     assessmentStatus === 'pending' || assessmentStatus === 'processing';
   const isUnfinished =
     !isCancelled &&
+    !isNotApplicable &&
     !isFailed &&
     !isWithheld &&
     !isPendingAssessment &&
@@ -500,6 +582,14 @@ export function ResultDetailView({
                   <p>{copy.resultDetail.cancelledNotice}</p>
                 </Alert>
               ) : null}
+              {isNotApplicable ? (
+                <Alert
+                  variant="warning"
+                  title={copy.resultDetail.assessmentLabel}
+                >
+                  <p>{copy.resultDetail.notApplicableNotice}</p>
+                </Alert>
+              ) : null}
 
               {isFailed ? (
                 <Alert
@@ -507,6 +597,7 @@ export function ResultDetailView({
                   title={copy.resultDetail.assessmentLabel}
                 >
                   <p>{copy.resultDetail.failedNotice}</p>
+                  <p>{copy.resultDetail.failedNextStep}</p>
                 </Alert>
               ) : null}
 
