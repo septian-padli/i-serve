@@ -94,7 +94,8 @@ export const P01_TO_P24_TRACEABILITY: readonly RoadmapTraceRow[] = [
     id: 'P14',
     area: 'Worker recovery/reliability',
     status: 'ALREADY_SATISFIED_OFFLINE',
-    evidenceOrDecision: 'UAT-ST-03, UAT-ST-06; P24-A06, A09; P14 recovery boundary',
+    evidenceOrDecision:
+      'UAT-ST-03, UAT-ST-06; P24-A06, A09; P14 recovery boundary',
   },
   {
     id: 'P15',

@@ -9,11 +9,11 @@
 
 | ID                                                                                                                               | Status           | Evidence                                                                                                                                          |
 | -------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A13 Review existing authorization and tenant-ownership test evidence                                                             | PARTIAL_OFFLINE  | §2 evidence reviewed; pure guard/rate-limit/config suite `108 pass, 0 fail`; no pure tenant/data-ownership proof; DB-backed ownership E2E not run |
+| A13 Review existing authorization and tenant-ownership test evidence                                                             | PARTIALLY_VERIFIED_OFFLINE  | §2 evidence reviewed; pure guard/rate-limit/config suite `108 pass, 0 fail`; no pure tenant/data-ownership proof; DB-backed ownership E2E not run |
 | A14 Verify established security configuration and protective middleware via repository-owned functional tests where offline-safe | PASS_OFFLINE     | §3 pure config/logging/client-IP/rate-limit tests executed; `108 pass, 0 fail`                                                                    |
 | A15 Verify logs/diagnostic reports avoid secrets and private data                                                                | PASS_OFFLINE     | §4 `REDACT_PATHS`, `logging.test.ts`, harness `redactDiagnostic`/`sanitizeCapacityReport`; 19/19 harness tests pass                               |
 | A16 Dependency and configuration inventory from locally available metadata without downloading                                   | PASS_OFFLINE     | §5 `package.json`, `bun.lock`, `compose.yaml`, `compose.test-env.yaml`, `deploy/production/compose.yaml`, `.env.example`                          |
-| A17 Review existing backup, health, monitoring and incident-response prerequisites without duplicating Run 5                     | REVIEWED_OFFLINE | §6 review-by-reference only; activation, drills and incident procedures remain OPEN, not control verification                                     |
+| A17 Review existing backup, health, monitoring and incident-response prerequisites without duplicating Run 5                     | PARTIALLY_VERIFIED_OFFLINE | §6 review-by-reference only; activation, drills and incident procedures remain OPEN, not control verification                                     |
 | A18 Release-readiness checklist covering auth, data access, storage, monitoring and known unresolved controls                    | PASS_OFFLINE     | §7 checklist with explicit OPEN controls; §8 supporting `.env.example` hygiene observation                                                        |
 | A19 Future authorized production-like capacity measurement plan                                                                  | PASS_OFFLINE     | `capacity-readiness.md` §6 (prerequisites, ladder, metrics, stop conditions)                                                                      |
 | A20 Remaining independent security and capacity validation requirements                                                          | PASS_OFFLINE     | §9 plus `capacity-readiness.md` §7                                                                                                                |
@@ -39,7 +39,7 @@ Integration-level ownership evidence identified for later authorized gates (not 
 `tests/integration/access-api.test.ts`, `tests/conversation/sessions-api.test.ts`,
 `tests/auth/auth-email-lifecycle-integration.test.ts`.
 
-Limitations: A13 stays `PARTIAL_OFFLINE`; no live authenticated HTTP/WS authorization
+Limitations: A13 stays `PARTIALLY_VERIFIED_OFFLINE`; no live authenticated HTTP/WS authorization
 or tenant/data-ownership E2E in this run; server-side session/role/ownership
 enforcement and account-status gating in a deployed staging environment remain
 unverified.

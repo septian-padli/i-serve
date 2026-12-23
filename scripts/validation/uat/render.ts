@@ -88,7 +88,8 @@ function renderScenarioDetail(scenarios: Scenario[]): string {
     lines.push(
       `- **Cakupan:** ${s.acceptanceIds.join(', ')} (${s.roadmapIds.join(', ')})`,
     );
-    if (s.dependency) lines.push(`- **Ketergantungan Run 4/5:** ${s.dependency}`);
+    if (s.dependency)
+      lines.push(`- **Ketergantungan Run 4/5:** ${s.dependency}`);
     lines.push(`- **Prasyarat:** ${s.preconditions}`);
     lines.push(`- **Lingkungan:** ${s.environment}`);
     lines.push(`- **Data uji:** ${s.testData}`);

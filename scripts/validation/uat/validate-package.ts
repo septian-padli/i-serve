@@ -249,7 +249,8 @@ export function validateUatPackage(bundle: UatBundle): ValidationResult {
 
   for (const row of P24_UAT_COVERAGE) {
     for (const id of row.scenarioIds) {
-      if (!seenIds[id]) errors.push(`${row.id} references unknown scenario ${id}`);
+      if (!seenIds[id])
+        errors.push(`${row.id} references unknown scenario ${id}`);
     }
     for (const id of row.prerequisiteIds) {
       if (!prerequisiteIds[id])

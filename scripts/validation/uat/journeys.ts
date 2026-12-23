@@ -103,7 +103,13 @@ export const J6_15_TO_J6_20: readonly Journey[] = [
     title: 'Kesiapan akademik, konfigurasi tersegel, bank konten, dan aset',
     audience: 'LECTURER',
     acceptanceIds: ['P24-A03', 'P24-A14', 'P24-A15'],
-    scenarioIds: ['UAT-LC-02', 'UAT-LC-03', 'UAT-LC-04', 'UAT-LC-05', 'UAT-LC-06'],
+    scenarioIds: [
+      'UAT-LC-02',
+      'UAT-LC-03',
+      'UAT-LC-04',
+      'UAT-LC-05',
+      'UAT-LC-06',
+    ],
     steps: [
       'Periksa /admin/learning/readiness, publikasikan [SYNTHETIC], dan uji penolakan konten real tanpa config sah.',
       'Kelola bank soal, kunci ekspositori tidak kanonik, pool vocab, dan aset mock.',
