@@ -710,7 +710,7 @@ describe('B04 Catch the Point categorized flow', () => {
     expect(Number(duration.duration_ms)).toBeGreaterThan(300);
   });
 
-  test('completes the five-slot session and withholds mixed-modality assessment', async () => {
+  test('completes the five-slot session and withholds the unapproved final formula while keeping separated evidence', async () => {
     const fixture = await categoryFixture();
     await completeConversation(fixture);
     const { response } = await createSession(
@@ -794,9 +794,19 @@ describe('B04 Catch the Point categorized flow', () => {
       }>;
       expect(result.status).toBe('withheld');
       expect(result.final_score).toBeNull();
-      expect(result.score_details.withheldReason).toBe(
-        'mixed_modality_pending_b06',
+      expect(result.score_details).toMatchObject({
+        kind: 'activity_mixed_answer',
+        approvedForRealParticipants: false,
+      });
+      expect(String(result.score_details.withheldReason)).toMatch(
+        /^mixed_answer_(final_formula_unapproved|invalid_key)_v1$/,
       );
+      expect(result.score_details.comprehension).toMatchObject({
+        kind: 'comprehension',
+      });
+      expect(result.score_details.speaking).toMatchObject({
+        kind: 'speaking',
+      });
     }
   });
 
