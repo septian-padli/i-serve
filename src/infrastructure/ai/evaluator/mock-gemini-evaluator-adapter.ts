@@ -86,6 +86,7 @@ export class MockGeminiEvaluatorAdapter implements ConversationEvaluatorAdapter 
         },
         providerRequestId,
         actualModel: this.actualModel,
+        providerKind: 'mock',
         usageMetrics: { inputTokens: 120, outputTokens: 20 },
       };
     }
@@ -125,6 +126,7 @@ export class MockGeminiEvaluatorAdapter implements ConversationEvaluatorAdapter 
         },
         providerRequestId,
         actualModel: this.actualModel,
+        providerKind: 'mock',
         usageMetrics: { inputTokens: 240, outputTokens: 140 },
       };
     }
@@ -166,6 +168,7 @@ export class MockGeminiEvaluatorAdapter implements ConversationEvaluatorAdapter 
       },
       providerRequestId,
       actualModel: this.actualModel,
+      providerKind: 'mock',
       usageMetrics: { inputTokens: 320, outputTokens: 185 },
     };
   }

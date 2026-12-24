@@ -218,6 +218,7 @@ export function createGeminiVocabFeedbackGenerator(
         typeof root.modelVersion === 'string' && root.modelVersion.length > 0
           ? root.modelVersion
           : config.model,
+      providerKind: 'live',
       providerRequestId:
         typeof root.responseId === 'string' && root.responseId.length > 0
           ? root.responseId

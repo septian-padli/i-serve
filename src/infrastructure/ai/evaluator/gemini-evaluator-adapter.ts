@@ -411,6 +411,7 @@ export class GeminiEvaluatorAdapter implements ConversationEvaluatorAdapter {
         rawJudgment: null,
         providerRequestId,
         actualModel,
+        providerKind: 'live',
         usageMetrics,
       };
     }
@@ -427,6 +428,7 @@ export class GeminiEvaluatorAdapter implements ConversationEvaluatorAdapter {
       rawJudgment,
       providerRequestId,
       actualModel,
+      providerKind: 'live',
       usageMetrics,
     };
   }

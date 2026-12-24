@@ -1,0 +1,2 @@
+ALTER TABLE "app"."ai_usage_records" DROP CONSTRAINT "ai_usage_records_provider_chk";--> statement-breakpoint
+ALTER TABLE "app"."ai_usage_records" ADD CONSTRAINT "ai_usage_records_provider_chk" CHECK ("app"."ai_usage_records"."provider" IN ('google', 'azure', 'mock-google', 'mock-azure', 'mock-tts'));

@@ -1986,7 +1986,7 @@ Operational usage and provenance for individual AI provider requests, not a bill
 | `ai_configuration_version_id` | `uuid`          | NN   | FK ai_configuration_versions.id / RESTRICT | Referenced record.                                                                                |
 | `operation_key`               | `text`          | NN   | UQ                                         | Server-generated unique external invocation identity; new key for each actual billable call.      |
 | `capability`                  | `text`          | NN   | none                                       | live, evaluator, speech_assessment, tts, vocab_feedback; validated against activity type.         |
-| `provider`                    | `text`          | NN   | none                                       | google or azure.                                                                                  |
+| `provider`                    | `text`          | NN   | none                                       | google, azure, mock-google, mock-azure or mock-tts; records the effective adapter.                |
 | `actual_model`                | `text`          | N    | NULL                                       | Actual provider model identifier when exposed; otherwise mark unavailable, not guessed.           |
 | `provider_request_id`         | `text`          | N    | NULL                                       | Safe provider correlation if permitted.                                                           |
 | `status`                      | `text`          | NN   | started                                    | started, succeeded, failed, uncertain.                                                            |
@@ -2471,7 +2471,7 @@ This additive migration is `drizzle/0016_steady_vivisector.sql`, with journal/sn
 - `vocab_session_items.audio_played_count` (`integer`, default `0`, not null, `>= 0`).
 
 ### Changed constraints
-- `ai_usage_records_provider_chk` now accepts `google`, `azure`, `mock-tts`.
+- `ai_usage_records_provider_chk` now accepts `google`, `azure`, `mock-google`, `mock-azure`, `mock-tts`. Mock adapters record `mock-google`/`mock-azure` per attempt so mixed-provider usage remains interpretable.
 - New digest checks accept only 64 lowercase hex characters for non-NULL audio digests.
 
 ### B05 lifecycle invariants

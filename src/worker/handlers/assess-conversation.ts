@@ -49,6 +49,10 @@ import type {
 import { getLogger } from '../../infrastructure/observability/logger';
 import { enqueueRecomputeStatistics } from '../../infrastructure/queue/boss';
 import {
+  effectiveCapabilityProvider,
+  recordedProvider,
+} from '../../infrastructure/ai/provider-identity';
+import {
   STATISTICS_ORDERING_LOCK_KEY,
   terminalAssessmentStatisticsRevision,
 } from '../../features/statistics/statistics-service';
@@ -479,7 +483,7 @@ async function assessSpeechSegments(
           aiConfigurationVersionId: claimed.aiConfigurationVersionId,
           operationKey,
           capability: 'speech_assessment',
-          provider: 'azure',
+          provider: effectiveCapabilityProvider('speech', 'azure'),
           status: 'failed',
           startedAt,
           endedAt,
@@ -524,7 +528,7 @@ async function assessSpeechSegments(
           aiConfigurationVersionId: claimed.aiConfigurationVersionId,
           operationKey,
           capability: 'speech_assessment',
-          provider: 'azure',
+          provider: recordedProvider('azure', callResult.providerKind),
           actualModel: callResult.actualModel,
           providerRequestId: callResult.providerRequestId,
           status: 'failed',
@@ -587,7 +591,7 @@ async function assessSpeechSegments(
         aiConfigurationVersionId: claimed.aiConfigurationVersionId,
         operationKey,
         capability: 'speech_assessment',
-        provider: 'azure',
+        provider: recordedProvider('azure', callResult.providerKind),
         actualModel: ev.actualModel ?? callResult.actualModel,
         providerRequestId: callResult.providerRequestId,
         status: isTechnicalFailed ? 'failed' : 'succeeded',
@@ -663,7 +667,7 @@ async function runBoundedEvaluation(
             aiConfigurationVersionId: claimed.aiConfigurationVersionId,
             operationKey,
             capability: 'evaluator',
-            provider: 'google',
+            provider: effectiveCapabilityProvider('evaluator', 'google'),
             status: 'failed',
             startedAt,
             endedAt,
@@ -700,7 +704,7 @@ async function runBoundedEvaluation(
             aiConfigurationVersionId: claimed.aiConfigurationVersionId,
             operationKey,
             capability: 'evaluator',
-            provider: 'google',
+            provider: recordedProvider('google', callResult.providerKind),
             actualModel: callResult.actualModel,
             providerRequestId: callResult.providerRequestId,
             status: 'failed',
@@ -727,7 +731,7 @@ async function runBoundedEvaluation(
           aiConfigurationVersionId: claimed.aiConfigurationVersionId,
           operationKey,
           capability: 'evaluator',
-          provider: 'google',
+          provider: recordedProvider('google', callResult.providerKind),
           actualModel: callResult.actualModel,
           providerRequestId: callResult.providerRequestId,
           status: 'succeeded',

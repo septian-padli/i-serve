@@ -24,6 +24,10 @@ import {
   terminalAssessmentStatisticsRevision,
 } from '../../features/statistics/statistics-service';
 import { DEFAULT_ASSESSMENT_STALE_CLAIM_MS } from './assess-conversation';
+import {
+  effectiveCapabilityProvider,
+  recordedProvider,
+} from '../../infrastructure/ai/provider-identity';
 
 type AppDb = DatabaseClient['db'];
 
@@ -48,6 +52,8 @@ export interface VocabFeedbackCallResult {
   feedback: string;
   actualModel: string | null;
   providerRequestId: string | null;
+  /** Authoritative adapter provenance; omitted by test doubles. */
+  providerKind?: 'mock' | 'live';
   usageMetrics: Record<string, unknown>;
 }
 
@@ -115,6 +121,7 @@ async function defaultVocabFeedbackGenerator(input: {
     feedback,
     actualModel: 'gemini-vocab-feedback-mock-v1',
     providerRequestId: `mock-vf-${crypto.randomUUID()}`,
+    providerKind: 'mock',
     usageMetrics: { itemCount: input.items.length, mock: true },
   };
 }
@@ -463,7 +470,7 @@ export async function processAssessVocabJob(
             aiConfigurationVersionId: claimed.aiConfigurationVersionId,
             operationKey: `vocab-feedback:${claimed.sessionId}:rev:${claimed.processingRevision}`,
             capability: 'vocab_feedback',
-            provider: 'google',
+            provider: recordedProvider('google', generated.providerKind),
             actualModel: generated.actualModel,
             providerRequestId: generated.providerRequestId,
             status: feedbackSucceeded ? 'succeeded' : 'failed',
@@ -483,7 +490,7 @@ export async function processAssessVocabJob(
             aiConfigurationVersionId: claimed.aiConfigurationVersionId,
             operationKey: `vocab-feedback:${claimed.sessionId}:rev:${claimed.processingRevision}`,
             capability: 'vocab_feedback',
-            provider: 'google',
+            provider: effectiveCapabilityProvider('evaluator', 'google'),
             status: 'failed',
             startedAt,
             endedAt,

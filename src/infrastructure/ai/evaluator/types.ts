@@ -29,6 +29,8 @@ export interface EvaluatorCallResult {
   rawJudgment: unknown;
   providerRequestId: string | null;
   actualModel: string;
+  /** Authoritative adapter provenance; never inferred from model labels. */
+  providerKind?: 'mock' | 'live';
   usageMetrics: Record<string, unknown>;
 }
 

@@ -116,6 +116,16 @@ const serverEnvironmentSchema = z.object({
     .max(86_400_000)
     .default(60_000),
   /**
+   * Deployment profile separates local/CI/test from demo and client targets.
+   * A `client` deployment profile rejects every synthetic AI capability even
+   * when `AI_ALLOW_SYNTHETIC_IN_PRODUCTION` is set, so staging demo opt-ins
+   * cannot be copied into a client environment. `local` keeps backward
+   * compatible behaviour for development, isolated CI and tests.
+   */
+  ISERVE_DEPLOYMENT_PROFILE: z
+    .enum(['local', 'ci', 'demo', 'client'])
+    .default('local'),
+  /**
    * AI provider selection. `mock` is the deterministic synthetic implementation
    * used by tests, CI and the staging demo; `real` requires the matching
    * provider credentials and model IDs. Per-capability overrides

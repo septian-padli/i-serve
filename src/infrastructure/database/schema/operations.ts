@@ -110,7 +110,13 @@ export const aiUsageRecords = appSchema.table(
     ),
     check(
       'ai_usage_records_provider_chk',
-      oneOf(table.provider, ['google', 'azure', 'mock-tts']),
+      oneOf(table.provider, [
+        'google',
+        'azure',
+        'mock-google',
+        'mock-azure',
+        'mock-tts',
+      ]),
     ),
     check(
       'ai_usage_records_status_chk',

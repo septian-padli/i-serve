@@ -66,6 +66,10 @@ import {
 import { resolveSyntheticProvenance } from '../conversation/synthetic-provenance';
 import { requireActiveResearchConsent } from '../privacy/research-consent';
 import {
+  effectiveCapabilityProvider,
+  recordedProvider,
+} from '../../infrastructure/ai/provider-identity';
+import {
   createSessionSlug,
   requireIfMatch,
   sessionEtag,
@@ -1626,7 +1630,7 @@ export async function submitVocabAttempt(
           aiConfigurationVersionId: current.ai_configuration_version_id,
           operationKey: `usage:vocab:${inserted.id}:1`,
           capability: 'speech_assessment',
-          provider: 'azure',
+          provider: recordedProvider('azure', speechResult.providerKind),
           actualModel: speechResult.actualModel,
           providerRequestId: speechResult.providerRequestId,
           status:
@@ -1755,7 +1759,7 @@ export async function submitVocabAttempt(
             aiConfigurationVersionId: current.ai_configuration_version_id,
             operationKey: `usage:vocab:${inserted.id}:1`,
             capability: 'speech_assessment',
-            provider: 'azure',
+            provider: effectiveCapabilityProvider('speech', 'azure'),
             status: 'failed',
             startedAt: callStartedAt,
             endedAt: failedAt,

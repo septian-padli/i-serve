@@ -1,5 +1,6 @@
 import type { ProblemCode } from '../../contracts/dto';
 import type { ProblemStatus } from '../../infrastructure/auth/problem';
+import { evaluateEvidencePolicy } from '../policy/evidence-policy';
 export type { SyntheticProvenanceState } from './synthetic-provenance';
 import type { SyntheticProvenanceState } from './synthetic-provenance';
 
@@ -34,11 +35,25 @@ export type PolicyCheckResult =
  * titles, rubric source prefixes, AI key prefixes, capabilities JSON and
  * client flags never grant synthetic status. Contradictory provenance fails
  * closed before privacy/rubric checks so it can never route to a real provider.
+ *
+ * The decision comes from the shared evidence policy so practice, processing,
+ * reporting and export cannot drift into separate rules.
  */
 export function assertConversationCreationAllowed(
   input: PolicyCheckInput,
 ): PolicyCheckResult {
-  if (input.provenance.status === 'contradictory') {
+  const decision = evaluateEvidencePolicy({
+    provenance: input.provenance,
+    sessionSynthetic: input.provenance.status === 'authorized',
+    rubricApproved: input.rubricApprovedAt !== null,
+    privacyApproved: process.env.ISERVE_PRIVACY_APPROVED === 'true',
+    // Consent is verified by the lifecycle transaction after this gate; the
+    // gate's purpose is provenance, privacy approval and rubric readiness.
+    consent: { state: 'active', recorded: true },
+    providers: [],
+  });
+
+  if (decision.practice.reason === 'provenance_contradictory') {
     return {
       ok: false,
       provenanceStatus: 'contradictory',
@@ -50,16 +65,14 @@ export function assertConversationCreationAllowed(
       },
     };
   }
-  if (input.provenance.status === 'authorized' && input.provenance.synthetic) {
+  if (decision.origin === 'synthetic_qa') {
     return {
       ok: true,
       synthetic: true,
       provenanceStatus: 'authorized',
     };
   }
-
-  // Real-participant processing is gated behind O-07 privacy/consent approval.
-  if (process.env.ISERVE_PRIVACY_APPROVED !== 'true') {
+  if (decision.practice.reason === 'privacy_approval_required') {
     return {
       ok: false,
       provenanceStatus: 'unknown',
@@ -71,8 +84,7 @@ export function assertConversationCreationAllowed(
       },
     };
   }
-
-  if (input.rubricApprovedAt === null) {
+  if (decision.practice.reason === 'rubric_unapproved') {
     return {
       ok: false,
       provenanceStatus: 'unknown',
@@ -84,7 +96,18 @@ export function assertConversationCreationAllowed(
       },
     };
   }
-
+  if (!decision.practice.allowed) {
+    return {
+      ok: false,
+      provenanceStatus: 'unknown',
+      failure: {
+        status: 403,
+        code: 'PRIVACY_APPROVAL_REQUIRED',
+        detail:
+          'Real-participant conversation sessions require approved privacy and retention policies (O-07)',
+      },
+    };
+  }
   return {
     ok: true,
     synthetic: false,
