@@ -4,6 +4,11 @@ import {
   P24_UAT_COVERAGE,
 } from '../../../scripts/validation/uat/coverage';
 import { P01_TO_P24_TRACEABILITY } from '../../../scripts/validation/uat/roadmap-trace';
+import {
+  MAPPING_CORRECTION_VERSION,
+  buildCorrectedCoverage,
+} from '../../../scripts/validation/uat/correction';
+import { renderMappingCorrectionMarkdown } from '../../../scripts/validation/uat/render';
 
 const BASE =
   import.meta.dir + '/../../../docs/feature/release-validation/run-6a';
@@ -159,6 +164,22 @@ describe('P24 A01-A20 UAT coverage', () => {
       if (planLevel.has(row.id)) continue;
       expect(row.scenarioIds.length).toBeGreaterThan(0);
     }
+    const corrected = buildCorrectedCoverage();
+    expect(corrected).toHaveLength(20);
+    expect(corrected.find((r) => r.id === 'P24-A14')?.scenarioIds).toEqual([
+      'UAT-LC-04',
+    ]);
+    expect(corrected.find((r) => r.id === 'P24-A15')?.scenarioIds).toEqual([
+      'UAT-LC-06',
+    ]);
+    expect(corrected.find((r) => r.id === 'P24-A05')?.audience).toBe('MIXED');
+    expect(
+      corrected
+        .find((r) => r.id === 'P24-A05')
+        ?.scenarioIds.slice()
+        .sort(),
+    ).toEqual(['UAT-LC-02', 'UAT-LC-03', 'UAT-ST-02']);
+    expect(corrected.some((r) => r.id === 'P24-A21')).toBe(false);
   });
   test('traces P01-P24 with a closed status whitelist and no approval claims', () => {
     expect(P01_TO_P24_TRACEABILITY).toHaveLength(24);
@@ -220,6 +241,14 @@ describe('P24 A01-A20 UAT coverage', () => {
     ]);
     expect(csv).not.toMatch(FORBIDDEN_CLAIM);
     expect(csv).not.toContain('"P24-A21"');
+    const correctionDoc = await Bun.file(
+      `${BASE}/uat-mapping-correction-v1.md`,
+    ).text();
+    expect(correctionDoc).toBe(renderMappingCorrectionMarkdown());
+    expect(correctionDoc).toContain(MAPPING_CORRECTION_VERSION);
+    expect(correctionDoc).toContain('UAT-LC-07');
+    expect(correctionDoc).toContain('PROPOSED_NOT_ACCEPTED');
+    expect(correctionDoc).not.toMatch(FORBIDDEN_CLAIM);
     for (const [index, row] of P24_UAT_COVERAGE.entries()) {
       const cells = rows[index + 1];
       expect(cells[0]).toBe(row.id);
@@ -254,6 +283,8 @@ describe('P24 A01-A20 UAT coverage', () => {
     expect(rows).toHaveLength(1 + source.length);
     expect(source).toHaveLength(17);
     expect(csv).not.toMatch(FORBIDDEN_CLAIM);
+    expect(csv).toContain('"UAT-LC-06"');
+    expect(csv).not.toContain('"UAT-LC-07"');
     for (const [index, { scenario, audience }] of source.entries()) {
       const cells = rows[index + 1];
       expect(cells).toHaveLength(20);
