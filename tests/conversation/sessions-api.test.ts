@@ -448,7 +448,10 @@ describe('conversation REST session lifecycle', () => {
     expect(ticketRes.status).toBe(200);
     expect(ticketRes.headers.get('cache-control')).toBe('no-store');
     const ticket = connectionTicketSchema.parse(await ticketRes.json());
-    expect(ticket.url).toBe(`ws://localhost:3000/ws/v1/conversation/${slug}`);
+    const realtimeBase =
+      process.env.REALTIME_PUBLIC_URL?.trim().replace(/\/+$/, '') ||
+      'ws://localhost:3000';
+    expect(ticket.url).toBe(`${realtimeBase}/ws/v1/conversation/${slug}`);
 
     const student1SessionRow = await sql`
       SELECT id FROM app.sessions WHERE "userId" = (

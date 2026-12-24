@@ -9,6 +9,7 @@ import {
   enqueueRecomputeStatistics,
 } from '../../infrastructure/queue/boss';
 import { DEFAULT_ASSESSMENT_STALE_CLAIM_MS } from './assess-conversation';
+import { reportingEligibilitySql } from '../../features/policy/reporting-eligibility';
 
 type AppDb = DatabaseClient['db'];
 
@@ -155,6 +156,7 @@ export async function reconcileConversationAssessments(
         WHERE ar.assessed_at IS NOT NULL
          AND ar.statistics_revision IS NOT NULL
          AND ar.status IN ('completed', 'withheld', 'failed', 'not_applicable')
+         AND ps.id IN (SELECT id FROM app.practice_sessions WHERE ${reportingEligibilitySql()})
          AND (
            NOT EXISTS (
              SELECT 1 FROM app.student_statistics st
