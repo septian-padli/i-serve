@@ -339,16 +339,18 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
     // Wait for actual decoded playback, not just the optimistic play event,
     // before injecting a seek tamper into the active media element.
     await expect
-      .poll(() =>
-        restrictedSection.locator('audio').evaluate((el) => {
-          const audio = el as HTMLAudioElement;
-          return (
-            !audio.paused &&
-            audio.readyState >= 3 &&
-            audio.currentTime > 0.02 &&
-            audio.currentTime < 0.18
-          );
-        }),
+      .poll(
+        () =>
+          restrictedSection.locator('audio').evaluate((el) => {
+            const audio = el as HTMLAudioElement;
+            return (
+              !audio.paused &&
+              audio.readyState >= 3 &&
+              audio.currentTime > 0.02 &&
+              audio.currentTime < 0.18
+            );
+          }),
+        { intervals: [10, 10, 25, 50, 100], timeout: 5_000 },
       )
       .toBe(true);
     // Attempt programmatic seek and playbackRate tamper; hook must snap both back.

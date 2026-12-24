@@ -51,23 +51,24 @@ let approvedFixture: SealedConversationFixture;
 
 type SessionKey =
   | 'syntheticQa'
+  | 'contradictoryParticipant'
   | 'consentedParticipant'
   | 'withdrawnParticipant'
   | 'noConsentParticipant'
   | 'contradictoryProvenance'
   | 'mixedProviderParticipant';
-
 const sessionSlugs: Record<SessionKey, string> = {
   syntheticQa: '',
+  contradictoryParticipant: '',
   consentedParticipant: '',
   withdrawnParticipant: '',
   noConsentParticipant: '',
   contradictoryProvenance: '',
   mixedProviderParticipant: '',
 };
-
 const sessionIds: Record<SessionKey, string> = {
   syntheticQa: '',
+  contradictoryParticipant: '',
   consentedParticipant: '',
   withdrawnParticipant: '',
   noConsentParticipant: '',
@@ -236,6 +237,17 @@ beforeAll(async () => {
     cefrLevel: 'B1',
   });
 
+  // Authorized synthetic provenance tuple marked as a participant session is
+  // contradictory under the shared evidence origin rules and stays excluded.
+  await insertSession({
+    key: 'contradictoryParticipant',
+    studentId: studentAId,
+    fixture: syntheticFixture,
+    synthetic: false,
+    createdAt: '2026-12-15T00:00:30.000Z',
+    finalScore: '75',
+    cefrLevel: 'B1',
+  });
   // Eligible participant: approved rubric + active current-policy consent.
   await insertSession({
     key: 'consentedParticipant',
@@ -343,6 +355,7 @@ const excludedKeys = [
   'withdrawnParticipant',
   'noConsentParticipant',
   'contradictoryProvenance',
+  'contradictoryParticipant',
 ] as const;
 
 describe('server-side reporting eligibility across reporting surfaces', () => {

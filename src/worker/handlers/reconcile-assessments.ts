@@ -156,7 +156,36 @@ export async function reconcileConversationAssessments(
         WHERE ar.assessed_at IS NOT NULL
          AND ar.statistics_revision IS NOT NULL
          AND ar.status IN ('completed', 'withheld', 'failed', 'not_applicable')
-         AND ps.id IN (SELECT id FROM app.practice_sessions WHERE ${reportingEligibilitySql()})
+         AND (
+          ps.id IN (SELECT id FROM app.practice_sessions WHERE ${reportingEligibilitySql()})
+          OR (
+            EXISTS (
+              SELECT 1 FROM app.student_statistics ss
+              WHERE ss.student_id = ps.student_id
+            )
+            AND EXISTS (
+              SELECT 1 FROM app.student_unit_statistics sus
+              WHERE sus.student_id = ps.student_id AND sus.unit_id = luv.unit_id
+            )
+            AND EXISTS (
+              SELECT 1 FROM app.student_activity_statistics sas
+              WHERE sas.student_id = ps.student_id
+                AND sas.activity_type = ps.activity_type
+            )
+            AND EXISTS (
+              SELECT 1 FROM app.unit_statistics ust
+              WHERE ust.unit_id = luv.unit_id
+            )
+            AND EXISTS (
+              SELECT 1 FROM app.scenario_statistics scs
+              WHERE scs.scenario_id = sv.scenario_id
+            )
+            AND EXISTS (
+              SELECT 1 FROM app.activity_statistics acs
+              WHERE acs.activity_type = ps.activity_type
+            )
+          )
+         )
          AND (
            NOT EXISTS (
              SELECT 1 FROM app.student_statistics st

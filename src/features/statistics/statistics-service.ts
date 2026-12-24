@@ -508,6 +508,15 @@ async function queryGroupedAggregateSources(
   const calculatedAt = rows[0]?.snapshot_at
     ? new Date(rows[0].snapshot_at)
     : new Date();
+  let appliedRevision = Number(rows[0]?.applied_revision ?? 0);
+  if (rows.length === 0) {
+    const revisionRows = (await db.execute(sql`
+      SELECT COALESCE(max(ar.statistics_revision), 0)::bigint AS applied_revision
+      FROM app.assessment_results ar
+      WHERE ar.statistics_revision IS NOT NULL
+    `)) as unknown as Array<{ applied_revision: number | string }>;
+    appliedRevision = Number(revisionRows[0]?.applied_revision ?? 0);
+  }
   const buckets: AggregateBuckets = {
     student: [],
     student_unit: [],
@@ -538,7 +547,7 @@ async function queryGroupedAggregateSources(
   return {
     buckets,
     calculatedAt,
-    appliedRevision: Number(rows[0]?.applied_revision ?? 0),
+    appliedRevision,
   };
 }
 

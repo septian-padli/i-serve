@@ -13,11 +13,12 @@ import {
   recordResearchConsent,
   type ResearchConsentPolicyConfig,
 } from '@/features/privacy/research-consent';
-import { getAuthDb } from '@/infrastructure/auth/database';
+import { getAuthDb, getAuthSql } from '@/infrastructure/auth/database';
 import {
   getResearchConsentStatus,
   type ResearchConsentStatusPayload,
 } from '@/features/privacy/consent-status';
+import { recomputeStatisticsForSession } from '@/features/statistics/statistics-service';
 export const dynamic = 'force-dynamic';
 
 const consentDecisionSchema = z.strictObject({
@@ -75,8 +76,19 @@ export async function POST(request: Request): Promise<Response> {
   if (!outcome.ok) {
     return domainFailureResponse(request, outcome.failure);
   }
+  const db = getAuthDb();
+  const studentSessions = (await getAuthSql()`
+    SELECT ar.session_id
+    FROM app.assessment_results ar
+    JOIN app.practice_sessions ps ON ps.id = ar.session_id
+    WHERE ps.student_id = ${authResult.identity.profileId}
+      AND ar.assessed_at IS NOT NULL
+  `) as unknown as Array<{ session_id: string }>;
+  for (const session of studentSessions) {
+    await recomputeStatisticsForSession(db, session.session_id);
+  }
   const payload: ResearchConsentStatusPayload = await getResearchConsentStatus(
-    getAuthDb(),
+    db,
     authResult.identity.profileId,
   );
   return jsonResponse(request, 200, payload);

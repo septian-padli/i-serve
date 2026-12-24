@@ -62,8 +62,10 @@ import {
 import { purgeSessionEvidence } from './cleanup-evidence';
 import { DEFAULT_ASSESSMENT_STALE_CLAIM_MS } from './assess-conversation';
 import {
+  assertProcessingPolicyAllowed,
   checkProcessingPolicy,
   markAssessmentWithheldByPolicy,
+  ProcessingPolicyRevokedError,
 } from './assessment-policy';
 import { resolveSessionEvidencePolicy } from '../../features/policy/evidence-policy';
 import {
@@ -563,6 +565,8 @@ async function assessActivityAnswers(
     const pcmBytes = concatUint8Arrays(segment.pcmChunks, segment.byteSize);
 
     throwIfAborted(deps.signal);
+    await assertProcessingPolicyAllowed(deps.db, claimed.sessionId);
+    throwIfAborted(deps.signal);
     try {
       const callResult = await deps.speechAdapter.assessSegment({
         sessionId: claimed.sessionId,
@@ -780,6 +784,8 @@ async function runBoundedActivityEvaluation(
       const startedAtMs = clock();
       const startedAt = new Date(startedAtMs);
 
+      await assertProcessingPolicyAllowed(deps.db, claimed.sessionId);
+      throwIfAborted(deps.signal);
       let callResult: EvaluatorCallResult;
       try {
         callResult = await deps.evaluatorAdapter.evaluate(
@@ -994,12 +1000,19 @@ export async function processAssessActivityJob(
     }
 
     if (claimed.criteria.length === 0) {
-      shouldPurgeEvidence = true;
-      await markActivityAssessmentFailed(
+      const marked = await markActivityAssessmentFailed(
         deps.db,
         claimed,
         'RUBRIC_CRITERIA_MISSING',
       );
+      if (!marked) {
+        logger.warn(
+          { reason: 'STALE_CLAIM', failureCode: 'RUBRIC_CRITERIA_MISSING' },
+          'Stale worker did not own the assessment outcome',
+        );
+        return { outcome: 'already_terminal', status: null };
+      }
+      shouldPurgeEvidence = true;
       return {
         outcome: 'failed',
         resultId: claimed.resultId,
@@ -1229,8 +1242,19 @@ export async function processAssessActivityJob(
 
     if (evidenceMissingOrExpired || !evidence) {
       throwIfAborted(deps.signal);
+      const marked = await markActivityAssessmentFailed(
+        deps.db,
+        claimed,
+        'EVIDENCE_EXPIRED',
+      );
+      if (!marked) {
+        logger.warn(
+          { reason: 'STALE_CLAIM', failureCode: 'EVIDENCE_EXPIRED' },
+          'Stale worker did not own the assessment outcome',
+        );
+        return { outcome: 'already_terminal', status: null };
+      }
       shouldPurgeEvidence = true;
-      await markActivityAssessmentFailed(deps.db, claimed, 'EVIDENCE_EXPIRED');
       logger.warn({ reason: 'EVIDENCE_EXPIRED' }, 'Activity assessment failed');
       return {
         outcome: 'failed',
@@ -1250,12 +1274,19 @@ export async function processAssessActivityJob(
 
     if (!evaluation.ok) {
       throwIfAborted(deps.signal);
-      shouldPurgeEvidence = true;
-      await markActivityAssessmentFailed(
+      const marked = await markActivityAssessmentFailed(
         deps.db,
         claimed,
         evaluation.failureCode,
       );
+      if (!marked) {
+        logger.warn(
+          { reason: 'STALE_CLAIM', failureCode: evaluation.failureCode },
+          'Stale worker did not own the assessment outcome',
+        );
+        return { outcome: 'already_terminal', status: null };
+      }
+      shouldPurgeEvidence = true;
       logger.warn(
         { failureCode: evaluation.failureCode },
         'Activity assessment failed after bounded retries',
@@ -1412,6 +1443,30 @@ export async function processAssessActivityJob(
     };
   } catch (error) {
     clearInterval(claimHeartbeat);
+    if (error instanceof ProcessingPolicyRevokedError) {
+      const marked = await markAssessmentWithheldByPolicy(
+        deps.db,
+        claimed,
+        error.withholdReason,
+      );
+      if (!marked) {
+        logger.warn(
+          { reason: 'STALE_CLAIM', withholdReason: error.withholdReason },
+          'Stale worker did not own the assessment outcome',
+        );
+        return { outcome: 'already_terminal', status: null };
+      }
+      shouldPurgeEvidence = true;
+      await enqueueStatistics();
+      logger.info(
+        {
+          withholdReason: error.withholdReason,
+          withheldPolicy: 'evidence-policy-v1',
+        },
+        'Activity assessment withheld by policy before provider call',
+      );
+      return { outcome: 'withheld', resultId: claimed.resultId };
+    }
     try {
       await deps.db
         .update(assessmentResults)

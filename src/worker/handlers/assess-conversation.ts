@@ -58,8 +58,10 @@ import {
 } from '../../features/statistics/statistics-service';
 import { purgeSessionEvidence } from './cleanup-evidence';
 import {
+  assertProcessingPolicyAllowed,
   checkProcessingPolicy,
   markAssessmentWithheldByPolicy,
+  ProcessingPolicyRevokedError,
 } from './assessment-policy';
 import { resolveSessionEvidencePolicy } from '../../features/policy/evidence-policy';
 
@@ -445,6 +447,8 @@ async function assessSpeechSegments(
     const pcmBytes = concatUint8Arrays(segment.pcmChunks, segment.byteSize);
 
     throwIfAborted(deps.signal);
+    await assertProcessingPolicyAllowed(deps.db, claimed.sessionId);
+    throwIfAborted(deps.signal);
     let callResult: SpeechAssessmentCallResult;
     try {
       callResult = await deps.speechAdapter.assessSegment({
@@ -640,6 +644,8 @@ async function runBoundedEvaluation(
       const startedAtMs = clock();
       const startedAt = new Date(startedAtMs);
 
+      await assertProcessingPolicyAllowed(deps.db, claimed.sessionId);
+      throwIfAborted(deps.signal);
       let callResult: EvaluatorCallResult;
       try {
         callResult = await deps.evaluatorAdapter.evaluate(
@@ -1099,6 +1105,30 @@ export async function processAssessConversationJob(
     };
   } catch (error) {
     clearInterval(claimHeartbeat);
+    if (error instanceof ProcessingPolicyRevokedError) {
+      const marked = await markAssessmentWithheldByPolicy(
+        deps.db,
+        claimed,
+        error.withholdReason,
+      );
+      if (!marked) {
+        logger.warn(
+          { reason: 'STALE_CLAIM', withholdReason: error.withholdReason },
+          'Stale worker did not own the assessment outcome',
+        );
+        return { outcome: 'already_terminal', status: null };
+      }
+      shouldPurgeEvidence = true;
+      await enqueueStatistics();
+      logger.info(
+        {
+          withholdReason: error.withholdReason,
+          withheldPolicy: 'evidence-policy-v1',
+        },
+        'Conversation assessment withheld by policy before provider call',
+      );
+      return { outcome: 'withheld', resultId: claimed.resultId };
+    }
     try {
       await deps.db
         .update(assessmentResults)

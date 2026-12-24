@@ -115,8 +115,17 @@ async function expectedRows(filters: {
         `ps.created_at < ($${values.length}::timestamptz + interval '1 day')`,
       );
     }
-    const policy = readResearchConsentPolicyConfig();
-    const privacyApproved = process.env.ISERVE_PRIVACY_APPROVED === 'true';
+    const policy = readResearchConsentPolicyConfig({
+      ...process.env,
+      RESEARCH_CONSENT_POLICY_VERSION:
+        process.env.RESEARCH_CONSENT_POLICY_VERSION ?? 'r41-browser-consent-v1',
+      RESEARCH_CONSENT_POLICY_TEXT_EN:
+        process.env.RESEARCH_CONSENT_POLICY_TEXT_EN ?? 'e2e-test-policy',
+      RESEARCH_CONSENT_POLICY_TEXT_ID:
+        process.env.RESEARCH_CONSENT_POLICY_TEXT_ID ?? 'e2e-test-policy',
+    });
+    // Playwright's E2E server forces ISERVE_PRIVACY_APPROVED=true.
+    const privacyApproved = true;
     if (privacyApproved && policy.configured && policy.version) {
       values.push(policy.version, policy.scope);
       conditions.push(`(
@@ -154,17 +163,20 @@ async function expectedRows(filters: {
         SELECT 1 FROM app.synthetic_provenance sp_any
         WHERE sp_any.unit_version_id = ps.unit_version_id
       )
-      AND NOT EXISTS (
-        SELECT 1 FROM app.synthetic_provenance sp_match
-        WHERE sp_match.unit_version_id = ps.unit_version_id
-          AND sp_match.activity_type = ps.activity_type
-          AND sp_match.scenario_version_id = ps.scenario_version_id
-          AND sp_match.configuration_version_id = ps.activity_configuration_version_id
-          AND sp_match.ai_configuration_version_id = ps.ai_configuration_version_id
-          AND sp_match.rubric_version_id = (
-            SELECT aiv.rubric_version_id FROM app.ai_configuration_versions aiv
-            WHERE aiv.id = ps.ai_configuration_version_id
-          )
+      AND NOT (
+        ps.synthetic = true
+        AND EXISTS (
+          SELECT 1 FROM app.synthetic_provenance sp_match
+          WHERE sp_match.unit_version_id = ps.unit_version_id
+            AND sp_match.activity_type = ps.activity_type
+            AND sp_match.scenario_version_id = ps.scenario_version_id
+            AND sp_match.configuration_version_id = ps.activity_configuration_version_id
+            AND sp_match.ai_configuration_version_id = ps.ai_configuration_version_id
+            AND sp_match.rubric_version_id = (
+              SELECT aiv.rubric_version_id FROM app.ai_configuration_versions aiv
+              WHERE aiv.id = ps.ai_configuration_version_id
+            )
+        )
       )
     )`);
     const where = conditions.length > 0 ? conditions.join(' AND ') : 'true';

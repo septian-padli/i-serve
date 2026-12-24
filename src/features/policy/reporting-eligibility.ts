@@ -60,7 +60,7 @@ export function reportingEligibilitySql(
       SELECT 1 FROM app.synthetic_provenance sp_any
       WHERE sp_any.unit_version_id = ${table}.unit_version_id
     )
-    AND NOT EXISTS (${matchingProvenance})
+    AND NOT (${table}.synthetic = true AND EXISTS (${matchingProvenance}))
   )`;
   const approvedRubric = sql`EXISTS (
     SELECT 1 FROM app.ai_configuration_versions aiv_pin

@@ -42,6 +42,14 @@ const CAPABILITY_OVERRIDE_VARIABLES = [
   'AI_SPEECH_MODE',
   'AI_TTS_MODE',
 ] as const;
+const REQUIRED_REAL_CREDENTIAL_VARIABLES = [
+  'GEMINI_API_KEY',
+  'GEMINI_LIVE_MODEL',
+  'GEMINI_EVALUATOR_MODEL',
+  'GEMINI_TTS_MODEL',
+  'AZURE_SPEECH_KEY',
+  'AZURE_SPEECH_REGION',
+] as const;
 
 function readValue(
   source: Readonly<Record<string, string | undefined>>,
@@ -59,41 +67,54 @@ export function evaluateDeploymentAiPreflight(
   source: Readonly<Record<string, string | undefined>>,
   options: DeploymentAiPreflightOptions = {},
 ): DeploymentAiPreflightResult {
-  const profile = readValue(source, 'ISERVE_DEPLOYMENT_PROFILE') || 'local';
+  const rawProfile = source.ISERVE_DEPLOYMENT_PROFILE;
+  const profile = rawProfile === undefined ? 'local' : rawProfile.trim();
   const productionTarget = options.productionTarget === true;
   const issues: string[] = [];
-
-  if (!(DEPLOYMENT_PROFILES as readonly string[]).includes(profile)) {
+  const profileIssue = !(DEPLOYMENT_PROFILES as readonly string[]).includes(
+    profile,
+  );
+  if (profileIssue) {
     issues.push(
       `ISERVE_DEPLOYMENT_PROFILE must be one of ${DEPLOYMENT_PROFILES.join('|')}`,
     );
   }
-
   const strict = productionTarget || profile === 'client';
   if (strict) {
+    let modesValid = true;
     const syntheticOptIn = readValue(
       source,
       'AI_ALLOW_SYNTHETIC_IN_PRODUCTION',
     ).toLowerCase();
     if (syntheticOptIn !== '' && syntheticOptIn !== 'false') {
+      modesValid = false;
       issues.push(
         'AI_ALLOW_SYNTHETIC_IN_PRODUCTION must be unset or false for client/production deployments',
       );
     }
-
     const globalMode = readValue(source, 'AI_PROVIDER_MODE') || 'mock';
     if (globalMode !== 'real') {
+      modesValid = false;
       issues.push(
         'AI_PROVIDER_MODE must be real for client/production deployments (unset defaults to mock)',
       );
     }
-
     for (const variable of CAPABILITY_OVERRIDE_VARIABLES) {
       const override = readValue(source, variable);
       if (override !== '' && override !== 'real') {
+        modesValid = false;
         issues.push(
           `${variable} must be empty or real for client/production deployments`,
         );
+      }
+    }
+    if (modesValid) {
+      for (const variable of REQUIRED_REAL_CREDENTIAL_VARIABLES) {
+        if (!readValue(source, variable)) {
+          issues.push(
+            `${variable} is required when real AI is enabled for client/production deployments`,
+          );
+        }
       }
     }
   }
@@ -124,15 +145,33 @@ export function parseDeploymentEnvFile(
     const key = line.slice(0, separator).trim();
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
     let value = line.slice(separator + 1).trim();
+    let quote: '"' | "'" | null = null;
+    let commentAt = -1;
+    for (let index = 0; index < value.length; index += 1) {
+      const character = value[index];
+      if (quote) {
+        if (character === quote) quote = null;
+        continue;
+      }
+      if ((character === '"' || character === "'") && index === 0) {
+        quote = character;
+        continue;
+      }
+      if (
+        character === '#' &&
+        (index === 0 || /\s/.test(value[index - 1] ?? ''))
+      ) {
+        commentAt = index;
+        break;
+      }
+    }
+    if (commentAt >= 0) value = value.slice(0, commentAt).trim();
     if (
       value.length >= 2 &&
       ((value.startsWith('"') && value.endsWith('"')) ||
         (value.startsWith("'") && value.endsWith("'")))
     ) {
       value = value.slice(1, -1);
-    } else {
-      const commentAt = value.search(/\s#/);
-      if (commentAt >= 0) value = value.slice(0, commentAt).trim();
     }
     values[key] = value;
   }
@@ -217,15 +256,20 @@ export async function main(args: readonly string[]): Promise<number> {
   const result = evaluateDeploymentAiPreflight(source, {
     productionTarget: cli.productionTarget,
   });
+  const profileLabel = (DEPLOYMENT_PROFILES as readonly string[]).includes(
+    result.profile,
+  )
+    ? result.profile
+    : 'invalid';
   if (!result.ok) {
     console.error(
-      `Deployment AI preflight refused for profile "${result.profile}"${result.productionTarget ? ' (production target)' : ''}:`,
+      `Deployment AI preflight refused for profile "${profileLabel}"${result.productionTarget ? ' (production target)' : ''}:`,
     );
     for (const issue of result.issues) console.error(`- ${issue}`);
     return 1;
   }
   console.log(
-    `Deployment AI preflight passed (profile=${result.profile}${result.productionTarget ? ', production target' : ''})`,
+    `Deployment AI preflight passed (profile=${profileLabel}${result.productionTarget ? ', production target' : ''})`,
   );
   return 0;
 }

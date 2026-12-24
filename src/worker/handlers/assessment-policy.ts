@@ -16,6 +16,14 @@ type AppDb = DatabaseClient['db'];
 
 export type ProcessingPolicyResult =
   { allowed: true } | { allowed: false; withholdReason: PolicyReason };
+export class ProcessingPolicyRevokedError extends Error {
+  readonly withholdReason: PolicyReason;
+  constructor(withholdReason: PolicyReason) {
+    super(`Processing policy denied: ${withholdReason}`);
+    this.name = 'ProcessingPolicyRevokedError';
+    this.withholdReason = withholdReason;
+  }
+}
 
 /**
  * Re-checks trusted provenance and consent immediately before protected
@@ -41,6 +49,15 @@ export async function checkProcessingPolicy(
   return { allowed: true };
 }
 
+export async function assertProcessingPolicyAllowed(
+  db: Pick<AppDb, 'select'>,
+  sessionId: string,
+): Promise<void> {
+  const policy = await checkProcessingPolicy(db, sessionId);
+  if (!policy.allowed) {
+    throw new ProcessingPolicyRevokedError(policy.withholdReason);
+  }
+}
 export interface WithheldClaim {
   resultId: string;
   processingRevision: number;

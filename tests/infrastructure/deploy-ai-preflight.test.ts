@@ -7,6 +7,12 @@ import {
 
 const REAL_MATRIX = {
   AI_PROVIDER_MODE: 'real',
+  GEMINI_API_KEY: 'test-gemini-key',
+  GEMINI_LIVE_MODEL: 'test-live-model',
+  GEMINI_EVALUATOR_MODEL: 'test-evaluator-model',
+  GEMINI_TTS_MODEL: 'test-tts-model',
+  AZURE_SPEECH_KEY: 'test-azure-key',
+  AZURE_SPEECH_REGION: 'southeastasia',
 } as const;
 
 const CAPABILITY_OVERRIDES = [
@@ -38,7 +44,7 @@ describe('evaluateDeploymentAiPreflight', () => {
     expect(
       evaluateDeploymentAiPreflight({
         ISERVE_DEPLOYMENT_PROFILE: 'client',
-        AI_PROVIDER_MODE: 'real',
+        ...REAL_MATRIX,
         AI_ALLOW_SYNTHETIC_IN_PRODUCTION: 'false',
         AI_LIVE_MODE: '',
         AI_EVALUATOR_MODE: 'real',
@@ -54,7 +60,7 @@ describe('evaluateDeploymentAiPreflight', () => {
     expect(
       evaluateDeploymentAiPreflight({
         ISERVE_DEPLOYMENT_PROFILE: 'client',
-        AI_PROVIDER_MODE: 'real',
+        ...REAL_MATRIX,
       }).ok,
     ).toBe(true);
   });
@@ -141,11 +147,33 @@ describe('evaluateDeploymentAiPreflight', () => {
       evaluateDeploymentAiPreflight(
         {
           ISERVE_DEPLOYMENT_PROFILE: 'local',
-          AI_PROVIDER_MODE: 'real',
+          ...REAL_MATRIX,
         },
         { productionTarget: true },
       ),
     ).toMatchObject({ ok: true, productionTarget: true });
+  });
+  test('rejects a real deployment profile with missing provider credentials', () => {
+    const result = evaluateDeploymentAiPreflight(
+      {
+        ISERVE_DEPLOYMENT_PROFILE: 'client',
+        AI_PROVIDER_MODE: 'real',
+      },
+      { productionTarget: true },
+    );
+    expect(result.ok).toBe(false);
+    for (const variable of [
+      'GEMINI_API_KEY',
+      'GEMINI_LIVE_MODEL',
+      'GEMINI_EVALUATOR_MODEL',
+      'GEMINI_TTS_MODEL',
+      'AZURE_SPEECH_KEY',
+      'AZURE_SPEECH_REGION',
+    ]) {
+      expect(result.issues).toContain(
+        `${variable} is required when real AI is enabled for client/production deployments`,
+      );
+    }
   });
 
   test('rejects an unknown deployment profile', () => {
@@ -166,8 +194,8 @@ describe('parseDeploymentEnvFile', () => {
       [
         '# AI settings',
         '',
-        'ISERVE_DEPLOYMENT_PROFILE="client"',
-        "export AI_PROVIDER_MODE='real'",
+        'ISERVE_DEPLOYMENT_PROFILE="client" # trailing comment',
+        "export AI_PROVIDER_MODE='real' # trailing comment",
         'AI_SPEECH_MODE=mock # trailing comment',
         'GEMINI_API_KEY=secret-value',
         'malformed line',
@@ -186,8 +214,17 @@ describe('parseDeploymentEnvFile', () => {
       'AI_SPEECH_MODE must be empty or real for client/production deployments',
     ]);
   });
+  test('rejects an explicitly blank deployment profile', () => {
+    const result = evaluateDeploymentAiPreflight({
+      ISERVE_DEPLOYMENT_PROFILE: '',
+      AI_PROVIDER_MODE: 'mock',
+    });
+    expect(result.ok).toBe(false);
+    expect(result.issues).toEqual([
+      expect.stringContaining('ISERVE_DEPLOYMENT_PROFILE must be one of'),
+    ]);
+  });
 });
-
 describe('parseDeploymentPreflightArgs', () => {
   test('supports stdin, env-file, positional path and production target flags', () => {
     expect(parseDeploymentPreflightArgs(['--stdin', '--production'])).toEqual({
