@@ -3,7 +3,9 @@ import type { DatabaseClient } from '../../infrastructure/database/client';
 import { sql } from '../../infrastructure/database/client';
 import { getLogger } from '../../infrastructure/observability/logger';
 import {
+  enqueueAssessActivity,
   enqueueAssessConversation,
+  enqueueAssessVocab,
   enqueueRecomputeStatistics,
 } from '../../infrastructure/queue/boss';
 import { DEFAULT_ASSESSMENT_STALE_CLAIM_MS } from './assess-conversation';
@@ -24,13 +26,25 @@ export interface AssessmentReconcileResult {
   failed: number;
 }
 
+type AssessableActivityType = 'conversation' | 'activity' | 'vocab_focus';
+
+const assessEnqueuers: Record<
+  AssessableActivityType,
+  (boss: PgBoss, payload: { sessionId: string }) => Promise<string | null>
+> = {
+  conversation: enqueueAssessConversation,
+  activity: enqueueAssessActivity,
+  vocab_focus: enqueueAssessVocab,
+};
+
 /**
- * Repairs durable conversation assessment work that missed a queue dispatch,
- * was interrupted after a claim, or committed before its statistics
- * recomputation was enqueued.
+ * Repairs durable assessment work for conversation, activity and vocab_focus
+ * sessions that missed a queue dispatch, was interrupted after a claim, or
+ * committed before its statistics recomputation was enqueued.
  *
- * - `pending` rows with no job are safely re-enqueued; the queue's short
- *   singleton key deduplicates a job still waiting in `created`.
+ * - `pending` rows with no job are safely re-enqueued to their activity queue;
+ *   the queue's short singleton key deduplicates a job still waiting in
+ *   `created`.
  * - `processing` rows are reclaimed only after `staleClaimMs`; a fresh claim
  *   from another worker is left untouched.
  * - Terminal results that affect aggregates (`completed`, `withheld`,
@@ -58,13 +72,17 @@ export async function reconcileConversationAssessments(
     failed: 0,
   };
 
-  let assessmentRows: Array<{ session_id: string; status: string }> = [];
+  let assessmentRows: Array<{
+    session_id: string;
+    status: string;
+    activity_type: AssessableActivityType;
+  }> = [];
   try {
     assessmentRows = (await db.execute(sql`
-      SELECT ar.session_id, ar.status
+      SELECT ar.session_id, ar.status, ps.activity_type
         FROM app.assessment_results ar
         JOIN app.practice_sessions ps ON ps.id = ar.session_id
-       WHERE ps.activity_type = 'conversation'
+       WHERE ps.activity_type IN ('conversation', 'activity', 'vocab_focus')
          AND ps.interaction_status = 'finished'
          AND ar.assessed_at IS NULL
          AND (
@@ -76,7 +94,11 @@ export async function reconcileConversationAssessments(
          )
        ORDER BY ar.updated_at ASC
        LIMIT ${batchLimit}
-    `)) as unknown as Array<{ session_id: string; status: string }>;
+    `)) as unknown as Array<{
+      session_id: string;
+      status: string;
+      activity_type: AssessableActivityType;
+    }>;
   } catch (error) {
     result.failed += 1;
     logger.warn(
@@ -87,7 +109,12 @@ export async function reconcileConversationAssessments(
 
   for (const row of assessmentRows) {
     try {
-      const jobId = await enqueueAssessConversation(boss, {
+      const enqueue = assessEnqueuers[row.activity_type];
+      if (!enqueue) {
+        result.failed += 1;
+        continue;
+      }
+      const jobId = await enqueue(boss, {
         sessionId: row.session_id,
       });
       if (row.status === 'pending') {
@@ -97,8 +124,12 @@ export async function reconcileConversationAssessments(
       }
       if (jobId !== null) {
         logger.info(
-          { sessionId: row.session_id, previousStatus: row.status },
-          'Re-enqueued recoverable conversation assessment',
+          {
+            sessionId: row.session_id,
+            activityType: row.activity_type,
+            previousStatus: row.status,
+          },
+          'Re-enqueued recoverable assessment',
         );
       }
     } catch (error) {
@@ -108,7 +139,7 @@ export async function reconcileConversationAssessments(
           sessionId: row.session_id,
           err: error instanceof Error ? error.message : String(error),
         },
-        'Conversation assessment reconciliation enqueue failed',
+        'Assessment reconciliation enqueue failed',
       );
     }
   }

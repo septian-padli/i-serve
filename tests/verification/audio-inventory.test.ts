@@ -13,6 +13,22 @@ import {
 import { buildSignedReadUrlKey } from '../../src/features/learning-content/signed-audio-url-resolver';
 import { SignedReadUrlResolver } from '../../src/features/learning-content/signed-audio-url-resolver';
 
+const DUMMY_AUDIO_PATH = `${AUDIO_ASSET_DIR}/tts/questions/dummy-audio.wav`;
+const IGNORED_GENERATED_TTS_PATTERN = new RegExp(
+  `^${AUDIO_ASSET_DIR}/tts/questions/[^/]+/[^/]+/[^/]+\\.wav$`,
+);
+
+function ignoredGeneratedTtsPath(name = 'asset-01'): string {
+  return [
+    AUDIO_ASSET_DIR,
+    'tts',
+    'questions',
+    '01a27d7c-1111-7000-8000-000000000001',
+    '01a27d7c-2222-7000-8000-000000000002',
+    name + '.wav',
+  ].join('/');
+}
+
 function makePcmWavBytes(sampleRate = 16000, frames = 1600): Uint8Array {
   const dataBytes = frames * 2;
   const bytes = new Uint8Array(44 + dataBytes);
@@ -236,25 +252,111 @@ describe('audio inventory on synthetic fixture projects', () => {
   });
 });
 
+describe('audio inventory on ignored generated TTS fixtures', () => {
+  test('clean fixture keeps exactly one valid dummy WAV', () => {
+    const root = mkdtempSync(join(tmpdir(), 'iserve-audio-clean-'));
+    try {
+      writeFixtureProject(root, {
+        [DUMMY_AUDIO_PATH]: makePcmWavBytes(24000, 2400),
+      });
+      const report = buildAudioInventory(root);
+      expect(report.summary.localAssetCount).toBe(1);
+      expect(report.summary.validWavCount).toBe(1);
+      expect(report.summary.invalidAssetCount).toBe(0);
+      expect(report.summary.missingReferenceCount).toBe(0);
+      expect(report.summary.productionReadyLearningAudioCount).toBe(0);
+      expect(report.summary.classifiedCounts).toEqual({
+        original: 0,
+        generated: 0,
+        synthetic: 0,
+        dummy: 1,
+        missing: 0,
+        unreviewed: 0,
+        invalid: 0,
+      });
+      expect(report.assets[0]).toMatchObject({
+        path: DUMMY_AUDIO_PATH,
+        detectedFormat: 'wav-pcm',
+        wavValid: true,
+        provenance: 'dummy',
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('generated-local fixture accepts valid ignored outputs without production audio', () => {
+    const root = mkdtempSync(join(tmpdir(), 'iserve-audio-generated-'));
+    try {
+      const generatedPath = ignoredGeneratedTtsPath();
+      writeFixtureProject(root, {
+        [DUMMY_AUDIO_PATH]: makePcmWavBytes(24000, 2400),
+        [generatedPath]: makePcmWavBytes(24000, 2400),
+      });
+      const report = buildAudioInventory(root);
+      expect(report.summary.localAssetCount).toBe(2);
+      expect(report.summary.validWavCount).toBe(2);
+      expect(report.summary.invalidAssetCount).toBe(0);
+      expect(report.summary.missingReferenceCount).toBe(0);
+      expect(report.summary.productionReadyLearningAudioCount).toBe(0);
+      expect(report.summary.classifiedCounts).toEqual({
+        original: 0,
+        generated: 0,
+        synthetic: 0,
+        dummy: 1,
+        missing: 0,
+        unreviewed: 1,
+        invalid: 0,
+      });
+      const unreviewed = report.assets.filter(
+        (asset) => asset.provenance === 'unreviewed',
+      );
+      expect(unreviewed).toHaveLength(1);
+      expect(unreviewed[0]?.path).toMatch(IGNORED_GENERATED_TTS_PATTERN);
+      expect(unreviewed[0]?.wavValid).toBe(true);
+      expect(
+        report.assets.find((asset) => asset.path === DUMMY_AUDIO_PATH),
+      ).toMatchObject({ provenance: 'dummy', wavValid: true });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test('corrupt file under ignored generated TTS path still fails invalid-asset check', () => {
+    const root = mkdtempSync(join(tmpdir(), 'iserve-audio-corrupt-'));
+    try {
+      const generatedPath = ignoredGeneratedTtsPath('asset-02');
+      const valid = makePcmWavBytes(24000, 2400);
+      writeFixtureProject(root, {
+        [DUMMY_AUDIO_PATH]: valid,
+        [generatedPath]: valid.subarray(0, 30),
+      });
+      const report = buildAudioInventory(root);
+      expect(report.exitCode).toBe(1);
+      expect(report.summary.invalidAssetCount).toBe(1);
+      const corrupt = report.assets.find(
+        (asset) => asset.path === generatedPath,
+      );
+      expect(corrupt?.wavValid).toBe(false);
+      expect(corrupt?.provenance).toBe('invalid');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('current repository audio inventory', () => {
-  test('reports exactly one valid dummy WAV with no production learning audio', () => {
+  test('reports the dummy WAV plus only valid ignored generated TTS artifacts with no production learning audio', () => {
     const report = buildAudioInventory(process.cwd());
     expect(report.exitCode).toBe(0);
-    expect(report.summary.localAssetCount).toBe(1);
-    expect(report.summary.validWavCount).toBe(1);
     expect(report.summary.invalidAssetCount).toBe(0);
     expect(report.summary.missingReferenceCount).toBe(0);
     expect(report.summary.productionReadyLearningAudioCount).toBe(0);
-    expect(report.summary.classifiedCounts).toEqual({
-      original: 0,
-      generated: 0,
-      synthetic: 0,
-      dummy: 1,
-      missing: 0,
-      unreviewed: 0,
-      invalid: 0,
-    });
-    expect(report.assets[0]).toMatchObject({
+
+    const dummy = report.assets.find(
+      (asset) => asset.path === DUMMY_AUDIO_PATH,
+    );
+    expect(dummy).toMatchObject({
       path: 'public/assets/audio/tts/questions/dummy-audio.wav',
       byteSize: 247760,
       sha256: '04f042b85ad6dd76b4d1d500adf33e3fc72400d0e35554d0c9b0ac1545da4fd3',
@@ -269,6 +371,36 @@ describe('current repository audio inventory', () => {
         bitsPerSample: 16,
         dataSize: 240000,
       },
+    });
+
+    const extras = report.assets.filter(
+      (asset) => asset.path !== DUMMY_AUDIO_PATH,
+    );
+    for (const asset of extras) {
+      expect(asset.path).toMatch(IGNORED_GENERATED_TTS_PATTERN);
+      expect(asset.detectedFormat).toBe('wav-pcm');
+      expect(asset.wavValid).toBe(true);
+      expect(['generated', 'unreviewed']).toContain(asset.provenance);
+    }
+    const unreviewed = report.assets.filter(
+      (asset) => asset.provenance === 'unreviewed',
+    );
+    for (const asset of unreviewed) {
+      expect(asset.path).toMatch(IGNORED_GENERATED_TTS_PATTERN);
+      expect(asset.wavValid).toBe(true);
+    }
+
+    expect(report.summary.localAssetCount).toBe(report.assets.length);
+    expect(report.summary.validWavCount).toBe(report.assets.length);
+    expect(report.summary.classifiedCounts).toEqual({
+      original: 0,
+      generated: extras.filter((asset) => asset.provenance === 'generated')
+        .length,
+      synthetic: 0,
+      dummy: 1,
+      missing: 0,
+      unreviewed: unreviewed.length,
+      invalid: 0,
     });
     expect(report.cacheVersionChecks.every((check) => check.present)).toBe(true);
   });

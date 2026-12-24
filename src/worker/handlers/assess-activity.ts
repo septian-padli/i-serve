@@ -51,6 +51,7 @@ import {
   terminalAssessmentStatisticsRevision,
 } from '../../features/statistics/statistics-service';
 import { purgeSessionEvidence } from './cleanup-evidence';
+import { DEFAULT_ASSESSMENT_STALE_CLAIM_MS } from './assess-conversation';
 
 type AppDb = DatabaseClient['db'];
 
@@ -68,6 +69,16 @@ export interface AssessActivityDependencies {
   evaluatorAdapter: ConversationEvaluatorAdapter;
   boss?: PgBoss;
   maxEvaluatorRetries?: number;
+  /** Processing claims older than this are eligible for reconciliation. */
+  staleClaimMs?: number;
+  /** pg-boss job abort signal; an aborted job must not write late results. */
+  signal?: AbortSignal;
+}
+
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+  }
 }
 
 export type AssessActivityOutcome =
@@ -115,6 +126,7 @@ interface ClaimedActivityContext {
 async function claimActivityAssessmentJob(
   db: AppDb,
   sessionId: string,
+  staleClaimMs: number = DEFAULT_ASSESSMENT_STALE_CLAIM_MS,
 ): Promise<
   | { kind: 'claimed'; context: ClaimedActivityContext }
   | {
@@ -139,6 +151,8 @@ async function claimActivityAssessmentJob(
       assessment_status: string;
       assessed_at: Date | null;
       processing_revision: number | string;
+      updated_at: Date;
+      claim_stale: boolean;
     }>(sql`
       SELECT ps.id AS session_id,
              ps.activity_type,
@@ -153,7 +167,9 @@ async function claimActivityAssessmentJob(
              ar.rubric_version_id,
              ar.status AS assessment_status,
              ar.assessed_at,
-             ar.processing_revision
+             ar.processing_revision,
+             ar.updated_at,
+             (ar.updated_at <= now() - (${staleClaimMs}::double precision * interval '1 millisecond')) AS claim_stale
         FROM app.practice_sessions ps
         JOIN app.assessment_results ar ON ar.session_id = ps.id
        WHERE ps.id = ${sessionId}
@@ -175,6 +191,15 @@ async function claimActivityAssessmentJob(
       };
     }
     if (row.interaction_status !== 'finished') {
+      return {
+        kind: 'skip',
+        outcome: 'not_ready',
+        status: row.assessment_status,
+      };
+    }
+    if (row.assessment_status === 'processing' && !row.claim_stale) {
+      // Another worker still owns a fresh claim; duplicate delivery must not
+      // invalidate it. Stale claims are reclaimed after `staleClaimMs`.
       return {
         kind: 'skip',
         outcome: 'not_ready',
@@ -454,6 +479,7 @@ async function assessActivityAnswers(
   let validSpeechEvidenceCount = 0;
 
   for (const slot of claimed.slots) {
+    throwIfAborted(deps.signal);
     // Boolean answers never carry audio or pronunciation evidence.
     if (slot.answerType !== 'audio' || slot.acceptedAnswerId === null) continue;
     const segment = segmentByPos.get(slot.position);
@@ -470,6 +496,7 @@ async function assessActivityAnswers(
         ),
       )
       .limit(1);
+    throwIfAborted(deps.signal);
 
     const expectedSource = {
       kind: 'activity_answer' as const,
@@ -511,6 +538,7 @@ async function assessActivityAnswers(
     const startedAt = new Date();
     const pcmBytes = concatUint8Arrays(segment.pcmChunks, segment.byteSize);
 
+    throwIfAborted(deps.signal);
     try {
       const callResult = await deps.speechAdapter.assessSegment({
         sessionId: claimed.sessionId,
@@ -522,7 +550,9 @@ async function assessActivityAnswers(
         sampleRateHz: segment.sampleRateHz,
         channels: segment.channels,
         pcmBytes,
+        signal: deps.signal,
       });
+      throwIfAborted(deps.signal);
       const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
 
       const validation = validateSpeechEvidence(callResult.evidence, {
@@ -640,6 +670,7 @@ async function assessActivityAnswers(
       }
       results.push(ev);
     } catch {
+      throwIfAborted(deps.signal);
       const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
       await deps.db
         .insert(speechAssessments)
@@ -712,6 +743,7 @@ async function runBoundedActivityEvaluation(
   let lastFailureCode = 'EVALUATION_FAILED';
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    throwIfAborted(deps.signal);
     const operationKey = `eval:${claimed.sessionId}:rev:${claimed.processingRevision}:attempt:${attempt}`;
     const startedAt = new Date();
 
@@ -730,6 +762,7 @@ async function runBoundedActivityEvaluation(
         speechEvidence,
         criteria: claimed.criteria,
       });
+      throwIfAborted(deps.signal);
       const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
 
       const validation = validateProviderJudgment(callResult.rawJudgment, {
@@ -781,6 +814,7 @@ async function runBoundedActivityEvaluation(
 
       return { ok: true, judgment: validation.judgment };
     } catch {
+      throwIfAborted(deps.signal);
       const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
       lastFailureCode = 'EVALUATOR_PROVIDER_ERROR';
       await deps.db
@@ -812,15 +846,37 @@ export async function processAssessActivityJob(
     sessionId: payload.sessionId,
   });
 
-  const claim = await claimActivityAssessmentJob(deps.db, payload.sessionId);
+  throwIfAborted(deps.signal);
+  const staleClaimMs = deps.staleClaimMs ?? DEFAULT_ASSESSMENT_STALE_CLAIM_MS;
+  const claim = await claimActivityAssessmentJob(
+    deps.db,
+    payload.sessionId,
+    staleClaimMs,
+  );
   if (claim.kind === 'skip') {
     return { outcome: claim.outcome, status: claim.status };
   }
 
   const claimed = claim.context;
   let shouldPurgeEvidence = false;
+  const claimHeartbeatMs = Math.max(1000, Math.floor(staleClaimMs / 3));
+  const claimHeartbeat = setInterval(() => {
+    void deps.db
+      .execute(
+        sql`
+        UPDATE app.assessment_results
+           SET updated_at = now()
+         WHERE id = ${claimed.resultId}
+           AND processing_revision = ${claimed.processingRevision}
+           AND assessed_at IS NULL
+      `,
+      )
+      .catch(() => undefined);
+  }, claimHeartbeatMs);
+  claimHeartbeat.unref?.();
 
   try {
+    throwIfAborted(deps.signal);
     if (claimed.criteria.length === 0) {
       shouldPurgeEvidence = true;
       await markActivityAssessmentFailed(
@@ -865,6 +921,7 @@ export async function processAssessActivityJob(
         const evidence = await deps.evidenceStore.loadSessionEvidence(
           claimed.sessionId,
         );
+        throwIfAborted(deps.signal);
         const nowMs = Date.now();
         const evidenceMissingOrExpired =
           claimed.hasDeletingRef ||
@@ -874,6 +931,7 @@ export async function processAssessActivityJob(
           evidence.segments.length < spokenSlots.length;
         if (!evidenceMissingOrExpired && evidence) {
           await assessActivityAnswers(deps, claimed, evidence);
+          throwIfAborted(deps.signal);
         }
       }
       const provenance = await resolveSyntheticProvenance(deps.db, {
@@ -884,6 +942,7 @@ export async function processAssessActivityJob(
         aiConfigurationVersionId: claimed.aiConfigurationVersionId,
         rubricVersionId: claimed.rubricVersionId,
       });
+      throwIfAborted(deps.signal);
       const finalResult = evaluateMixedAnswerAssessment({
         synthetic: claimed.synthetic,
         policyCheck: { provenance, rubricApprovedAt: claimed.rubricApprovedAt },
@@ -893,6 +952,7 @@ export async function processAssessActivityJob(
         speechEvidenceCount: claimed.speechEvidenceCount,
       });
       if (finalResult.kind === 'withheld') {
+        throwIfAborted(deps.signal);
         shouldPurgeEvidence = false;
         const marked = await markActivityAssessmentWithheld(
           deps.db,
@@ -909,7 +969,9 @@ export async function processAssessActivityJob(
         return { outcome: 'withheld', resultId: claimed.resultId };
       }
 
+      throwIfAborted(deps.signal);
       const committed = await deps.db.transaction(async (tx) => {
+        throwIfAborted(deps.signal);
         await tx.execute(
           sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
         );
@@ -930,6 +992,7 @@ export async function processAssessActivityJob(
         ) {
           return false;
         }
+        throwIfAborted(deps.signal);
         const now = new Date();
         await tx
           .update(assessmentResults)
@@ -974,6 +1037,7 @@ export async function processAssessActivityJob(
     const evidence = await deps.evidenceStore.loadSessionEvidence(
       claimed.sessionId,
     );
+    throwIfAborted(deps.signal);
     const nowMs = Date.now();
     const evidenceMissingOrExpired =
       claimed.hasDeletingRef ||
@@ -983,6 +1047,7 @@ export async function processAssessActivityJob(
       evidence.segments.length < 5;
 
     if (evidenceMissingOrExpired || !evidence) {
+      throwIfAborted(deps.signal);
       shouldPurgeEvidence = true;
       await markActivityAssessmentFailed(deps.db, claimed, 'EVIDENCE_EXPIRED');
       logger.warn({ reason: 'EVIDENCE_EXPIRED' }, 'Activity assessment failed');
@@ -994,13 +1059,16 @@ export async function processAssessActivityJob(
     }
 
     const speechEvidence = await assessActivityAnswers(deps, claimed, evidence);
+    throwIfAborted(deps.signal);
     const evaluation = await runBoundedActivityEvaluation(
       deps,
       claimed,
       speechEvidence,
     );
+    throwIfAborted(deps.signal);
 
     if (!evaluation.ok) {
+      throwIfAborted(deps.signal);
       shouldPurgeEvidence = true;
       await markActivityAssessmentFailed(
         deps.db,
@@ -1028,7 +1096,9 @@ export async function processAssessActivityJob(
         ? evaluation.judgment.feedback
         : null;
 
+    throwIfAborted(deps.signal);
     const committed = await deps.db.transaction(async (tx) => {
+      throwIfAborted(deps.signal);
       await tx.execute(
         sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
       );
@@ -1050,6 +1120,7 @@ export async function processAssessActivityJob(
         return false;
       }
 
+      throwIfAborted(deps.signal);
       await tx.insert(assessmentDimensionResults).values(
         scoreOutcome.dimensionScores.map((dim) => ({
           resultId: claimed.resultId,
@@ -1117,7 +1188,37 @@ export async function processAssessActivityJob(
       resultId: claimed.resultId,
       cefrLevel: scoreOutcome.cefrLevel,
     };
+  } catch (error) {
+    if (deps.signal?.aborted) {
+      try {
+        await deps.db
+          .update(assessmentResults)
+          .set({ status: 'pending', feedbackStatus: 'pending' })
+          .where(
+            and(
+              eq(assessmentResults.id, claimed.resultId),
+              eq(
+                assessmentResults.processingRevision,
+                claimed.processingRevision,
+              ),
+              isNull(assessmentResults.assessedAt),
+            ),
+          );
+      } catch (releaseError) {
+        logger.warn(
+          {
+            err:
+              releaseError instanceof Error
+                ? releaseError.message
+                : String(releaseError),
+          },
+          'Failed to release activity assessment claim after abort',
+        );
+      }
+    }
+    throw error;
   } finally {
+    clearInterval(claimHeartbeat);
     if (shouldPurgeEvidence) {
       await purgeSessionEvidence(
         deps.db,

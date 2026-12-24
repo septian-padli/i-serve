@@ -3,6 +3,7 @@ import type { PgBoss } from 'pg-boss';
 import { SQL } from 'bun';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { MockGeminiEvaluatorAdapter } from '../../src/infrastructure/ai/evaluator/mock-gemini-evaluator-adapter';
+import type { SpeechSegmentInput } from '../../src/infrastructure/ai/speech/types';
 import { MockAzureSpeechAdapter } from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
 import { MemoryEvidenceStore } from '../../src/infrastructure/evidence/memory-evidence-store';
 import {
@@ -11,13 +12,27 @@ import {
   type DatabaseClient,
 } from '../../src/infrastructure/database/client';
 import { recomputeStatisticsForSession } from '../../src/features/statistics/statistics-service';
-import { createQueueBoss } from '../../src/infrastructure/queue/boss';
+import {
+  ASSESS_ACTIVITY_QUEUE,
+  ASSESS_VOCAB_QUEUE,
+  createQueueBoss,
+} from '../../src/infrastructure/queue/boss';
 import { createConversationWorker } from '../../src/worker';
+import { processAssessActivityJob } from '../../src/worker/handlers/assess-activity';
 import { processAssessConversationJob } from '../../src/worker/handlers/assess-conversation';
+import { processAssessVocabJob } from '../../src/worker/handlers/assess-vocab';
 import { reconcileConversationAssessments } from '../../src/worker/handlers/reconcile-assessments';
 import { createConversationSessionFixture } from '../activity/helpers/conversation-fixture';
+import {
+  createPublishedActivityFixture,
+  type SealedActivityFixture,
+} from '../activity/helpers/sealed-activity-fixture';
 import { createProfile, resetAndMigrate } from '../database/helpers';
 import { createPublishedConversationFixture } from '../conversation/helpers/sealed-fixture';
+import {
+  createPublishedVocabFixture,
+  type SealedVocabFixture,
+} from '../vocab-focus/helpers/sealed-vocab-fixture';
 
 const originalDevUrl = process.env.DATABASE_URL;
 const testUrl = process.env.TEST_DATABASE_URL;
@@ -27,11 +42,24 @@ assertIsolatedTestDatabase(testUrl, originalDevUrl);
 
 let sql: SQL;
 let dbClient: DatabaseClient;
+let activityFixture: SealedActivityFixture;
+let vocabFixture: SealedVocabFixture;
 
 beforeAll(async () => {
   sql = new SQL(testUrl, { max: 2 });
   await resetAndMigrate(sql);
   dbClient = createDatabaseClient(testUrl);
+  const lecturer = await createProfile(sql, 'lecturer');
+  activityFixture = await createPublishedActivityFixture(sql, {
+    questionCount: 5,
+    lecturerProfileId: lecturer.profileId,
+  });
+  vocabFixture = await createPublishedVocabFixture(sql, {
+    referenceCount: 1,
+    itemCount: 1,
+    lecturerProfileId: lecturer.profileId,
+    withAudioAssets: false,
+  });
 }, 60_000);
 
 afterAll(async () => {
@@ -116,6 +144,108 @@ async function createPendingAssessment(
     studentProfileId: student.profileId,
     store,
   };
+}
+
+async function createPendingActivityAssessment(
+  options: {
+    status?: 'pending' | 'processing';
+    processingRevision?: number;
+    staleUpdatedAt?: boolean;
+  } = {},
+): Promise<{ sessionId: string }> {
+  const student = await createProfile(sql, 'student');
+  const slug = `act-${crypto.randomUUID().replaceAll('-', '').slice(0, 24)}`;
+  const createdAt = new Date(Date.now() - 60_000);
+  const endedAt = new Date();
+  const [session] = (await sql`
+    INSERT INTO app.practice_sessions (
+      student_id, slug, unit_version_id, scenario_version_id,
+      activity_configuration_version_id, activity_type,
+      ai_configuration_version_id, creation_key, interaction_status,
+      end_reason, started_at, ended_at, last_activity_at, created_at, updated_at
+    )
+    VALUES (
+      ${student.profileId}, ${slug}, ${activityFixture.unitVersionId},
+      ${activityFixture.scenarioVersionId},
+      ${activityFixture.configurationVersionId}, 'activity',
+      ${activityFixture.aiConfigurationVersionId},
+      ${`act-session-${crypto.randomUUID()}`}, 'finished', 'manual_finish',
+      ${createdAt}, ${endedAt}, ${endedAt}, ${createdAt}, ${createdAt}
+    )
+    RETURNING id
+  `) as Array<{ id: string }>;
+  await sql`
+    INSERT INTO app.activity_sessions (
+      session_id, configuration_version_id, selection_completed_at
+    )
+    VALUES (
+      ${session!.id}, ${activityFixture.configurationVersionId}, ${endedAt}
+    )
+  `;
+  const staleUpdatedAt = options.staleUpdatedAt === true;
+  await sql`
+    INSERT INTO app.assessment_results
+      (session_id, rubric_version_id, ai_configuration_version_id, status,
+       feedback_status, processing_revision, updated_at)
+    VALUES (
+      ${session!.id}, ${activityFixture.rubricVersionId},
+      ${activityFixture.aiConfigurationVersionId},
+      ${options.status ?? 'pending'}, 'pending',
+      ${options.processingRevision ?? 0},
+      CASE WHEN ${staleUpdatedAt} THEN now() - interval '10 minutes' ELSE now() END
+    )
+  `;
+  return { sessionId: session!.id };
+}
+
+async function createPendingVocabAssessment(
+  options: {
+    status?: 'pending' | 'processing';
+    processingRevision?: number;
+    staleUpdatedAt?: boolean;
+  } = {},
+): Promise<{ sessionId: string }> {
+  const student = await createProfile(sql, 'student');
+  const slug = `voc-${crypto.randomUUID().replaceAll('-', '').slice(0, 24)}`;
+  const createdAt = new Date(Date.now() - 60_000);
+  const endedAt = new Date();
+  const [session] = (await sql`
+    INSERT INTO app.practice_sessions (
+      student_id, slug, unit_version_id, scenario_version_id,
+      activity_configuration_version_id, activity_type,
+      ai_configuration_version_id, creation_key, interaction_status,
+      end_reason, started_at, ended_at, last_activity_at, created_at, updated_at,
+      synthetic
+    )
+    VALUES (
+      ${student.profileId}, ${slug}, ${vocabFixture.unitVersionId},
+      ${vocabFixture.scenarioVersionId}, ${vocabFixture.configurationVersionId},
+      'vocab_focus', ${vocabFixture.aiConfigurationVersionId},
+      ${`voc-session-${crypto.randomUUID()}`}, 'finished', 'manual_finish',
+      ${createdAt}, ${endedAt}, ${endedAt}, ${createdAt}, ${createdAt}, false
+    )
+    RETURNING id
+  `) as Array<{ id: string }>;
+  await sql`
+    INSERT INTO app.vocab_sessions (
+      session_id, configuration_version_id, target_item_count
+    )
+    VALUES (${session!.id}, ${vocabFixture.configurationVersionId}, 1)
+  `;
+  const staleUpdatedAt = options.staleUpdatedAt === true;
+  await sql`
+    INSERT INTO app.assessment_results
+      (session_id, rubric_version_id, ai_configuration_version_id, status,
+       feedback_status, processing_revision, updated_at)
+    VALUES (
+      ${session!.id}, ${vocabFixture.rubricVersionId},
+      ${vocabFixture.aiConfigurationVersionId},
+      ${options.status ?? 'pending'}, 'pending',
+      ${options.processingRevision ?? 0},
+      CASE WHEN ${staleUpdatedAt} THEN now() - interval '10 minutes' ELSE now() END
+    )
+  `;
+  return { sessionId: session!.id };
 }
 
 describe('P14 conversation worker recovery', () => {
@@ -686,6 +816,227 @@ describe('P14 conversation worker recovery', () => {
     expect(row.assessed_at).not.toBeNull();
     expect(row.failure_code).toBe('ASSESSMENT_SCORING_FAILED');
     expect(pending.store.hasSession(pending.sessionId)).toBe(false);
+  }, 30_000);
+
+  test('activity and vocab fresh processing claims are not duplicated', async () => {
+    const activity = await createPendingActivityAssessment({
+      status: 'processing',
+      processingRevision: 3,
+    });
+    const activityOutcome = await processAssessActivityJob(
+      {
+        db: dbClient.db,
+        evidenceStore: new MemoryEvidenceStore(),
+        speechAdapter: new MockAzureSpeechAdapter({ defaultMode: 'valid' }),
+        evaluatorAdapter: new MockGeminiEvaluatorAdapter({
+          defaultStep: { mode: 'worked_example' },
+        }),
+        staleClaimMs: 60_000,
+      },
+      { sessionId: activity.sessionId },
+    );
+    expect(activityOutcome.outcome).toBe('not_ready');
+
+    const vocab = await createPendingVocabAssessment({
+      status: 'processing',
+      processingRevision: 2,
+    });
+    const vocabOutcome = await processAssessVocabJob(
+      { db: dbClient.db, staleClaimMs: 60_000 },
+      { sessionId: vocab.sessionId },
+    );
+    expect(vocabOutcome.outcome).toBe('not_ready');
+
+    for (const [sessionId, revision] of [
+      [activity.sessionId, 3],
+      [vocab.sessionId, 2],
+    ] as const) {
+      const [row] = (await sql`
+        SELECT status, processing_revision, assessed_at
+          FROM app.assessment_results
+         WHERE session_id = ${sessionId}
+      `) as Array<{
+        status: string;
+        processing_revision: number | string;
+        assessed_at: Date | null;
+      }>;
+      expect(row?.status).toBe('processing');
+      expect(Number(row?.processing_revision)).toBe(revision);
+      expect(row?.assessed_at).toBeNull();
+    }
+  }, 30_000);
+
+  test('activity and vocab stale processing claims are reclaimed', async () => {
+    const activity = await createPendingActivityAssessment({
+      status: 'processing',
+      processingRevision: 1,
+      staleUpdatedAt: true,
+    });
+    const activityOutcome = await processAssessActivityJob(
+      {
+        db: dbClient.db,
+        evidenceStore: new MemoryEvidenceStore(),
+        speechAdapter: new MockAzureSpeechAdapter({ defaultMode: 'valid' }),
+        evaluatorAdapter: new MockGeminiEvaluatorAdapter({
+          defaultStep: { mode: 'worked_example' },
+        }),
+        staleClaimMs: 60_000,
+      },
+      { sessionId: activity.sessionId },
+    );
+    expect(activityOutcome.outcome).toBe('failed');
+
+    const vocab = await createPendingVocabAssessment({
+      status: 'processing',
+      processingRevision: 1,
+      staleUpdatedAt: true,
+    });
+    const vocabOutcome = await processAssessVocabJob(
+      { db: dbClient.db, staleClaimMs: 60_000 },
+      { sessionId: vocab.sessionId },
+    );
+    expect(vocabOutcome.outcome).toBe('withheld');
+
+    for (const [sessionId, expectedStatus] of [
+      [activity.sessionId, 'failed'],
+      [vocab.sessionId, 'withheld'],
+    ] as const) {
+      const [row] = (await sql`
+        SELECT status, processing_revision, assessed_at
+          FROM app.assessment_results
+         WHERE session_id = ${sessionId}
+      `) as Array<{
+        status: string;
+        processing_revision: number | string;
+        assessed_at: Date | null;
+      }>;
+      expect(row?.status).toBe(expectedStatus);
+      expect(Number(row?.processing_revision)).toBe(2);
+      expect(row?.assessed_at).not.toBeNull();
+    }
+  }, 30_000);
+
+  test('reconciliation enqueues activity and vocab pending and stale claims to their own queues', async () => {
+    const activityPending = await createPendingActivityAssessment();
+    const activityStale = await createPendingActivityAssessment({
+      status: 'processing',
+      processingRevision: 1,
+      staleUpdatedAt: true,
+    });
+    const activityFresh = await createPendingActivityAssessment({
+      status: 'processing',
+      processingRevision: 1,
+    });
+    const vocabPending = await createPendingVocabAssessment();
+    const vocabStale = await createPendingVocabAssessment({
+      status: 'processing',
+      processingRevision: 1,
+      staleUpdatedAt: true,
+    });
+    const vocabFresh = await createPendingVocabAssessment({
+      status: 'processing',
+      processingRevision: 1,
+    });
+    const sent: Array<{
+      queue: string;
+      sessionId: string;
+      options: unknown;
+    }> = [];
+    const boss = {
+      async send(
+        queue: string,
+        data: { sessionId: string },
+        options?: unknown,
+      ): Promise<string> {
+        sent.push({ queue, sessionId: data.sessionId, options });
+        return `job-${sent.length}`;
+      },
+    } as unknown as PgBoss;
+    const reconciled = await reconcileConversationAssessments(
+      dbClient.db,
+      boss,
+      { staleClaimMs: 60_000, batchLimit: 1000 },
+    );
+    expect(reconciled.enqueuedPending).toBeGreaterThanOrEqual(2);
+    expect(reconciled.enqueuedStaleProcessing).toBeGreaterThanOrEqual(2);
+
+    for (const [sessionId, queue] of [
+      [activityPending.sessionId, ASSESS_ACTIVITY_QUEUE],
+      [activityStale.sessionId, ASSESS_ACTIVITY_QUEUE],
+      [vocabPending.sessionId, ASSESS_VOCAB_QUEUE],
+      [vocabStale.sessionId, ASSESS_VOCAB_QUEUE],
+    ] as const) {
+      expect(sent).toContainEqual({
+        queue,
+        sessionId,
+        options: { singletonKey: sessionId },
+      });
+    }
+    expect(
+      sent.some(
+        (entry) =>
+          entry.sessionId === activityFresh.sessionId ||
+          entry.sessionId === vocabFresh.sessionId,
+      ),
+    ).toBe(false);
+  }, 30_000);
+
+  test('aborted job signal suppresses late speech, usage and terminal assessment writes', async () => {
+    const pending = await createPendingAssessment();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const baseSpeech = new MockAzureSpeechAdapter({ defaultMode: 'valid' });
+    const slowSpeech = {
+      async assessSegment(input: SpeechSegmentInput) {
+        entered.resolve();
+        await release.promise;
+        // Simulate a provider that ignores cancellation and returns late.
+        return baseSpeech.assessSegment({ ...input, signal: undefined });
+      },
+    };
+    const controller = new AbortController();
+    const pendingJob = processAssessConversationJob(
+      {
+        db: dbClient.db,
+        evidenceStore: pending.store,
+        speechAdapter: slowSpeech,
+        evaluatorAdapter: new MockGeminiEvaluatorAdapter({
+          defaultStep: { mode: 'worked_example' },
+        }),
+        signal: controller.signal,
+      },
+      { sessionId: pending.sessionId },
+    );
+    await entered.promise;
+    controller.abort();
+    release.resolve();
+    await expect(pendingJob).rejects.toMatchObject({ name: 'AbortError' });
+
+    const [assessment] = (await sql`
+      SELECT status, assessed_at, failure_code
+        FROM app.assessment_results
+       WHERE session_id = ${pending.sessionId}
+    `) as Array<{
+      status: string;
+      assessed_at: Date | null;
+      failure_code: string | null;
+    }>;
+    expect(assessment.status).toBe('pending');
+    expect(assessment.assessed_at).toBeNull();
+    expect(assessment.failure_code).toBeNull();
+    const [speechCount] = (await sql`
+      SELECT count(*)::int AS count
+        FROM app.speech_assessments
+       WHERE conversation_session_id = ${pending.sessionId}
+    `) as Array<{ count: number }>;
+    expect(speechCount.count).toBe(0);
+    const [usageCount] = (await sql`
+      SELECT count(*)::int AS count
+        FROM app.ai_usage_records
+       WHERE session_id = ${pending.sessionId}
+    `) as Array<{ count: number }>;
+    expect(usageCount.count).toBe(0);
+    expect(pending.store.hasSession(pending.sessionId)).toBe(true);
   }, 30_000);
 
   test('a statistics enqueue failure after commit keeps the result and reconciliation recovers statistics', async () => {

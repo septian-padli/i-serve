@@ -64,6 +64,14 @@ export interface AssessConversationDependencies {
   maxEvaluatorRetries?: number;
   /** Processing claims older than this are eligible for reconciliation. */
   staleClaimMs?: number;
+  /** pg-boss job abort signal; an aborted job must not write late results. */
+  signal?: AbortSignal;
+}
+
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+  }
 }
 
 export const DEFAULT_ASSESSMENT_STALE_CLAIM_MS = 5 * 60_000;
@@ -350,6 +358,7 @@ async function assessSpeechSegments(
   const results: NormalizedSpeechEvidence[] = [];
 
   for (const segment of evidence.segments) {
+    throwIfAborted(deps.signal);
     const [existingValid] = await deps.db
       .select()
       .from(speechAssessments)
@@ -361,6 +370,7 @@ async function assessSpeechSegments(
         ),
       )
       .limit(1);
+    throwIfAborted(deps.signal);
 
     if (existingValid && existingValid.pronunciationScore !== null) {
       results.push({
@@ -411,6 +421,7 @@ async function assessSpeechSegments(
     const startedAt = new Date();
     const pcmBytes = concatUint8Arrays(segment.pcmChunks, segment.byteSize);
 
+    throwIfAborted(deps.signal);
     let callResult: SpeechAssessmentCallResult;
     try {
       callResult = await deps.speechAdapter.assessSegment({
@@ -422,8 +433,11 @@ async function assessSpeechSegments(
         sampleRateHz: segment.sampleRateHz,
         channels: segment.channels,
         pcmBytes,
+        signal: deps.signal,
       });
+      throwIfAborted(deps.signal);
     } catch {
+      throwIfAborted(deps.signal);
       const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
       await deps.db
         .insert(speechAssessments)
@@ -590,6 +604,7 @@ async function runBoundedEvaluation(
   let lastFailureCode = 'EVALUATION_FAILED';
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    throwIfAborted(deps.signal);
     const operationKey = `eval:${claimed.sessionId}:rev:${claimed.processingRevision}:attempt:${attempt}`;
     const startedAt = new Date();
 
@@ -608,6 +623,7 @@ async function runBoundedEvaluation(
         speechEvidence,
         criteria: claimed.criteria,
       });
+      throwIfAborted(deps.signal);
       const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
 
       const validation = validateProviderJudgment(callResult.rawJudgment, {
@@ -659,6 +675,7 @@ async function runBoundedEvaluation(
 
       return { ok: true, judgment: validation.judgment };
     } catch {
+      throwIfAborted(deps.signal);
       const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
       lastFailureCode = 'EVALUATOR_PROVIDER_ERROR';
       await deps.db
@@ -690,6 +707,7 @@ export async function processAssessConversationJob(
     sessionId: payload.sessionId,
   });
 
+  throwIfAborted(deps.signal);
   const staleClaimMs = deps.staleClaimMs ?? DEFAULT_ASSESSMENT_STALE_CLAIM_MS;
   const claim = await claimAssessmentJob(
     deps.db,
@@ -736,9 +754,11 @@ export async function processAssessConversationJob(
   claimHeartbeat.unref?.();
 
   try {
+    throwIfAborted(deps.signal);
     const evidence = await deps.evidenceStore.loadSessionEvidence(
       claimed.sessionId,
     );
+    throwIfAborted(deps.signal);
     const nowMs = Date.now();
     const evidenceMissingOrExpired =
       claimed.hasDeletingRef ||
@@ -771,12 +791,14 @@ export async function processAssessConversationJob(
     }
 
     const speechEvidence = await assessSpeechSegments(deps, claimed, evidence);
+    throwIfAborted(deps.signal);
     const evaluation = await runBoundedEvaluation(
       deps,
       claimed,
       evidence,
       speechEvidence,
     );
+    throwIfAborted(deps.signal);
 
     if (!evaluation.ok) {
       const marked = await markAssessmentFailed(
@@ -804,6 +826,7 @@ export async function processAssessConversationJob(
       };
     }
 
+    throwIfAborted(deps.signal);
     const judgment = enforceSpeechPronunciationPolicy(
       evaluation.judgment,
       claimed.criteria,
@@ -848,7 +871,9 @@ export async function processAssessConversationJob(
         ? judgment.feedback
         : null;
 
+    throwIfAborted(deps.signal);
     const committed = await deps.db.transaction(async (tx) => {
+      throwIfAborted(deps.signal);
       await tx.execute(
         sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
       );
@@ -870,6 +895,7 @@ export async function processAssessConversationJob(
         return false;
       }
 
+      throwIfAborted(deps.signal);
       await tx.insert(assessmentDimensionResults).values(
         scoreOutcome.dimensionScores.map((dim) => ({
           resultId: claimed.resultId,

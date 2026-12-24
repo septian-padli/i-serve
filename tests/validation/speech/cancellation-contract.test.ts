@@ -80,6 +80,54 @@ describe('P03 offline speech cancellation and timeout contract (A05)', () => {
     expect(fetchImpl.calls[0].signalAborted).toBe(false);
   });
 
+  test('pre-aborted caller signal stops before provider fetch', async () => {
+    const fetchImpl = createFakeFetch(responseOutcome('valid-nested'));
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      createAdapter(fetchImpl).assessSegment(
+        makeSegmentInput({ signal: controller.signal }),
+      ),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchImpl.calls.length).toBe(0);
+  });
+
+  test('in-flight caller cancellation aborts fetch signal and drops the late response', async () => {
+    const gate = Promise.withResolvers<void>();
+    let capturedSignal: AbortSignal | undefined;
+    const fetchImpl = createFakeFetch(async (_call, init) => {
+      capturedSignal = init?.signal ?? undefined;
+      await gate.promise;
+      return responseOutcome('valid-nested');
+    });
+    const controller = new AbortController();
+    const pending = createAdapter(fetchImpl).assessSegment(
+      makeSegmentInput({ signal: controller.signal }),
+    );
+    expect(capturedSignal).toBeDefined();
+    controller.abort();
+    expect(capturedSignal?.aborted).toBe(true);
+    gate.resolve();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchImpl.calls.length).toBe(1);
+  });
+
+  test('timeout mapping is preserved when a caller signal is attached', async () => {
+    const fetchImpl = createFakeFetch({
+      kind: 'throw',
+      name: 'TimeoutError',
+      message: 'synthetic provider timeout',
+    });
+    const controller = new AbortController();
+    const result = await createAdapter(fetchImpl, () => 1_000).assessSegment(
+      makeSegmentInput({ signal: controller.signal }),
+    );
+    expect(controller.signal.aborted).toBe(false);
+    expect(result.evidence.status).toBe('technical_failed');
+    expect(result.evidence.failureCode).toBe('SPEECH_PROVIDER_TIMEOUT');
+    expect(result.usageMetrics.billed).toBe(false);
+  });
+
   test('replayed responses do not mutate earlier terminal evidence', async () => {
     const first = await assessWithFixture('valid-nested');
     const second = await assessWithFixture('http-503');
