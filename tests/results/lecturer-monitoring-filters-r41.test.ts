@@ -284,6 +284,11 @@ beforeAll(async () => {
     approvedAt: new Date().toISOString(),
     approvalReference: 'test:integration',
   });
+  const participantConv = await createPublishedConversationFixture(sql, {
+    synthetic: false,
+    approvedAt: new Date().toISOString(),
+    approvalReference: 'test:integration',
+  });
   const activity = await createPublishedActivityFixture(sql, {
     questionCount: 5,
     lecturerProfileId: lecturer.profileId,
@@ -346,12 +351,12 @@ beforeAll(async () => {
   const s6 = await insertSession({
     key: 'b-real',
     studentId: studentBId,
-    fixture: conv,
+    fixture: participantConv,
     activityType: 'conversation',
     createdAt: '2026-12-11T01:00:00.000Z',
     synthetic: false,
   });
-  await insertAssessment(s6, conv, 'completed', '62');
+  await insertAssessment(s6, participantConv, 'completed', '62');
 
   const s7 = await insertSession({
     key: 'edge-from',
