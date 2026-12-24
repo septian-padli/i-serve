@@ -117,6 +117,10 @@ export const ACCOUNT_MENU_BUTTON = /(account controls|kontrol akun)/i;
 export async function signOut(page: Page): Promise<void> {
   await page.getByRole('button', { name: ACCOUNT_MENU_BUTTON }).click();
   await page.getByRole('button', { name: /^sign out$|^keluar$/i }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^sign out$|^keluar$/i })
+    .click();
   await expect(page).toHaveURL(/\/login(\?|$)/);
 }
 

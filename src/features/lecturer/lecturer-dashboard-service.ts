@@ -229,8 +229,7 @@ export async function getLecturerDashboard(
              avg(ar.final_score)::text AS average_score
         FROM app.practice_sessions ps
         JOIN app.assessment_results ar ON ar.session_id = ps.id
-        JOIN app.ai_configuration_versions aiv ON aiv.id = ps.ai_configuration_version_id
-        JOIN app.rubric_versions rv ON rv.id = aiv.rubric_version_id
+        JOIN app.rubric_versions rv ON rv.id = ar.rubric_version_id
         WHERE ar.status = 'completed'
           AND ${eligibleSessionSql}
           AND ar.final_score IS NOT NULL

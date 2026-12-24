@@ -334,10 +334,8 @@ async function queryGroupedAggregateSources(
         ON sv.id = ps.scenario_version_id
       LEFT JOIN app.assessment_results ar
         ON ar.session_id = ps.id
-      LEFT JOIN app.ai_configuration_versions aiv
-        ON aiv.id = ps.ai_configuration_version_id
       LEFT JOIN app.rubric_versions rv
-        ON rv.id = aiv.rubric_version_id
+        ON rv.id = ar.rubric_version_id
       WHERE ps.id IN (SELECT id FROM app.practice_sessions WHERE ${eligibility})
         AND (
           ps.student_id = ${target.studentId}

@@ -112,7 +112,12 @@ test.describe.serial('Student authentication journey', () => {
     await signOutButton.focus();
     await expect(signOutButton).toBeFocused();
     await page.keyboard.press('Enter');
-
+    const confirmSignOut = page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Sign out', exact: true });
+    await expect(confirmSignOut).toBeVisible();
+    await confirmSignOut.focus();
+    await page.keyboard.press('Enter');
     await expectOnLogin(page);
     expect(await sessionIsEmpty(page)).toBe(true);
   });

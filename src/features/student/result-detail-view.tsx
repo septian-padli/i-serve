@@ -1258,7 +1258,7 @@ export function ResultDetailView({
                     {copy.resultDetail.provenanceLabel}
                   </dt>
                   <dd className="break-words text-[11px] leading-relaxed text-muted-foreground">
-                    {detail.provenance.rubricLabel} (v
+                    {splitSyntheticTitle(detail.provenance.rubricLabel)} (v
                     {detail.provenance.rubricVersion}, AI v
                     {detail.provenance.aiConfigurationVersion})
                   </dd>

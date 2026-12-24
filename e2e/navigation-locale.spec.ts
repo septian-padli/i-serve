@@ -293,6 +293,10 @@ test.describe.serial('navigation, locale and page composition', () => {
     ).toBeVisible();
 
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Sign out', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/login(\?|$)/);
     await signIn(
       page,

@@ -10,6 +10,7 @@ import { e2eDatabaseUrl } from '../tests/integration/helpers';
 import { createProfile } from '../tests/database/helpers';
 import { registerStudent } from './support/auth';
 import { signInAsLecturer } from './support/run-3-1-h5r';
+import { readResearchConsentPolicyConfig } from '../src/features/privacy/research-consent';
 
 const MARKER = `H5R41-${randomUUID().slice(0, 8)}`;
 const CREATED_AT = '2026-12-18';
@@ -114,6 +115,58 @@ async function expectedRows(filters: {
         `ps.created_at < ($${values.length}::timestamptz + interval '1 day')`,
       );
     }
+    const policy = readResearchConsentPolicyConfig();
+    const privacyApproved = process.env.ISERVE_PRIVACY_APPROVED === 'true';
+    if (privacyApproved && policy.configured && policy.version) {
+      values.push(policy.version, policy.scope);
+      conditions.push(`(
+        ps.synthetic = true
+        OR (
+          EXISTS (
+            SELECT 1 FROM app.ai_configuration_versions aiv_pin
+            JOIN app.rubric_versions rv_pin
+              ON rv_pin.id = aiv_pin.rubric_version_id
+            WHERE aiv_pin.id = ps.ai_configuration_version_id
+              AND rv_pin.approved_at IS NOT NULL
+          )
+          AND EXISTS (
+            SELECT 1 FROM app.research_consents rc_active
+            WHERE rc_active.subject_profile_id = ps.student_id
+              AND rc_active.scope = $${values.length}
+              AND rc_active.policy_version = $${values.length - 1}
+              AND rc_active.decision = 'granted'
+              AND rc_active.id = (
+                SELECT rc_latest.id FROM app.research_consents rc_latest
+                WHERE rc_latest.subject_profile_id = ps.student_id
+                  AND rc_latest.scope = $${values.length}
+                  AND rc_latest.policy_version = $${values.length - 1}
+                ORDER BY rc_latest.recorded_at DESC, rc_latest.id DESC
+                LIMIT 1
+              )
+          )
+        )
+      )`);
+    } else {
+      conditions.push('ps.synthetic = true');
+    }
+    conditions.push(`NOT (
+      EXISTS (
+        SELECT 1 FROM app.synthetic_provenance sp_any
+        WHERE sp_any.unit_version_id = ps.unit_version_id
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM app.synthetic_provenance sp_match
+        WHERE sp_match.unit_version_id = ps.unit_version_id
+          AND sp_match.activity_type = ps.activity_type
+          AND sp_match.scenario_version_id = ps.scenario_version_id
+          AND sp_match.configuration_version_id = ps.activity_configuration_version_id
+          AND sp_match.ai_configuration_version_id = ps.ai_configuration_version_id
+          AND sp_match.rubric_version_id = (
+            SELECT aiv.rubric_version_id FROM app.ai_configuration_versions aiv
+            WHERE aiv.id = ps.ai_configuration_version_id
+          )
+      )
+    )`);
     const where = conditions.length > 0 ? conditions.join(' AND ') : 'true';
     const from = `
       FROM app.practice_sessions ps
@@ -152,8 +205,8 @@ async function expectedRows(filters: {
               ? 'Catch the Point'
               : 'Language Boost',
         unit: row.unit_slug,
-        scenarioTitle: row.scenario_title,
-        unitTitle: row.unit_title,
+        scenarioTitle: row.scenario_title.replace(/^\[SYNTHETIC\]\s*/i, ''),
+        unitTitle: row.unit_title.replace(/^\[SYNTHETIC\]\s*/i, ''),
         status: row.assessment_status ?? 'Pending',
         score: formatExpectedScore(row.final_score),
         createdAt: formatEnUtcTimestamp(row.created_at),
