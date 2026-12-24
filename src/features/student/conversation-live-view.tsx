@@ -229,6 +229,38 @@ export function ConversationLiveView({
     initialUnit,
     initialScenario,
   });
+  // Keep the validated content already shown for this mounted live view while
+  // access revalidation is pending, so a foreground return does not unmount
+  // the conversation or replace the active session.
+  const contentKey = `${unitSlug}/${scenarioSlug}`;
+  const [retainedContent, setRetainedContent] = React.useState<{
+    key: string;
+    unit: UnitPublic;
+    scenario: ScenarioPublic;
+  } | null>(null);
+  if (
+    publicUnit &&
+    publicScenario &&
+    (retainedContent?.key !== contentKey ||
+      retainedContent.unit !== publicUnit ||
+      retainedContent.scenario !== publicScenario)
+  ) {
+    setRetainedContent({
+      key: contentKey,
+      unit: publicUnit,
+      scenario: publicScenario,
+    });
+  }
+  const retainedForCurrent =
+    retainedContent?.key === contentKey ? retainedContent : null;
+  const activeUnit =
+    publicUnit ??
+    (loadState === 'loading' ? retainedForCurrent?.unit : null) ??
+    null;
+  const activeScenario =
+    publicScenario ??
+    (loadState === 'loading' ? retainedForCurrent?.scenario : null) ??
+    null;
 
   const [phase, setPhase] = React.useState<ConversationPhase>('ready');
   const [initiator, setInitiator] = React.useState<'student' | 'ai'>('student');
@@ -612,10 +644,17 @@ export function ConversationLiveView({
     ],
   );
 
-  const availability = publicScenario?.activities.find(
+  const availability = activeScenario?.activities.find(
     (entry) => entry.activityType === 'conversation',
   );
   const isAvailable = Boolean(availability?.available);
+  // Access revalidation can report loading while cached content is still
+  // present. Treat that as ready so a foreground return does not unmount the
+  // live view and replace the active session.
+  const contentReady =
+    Boolean(activeUnit && activeScenario) &&
+    loadState !== 'error' &&
+    loadState !== 'not_found';
 
   const startLiveSessionRef = React.useRef(startLiveSession);
   const playReplayRef = React.useRef(playReplay);
@@ -625,7 +664,7 @@ export function ConversationLiveView({
   }, [playReplay, startLiveSession]);
 
   React.useEffect(() => {
-    if (loadState !== 'ready' || !isAvailable) return;
+    if (!contentReady || !isAvailable) return;
 
     let cancelled = false;
     if (launchConfigRef.current === undefined) {
@@ -680,7 +719,7 @@ export function ConversationLiveView({
     clearPollTimer,
     enableReplay,
     isAvailable,
-    loadState,
+    contentReady,
     scenarioSlug,
     stopReplay,
     unitSlug,
@@ -845,7 +884,7 @@ export function ConversationLiveView({
     };
   }, [isActive, isReplay]);
 
-  if (loadState === 'loading') {
+  if (loadState === 'loading' && !contentReady) {
     return (
       <div className="application-surface relative flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
         <SkipLink label={uiCopy.actions.skipToContent} />
@@ -891,12 +930,12 @@ export function ConversationLiveView({
     );
   }
 
-  if (loadState === 'not_found' || !publicUnit || !publicScenario) {
+  if (loadState === 'not_found' || !activeUnit || !activeScenario) {
     return (
       <PracticeUnavailableState
         title={copy.conversation.title}
         unitSlug={unitSlug}
-        hasPublishedUnit={Boolean(publicUnit)}
+        hasPublishedUnit={Boolean(activeUnit)}
         reason={copy.practice.unavailableScenario}
         locale={locale}
       />
@@ -906,7 +945,7 @@ export function ConversationLiveView({
   if (!availability?.available) {
     return (
       <PracticeUnavailableState
-        title={publicScenario.title}
+        title={activeScenario.title}
         unitSlug={unitSlug}
         hasPublishedUnit
         reason={copy.practice.unavailableActivity}
@@ -1224,15 +1263,15 @@ export function ConversationLiveView({
   };
 
   const contextSummary =
-    publicScenario.context.brief ??
-    publicScenario.summary ??
-    publicScenario.context.setting ??
+    activeScenario.context.brief ??
+    activeScenario.summary ??
+    activeScenario.context.setting ??
     '';
   const objectives =
-    publicScenario.objectives.length > 0
-      ? publicScenario.objectives
-      : publicUnit.objectives;
-  const { isSynthetic } = splitSyntheticTitle(publicUnit.title);
+    activeScenario.objectives.length > 0
+      ? activeScenario.objectives
+      : activeUnit.objectives;
+  const { isSynthetic } = splitSyntheticTitle(activeUnit.title);
   const metCount = objectives.filter(
     (obj) =>
       objectiveProgress.find((item) => item.key === obj.key)?.status === 'met',
@@ -1315,7 +1354,7 @@ export function ConversationLiveView({
                   role="subsection"
                   className="min-w-0 truncate text-base font-semibold leading-snug tracking-tight sm:text-lg"
                 >
-                  {publicScenario.title}
+                  {activeScenario.title}
                 </Heading>
 
                 {isSynthetic ? (
@@ -1958,7 +1997,7 @@ export function ConversationLiveView({
             </dt>
             <dd className="mt-2">
               <span className="inline-flex items-center rounded-full border border-[var(--activity-conversation-line)] bg-[var(--activity-conversation-soft)] px-3 py-1 text-xs font-semibold text-[var(--activity-conversation-ink)]">
-                {publicScenario.context.studentRole ??
+                {activeScenario.context.studentRole ??
                   copy.conversation.studentRoleFallback}
               </span>
             </dd>

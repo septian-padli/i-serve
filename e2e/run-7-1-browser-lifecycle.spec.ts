@@ -75,6 +75,19 @@ async function withSql<T>(work: (sql: SQL) => Promise<T>): Promise<T> {
 
 /** Registers once per serial file and reuses the same session cookies. */
 async function ensureStudent(page: Page): Promise<void> {
+  // Deterministic offline microphone denial matches the existing simulated-turn
+  // journey: no physical microphone is requested and the Student turn control
+  // drives each synthetic provider turn.
+  await page.context().addInitScript(() => {
+    if (navigator.mediaDevices) {
+      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+        configurable: true,
+        value: async () => {
+          throw new DOMException('offline synthetic test', 'NotAllowedError');
+        },
+      });
+    }
+  });
   if (storedCookies.length === 0) {
     studentEmail = uniqueStudentEmail();
     await page.goto('/login');
@@ -87,6 +100,20 @@ async function ensureStudent(page: Page): Promise<void> {
   await page.goto('/app');
 }
 
+async function waitForSessionStatus(
+  slug: string,
+  expected: string,
+  timeout = 15_000,
+): Promise<SessionDbRow> {
+  await expect
+    .poll(async () => (await readSessionRow(slug))?.interactionStatus ?? null, {
+      timeout,
+    })
+    .toBe(expected);
+  const row = await readSessionRow(slug);
+  if (!row) throw new Error(`session ${slug} missing after ${expected}`);
+  return row;
+}
 async function readSessionRow(slug: string): Promise<SessionDbRow | null> {
   return withSql(async (sql) => {
     const rows = (await sql`
@@ -334,7 +361,9 @@ async function openRawConversationSocket(
           });
           window.clearTimeout(timer);
           reject(
-            new Error(`conversation socket closed before ready: ${event.code}`),
+            new Error(
+              `conversation socket closed before ready: ${event.code} ${event.reason}`,
+            ),
           );
         };
       }),
@@ -441,8 +470,7 @@ test.describe.serial('Run 7.1 browser lifecycle and recovery', () => {
     await waitForGuestReplyToFinish(page);
     await finishConversationViaUi(page);
 
-    const finished = await readSessionRow(slug);
-    expect(finished?.interactionStatus).toBe('finished');
+    const finished = await waitForSessionStatus(slug, 'finished');
     expect(finished?.endReason).toBe('manual_finish');
     expect(finished?.assessmentCount).toBe(1);
     expect(await countConversationSessions(studentEmail)).toBe(beforeCount + 1);
@@ -479,16 +507,14 @@ test.describe.serial('Run 7.1 browser lifecycle and recovery', () => {
       await expect(
         duplicate.getByText('Listening for student', { exact: true }),
       ).toBeVisible();
-      const finishedA = await readSessionRow(slugA);
+      const finishedA = await waitForSessionStatus(slugA, 'finished');
       const activeB = await readSessionRow(slugB);
-      expect(finishedA?.interactionStatus).toBe('finished');
       expect(finishedA?.assessmentCount).toBe(1);
       expect(activeB?.interactionStatus).toBe('active');
       expect(activeB?.assessmentCount).toBe(0);
 
       await cancelConversationViaUi(duplicate);
-      const cancelledB = await readSessionRow(slugB);
-      expect(cancelledB?.interactionStatus).toBe('cancelled');
+      const cancelledB = await waitForSessionStatus(slugB, 'cancelled');
       expect(cancelledB?.assessmentCount).toBe(0);
       expect(await countConversationSessions(studentEmail)).toBe(
         beforeCount + 2,
@@ -504,8 +530,12 @@ test.describe.serial('Run 7.1 browser lifecycle and recovery', () => {
     test.setTimeout(60_000);
     await ensureStudent(page);
     await page.goto('/app');
+    const origin = new URL(page.url()).origin;
     const created = await page.request.post('/api/v1/sessions', {
-      headers: { 'idempotency-key': `r71-dup-session-${randomUUID()}` },
+      headers: {
+        origin,
+        'idempotency-key': `r71-dup-session-${randomUUID()}`,
+      },
       data: {
         unitSlug: 'telephone-courtesy',
         scenarioSlug: 'reservation-call',
@@ -521,6 +551,7 @@ test.describe.serial('Run 7.1 browser lifecycle and recovery', () => {
     for (let index = 0; index < 2; index += 1) {
       const issued = await page.request.post(
         `/api/v1/sessions/${slug}/conversation/ticket`,
+        { headers: { origin } },
       );
       expect(issued.status()).toBe(200);
       tickets.push((await issued.json()) as { url: string; ticket: string });
@@ -655,8 +686,7 @@ test.describe.serial('Run 7.1 browser lifecycle and recovery', () => {
       )
       .toEqual({ turns: 3, interruptions: 0 });
     await finishConversationViaUi(page);
-    const rapidTurnRow = await readSessionRow(turnSlug);
-    expect(rapidTurnRow?.interactionStatus).toBe('finished');
+    const rapidTurnRow = await waitForSessionStatus(turnSlug, 'finished');
     expect(rapidTurnRow?.assessmentCount).toBe(1);
 
     // Concurrent finalization attempts with the same ETag: one transition and
@@ -746,8 +776,7 @@ test.describe.serial('Run 7.1 browser lifecycle and recovery', () => {
       expect(result.status).toBe(202);
     }
     expect(new Set(repeatedFinish.map((result) => result.etag)).size).toBe(1);
-    const finishedRow = await readSessionRow(finishSlug);
-    expect(finishedRow?.interactionStatus).toBe('finished');
+    const finishedRow = await waitForSessionStatus(finishSlug, 'finished');
     expect(finishedRow?.assessmentCount).toBe(1);
   });
 
@@ -810,8 +839,7 @@ test.describe.serial('Run 7.1 browser lifecycle and recovery', () => {
           ),
         )
         .toBe(true);
-      const row = await readSessionRow(slug);
-      expect(row?.interactionStatus).toBe('finished');
+      const row = await waitForSessionStatus(slug, 'finished');
       expect(row?.assessmentCount).toBe(1);
     } finally {
       await mobileContext.close();
@@ -867,8 +895,7 @@ test.describe.serial('Run 7.1 browser lifecycle and recovery', () => {
     // Recovery: ending the interrupted call finishes through the REST path
     // instead of fabricating completion on the dead socket.
     await finishConversationViaUi(page);
-    const pendingRow = await readSessionRow(slug);
-    expect(pendingRow?.interactionStatus).toBe('finished');
+    const pendingRow = await waitForSessionStatus(slug, 'finished');
     expect(pendingRow?.endReason).toBe('manual_finish');
     expect(pendingRow?.assessmentCount).toBe(1);
 
