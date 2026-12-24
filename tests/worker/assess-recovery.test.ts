@@ -206,6 +206,7 @@ async function createPendingVocabAssessment(
     status?: 'pending' | 'processing';
     processingRevision?: number;
     staleUpdatedAt?: boolean;
+    synthetic?: boolean;
   } = {},
 ): Promise<{ sessionId: string }> {
   const student = await createProfile(sql, 'student');
@@ -226,7 +227,8 @@ async function createPendingVocabAssessment(
         ${vocabFixture.scenarioVersionId}, ${vocabFixture.configurationVersionId},
         'vocab_focus', ${vocabFixture.aiConfigurationVersionId},
         ${`voc-session-${crypto.randomUUID()}`}, 'finished', 'manual_finish',
-        ${createdAt}, ${endedAt}, ${endedAt}, ${createdAt}, ${createdAt}, false
+        ${createdAt}, ${endedAt}, ${endedAt}, ${createdAt}, ${createdAt},
+        ${options.synthetic === true}
       )
       RETURNING id
     `) as Array<{ id: string }>;
@@ -1054,7 +1056,51 @@ describe('P14 conversation worker recovery', () => {
     expect(usageCount.count).toBe(0);
     expect(pending.store.hasSession(pending.sessionId)).toBe(true);
   }, 30_000);
-
+  test('aborted vocab job releases claim without late feedback or usage write', async () => {
+    const pending = await createPendingVocabAssessment({ synthetic: true });
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<{
+      feedback: string;
+      actualModel: string | null;
+      providerRequestId: string | null;
+      usageMetrics: Record<string, unknown>;
+    }>();
+    const controller = new AbortController();
+    const job = processAssessVocabJob(
+      {
+        db: dbClient.db,
+        feedbackGenerator: async () => {
+          entered.resolve();
+          return await release.promise;
+        },
+        signal: controller.signal,
+      },
+      { sessionId: pending.sessionId },
+    );
+    await entered.promise;
+    controller.abort();
+    release.resolve({
+      feedback: 'late feedback must not persist',
+      actualModel: 'mock',
+      providerRequestId: 'mock-late',
+      usageMetrics: { mock: true },
+    });
+    await expect(job).rejects.toMatchObject({ name: 'AbortError' });
+    const [assessment] = (await sql`
+      SELECT status, assessed_at
+        FROM app.assessment_results
+       WHERE session_id = ${pending.sessionId}
+    `) as Array<{ status: string; assessed_at: Date | null }>;
+    expect(assessment?.status).toBe('pending');
+    expect(assessment?.assessed_at).toBeNull();
+    const [usageCount] = (await sql`
+      SELECT count(*)::int AS count
+        FROM app.ai_usage_records
+       WHERE session_id = ${pending.sessionId}
+    `) as Array<{ count: number }>;
+    expect(usageCount?.count).toBe(0);
+    await sql`DELETE FROM app.practice_sessions WHERE id = ${pending.sessionId}`;
+  }, 30_000);
   test('a statistics enqueue failure after commit keeps the result and reconciliation recovers statistics', async () => {
     const pending = await createPendingAssessment();
     const failingBoss = {

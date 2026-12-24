@@ -56,10 +56,13 @@ export interface AssessVocabDependencies {
   boss?: PgBoss;
   /** Processing claims older than this are eligible for reconciliation. */
   staleClaimMs?: number;
+  /** pg-boss job abort signal; an aborted job must not write late results. */
+  signal?: AbortSignal;
   feedbackGenerator?: (input: {
     sessionId: string;
     finalScore: string | null;
     items: VocabFeedbackItemSummary[];
+    signal?: AbortSignal;
   }) => Promise<VocabFeedbackCallResult>;
 }
 
@@ -78,10 +81,17 @@ interface ClaimedVocabContext {
   policy: VocabAssessmentPolicy | null;
 }
 
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+  }
+}
+
 async function defaultVocabFeedbackGenerator(input: {
   sessionId: string;
   finalScore: string | null;
   items: VocabFeedbackItemSummary[];
+  signal?: AbortSignal;
 }): Promise<VocabFeedbackCallResult> {
   const passedCount = input.items.filter((i) => i.status === 'passed').length;
   const exhaustedCount = input.items.filter(
@@ -277,6 +287,7 @@ export async function processAssessVocabJob(
     sessionId: payload.sessionId,
   });
 
+  throwIfAborted(deps.signal);
   const staleClaimMs = deps.staleClaimMs ?? DEFAULT_ASSESSMENT_STALE_CLAIM_MS;
   const claim = await claimVocabAssessmentJob(
     deps.db,
@@ -304,6 +315,7 @@ export async function processAssessVocabJob(
            SET updated_at = now()
          WHERE id = ${claimed.resultId}
            AND processing_revision = ${claimed.processingRevision}
+           AND status = 'processing'
            AND assessed_at IS NULL
       `,
       )
@@ -320,6 +332,7 @@ export async function processAssessVocabJob(
   claimHeartbeat.unref?.();
 
   try {
+    throwIfAborted(deps.signal);
     // Existing synthetic sessions without an explicit policy retain the
     // provisional average aggregation; real sessions never aggregate.
     const effectivePolicy: VocabAssessmentPolicy | null = claimed.synthetic
@@ -426,13 +439,16 @@ export async function processAssessVocabJob(
     // they must not receive fabricated mock feedback or a provider provenance
     // row until a real feedback integration exists.
     if (claimed.synthetic) {
+      throwIfAborted(deps.signal);
       const startedAt = new Date();
       try {
         const generated = await generateFeedback({
           sessionId: claimed.sessionId,
           finalScore,
           items: summaries,
+          signal: deps.signal,
         });
+        throwIfAborted(deps.signal);
         const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
         const trimmed = generated.feedback.trim();
         if (trimmed.length > 0) {
@@ -458,6 +474,7 @@ export async function processAssessVocabJob(
           })
           .onConflictDoNothing({ target: aiUsageRecords.operationKey });
       } catch {
+        throwIfAborted(deps.signal);
         const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
         await deps.db
           .insert(aiUsageRecords)
@@ -476,11 +493,13 @@ export async function processAssessVocabJob(
       }
     }
 
+    throwIfAborted(deps.signal);
     const now = new Date();
     const committed = await deps.db.transaction(async (tx) => {
       await tx.execute(
         sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
       );
+      throwIfAborted(deps.signal);
       const locked = await tx.execute<{
         assessed_at: Date | null;
         processing_revision: number | string;
@@ -556,6 +575,34 @@ export async function processAssessVocabJob(
       resultId: claimed.resultId,
       finalScore,
     };
+  } catch (error) {
+    clearInterval(claimHeartbeat);
+    try {
+      await deps.db
+        .update(assessmentResults)
+        .set({ status: 'pending', feedbackStatus: 'pending' })
+        .where(
+          and(
+            eq(assessmentResults.id, claimed.resultId),
+            eq(
+              assessmentResults.processingRevision,
+              claimed.processingRevision,
+            ),
+            isNull(assessmentResults.assessedAt),
+          ),
+        );
+    } catch (releaseError) {
+      logger.warn(
+        {
+          err:
+            releaseError instanceof Error
+              ? releaseError.message
+              : String(releaseError),
+        },
+        'Failed to release vocab assessment claim after worker error',
+      );
+    }
+    throw error;
   } finally {
     clearInterval(claimHeartbeat);
   }

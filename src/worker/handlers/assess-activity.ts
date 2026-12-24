@@ -868,6 +868,7 @@ export async function processAssessActivityJob(
            SET updated_at = now()
          WHERE id = ${claimed.resultId}
            AND processing_revision = ${claimed.processingRevision}
+           AND status = 'processing'
            AND assessed_at IS NULL
       `,
       )
@@ -1197,32 +1198,31 @@ export async function processAssessActivityJob(
       cefrLevel: scoreOutcome.cefrLevel,
     };
   } catch (error) {
-    if (deps.signal?.aborted) {
-      try {
-        await deps.db
-          .update(assessmentResults)
-          .set({ status: 'pending', feedbackStatus: 'pending' })
-          .where(
-            and(
-              eq(assessmentResults.id, claimed.resultId),
-              eq(
-                assessmentResults.processingRevision,
-                claimed.processingRevision,
-              ),
-              isNull(assessmentResults.assessedAt),
+    clearInterval(claimHeartbeat);
+    try {
+      await deps.db
+        .update(assessmentResults)
+        .set({ status: 'pending', feedbackStatus: 'pending' })
+        .where(
+          and(
+            eq(assessmentResults.id, claimed.resultId),
+            eq(
+              assessmentResults.processingRevision,
+              claimed.processingRevision,
             ),
-          );
-      } catch (releaseError) {
-        logger.warn(
-          {
-            err:
-              releaseError instanceof Error
-                ? releaseError.message
-                : String(releaseError),
-          },
-          'Failed to release activity assessment claim after abort',
+            isNull(assessmentResults.assessedAt),
+          ),
         );
-      }
+    } catch (releaseError) {
+      logger.warn(
+        {
+          err:
+            releaseError instanceof Error
+              ? releaseError.message
+              : String(releaseError),
+        },
+        'Failed to release activity assessment claim after worker error',
+      );
     }
     throw error;
   } finally {

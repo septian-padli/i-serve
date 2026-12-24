@@ -746,6 +746,7 @@ export async function processAssessConversationJob(
            SET updated_at = now()
          WHERE id = ${claimed.resultId}
            AND processing_revision = ${claimed.processingRevision}
+           AND status = 'processing'
            AND assessed_at IS NULL
       `,
       )
@@ -967,6 +968,7 @@ export async function processAssessConversationJob(
       cefrLevel: scoreOutcome.cefrLevel,
     };
   } catch (error) {
+    clearInterval(claimHeartbeat);
     try {
       await deps.db
         .update(assessmentResults)

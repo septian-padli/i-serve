@@ -31,6 +31,9 @@ function startWorker(): ChildProcessWithoutNullStreams {
       DATABASE_URL: e2eDatabaseUrl(),
       BETTER_AUTH_SECRET: secret,
       BETTER_AUTH_URL: baseUrlForWorker(),
+      ...(process.env.TEMPORARY_EVIDENCE_DIR
+        ? { TEMPORARY_EVIDENCE_DIR: process.env.TEMPORARY_EVIDENCE_DIR }
+        : {}),
       ASSET_STORAGE_DRIVER: 'mock',
       AI_PROVIDER_MODE: 'mock',
       AI_LIVE_MODE: 'mock',

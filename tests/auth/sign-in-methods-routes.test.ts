@@ -162,6 +162,9 @@ function postJson(
 
 beforeAll(async () => {
   process.env.DATABASE_URL = testUrl;
+  process.env.GOOGLE_CLIENT_ID =
+    'test-only-google-client-id.apps.googleusercontent.com';
+  process.env.GOOGLE_CLIENT_SECRET = 'test-only-google-client-secret';
   auth = await import('../../src/infrastructure/auth');
   await auth.closeAuth();
   setupSql = new SQL(testUrl, { max: 2 });

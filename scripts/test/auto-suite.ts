@@ -79,6 +79,7 @@ const FAST_CONSERVATIVE: Record<string, string> = {
   'src/lib/query/access-batch.test.ts': 'env_override',
   'src/lib/query/assessment-polling.test.ts': 'process_global_state',
   'tests/privacy/research-consent.test.ts': 'env_override',
+  'tests/privacy/research-consent-subject.test.ts': 'env_override',
 };
 
 const FAST_TEST_ENV_TEMP = new Set<string>([
@@ -377,7 +378,6 @@ const PURE_ENV_OVERRIDE_FILES = [
   'src/lib/query/intent-prefetch.test.ts',
   'tests/conversation/client-helpers.test.ts',
   'tests/conversation/policy-gate.test.ts',
-  'tests/privacy/research-consent-subject.test.ts',
   'tests/infrastructure/ai-config.test.ts',
   'tests/infrastructure/config/development-loopback.test.ts',
   'tests/learning-content/storage-driver.test.ts',

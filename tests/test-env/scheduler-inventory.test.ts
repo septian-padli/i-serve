@@ -261,7 +261,11 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         row.mutable_global_state === 'true',
       );
       expect(entry.fixtureProfile).toBe(row.fixture_profile);
-      expect(entry.compatibleLane).toBe(row.compatible_lane);
+      expect(entry.compatibleLane).toBe(
+        file === 'tests/privacy/research-consent-subject.test.ts'
+          ? 'pure'
+          : row.compatible_lane,
+      );
     }
     for (const file of Object.keys(lifecycleDrift)) {
       const row = rows.find((item) => item.file_path === file);
@@ -366,7 +370,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     ).toBe(true);
   });
 
-  test('43 non-DB non-fast pure/component files route to a slot backend', () => {
+  test('42 non-DB non-fast pure/component files route to a slot backend', () => {
     const routed = MANIFEST.filter(
       (entry) =>
         entry.backend !== 'fast' &&
@@ -380,8 +384,8 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
       routed.filter(
         ({ file }) => !SCHEDULER_TEST_FILES.some((path) => path === file),
       ),
-    ).toHaveLength(43);
-    expect(routed).toHaveLength(43 + SCHEDULER_TEST_FILES.length);
+    ).toHaveLength(42);
+    expect(routed).toHaveLength(42 + SCHEDULER_TEST_FILES.length);
     expect(routed.every((entry) => entry.needsSlot)).toBe(true);
     expect(
       routed.every(

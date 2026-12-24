@@ -171,6 +171,7 @@ export function createConversationWorker(
                 db: options.db,
                 boss: options.boss,
                 staleClaimMs: options.assessmentStaleClaimMs,
+                signal: job.signal,
                 feedbackGenerator: options.vocabFeedbackGenerator,
               },
               parsed.data,

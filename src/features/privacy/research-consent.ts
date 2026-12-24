@@ -344,9 +344,16 @@ export async function requireActiveResearchConsent(
     return { ok: false, failure: invalidSubjectFailure() };
   }
   const scope = input.scope ?? PROTECTED_PROCESSING_CONSENT_SCOPE;
+  const configuredPolicy = readResearchConsentPolicyConfig();
+  if (!configuredPolicy.configured || !configuredPolicy.version) {
+    return {
+      ok: false,
+      failure: consentRequiredFailure('invalid'),
+    };
+  }
   const policyVersion =
     input.policyVersion === undefined
-      ? currentResearchConsentPolicyVersion()
+      ? configuredPolicy.version
       : normalizedText(input.policyVersion, MAX_VERSION_LENGTH);
   if (!policyVersion) {
     return {
