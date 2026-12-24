@@ -12,7 +12,15 @@ import {
   computeConversationScore,
   type RubricCriterionSpec,
 } from '../../features/conversation/scoring';
-import type { ConversationEvaluatorAdapter } from '../../infrastructure/ai/evaluator/types';
+import type {
+  ConversationEvaluatorAdapter,
+  EvaluatorCallResult,
+} from '../../infrastructure/ai/evaluator/types';
+import {
+  classifyEvaluatorFailure,
+  EVALUATOR_MAX_ATTEMPTS,
+  runEvaluatorAttempts,
+} from '../../infrastructure/ai/evaluator/retry-policy';
 import type {
   SpeechAssessmentAdapter,
   SpeechAssessmentCallResult,
@@ -66,6 +74,12 @@ export interface AssessConversationDependencies {
   staleClaimMs?: number;
   /** pg-boss job abort signal; an aborted job must not write late results. */
   signal?: AbortSignal;
+  /** Injectable clock for evaluator retry policy tests. */
+  now?: () => number;
+  /** Injectable abortable delay for evaluator retry backoff. */
+  sleep?: (delayMs: number, signal?: AbortSignal) => Promise<void>;
+  /** Operation deadline for evaluator attempts; defaults to 60000 ms. */
+  evaluatorOperationDeadlineMs?: number;
 }
 
 function throwIfAborted(signal: AbortSignal | undefined): void {
@@ -600,32 +614,77 @@ async function runBoundedEvaluation(
 ): Promise<
   { ok: true; judgment: ProviderJudgment } | { ok: false; failureCode: string }
 > {
-  const maxAttempts = 1 + Math.max(0, deps.maxEvaluatorRetries ?? 2);
-  let lastFailureCode = 'EVALUATION_FAILED';
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    throwIfAborted(deps.signal);
-    const operationKey = `eval:${claimed.sessionId}:rev:${claimed.processingRevision}:attempt:${attempt}`;
-    const startedAt = new Date();
-
-    try {
-      const callResult = await deps.evaluatorAdapter.evaluate({
-        sessionId: claimed.sessionId,
-        rubricVersionId: claimed.rubricVersionId,
-        aiConfigurationVersionId: claimed.aiConfigurationVersionId,
-        scenarioTitle: claimed.scenarioTitle,
-        scenarioContext: claimed.scenarioContext,
-        studentRole: claimed.studentRole,
-        meaning: claimed.meaning,
-        rules: claimed.rules,
-        objectiveOutcomes: claimed.objectiveOutcomes,
-        timeline: evidence.timeline,
-        speechEvidence,
-        criteria: claimed.criteria,
-      });
+  const maxAttempts = Math.min(
+    EVALUATOR_MAX_ATTEMPTS,
+    1 + Math.max(0, Math.floor(deps.maxEvaluatorRetries ?? 2)),
+  );
+  const clock = deps.now ?? (() => Date.now());
+  const result = await runEvaluatorAttempts<ProviderJudgment>({
+    maxAttempts,
+    operationDeadlineMs: deps.evaluatorOperationDeadlineMs,
+    now: deps.now,
+    sleep: deps.sleep,
+    signal: deps.signal,
+    attempt: async ({ attempt, deadlineAtMs }) => {
       throwIfAborted(deps.signal);
-      const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
+      const operationKey = `eval:${claimed.sessionId}:rev:${claimed.processingRevision}:attempt:${attempt}`;
+      const startedAtMs = clock();
+      const startedAt = new Date(startedAtMs);
 
+      let callResult: EvaluatorCallResult;
+      try {
+        callResult = await deps.evaluatorAdapter.evaluate(
+          {
+            sessionId: claimed.sessionId,
+            rubricVersionId: claimed.rubricVersionId,
+            aiConfigurationVersionId: claimed.aiConfigurationVersionId,
+            scenarioTitle: claimed.scenarioTitle,
+            scenarioContext: claimed.scenarioContext,
+            studentRole: claimed.studentRole,
+            meaning: claimed.meaning,
+            rules: claimed.rules,
+            objectiveOutcomes: claimed.objectiveOutcomes,
+            timeline: evidence.timeline,
+            speechEvidence,
+            criteria: claimed.criteria,
+            signal: deps.signal,
+          },
+          { signal: deps.signal, deadlineAtMs },
+        );
+      } catch (error) {
+        throwIfAborted(deps.signal);
+        const endedAt = new Date(Math.max(clock(), startedAtMs));
+        const classified = classifyEvaluatorFailure(error);
+        const failureCode = 'EVALUATOR_PROVIDER_ERROR';
+        await deps.db
+          .insert(aiUsageRecords)
+          .values({
+            sessionId: claimed.sessionId,
+            aiConfigurationVersionId: claimed.aiConfigurationVersionId,
+            operationKey,
+            capability: 'evaluator',
+            provider: 'google',
+            status: 'failed',
+            startedAt,
+            endedAt,
+            failureCode,
+          })
+          .onConflictDoNothing({ target: aiUsageRecords.operationKey });
+        throwIfAborted(deps.signal);
+        return {
+          ok: false,
+          failure: {
+            failureClass: classified.failureClass,
+            failureCode,
+            ...(classified.retryAfterMs === undefined
+              ? {}
+              : { retryAfterMs: classified.retryAfterMs }),
+          },
+        };
+      }
+
+      throwIfAborted(deps.signal);
+      const endedAt = new Date(Math.max(clock(), startedAtMs));
       const validation = validateProviderJudgment(callResult.rawJudgment, {
         sessionId: claimed.sessionId,
         rubricVersionId: claimed.rubricVersionId,
@@ -634,7 +693,6 @@ async function runBoundedEvaluation(
       });
 
       if (!validation.ok) {
-        lastFailureCode = validation.code;
         await deps.db
           .insert(aiUsageRecords)
           .values({
@@ -652,7 +710,14 @@ async function runBoundedEvaluation(
             failureCode: validation.code,
           })
           .onConflictDoNothing({ target: aiUsageRecords.operationKey });
-        continue;
+        throwIfAborted(deps.signal);
+        return {
+          ok: false,
+          failure: {
+            failureClass: 'malformed',
+            failureCode: validation.code,
+          },
+        };
       }
 
       await deps.db
@@ -672,30 +737,13 @@ async function runBoundedEvaluation(
           failureCode: null,
         })
         .onConflictDoNothing({ target: aiUsageRecords.operationKey });
-
-      return { ok: true, judgment: validation.judgment };
-    } catch {
       throwIfAborted(deps.signal);
-      const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
-      lastFailureCode = 'EVALUATOR_PROVIDER_ERROR';
-      await deps.db
-        .insert(aiUsageRecords)
-        .values({
-          sessionId: claimed.sessionId,
-          aiConfigurationVersionId: claimed.aiConfigurationVersionId,
-          operationKey,
-          capability: 'evaluator',
-          provider: 'google',
-          status: 'failed',
-          startedAt,
-          endedAt,
-          failureCode: lastFailureCode,
-        })
-        .onConflictDoNothing({ target: aiUsageRecords.operationKey });
-    }
-  }
+      return { ok: true, value: validation.judgment };
+    },
+  });
 
-  return { ok: false, failureCode: lastFailureCode };
+  if (result.ok) return { ok: true, judgment: result.value };
+  return { ok: false, failureCode: result.failureCode };
 }
 
 export async function processAssessConversationJob(
