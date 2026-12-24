@@ -1,0 +1,64 @@
+Paused owner dev process group 19650 (13 processes)
+Measuring before snapshot (be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23)
+{"server":"http://127.0.0.1:3240","pid":20512,"buildId":"2FW1Ghww0zXnZ9DEoPwfh","label":"before","mode":"measure"}
+Authenticated R02 synthetic student/lecturer identities
+[before] student_catalog_flow 5/20
+[before] student_catalog_flow 10/20
+[before] student_catalog_flow 15/20
+[before] student_catalog_flow 20/20
+[before] student_history_flow 5/20
+[before] student_history_flow 10/20
+[before] student_history_flow 15/20
+[before] student_history_flow 20/20
+[before] student_practice_reuse 5/20
+[before] student_practice_reuse 10/20
+[before] student_practice_reuse 15/20
+[before] student_practice_reuse 20/20
+[before] lecturer_overview_flow 5/20
+[before] lecturer_overview_flow 10/20
+[before] lecturer_overview_flow 15/20
+[before] lecturer_overview_flow 20/20
+[before] lecturer_results_flow 5/20
+[before] lecturer_results_flow 10/20
+[before] lecturer_results_flow 15/20
+[before] lecturer_results_flow 20/20
+[before] lecturer_admin_reads 5/20
+[before] lecturer_admin_reads 10/20
+[before] lecturer_admin_reads 15/20
+[before] lecturer_admin_reads 20/20
+[before] extra_cold student_catalog_flow 10/30
+[before] extra_cold student_catalog_flow 20/30
+[before] extra_cold student_catalog_flow 30/30
+{"snapshot":"before","rows":1175,"validRows":1175,"failedRows":0,"failures":[],"outputDir":"/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/docs/chore/caching-refinement/r02-evidence"}
+Measuring after snapshot (b35f9b764c818d0c3bd4a04d93f38e48dca669759320247f39acdba75c281c8e)
+{"server":"http://127.0.0.1:3240","pid":34335,"buildId":"xgEDnL_s8XOfVVrhSC6DR","label":"after","mode":"measure"}
+Authenticated R02 synthetic student/lecturer identities
+[after] student_catalog_flow 5/20
+[after] student_catalog_flow 10/20
+[after] student_catalog_flow 15/20
+[after] student_catalog_flow 20/20
+[after] student_history_flow 5/20
+[after] student_history_flow 10/20
+[after] student_history_flow 15/20
+[after] student_history_flow 20/20
+[after] student_practice_reuse 5/20
+[after] student_practice_reuse 10/20
+[after] student_practice_reuse 15/20
+[after] student_practice_reuse 20/20
+[after] lecturer_overview_flow 5/20
+[after] lecturer_overview_flow 10/20
+[after] lecturer_overview_flow 15/20
+[after] lecturer_overview_flow 20/20
+[after] lecturer_results_flow 5/20
+[after] lecturer_results_flow 10/20
+[after] lecturer_results_flow 15/20
+[after] lecturer_results_flow 20/20
+[after] lecturer_admin_reads 5/20
+[after] lecturer_admin_reads 10/20
+[after] lecturer_admin_reads 15/20
+[after] lecturer_admin_reads 20/20
+[after] extra_cold student_catalog_flow 10/30
+[after] extra_cold student_catalog_flow 20/30
+[after] extra_cold student_catalog_flow 30/30
+{"snapshot":"after","rows":1175,"validRows":1175,"failedRows":0,"failures":[],"outputDir":"/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/docs/chore/caching-refinement/r02-evidence"}
+Restored owner dev: alive=13/13 ports=3002,3003 health=200

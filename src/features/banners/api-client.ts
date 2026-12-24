@@ -28,13 +28,17 @@ async function parseError(response: Response): Promise<never> {
 }
 
 export const bannersClient = {
-  async listPublic(): Promise<BannerPublicList> {
-    const { data } = await requestJson<BannerPublicList>('/api/v1/banners');
+  async listPublic(init?: { signal?: AbortSignal }): Promise<BannerPublicList> {
+    const { data } = await requestJson<BannerPublicList>('/api/v1/banners', {
+      signal: init?.signal,
+    });
     return data;
   },
 
-  async listAdmin(): Promise<BannerAdminList> {
-    const { data } = await requestJson<BannerAdminList>('/api/v1/banners');
+  async listAdmin(init?: { signal?: AbortSignal }): Promise<BannerAdminList> {
+    const { data } = await requestJson<BannerAdminList>('/api/v1/banners', {
+      signal: init?.signal,
+    });
     return data;
   },
 

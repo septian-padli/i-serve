@@ -6,17 +6,17 @@ This directory only verifies and generates artifacts; it is not a second wire so
 
 ## Commands
 
-| Purpose                           | Command                                   |
-| --------------------------------- | ----------------------------------------- |
-| Semantic bundle drift check       | `bun scripts/contracts/bundle.ts`         |
-| Regenerate bundle (Bun formatter) | `bun scripts/contracts/bundle.ts --write` |
-| Full contract check               | `bun scripts/contracts/check.ts`          |
-| Canonical fixtures (Ajv 2020)     | `bun scripts/contracts/fixtures.ts`       |
-| Runtime DTO parity (Zod vs Ajv)   | `bun scripts/contracts/parity.ts`         |
-| Generated types drift check       | `bun scripts/contracts/types.ts`          |
-| Regenerate API types              | `bun scripts/contracts/types.ts --write`  |
-| Redocly lint of the bundle        | `bun scripts/contracts/lint.ts`           |
-| Scoped tests                      | `bun test tests/contracts`                |
+| Purpose                           | Command                                                     |
+| --------------------------------- | ----------------------------------------------------------- |
+| Semantic bundle drift check       | `bun scripts/contracts/bundle.ts`                           |
+| Regenerate bundle (Bun formatter) | `bun scripts/contracts/bundle.ts --write`                   |
+| Full contract check               | `bun scripts/contracts/check.ts`                            |
+| Canonical fixtures (Ajv 2020)     | `bun scripts/contracts/fixtures.ts` (standalone diagnostic) |
+| Runtime DTO parity (Zod vs Ajv)   | `bun scripts/contracts/parity.ts`                           |
+| Generated types drift check       | `bun scripts/contracts/types.ts`                            |
+| Regenerate API types              | `bun scripts/contracts/types.ts --write`                    |
+| Redocly lint of the bundle        | `bun scripts/contracts/lint.ts`                             |
+| Scoped tests                      | `bun test tests/contracts`                                  |
 
 Suggested package scripts (wired by the coordinator):
 
@@ -31,9 +31,11 @@ Suggested package scripts (wired by the coordinator):
   "contracts:types:write": "bun scripts/contracts/types.ts --write",
   "contracts:lint": "bun scripts/contracts/lint.ts",
   "contracts:test": "bun test tests/contracts",
-  "contracts:verify": "bun scripts/contracts/check.ts && bun scripts/contracts/fixtures.ts && bun scripts/contracts/parity.ts && bun scripts/contracts/types.ts && bun scripts/contracts/lint.ts"
+  "contracts:verify": "bun scripts/contracts/check.ts && bun scripts/contracts/parity.ts && bun scripts/contracts/types.ts && bun scripts/contracts/lint.ts"
 }
 ```
+
+Canonical fixture validation is owned by `check.ts`; `contracts:fixtures` remains available for a standalone diagnostic run.
 
 The included reference helper remains available and is the cross-implementation check:
 
@@ -50,8 +52,8 @@ semantically but may reformat YAML. Drift gates compare semantics, matching the 
 ## Counts asserted
 
 The check script fails if the current contract differs from the reviewed baseline:
-149 canonical schemas, 85 HTTP paths, 105 operations, 73 fixtures (36 valid, 37 invalid),
-16 WebSocket event types and 57 requirement IDs. It also verifies internal references,
+170 canonical schemas, 98 HTTP paths, 120 operations, 77 fixtures (38 valid, 39 invalid),
+and 57 requirement IDs. It also verifies internal references,
 operation structure, realtime event/schema binding and bidirectional requirement traceability.
 
 ## Runtime scope

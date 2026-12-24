@@ -1,0 +1,115 @@
+[WebServer] Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer]       at warnOnDeactivatedColors (internal:tty:33:24)
+[WebServer]       at getColorDepth (internal:tty:42:39)
+[WebServer]       at shouldColorize (internal:util/colors:14:109)
+[WebServer]       at refresh (internal:util/colors:18:31)
+[WebServer]       at internal:util/colors (internal:util/colors:24:16)
+[WebServer]       at internal:assert/assertion_error (internal:assert/assertion_error:2:187)
+[WebServer]       at loadAssertionError (node:assert:28:96)
+[WebServer] 
+[WebServer] Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer]       at warnOnDeactivatedColors (internal:tty:33:24)
+[WebServer]       at getColorDepth (internal:tty:42:39)
+[WebServer]       at shouldColorize (internal:util/colors:14:109)
+[WebServer]       at refresh (internal:util/colors:18:31)
+[WebServer]       at internal:util/colors (internal:util/colors:24:16)
+[WebServer]       at internal:assert/assertion_error (internal:assert/assertion_error:2:187)
+[WebServer]       at loadAssertionError (node:assert:28:96)
+[WebServer]       at get (node:assert:70:30)
+[WebServer]       at node:assert (node:assert:588:29)
+[WebServer]       at <anonymous> (<repo>/node_modules/sonic-boom/index.js:8:7)
+[WebServer]       at <anonymous> (<repo>/node_modules/pino/lib/tools.js:8:7)
+[WebServer]       at <anonymous> (<repo>/node_modules/pino/lib/levels.js:12:15)
+[WebServer]       at <anonymous> (<repo>/node_modules/pino/lib/proto.js:39:3)
+[WebServer]       at <anonymous> (<repo>/node_modules/pino/pino.js:8:7)
+[WebServer]       at <anonymous> (<repo>/.next/server/chunks/[root-of-the-server]__055nddkm0jeat._.js:1:2392)
+[WebServer]       at externalRequire (<repo>/.next/server/chunks/[turbopack]_runtime.js:867:15)
+[WebServer]       at module evaluation (<repo>/.next/server/chunks/[root-of-the-server]__055nddkm0jeat._.js:1:2366)
+[WebServer]       at instantiateModule (<repo>/.next/server/chunks/[turbopack]_runtime.js:1094:9)
+[WebServer]       at getOrInstantiateModuleFromParent (<repo>/.next/server/chunks/[turbopack]_runtime.js:1111:48)
+[WebServer]       at esmImport (<repo>/.next/server/chunks/[turbopack]_runtime.js:479:20)
+[WebServer]       at module evaluation (<repo>/.next/server/chunks/_0b8d_v1si5t5j._.js:561:11219)
+[WebServer]       at instantiateModule (<repo>/.next/server/chunks/[turbopack]_runtime.js:1094:9)
+[WebServer]       at getOrInstantiateModuleFromParent (<repo>/.next/server/chunks/[turbopack]_runtime.js:1111:48)
+[WebServer]       at esmImport (<repo>/.next/server/chunks/[turbopack]_runtime.js:479:20)
+[WebServer]       at module evaluation (<repo>/.next/server/chunks/_0b8d_v1si5t5j._.js:482:49631)
+[WebServer]       at instantiateModule (<repo>/.next/server/chunks/[turbopack]_runtime.js:1094:9)
+[WebServer]       at getOrInstantiateModuleFromParent (<repo>/.next/server/chunks/[turbopack]_runtime.js:1111:48)
+[WebServer]       at esmImport (<repo>/.next/server/chunks/[turbopack]_runtime.js:479:20)
+[WebServer]       at module evaluation (<repo>/.next/server/chunks/_1cexgfaro_78_._.js:1:6621)
+[WebServer]       at instantiateModule (<repo>/.next/server/chunks/[turbopack]_runtime.js:1094:9)
+[WebServer]       at getOrInstantiateModuleFromParent (<repo>/.next/server/chunks/[turbopack]_runtime.js:1111:48)
+[WebServer]       at commonJsRequire (<repo>/.next/server/chunks/[turbopack]_runtime.js:500:12)
+[WebServer] 
+[WebServer] 2026-12-21T03:54:16.436Z WARN [Better Auth]: Rate limiting could not determine a client IP and is falling back to a single shared per-path bucket. Ensure your runtime forwards a trusted client IP header, then set `advanced.ipAddress.ipAddressHeaders` or `advanced.ipAddress.trustedProxies` so the address can be resolved.
+[WebServer] 2026-12-21T03:54:16.521Z WARN [Better Auth]: User not found
+[WebServer] 2026-12-21T03:54:16.614Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (<repo>/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+[WebServer] 2026-12-21T03:54:17.041Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (<repo>/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+[WebServer] 2026-12-21T03:54:17.186Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (<repo>/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+
+Running 8 tests using 1 worker
+
+Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+      at warnOnDeactivatedColors (internal:tty:33:24)
+      at getColorDepth (internal:tty:42:39)
+      at shouldColorize (internal:util/colors:14:109)
+      at refresh (internal:util/colors:18:31)
+      at internal:util/colors (internal:util/colors:24:16)
+      at internal:assert/assertion_error (internal:assert/assertion_error:2:187)
+      at loadAssertionError (node:assert:28:96)
+
+  ✓  1 [chromium] › e2e/lifecycle-strict-mode.spec.ts:106:1 › React Strict Mode replay keeps audio and cache; real teardown clears both (727ms)
+[WebServer] 2026-12-21T03:54:30.796Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (<repo>/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+  ✓  2 [chromium] › e2e/student-journeys.spec.ts:63:3 › Student practice journeys › Catch the Point selects exactly five unique questions and keeps the result unscored (7.1s)
+  ✓  3 [chromium] › e2e/student-journeys.spec.ts:120:3 › Student practice journeys › historical Activity results must keep unresolved question text hidden (O-05) (670ms)
+  ✓  4 [chromium] › e2e/student-journeys.spec.ts:146:3 › Student practice journeys › created sessions stay distinct from scored and pending attempts (836ms)
+  ✓  5 [chromium] › e2e/student-journeys.spec.ts:182:3 › Student practice journeys › Language Boost exposes the honest academic-policy block without inventing a score (421ms)
+  ✓  6 [chromium] › e2e/student-journeys.spec.ts:199:3 › Student practice journeys › Meet the Guest completes a simulated turn, barge-in and pending assessment journey (857ms)
+  ✓  7 [chromium] › e2e/student-journeys.spec.ts:249:3 › Student practice journeys › invalid, mismatched, draft and disabled slugs fail honestly without rendering practice (857ms)
+  ✓  8 [chromium] › e2e/student-journeys.spec.ts:297:3 › Student practice journeys › practice page load causes no microphone, WebSocket or storage writes and uses same-origin APIs (346ms)
+
+  8 passed (26.8s)

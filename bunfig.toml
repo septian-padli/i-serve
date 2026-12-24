@@ -1,2 +1,2 @@
 [test]
-preload = ["./tests/setup/offline-ai.ts"]
+preload = ["./tests/setup/offline-ai.ts", "./tests/setup/test-smtp.ts"]

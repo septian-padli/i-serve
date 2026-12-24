@@ -118,10 +118,11 @@ export function ResponsiveNav({
                 <li key={item.id} className="min-w-0">
                   <span
                     aria-disabled="true"
-                    className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-medium text-muted-foreground opacity-60"
+                    title={`${item.label} (${item.unavailableLabel ?? comingSoonLabel})`}
+                    className="flex h-full min-h-12 flex-col items-center justify-center rounded-full px-1 py-1.5 text-[11px] font-medium text-muted-foreground opacity-60"
                   >
                     <NavIcon name={item.icon} className="size-5 shrink-0" />
-                    <span className="max-w-full truncate">{item.label}</span>
+                    <span className="sr-only">{item.label}</span>
                   </span>
                 </li>
               );
@@ -133,8 +134,9 @@ export function ResponsiveNav({
                   href={item.href}
                   onClick={onNavigate}
                   aria-current={active ? 'page' : undefined}
+                  title={!active ? item.label : undefined}
                   className={cn(
-                    'flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground',
+                    'flex h-full min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground',
                     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                     'aria-[current=page]:bg-primary-subtle aria-[current=page]:font-semibold aria-[current=page]:text-accent-foreground',
                   )}
@@ -143,7 +145,9 @@ export function ResponsiveNav({
                     name={item.icon}
                     className={cn(navItemIconClasses, 'size-5')}
                   />
-                  <span className="max-w-full truncate">{item.label}</span>
+                  <span className={active ? 'max-w-full truncate' : 'sr-only'}>
+                    {item.label}
+                  </span>
                 </Link>
               </li>
             );

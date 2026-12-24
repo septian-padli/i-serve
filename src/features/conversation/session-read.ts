@@ -3,8 +3,10 @@ import {
   desc,
   eq,
   gte,
+  ilike,
   lt,
   or,
+  sql,
   type DatabaseClient,
   activityConfigurationVersions,
   aiConfigurationVersions,
@@ -375,12 +377,19 @@ export async function getOwnSessionStatus(
   };
 }
 
+function escapeHistoryIlikePattern(raw: string): string {
+  return raw
+    .replaceAll('\\', '\\\\')
+    .replaceAll('%', '\\%')
+    .replaceAll('_', '\\_');
+}
 const historyQuerySchema = z.strictObject({
   cursor: z.string().min(1).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   unitSlug: slugSchema.optional(),
   scenarioSlug: slugSchema.optional(),
   activityType: z.enum(['conversation', 'activity', 'vocab_focus']).optional(),
+  search: z.string().trim().min(1).max(100).optional(),
   from: z.string().datetime({ offset: true }).optional(),
   to: z.string().datetime({ offset: true }).optional(),
   interactionStatus: z
@@ -466,6 +475,7 @@ export async function listOwnHistory(
     unitSlug: query.unitSlug,
     scenarioSlug: query.scenarioSlug,
     activityType: query.activityType,
+    search: query.search?.trim().toLowerCase(),
     from: query.from,
     to: query.to,
     interactionStatus: query.interactionStatus,
@@ -510,6 +520,16 @@ export async function listOwnHistory(
   if (query.assessmentStatus) {
     conditions.push(eq(assessmentResults.status, query.assessmentStatus));
   }
+  if (query.search) {
+    const pattern = `%${escapeHistoryIlikePattern(query.search.trim())}%`;
+    const searchCondition = or(
+      ilike(learningUnitVersions.title, pattern),
+      ilike(scenarioVersions.title, pattern),
+      ilike(practiceSessions.slug, pattern),
+    );
+    if (searchCondition) conditions.push(searchCondition);
+  }
+  const summaryConditions = [...conditions];
   if (cursorPosition) {
     const keysetCondition = or(
       lt(practiceSessions.createdAt, cursorPosition.createdAt),
@@ -564,6 +584,36 @@ export async function listOwnHistory(
   const pageRows = hasMore ? rows.slice(0, query.limit) : rows;
   const lastRow = pageRows.at(-1);
 
+  const [summaryRow] = await db
+    .select({
+      total: sql<number | string>`count(*)`,
+      scored: sql<
+        number | string
+      >`count(*) filter (where ${assessmentResults.status} = 'completed' and ${assessmentResults.finalScore} is not null)`,
+      failedOrCancelled: sql<
+        number | string
+      >`count(*) filter (where not (${assessmentResults.status} = 'completed' and ${assessmentResults.finalScore} is not null) and (${practiceSessions.interactionStatus} in ('cancelled', 'failed') or ${assessmentResults.status} in ('failed', 'not_applicable')))`,
+      pendingOrWithheld: sql<
+        number | string
+      >`count(*) filter (where not (${assessmentResults.status} = 'completed' and ${assessmentResults.finalScore} is not null) and not (${practiceSessions.interactionStatus} in ('cancelled', 'failed') or ${assessmentResults.status} in ('failed', 'not_applicable')) and (${assessmentResults.status} in ('pending', 'processing', 'withheld') or ${practiceSessions.interactionStatus} = 'finished'))`,
+    })
+    .from(practiceSessions)
+    .innerJoin(
+      learningUnitVersions,
+      eq(learningUnitVersions.id, practiceSessions.unitVersionId),
+    )
+    .innerJoin(learningUnits, eq(learningUnits.id, learningUnitVersions.unitId))
+    .innerJoin(
+      scenarioVersions,
+      eq(scenarioVersions.id, practiceSessions.scenarioVersionId),
+    )
+    .innerJoin(scenarios, eq(scenarios.id, scenarioVersions.scenarioId))
+    .leftJoin(
+      assessmentResults,
+      eq(assessmentResults.sessionId, practiceSessions.id),
+    )
+    .where(and(...summaryConditions));
+
   const page = historyPageSchema.parse({
     items: pageRows.map((row) => ({
       status: buildSessionStatus({
@@ -595,6 +645,12 @@ export async function listOwnHistory(
             )
           : null,
       hasMore,
+    },
+    summary: {
+      total: Number(summaryRow?.total ?? 0),
+      scored: Number(summaryRow?.scored ?? 0),
+      pendingOrWithheld: Number(summaryRow?.pendingOrWithheld ?? 0),
+      failedOrCancelled: Number(summaryRow?.failedOrCancelled ?? 0),
     },
   });
 

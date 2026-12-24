@@ -36,9 +36,11 @@ const ACTIVITY_ORDER: readonly ActivityType[] = [
   'activity',
   'vocab_focus',
 ];
+const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
 const DEFINITION_VERSION = 'synthetic-v1';
 export const DASHBOARD_RECENT_LIMIT = 5;
 export const DASHBOARD_ROW_LIMIT = 100;
+export const DASHBOARD_TREND_LIMIT = 90;
 
 function formatScoreDecimal(value: number): string {
   if (!Number.isFinite(value) || value < 0) return '0';
@@ -153,17 +155,20 @@ export async function getLecturerDashboard(
       activity_type: string;
       interaction_status: string;
       assessment_status: string | null;
+      has_score: boolean;
       count: number | string;
     }>(sql`
       SELECT ps.activity_type,
              ps.interaction_status,
              ar.status AS assessment_status,
+             (ar.status = 'completed' AND ar.final_score IS NOT NULL) AS has_score,
              count(*)::int AS count
         FROM app.practice_sessions ps
         LEFT JOIN app.assessment_results ar ON ar.session_id = ps.id
         WHERE 1 = 1
         ${periodSql}
-      GROUP BY ps.activity_type, ps.interaction_status, ar.status
+      GROUP BY ps.activity_type, ps.interaction_status, ar.status,
+               (ar.status = 'completed' AND ar.final_score IS NOT NULL)
     `);
 
     const breakdownByType = new Map<
@@ -182,7 +187,10 @@ export async function getLecturerDashboard(
       const type = row.activity_type as ActivityType;
       if (!breakdownByType.has(type)) continue;
       const breakdown = breakdownByType.get(type);
-      if (breakdown) breakdown.total += Number(row.count);
+      if (breakdown) {
+        breakdown.total += Number(row.count);
+        if (row.has_score === true) breakdown.scored += Number(row.count);
+      }
       rowsByType.get(type)?.push({
         interaction_status: String(row.interaction_status),
         assessment_status:
@@ -191,26 +199,6 @@ export async function getLecturerDashboard(
             : String(row.assessment_status),
         count: Number(row.count),
       });
-    }
-
-    const scoredByTypeRows = await tx.execute<{
-      activity_type: string;
-      scored: number | string;
-    }>(sql`
-      SELECT ps.activity_type,
-             count(*) FILTER (
-               WHERE ar.status = 'completed' AND ar.final_score IS NOT NULL
-             )::int AS scored
-        FROM app.practice_sessions ps
-        LEFT JOIN app.assessment_results ar ON ar.session_id = ps.id
-        WHERE 1 = 1
-        ${periodSql}
-      GROUP BY ps.activity_type
-    `);
-    for (const row of scoredByTypeRows) {
-      const type = row.activity_type as ActivityType;
-      const breakdown = breakdownByType.get(type);
-      if (breakdown) breakdown.scored = Number(row.scored);
     }
 
     const scoreSeriesRows = await tx.execute<{
@@ -517,6 +505,102 @@ export async function getLecturerDashboard(
       activities: activityStatsEntries,
     };
 
+    const dailyTrendRows = await tx.execute<{
+      day: string;
+      total_sessions: number | string;
+      conversation_sessions: number | string;
+      activity_sessions: number | string;
+      vocab_focus_sessions: number | string;
+      completed_interactions: number | string;
+      total_days: number | string;
+    }>(sql`
+      SELECT to_char((ps.created_at AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD') AS day,
+             count(*)::int AS total_sessions,
+             count(*) FILTER (WHERE ps.activity_type = 'conversation')::int AS conversation_sessions,
+             count(*) FILTER (WHERE ps.activity_type = 'activity')::int AS activity_sessions,
+             count(*) FILTER (WHERE ps.activity_type = 'vocab_focus')::int AS vocab_focus_sessions,
+             count(*) FILTER (
+               WHERE ps.interaction_status = 'finished'
+                 AND ps.end_reason IS NOT NULL
+                 AND ps.end_reason NOT IN ('cancelled', 'technical_failure', 'inactivity')
+             )::int AS completed_interactions,
+             count(*) OVER ()::int AS total_days
+        FROM app.practice_sessions ps
+        WHERE 1 = 1
+        ${periodSql}
+      GROUP BY (ps.created_at AT TIME ZONE 'UTC')::date
+      ORDER BY day DESC
+      LIMIT ${DASHBOARD_TREND_LIMIT}
+    `);
+
+    const dailyActivityTrend = [...dailyTrendRows].reverse().map((row) => ({
+      date: String(row.day),
+      totalSessions: String(Number(row.total_sessions)),
+      conversationSessions: String(Number(row.conversation_sessions)),
+      activitySessions: String(Number(row.activity_sessions)),
+      vocabFocusSessions: String(Number(row.vocab_focus_sessions)),
+      completedInteractions: String(Number(row.completed_interactions)),
+    }));
+
+    const cefrRows = await tx.execute<{
+      cefr_level: string;
+      total_count: number | string;
+      conversation_count: number | string;
+      activity_count: number | string;
+      vocab_focus_count: number | string;
+    }>(sql`
+      SELECT ar.cefr_level,
+             count(*)::int AS total_count,
+             count(*) FILTER (WHERE ps.activity_type = 'conversation')::int AS conversation_count,
+             count(*) FILTER (WHERE ps.activity_type = 'activity')::int AS activity_count,
+             count(*) FILTER (WHERE ps.activity_type = 'vocab_focus')::int AS vocab_focus_count
+        FROM app.practice_sessions ps
+        JOIN app.assessment_results ar ON ar.session_id = ps.id
+        WHERE ar.status = 'completed'
+          AND ar.cefr_level IS NOT NULL
+          ${periodSql}
+      GROUP BY ar.cefr_level
+    `);
+    const cefrMap = new Map(cefrRows.map((row) => [row.cefr_level, row]));
+    const cefrDistribution = CEFR_ORDER.flatMap((level) => {
+      const row = cefrMap.get(level);
+      if (!row || Number(row.total_count) === 0) return [];
+      return [
+        {
+          cefrLevel: level,
+          totalCount: String(Number(row.total_count)),
+          conversationCount: String(Number(row.conversation_count)),
+          activityCount: String(Number(row.activity_count)),
+          vocabFocusCount: String(Number(row.vocab_focus_count)),
+        },
+      ];
+    });
+
+    const [workspaceRow] = await tx.execute<{
+      active_students: number | string;
+      inactive_students: number | string;
+      active_lecturers: number | string;
+      pending_invitations: number | string;
+      published_units: number | string;
+      draft_units: number | string;
+      published_scenarios: number | string;
+      draft_scenarios: number | string;
+      active_banners: number | string;
+      total_banners: number | string;
+    }>(sql`
+      SELECT
+        (SELECT count(*)::int FROM app.user_profiles WHERE role = 'student' AND status = 'active') AS active_students,
+        (SELECT count(*)::int FROM app.user_profiles WHERE role = 'student' AND status = 'inactive') AS inactive_students,
+        (SELECT count(*)::int FROM app.user_profiles WHERE role = 'lecturer' AND status = 'active') AS active_lecturers,
+        (SELECT count(*)::int FROM app.lecturer_invitations WHERE pending_slot = true AND expires_at > now()) AS pending_invitations,
+        (SELECT count(*)::int FROM app.learning_units WHERE published_version_id IS NOT NULL) AS published_units,
+        (SELECT count(*)::int FROM app.learning_units WHERE published_version_id IS NULL) AS draft_units,
+        (SELECT count(*)::int FROM app.scenarios WHERE published_version_id IS NOT NULL) AS published_scenarios,
+        (SELECT count(*)::int FROM app.scenarios WHERE published_version_id IS NULL) AS draft_scenarios,
+        (SELECT count(*)::int FROM app.banners WHERE is_active = true) AS active_banners,
+        (SELECT count(*)::int FROM app.banners) AS total_banners
+    `);
+
     const summaryStatusCounts = buildStatusCounts(
       groupedRows.map((row) => ({
         interaction_status: row.interaction_status,
@@ -524,6 +608,8 @@ export async function getLecturerDashboard(
         count: row.count,
       })),
     );
+
+    const totalTrendDays = Number(dailyTrendRows[0]?.total_days ?? 0);
 
     return {
       calculatedAt,
@@ -564,6 +650,24 @@ export async function getLecturerDashboard(
             : new Date(row.last_activity_at).toISOString(),
       })),
       recentActivities,
+      dailyActivityTrend,
+      cefrDistribution,
+      workspaceSummary: {
+        activeStudents: String(Number(workspaceRow?.active_students ?? 0)),
+        inactiveStudents: String(Number(workspaceRow?.inactive_students ?? 0)),
+        activeLecturers: String(Number(workspaceRow?.active_lecturers ?? 0)),
+        pendingInvitations: String(
+          Number(workspaceRow?.pending_invitations ?? 0),
+        ),
+        publishedUnits: String(Number(workspaceRow?.published_units ?? 0)),
+        draftUnits: String(Number(workspaceRow?.draft_units ?? 0)),
+        publishedScenarios: String(
+          Number(workspaceRow?.published_scenarios ?? 0),
+        ),
+        draftScenarios: String(Number(workspaceRow?.draft_scenarios ?? 0)),
+        activeBanners: String(Number(workspaceRow?.active_banners ?? 0)),
+        totalBanners: String(Number(workspaceRow?.total_banners ?? 0)),
+      },
       tableLimits: {
         unitStatistics: {
           returnedCount: String(unitStatistics.length),
@@ -576,6 +680,11 @@ export async function getLecturerDashboard(
           totalCount: String(Number(summaryRow?.participant_count ?? 0)),
           truncated:
             Number(summaryRow?.participant_count ?? 0) > studentRows.length,
+        },
+        dailyActivityTrend: {
+          returnedCount: String(dailyActivityTrend.length),
+          totalCount: String(totalTrendDays),
+          truncated: totalTrendDays > dailyActivityTrend.length,
         },
       },
     };

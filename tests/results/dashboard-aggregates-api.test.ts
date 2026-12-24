@@ -470,6 +470,22 @@ describe('B12 dashboard aggregate endpoints', () => {
     const dashboard = lecturerDashboardSchema.parse(await response.json());
     expect(dashboard.summary.totalSessions).toBe('7');
     expect(dashboard.summary.scoredSessionCount).toBe('2');
+    expect(dashboard.dailyActivityTrend).toEqual([
+      {
+        date: '2026-12-20',
+        totalSessions: '7',
+        conversationSessions: '0',
+        activitySessions: '7',
+        vocabFocusSessions: '0',
+        completedInteractions: '7',
+      },
+    ]);
+    expect(dashboard.workspaceSummary.activeStudents).toBeDefined();
+    expect(dashboard.tableLimits.dailyActivityTrend).toEqual({
+      returnedCount: '1',
+      totalCount: '1',
+      truncated: false,
+    });
     expect(dashboard.summary.statusCounts.assessment.pending).toBe('1');
     expect(dashboard.summary.statusCounts.assessment.processing).toBe('1');
     expect(dashboard.summary.statusCounts.assessment.withheld).toBe('1');

@@ -1,0 +1,1488 @@
+{
+  "generatedAt": "2026-12-20T17:50:27.532Z",
+  "target": {
+    "unit": "telephone-courtesy",
+    "scenario": "reservation-call",
+    "unitPath": "/app/learning/telephone-courtesy",
+    "catalogPath": "/app/learning"
+  },
+  "repetitions": 20,
+  "before": {
+    "label": "before",
+    "baseUrl": "http://127.0.0.1:3270",
+    "database": "iserve_e2e_r07_before_test",
+    "repetitions": 20,
+    "workloads": {
+      "no_intent": {
+        "summary": {
+          "samples": 20,
+          "intentToSettledP50Ms": 124.25,
+          "intentToSettledP95Ms": 166.96,
+          "clickToSettledP50Ms": 124.24,
+          "clickToSettledP95Ms": 166.96,
+          "meanRequestsBeforeClick": 0,
+          "meanTotalRequests": 5.95,
+          "meanUnitDataGets": 1,
+          "meanAccessGets": 2,
+          "meanRscGets": 1.95,
+          "failedRequests": 0
+        },
+        "records": [
+          {
+            "intentToSettledMs": 187.69912499999964,
+            "clickToSettledMs": 187.6989169999997,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 158.18816699999934,
+            "clickToSettledMs": 158.18462499999987,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 161.61366699999962,
+            "clickToSettledMs": 161.60800000000017,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 154.85854200000176,
+            "clickToSettledMs": 154.83341700000165,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 157.4307090000002,
+            "clickToSettledMs": 157.4288749999978,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 166.9578330000004,
+            "clickToSettledMs": 166.95687499999985,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 107.69241600000169,
+            "clickToSettledMs": 107.6919999999991,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 115.07787500000268,
+            "clickToSettledMs": 115.075665999997,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 113.38116699999955,
+            "clickToSettledMs": 113.37991699999839,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 165.25741700000071,
+            "clickToSettledMs": 165.25687499999913,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 158.635540999996,
+            "clickToSettledMs": 158.63454099999944,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 117.2890419999967,
+            "clickToSettledMs": 117.28787499999453,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 154.1107919999995,
+            "clickToSettledMs": 154.10641699999542,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 116.79650000000402,
+            "clickToSettledMs": 116.77366600000096,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 121.01391599999624,
+            "clickToSettledMs": 121.01329099999566,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 124.24533299999894,
+            "clickToSettledMs": 124.24487500000396,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 124.17812500000582,
+            "clickToSettledMs": 124.1757920000091,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 130.75129100000777,
+            "clickToSettledMs": 130.74858300000778,
+            "requestsBeforeClick": 0,
+            "requests": 5,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 1,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 122.2690830000065,
+            "clickToSettledMs": 122.26666600001045,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 115.10287499999686,
+            "clickToSettledMs": 115.10208399999829,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          }
+        ]
+      },
+      "intent_correct": {
+        "summary": {
+          "samples": 20,
+          "intentToSettledP50Ms": 405.97,
+          "intentToSettledP95Ms": 446.27,
+          "clickToSettledP50Ms": 113.63,
+          "clickToSettledP95Ms": 160.35,
+          "meanRequestsBeforeClick": 1,
+          "meanTotalRequests": 7,
+          "meanUnitDataGets": 1,
+          "meanAccessGets": 2,
+          "meanRscGets": 3,
+          "failedRequests": 0
+        },
+        "records": [
+          {
+            "intentToSettledMs": 455.0389160000004,
+            "clickToSettledMs": 160.35162500000024,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 429.38233299999956,
+            "clickToSettledMs": 152.00091600000087,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 434.1548329999987,
+            "clickToSettledMs": 155.69154099999832,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 405.966209000002,
+            "clickToSettledMs": 115.2777500000011,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 398.3786250000012,
+            "clickToSettledMs": 112.08337499999834,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 387.8086660000008,
+            "clickToSettledMs": 106.41033299999981,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 381.5310830000017,
+            "clickToSettledMs": 98.90741600000183,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 389.13391599999886,
+            "clickToSettledMs": 99.84187500000553,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 392.70733299999847,
+            "clickToSettledMs": 108.63450000000012,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 431.4277080000029,
+            "clickToSettledMs": 150.7833329999994,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 424.267875000005,
+            "clickToSettledMs": 144.15166700000555,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 380.97733300000255,
+            "clickToSettledMs": 100.4027500000011,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 387.87245899999834,
+            "clickToSettledMs": 100.48695899999439,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 428.07450000000244,
+            "clickToSettledMs": 142.377542000002,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 420.970708000008,
+            "clickToSettledMs": 139.3787910000101,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 446.2727499999892,
+            "clickToSettledMs": 160.8036249999859,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 387.5845419999969,
+            "clickToSettledMs": 100.2388329999958,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 394.5192919999972,
+            "clickToSettledMs": 112.36299999999756,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 446.1810830000031,
+            "clickToSettledMs": 143.76629200000025,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 411.36037500000384,
+            "clickToSettledMs": 113.62987499999872,
+            "requestsBeforeClick": 1,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          }
+        ]
+      },
+      "mixed_wrong_short": {
+        "summary": {
+          "samples": 20,
+          "intentToSettledP50Ms": 311.64,
+          "intentToSettledP95Ms": 362.33,
+          "clickToSettledP50Ms": 115,
+          "clickToSettledP95Ms": 160.65,
+          "meanRequestsBeforeClick": 0,
+          "meanTotalRequests": 5.9,
+          "meanUnitDataGets": 1,
+          "meanAccessGets": 2,
+          "meanRscGets": 1.9,
+          "failedRequests": 0
+        },
+        "records": [
+          {
+            "intentToSettledMs": 362.33475,
+            "clickToSettledMs": 167.28320900000017,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 354.52349999999933,
+            "clickToSettledMs": 159.4112499999992,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 342.49112499999865,
+            "clickToSettledMs": 150.86549999999988,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 366.8398750000015,
+            "clickToSettledMs": 155.37787500000195,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 299.4959579999995,
+            "clickToSettledMs": 112.15479199999754,
+            "requestsBeforeClick": 0,
+            "requests": 5,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 1,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 344.1192919999994,
+            "clickToSettledMs": 153.01858300000094,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 336.8866249999992,
+            "clickToSettledMs": 152.34595799999806,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 311.6370840000018,
+            "clickToSettledMs": 112.32529200000135,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 343.54170900000463,
+            "clickToSettledMs": 154.6815840000054,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 343.382832999996,
+            "clickToSettledMs": 149.96983299999556,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 293.17841600000247,
+            "clickToSettledMs": 115.00145799999882,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 302.5310830000017,
+            "clickToSettledMs": 109.8550000000032,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 279.2146670000002,
+            "clickToSettledMs": 107.52033300000039,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 293.30695800000103,
+            "clickToSettledMs": 113.22295800000575,
+            "requestsBeforeClick": 0,
+            "requests": 5,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 1,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 298.61595799999486,
+            "clickToSettledMs": 107.99574999998731,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 297.81074999998964,
+            "clickToSettledMs": 112.2017499999929,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 295.87520799999766,
+            "clickToSettledMs": 108.3791659999988,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 353.64737500000047,
+            "clickToSettledMs": 160.6507910000073,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 350.4777909999975,
+            "clickToSettledMs": 155.35554099999717,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 284.6211250000051,
+            "clickToSettledMs": 111.44741700000304,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          }
+        ]
+      }
+    },
+    "probes": {
+      "hidden_tab": {
+        "name": "hidden_tab",
+        "unitDataGetsDuringIntent": 0
+      },
+      "slow_network": {
+        "name": "slow_network",
+        "unitDataGetsDuringIntent": 0
+      },
+      "save_data": {
+        "name": "save_data",
+        "unitDataGetsDuringIntent": 0
+      },
+      "offline": {
+        "name": "offline",
+        "unitDataGetsDuringIntent": 0,
+        "unitDataGetsAfterReconnect": 0
+      },
+      "hover_cancel_short": {
+        "name": "hover_cancel_short",
+        "unitDataGets": 0,
+        "accessGets": 0
+      },
+      "keyboard": {
+        "name": "keyboard",
+        "unitDataGetsBeforeEnter": 0,
+        "unitDataGetsTotal": 1,
+        "accessGets": 2
+      },
+      "touch": {
+        "name": "touch",
+        "unitDataGets": 0
+      },
+      "revoke_between_intent_and_click": {
+        "name": "revoke_between_intent_and_click",
+        "url": "http://127.0.0.1:3270/app/learning/telephone-courtesy?locale=en",
+        "unitDataGetsBeforeClick": 0,
+        "accessRequestCount": 57,
+        "accessUrls": [
+          "http://127.0.0.1:3270/api/v1/me/access?unitSlugs=telephone-courtesy"
+        ],
+        "accessTiming": [
+          {
+            "url": "http://127.0.0.1:3270/api/v1/me/access?unitSlugs=telephone-courtesy",
+            "startedAt": 103539.863375,
+            "status": 403
+          },
+          {
+            "url": "http://127.0.0.1:3270/api/v1/me/access?unitSlugs=telephone-courtesy",
+            "startedAt": 103553.263125,
+            "status": 403
+          },
+          {
+            "url": "http://127.0.0.1:3270/api/v1/me/access?unitSlugs=telephone-courtesy",
+            "startedAt": 103564.850791,
+            "status": 403
+          },
+          {
+            "url": "http://127.0.0.1:3270/api/v1/me/access?unitSlugs=telephone-courtesy",
+            "startedAt": 103575.282041,
+            "status": 403
+          },
+          {
+            "url": "http://127.0.0.1:3270/api/v1/me/access?unitSlugs=telephone-courtesy",
+            "startedAt": 103586.950166,
+            "status": 403
+          },
+          {
+            "url": "http://127.0.0.1:3270/api/v1/me/access?unitSlugs=telephone-courtesy",
+            "startedAt": 103602.781583,
+            "status": 403
+          },
+          {
+            "url": "http://127.0.0.1:3270/api/v1/me/access?unitSlugs=telephone-courtesy",
+            "startedAt": 103614.373166,
+            "status": 403
+          },
+          {
+            "url": "http://127.0.0.1:3270/api/v1/me/access?unitSlugs=telephone-courtesy",
+            "startedAt": 103628.974333,
+            "status": 403
+          }
+        ],
+        "scenarioLinksVisible": 0,
+        "bodySnippet": "Skip to main content\ni-serve\nHome\nLearning\nHistory\nQ\nQA Dashboard Student A\nLearning"
+      },
+      "warm_revisit": {
+        "name": "warm_revisit",
+        "unitDataGets": 0,
+        "accessGets": 1
+      }
+    }
+  },
+  "after": {
+    "label": "after",
+    "baseUrl": "http://127.0.0.1:3271",
+    "database": "iserve_e2e_r07_after_test",
+    "repetitions": 20,
+    "workloads": {
+      "no_intent": {
+        "summary": {
+          "samples": 20,
+          "intentToSettledP50Ms": 125.13,
+          "intentToSettledP95Ms": 170.14,
+          "clickToSettledP50Ms": 125.08,
+          "clickToSettledP95Ms": 170.13,
+          "meanRequestsBeforeClick": 0,
+          "meanTotalRequests": 6,
+          "meanUnitDataGets": 1,
+          "meanAccessGets": 2,
+          "meanRscGets": 2,
+          "failedRequests": 0
+        },
+        "records": [
+          {
+            "intentToSettledMs": 160.74499999999534,
+            "clickToSettledMs": 160.74437499999476,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 170.13645799999358,
+            "clickToSettledMs": 170.12941599999613,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 164.34450000000652,
+            "clickToSettledMs": 164.34345900001063,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 179.42124999998487,
+            "clickToSettledMs": 179.41983299999265,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 159.6789160000044,
+            "clickToSettledMs": 159.67808300000615,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 164.27308299997821,
+            "clickToSettledMs": 164.23683299997356,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 111.3504580000008,
+            "clickToSettledMs": 111.34983299998567,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 165.0348750000121,
+            "clickToSettledMs": 165.03420900000492,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 168.72224999999162,
+            "clickToSettledMs": 168.72079199997825,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 120.12016599997878,
+            "clickToSettledMs": 120.11854099997436,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 119.54237499998999,
+            "clickToSettledMs": 119.54066699999385,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 125.13149999998859,
+            "clickToSettledMs": 125.07699999999022,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 130.16929199997685,
+            "clickToSettledMs": 130.16916699998546,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 114.7484580000164,
+            "clickToSettledMs": 114.74666600002092,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 116.78812499999185,
+            "clickToSettledMs": 116.78654100000858,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 116.32883399998536,
+            "clickToSettledMs": 116.32791699998779,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 115.68283299999894,
+            "clickToSettledMs": 115.68054200001643,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 109.42554100000416,
+            "clickToSettledMs": 109.42437500000233,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 120.82637500000419,
+            "clickToSettledMs": 120.8232920000155,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 163.08833300002152,
+            "clickToSettledMs": 163.08712500002002,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          }
+        ]
+      },
+      "intent_correct": {
+        "summary": {
+          "samples": 20,
+          "intentToSettledP50Ms": 386.46,
+          "intentToSettledP95Ms": 412.04,
+          "clickToSettledP50Ms": 100.09,
+          "clickToSettledP95Ms": 125.75,
+          "meanRequestsBeforeClick": 2,
+          "meanTotalRequests": 6.5,
+          "meanUnitDataGets": 1,
+          "meanAccessGets": 1.5,
+          "meanRscGets": 3,
+          "failedRequests": 0
+        },
+        "records": [
+          {
+            "intentToSettledMs": 399.500291999997,
+            "clickToSettledMs": 106.0815419999999,
+            "requestsBeforeClick": 2,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 1,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 371.65491699999257,
+            "clickToSettledMs": 97.17437499998778,
+            "requestsBeforeClick": 2,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 1,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 386.46399999999267,
+            "clickToSettledMs": 98.10891699999047,
+            "requestsBeforeClick": 2,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 1,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 385.5939579999831,
+            "clickToSettledMs": 88.87308299998404,
+            "requestsBeforeClick": 2,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 412.03637499999604,
+            "clickToSettledMs": 125.75458400000934,
+            "requestsBeforeClick": 2,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 389.2151249999879,
+            "clickToSettledMs": 100.27237500000047,
+            "requestsBeforeClick": 2,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 1,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 384.65554200002225,
+            "clickToSettledMs": 103.3228330000129,
+            "requestsBeforeClick": 2,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 1,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 393.88695900002494,
+            "clickToSettledMs": 100.17054200000712,
+            "requestsBeforeClick": 2,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 1,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 395.34920900000725,
+            "clickToSettledMs": 100.96341700002085,
+            "requestsBeforeClick": 2,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 388.85195899999235,
+            "clickToSettledMs": 105.11079199999222,
+            "requestsBeforeClick": 2,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 1,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 392.0227920000034,
+            "clickToSettledMs": 104.00433299998986,
+            "requestsBeforeClick": 2,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 384.7699169999978,
+            "clickToSettledMs": 102.0535830000008,
+            "requestsBeforeClick": 2,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 1,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 374.36900000000605,
+            "clickToSettledMs": 87.44537500001024,
+            "requestsBeforeClick": 2,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 1,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 376.3341669999936,
+            "clickToSettledMs": 88.26624999998603,
+            "requestsBeforeClick": 2,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 383.4501670000027,
+            "clickToSettledMs": 89.72683400000096,
+            "requestsBeforeClick": 2,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 1,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 389.7060829999973,
+            "clickToSettledMs": 100.08804099998088,
+            "requestsBeforeClick": 2,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 390.45791699999245,
+            "clickToSettledMs": 94.35412499998347,
+            "requestsBeforeClick": 2,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 377.57762500000536,
+            "clickToSettledMs": 85.83050000001094,
+            "requestsBeforeClick": 2,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 425.20429199998034,
+            "clickToSettledMs": 145.20912499999395,
+            "requestsBeforeClick": 2,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 372.69183299998986,
+            "clickToSettledMs": 87.80070799999521,
+            "requestsBeforeClick": 2,
+            "requests": 7,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 3,
+            "failedRequests": 0
+          }
+        ]
+      },
+      "mixed_wrong_short": {
+        "summary": {
+          "samples": 20,
+          "intentToSettledP50Ms": 312.17,
+          "intentToSettledP95Ms": 352.96,
+          "clickToSettledP50Ms": 116.51,
+          "clickToSettledP95Ms": 157.29,
+          "meanRequestsBeforeClick": 0,
+          "meanTotalRequests": 6,
+          "meanUnitDataGets": 1,
+          "meanAccessGets": 2,
+          "meanRscGets": 2,
+          "failedRequests": 0
+        },
+        "records": [
+          {
+            "intentToSettledMs": 350.20220800000243,
+            "clickToSettledMs": 154.53504200000316,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 344.32249999999476,
+            "clickToSettledMs": 157.23962499998743,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 345.1564999999973,
+            "clickToSettledMs": 152.14862500000163,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 310.47675000000163,
+            "clickToSettledMs": 110.33499999999185,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 333.49049999998533,
+            "clickToSettledMs": 154.81366600000183,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 328.9327920000069,
+            "clickToSettledMs": 157.2865419999871,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 328.8804170000076,
+            "clickToSettledMs": 150.83400000000256,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 295.03033400001004,
+            "clickToSettledMs": 108.53154199998244,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 312.17116699999315,
+            "clickToSettledMs": 116.5144169999985,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 352.9607079999987,
+            "clickToSettledMs": 160.94120800000383,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 302.27987500000745,
+            "clickToSettledMs": 110.21570800000336,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 350.14716699998826,
+            "clickToSettledMs": 153.9263749999809,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 306.6896659999911,
+            "clickToSettledMs": 114.46024999997462,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 301.73058299999684,
+            "clickToSettledMs": 111.37829200000851,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 301.09599999999045,
+            "clickToSettledMs": 106.29899999999907,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 299.91733399999794,
+            "clickToSettledMs": 108.70645900000818,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 362.0001250000205,
+            "clickToSettledMs": 152.03362500001094,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 307.5100000000093,
+            "clickToSettledMs": 111.84679199999664,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 304.1713330000057,
+            "clickToSettledMs": 115.54441699999734,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          },
+          {
+            "intentToSettledMs": 332.19879200001014,
+            "clickToSettledMs": 152.02512500001467,
+            "requestsBeforeClick": 0,
+            "requests": 6,
+            "unitDataGets": 1,
+            "accessGets": 2,
+            "rscGets": 2,
+            "failedRequests": 0
+          }
+        ]
+      }
+    },
+    "probes": {
+      "hidden_tab": {
+        "name": "hidden_tab",
+        "unitDataGetsDuringIntent": 0
+      },
+      "slow_network": {
+        "name": "slow_network",
+        "unitDataGetsDuringIntent": 0
+      },
+      "save_data": {
+        "name": "save_data",
+        "unitDataGetsDuringIntent": 0
+      },
+      "offline": {
+        "name": "offline",
+        "unitDataGetsDuringIntent": 0,
+        "unitDataGetsAfterReconnect": 1
+      },
+      "hover_cancel_short": {
+        "name": "hover_cancel_short",
+        "unitDataGets": 0,
+        "accessGets": 0
+      },
+      "keyboard": {
+        "name": "keyboard",
+        "unitDataGetsBeforeEnter": 1,
+        "unitDataGetsTotal": 1,
+        "accessGets": 2
+      },
+      "touch": {
+        "name": "touch",
+        "unitDataGets": 1
+      },
+      "revoke_between_intent_and_click": {
+        "name": "revoke_between_intent_and_click",
+        "url": "http://127.0.0.1:3271/app/learning/telephone-courtesy?locale=en",
+        "unitDataGetsBeforeClick": 1,
+        "accessRequestCount": 2,
+        "accessUrls": [
+          "http://127.0.0.1:3271/api/v1/me/access?unitSlugs=telephone-courtesy",
+          "http://127.0.0.1:3271/api/v1/me/access"
+        ],
+        "accessTiming": [
+          {
+            "url": "http://127.0.0.1:3271/api/v1/me/access?unitSlugs=telephone-courtesy",
+            "startedAt": 218542.15375,
+            "status": 403
+          },
+          {
+            "url": "http://127.0.0.1:3271/api/v1/me/access",
+            "startedAt": 218558.739416,
+            "status": 403
+          }
+        ],
+        "scenarioLinksVisible": 0,
+        "bodySnippet": "Skip to main content\ni-serve\nHome\nLearning\nHistory\nQ\nQA Dashboard Student A\nUnable to load learning catalog\n\nYour learning data is currently unavailable. Try reloading the page.\n\nTry again"
+      },
+      "warm_revisit": {
+        "name": "warm_revisit",
+        "unitDataGets": 0,
+        "accessGets": 1
+      }
+    }
+  },
+  "limitations": [
+    "Synthetic R04 fixture clone on loopback Postgres; no production provider calls.",
+    "Measures browser network/latency only; database SQL timing is covered by R05.",
+    "Next Link RSC prefetch remains enabled; TanStack intent prefetch issues only the public unit JSON GET before click."
+  ]
+}

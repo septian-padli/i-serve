@@ -6,7 +6,8 @@ paths:
       operationId: listLearningUnits
       summary: List available published units
       description: Only published units with valid available scenarios; never include draft versions or private
-        configuration.
+        configuration. With `view=card`, returns lightweight card summaries plus a page-scoped collection
+        revision for the requested page/search/sort context; the default response shape is unchanged.
       security:
       - sessionCookie: []
       x-access: student
@@ -38,7 +39,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: ../schemas/learning/PublicUnitPage.schema.json
+                oneOf:
+                - $ref: ../schemas/learning/PublicUnitPage.schema.json
+                - $ref: ../schemas/learning/UnitCardPage.schema.json
         '400':
           $ref: ../responses/problem.yaml
           description: Malformed request / invalid cursor
@@ -101,6 +104,14 @@ paths:
         schema:
           type: string
           minLength: 1
+      - name: view
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - card
+        description: When `card`, items use the lightweight UnitCard summary and the response carries a page-scoped revision for the exact page/search/sort/direction context. Omitted preserves the PublicUnitPage shape.
       x-error-codes:
         '400':
         - VALIDATION_FAILED

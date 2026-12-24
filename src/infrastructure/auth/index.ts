@@ -178,6 +178,7 @@ function createAuth(): AuthService {
     },
     trustedOrigins: [environment.BETTER_AUTH_URL],
     advanced: {
+      cookiePrefix: environment.BETTER_AUTH_COOKIE_PREFIX,
       // Better Auth skips origin checks when NODE_ENV=test; keep them active.
       disableOriginCheck: false,
       disableCSRFCheck: false,

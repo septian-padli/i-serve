@@ -14,7 +14,7 @@ const badgeVariants = cva(
         default:
           'border-[var(--brand-fuchsia-line)] bg-accent text-accent-foreground',
         secondary:
-          'border-[var(--brand-cobalt-line)] bg-secondary-subtle text-secondary',
+          'border-[var(--brand-blue-line)] bg-secondary-subtle text-secondary-subtle-foreground',
         neutral: 'border-border bg-muted text-foreground',
         outline: 'border-input bg-card text-foreground',
         success:

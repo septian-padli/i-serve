@@ -38,6 +38,9 @@ export interface LecturerCopy {
     lockedPublishedBody: string;
     readinessTitle: string;
     readinessReady: string;
+    readinessReadyNote: string;
+    readinessPublished: string;
+    readinessPublishedNote: string;
     readinessBlocked: string;
     blockingTag: string;
     advisoryTag: string;
@@ -474,6 +477,9 @@ export interface LecturerCopy {
     dateRangeNote: string;
     periodFilterLabel: string;
     allOption: string;
+    loadMoreLabel: string;
+    loadingMoreLabel: string;
+    lookupRetryLabel: string;
     interactionStatuses: Record<
       | 'created'
       | 'active'
@@ -535,26 +541,64 @@ export interface LecturerCopy {
     studentCardTitle: string;
     inspectStudentAction: string;
     sessionOverviewTitle: string;
+    activityLabel: string;
     interactionLabel: string;
     assessmentLabel: string;
     feedbackStatusLabel: string;
     endReasonLabel: string;
+    endReasonPending: string;
+    endReasons: Record<
+      | 'manual_finish'
+      | 'objectives_met'
+      | 'inactivity'
+      | 'duration_limit'
+      | 'all_answers'
+      | 'vocab_policy'
+      | 'cancelled'
+      | 'technical_failure',
+      string
+    >;
+    durationLabel: string;
     startedAtLabel: string;
     endedAtLabel: string;
     assessmentCardTitle: string;
     scoreLabel: string;
+    scoreScaleSuffix: string;
+    meanLabel: string;
+    cefrLabel: string;
+    assessedAtLabel: string;
+    unresolvedMetric: string;
     feedbackLabel: string;
     noFeedback: string;
+    dimensionsTitle: string;
+    dimensionsEmpty: string;
+    strongestCriterion: string;
+    focusCriterion: string;
+    radarChartLabel: string;
     versionsTitle: string;
     unitVersionLabel: string;
     scenarioVersionLabel: string;
     configVersionLabel: string;
     rubricVersionLabel: string;
     aiConfigVersionLabel: string;
+    provenanceLabel: string;
     questionsTitle: string;
+    questionSlotLabel: (position: number) => string;
     questionTextHidden: string;
+    submissionAccepted: string;
     vocabTitle: string;
+    vocabStatusLabels: Record<
+      'pending' | 'in_progress' | 'passed' | 'exhausted' | 'failed' | 'skipped',
+      string
+    >;
+    vocabTextKindLabels: Record<'word' | 'phrase' | 'sentence', string>;
+    activityNames: Record<'conversation' | 'activity' | 'vocab_focus', string>;
     speechEvidenceTitle: string;
+    speechAverageTitle: string;
+    speechSegmentsTitle: string;
+    speechSegmentLabel: (index: number) => string;
+    showAllSegments: (count: number) => string;
+    showFewerSegments: string;
     speechStatusLabels: Record<string, string>;
     accuracyLabel: string;
     fluencyLabel: string;
@@ -573,19 +617,22 @@ export interface LecturerCopy {
   settings: {
     title: string;
     description: string;
-    profileTitle: string;
-    profileDescription: string;
+    accountPreferencesTitle: string;
+    accountPreferencesDescription: string;
     nameLabel: string;
     emailLabel: string;
     roleLabel: string;
     statusLabel: string;
     slugLabel: string;
-    preferencesTitle: string;
-    preferencesDescription: string;
     languageLabel: string;
     languageHelper: string;
     localeSavedFeedback: string;
     localeSaveError: string;
+    appearanceLabel: string;
+    appearanceDescription: string;
+    darkModeOption: string;
+    lightModeOption: string;
+    appearanceSaved: string;
     securityTitle: string;
     securityDescription: string;
     editProfileTitle: string;
@@ -605,6 +652,7 @@ export interface LecturerCopy {
     newPasswordMinLength: string;
     newPasswordSameAsCurrent: string;
     confirmPasswordMismatch: string;
+    showPasswordsLabel: string;
     savePasswordAction: string;
     passwordSavedFeedback: string;
     passwordInvalidCurrent: string;
@@ -656,6 +704,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         'Published or disabled entries cannot be edited directly to protect historical versions. Move this item back to draft to edit fields.',
       readinessTitle: 'Publication readiness checks',
       readinessReady: 'Ready to publish',
+      readinessReadyNote: 'All publishing requirements are met.',
+      readinessPublished: 'Published',
+      readinessPublishedNote: 'Published and available to students.',
       readinessBlocked: 'Blocked by readiness requirements',
       blockingTag: 'Required',
       advisoryTag: 'Advisory',
@@ -680,6 +731,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         'Catch the Point requires at least 5 distinct eligible questions before it can be enabled or published.',
       no_eligible_vocab:
         'Language Boost requires at least 1 eligible reference item before it can be enabled or published.',
+      AI_CONFIGURATION_REQUIRED:
+        'Ask an administrator to bind a sealed AI configuration and matching sealed rubric before publishing this non-synthetic content.',
+      AI_CONFIGURATION_INVALID:
+        'The bound AI configuration or its rubric is unsealed, mismatched, or incompatible with this activity.',
     },
     learning: {
       title: 'Learning Management',
@@ -835,7 +890,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         activity: 'Catch the Point',
         vocab: 'Language Boost',
       },
-      availabilityTitle: 'Independent activity availability (FR-205 / BR-001)',
+      availabilityTitle: 'Activity availability',
       availabilityDescription:
         'Enable or disable each activity independently. Invalid activities are blocked from enabling.',
       activityLabels: {
@@ -958,6 +1013,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
           VERSION_MISSING: 'Create a configuration draft first.',
           CONFIG_MISSING: 'Create the activity configuration first.',
           SUBTYPE_MISSING: 'Save the activity configuration first.',
+          AI_CONFIGURATION_REQUIRED:
+            'Ask an administrator to bind a sealed AI configuration and matching sealed rubric before publishing this non-synthetic content.',
+          AI_CONFIGURATION_INVALID:
+            'The bound AI configuration or its rubric is unsealed, mismatched, or incompatible with this activity.',
         },
         maxPointsUnit: 'points',
         addQuestionAction: 'Add question to bank',
@@ -1191,7 +1250,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       title: 'Learning Results',
       description:
         'Filter pilot results by participant, unit, activity type, and time period.',
-      searchPlaceholder: 'Student, unit, scenario',
+      searchPlaceholder: 'Name, unit, scenario',
       studentFilterLabel: 'Student',
       unitFilterLabel: 'Unit',
       scenarioFilterLabel: 'Scenario',
@@ -1204,6 +1263,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         'Calendar dates convert to UTC boundaries; the start is inclusive and the end date includes the full UTC day.',
       periodFilterLabel: 'Period',
       allOption: 'All',
+      loadMoreLabel: 'Load more',
+      loadingMoreLabel: 'Loading...',
+      lookupRetryLabel: 'Retry',
       interactionStatuses: {
         created: 'Created',
         active: 'Active',
@@ -1270,26 +1332,76 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       studentCardTitle: 'Participant context',
       inspectStudentAction: 'Open user detail',
       sessionOverviewTitle: 'Session overview',
+      activityLabel: 'Activity',
       interactionLabel: 'Interaction status',
       assessmentLabel: 'Assessment status',
       feedbackStatusLabel: 'Feedback status',
       endReasonLabel: 'End reason',
+      endReasonPending: 'Session still open',
+      endReasons: {
+        manual_finish: 'Ended manually',
+        objectives_met: 'Objectives met',
+        inactivity: 'Inactivity',
+        duration_limit: 'Duration limit',
+        all_answers: 'All 5 answers submitted',
+        vocab_policy: 'Vocab session finished',
+        cancelled: 'Cancelled by student',
+        technical_failure: 'Technical failure',
+      },
+      durationLabel: 'Duration',
       startedAtLabel: 'Started at',
       endedAtLabel: 'Ended at',
       assessmentCardTitle: 'Independent assessment outcome',
       scoreLabel: 'Final score',
+      scoreScaleSuffix: '/ 100',
+      meanLabel: 'Weighted mean',
+      cefrLabel: 'CEFR estimate',
+      assessedAtLabel: 'Assessed at',
+      unresolvedMetric: 'Not available',
       feedbackLabel: 'Written feedback',
       noFeedback: 'No written feedback recorded for this session state.',
+      dimensionsTitle: 'Rubric criterion breakdown',
+      dimensionsEmpty:
+        'No criterion-level breakdown is available for this attempt.',
+      strongestCriterion: 'Strongest',
+      focusCriterion: 'Focus area',
+      radarChartLabel: 'Rubric criterion radar chart',
       versionsTitle: 'Pinned assessment versions',
       unitVersionLabel: 'Unit version',
       scenarioVersionLabel: 'Scenario version',
       configVersionLabel: 'Configuration version',
       rubricVersionLabel: 'Rubric version ID',
       aiConfigVersionLabel: 'AI configuration ID',
+      provenanceLabel: 'Rubric & AI provenance',
       questionsTitle: 'Activity question evidence',
+      questionSlotLabel: (position) => `Slot ${position}`,
       questionTextHidden: 'Question text is not displayed for this attempt',
+      submissionAccepted: 'Accepted response',
       vocabTitle: 'Language Boost reference items',
+      vocabStatusLabels: {
+        pending: 'Pending',
+        in_progress: 'In progress',
+        passed: 'Passed',
+        exhausted: 'Exhausted',
+        failed: 'Failed',
+        skipped: 'Skipped',
+      },
+      vocabTextKindLabels: {
+        word: 'Word',
+        phrase: 'Phrase',
+        sentence: 'Sentence',
+      },
+      activityNames: {
+        conversation: 'Meet the Guest',
+        activity: 'Catch the Point',
+        vocab_focus: 'Language Boost',
+      },
       speechEvidenceTitle: 'Authorized speech evidence',
+      speechAverageTitle: 'Average across segments',
+      speechSegmentsTitle: 'Per-segment breakdown',
+      speechSegmentLabel: (index) => `Segment #${index}`,
+      showAllSegments: (count) => `Show all ${count} segments`,
+      showFewerSegments: 'Show fewer',
       speechStatusLabels: {
         valid: 'Valid',
         insufficient: 'Insufficient',
@@ -1316,22 +1428,25 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       title: 'Account Settings',
       description:
         'Update your Lecturer display name, interface language preference, and account password.',
-      profileTitle: 'Authenticated profile',
-      profileDescription:
-        'Identity attributes returned by the Better Auth session guard.',
+      accountPreferencesTitle: 'Account & preferences',
+      accountPreferencesDescription:
+        'Account details, interface language, and theme preference.',
       nameLabel: 'Display name',
       emailLabel: 'Email address',
       roleLabel: 'Assigned role',
       statusLabel: 'Account status',
       slugLabel: 'Account identifier',
-      preferencesTitle: 'Interface preferences',
-      preferencesDescription:
-        'Switch between English and Indonesian interface labels and save your preference without altering English exercise content.',
       languageLabel: 'Interface language',
       languageHelper:
-        'Your preferred language is saved to your profile for future sessions.',
-      localeSavedFeedback: 'Language preference saved.',
-      localeSaveError: 'Unable to save language preference.',
+        'Switch menus and controls between English and Indonesian. Exercises stay in English.',
+      localeSavedFeedback: 'Language saved to your account.',
+      localeSaveError: 'Language was not saved. Try again.',
+      appearanceLabel: 'Appearance',
+      appearanceDescription:
+        'Switch between dark and light mode. Your preference syncs across devices.',
+      darkModeOption: 'Dark mode',
+      lightModeOption: 'Light mode',
+      appearanceSaved: 'Appearance saved to your account.',
       securityTitle: 'Profile and password',
       securityDescription:
         'Update your display name or change your current account password.',
@@ -1355,6 +1470,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       newPasswordSameAsCurrent:
         'New password must differ from your current password.',
       confirmPasswordMismatch: 'Password confirmation does not match.',
+      showPasswordsLabel: 'Show passwords',
       savePasswordAction: 'Update password',
       passwordSavedFeedback: 'Password updated successfully.',
       passwordInvalidCurrent: 'Your current password is incorrect.',
@@ -1391,7 +1507,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       createDraft: 'Buat draf',
       cancel: 'Batal',
       deleteDraft: 'Hapus draf',
-      publishSynthetic: 'Terbitkan',
+      publishSynthetic: 'Publikasikan',
       unpublishSynthetic: 'Kembalikan ke draf',
       disableSynthetic: 'Nonaktifkan',
       restoreDraftSynthetic: 'Pulihkan ke draf',
@@ -1404,7 +1520,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       lockedPublishedBody:
         'Konten berstatus terbit atau nonaktif tidak dapat diubah langsung agar versi historis tetap terjaga. Kembalikan ke draf untuk menyunting.',
       readinessTitle: 'Pemeriksaan kesiapan publikasi',
-      readinessReady: 'Siap diterbitkan',
+      readinessReady: 'Siap dipublikasikan',
+      readinessReadyNote: 'Semua syarat penerbitan telah terpenuhi.',
+      readinessPublished: 'Sudah diterbitkan',
+      readinessPublishedNote: 'Aktif dan tersedia untuk mahasiswa.',
       readinessBlocked: 'Terhalang syarat kesiapan',
       blockingTag: 'Wajib',
       advisoryTag: 'Saran',
@@ -1429,6 +1548,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         'Catch the Point memerlukan minimal 5 soal unik yang memenuhi syarat sebelum dapat diaktifkan atau diterbitkan.',
       no_eligible_vocab:
         'Language Boost memerlukan minimal 1 item referensi yang memenuhi syarat sebelum dapat diaktifkan atau diterbitkan.',
+      AI_CONFIGURATION_REQUIRED:
+        'Minta administrator mengikat konfigurasi AI yang telah disegel dan rubrik yang sesuai sebelum menerbitkan konten non-sintetis ini.',
+      AI_CONFIGURATION_INVALID:
+        'Konfigurasi AI atau rubrik yang terikat belum disegel, tidak cocok, atau tidak sesuai dengan aktivitas ini.',
     },
     learning: {
       title: 'Pengelolaan Pembelajaran',
@@ -1583,7 +1706,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         activity: 'Catch the Point',
         vocab: 'Language Boost',
       },
-      availabilityTitle: 'Ketersediaan aktivitas independen (FR-205 / BR-001)',
+      availabilityTitle: 'Ketersediaan aktivitas',
       availabilityDescription:
         'Aktifkan atau nonaktifkan setiap aktivitas secara terpisah. Aktivitas yang belum memenuhi syarat ditolak.',
       activityLabels: {
@@ -1707,6 +1830,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
           VERSION_MISSING: 'Buat draf konfigurasi terlebih dahulu.',
           CONFIG_MISSING: 'Buat konfigurasi aktivitas terlebih dahulu.',
           SUBTYPE_MISSING: 'Simpan konfigurasi aktivitas terlebih dahulu.',
+          AI_CONFIGURATION_REQUIRED:
+            'Minta administrator mengikat konfigurasi AI yang telah disegel dan rubrik yang sesuai sebelum menerbitkan konten non-sintetis ini.',
+          AI_CONFIGURATION_INVALID:
+            'Konfigurasi AI atau rubrik yang terikat belum disegel, tidak cocok, atau tidak sesuai dengan aktivitas ini.',
         },
         maxPointsUnit: 'poin',
         addQuestionAction: 'Tambah soal ke bank',
@@ -1953,6 +2080,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         'Tanggal kalender dikonversi ke batas UTC; awal inklusif dan tanggal akhir mencakup satu hari UTC penuh.',
       periodFilterLabel: 'Periode',
       allOption: 'Semua',
+      loadMoreLabel: 'Muat lebih banyak',
+      loadingMoreLabel: 'Memuat...',
+      lookupRetryLabel: 'Coba lagi',
       interactionStatuses: {
         created: 'Dibuat',
         active: 'Aktif',
@@ -2019,26 +2149,76 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       studentCardTitle: 'Konteks peserta',
       inspectStudentAction: 'Buka detail pengguna',
       sessionOverviewTitle: 'Ringkasan sesi',
+      activityLabel: 'Aktivitas',
       interactionLabel: 'Status interaksi',
       assessmentLabel: 'Status penilaian',
       feedbackStatusLabel: 'Status umpan balik',
       endReasonLabel: 'Alasan berakhir',
+      endReasonPending: 'Sesi belum berakhir',
+      endReasons: {
+        manual_finish: 'Diakhiri manual',
+        objectives_met: 'Tujuan tercapai',
+        inactivity: 'Tidak ada aktivitas',
+        duration_limit: 'Batas durasi',
+        all_answers: '5 jawaban terkirim',
+        vocab_policy: 'Sesi kosakata selesai',
+        cancelled: 'Dibatalkan mahasiswa',
+        technical_failure: 'Kendala teknis',
+      },
+      durationLabel: 'Durasi sesi',
       startedAtLabel: 'Dimulai',
       endedAtLabel: 'Berakhir',
       assessmentCardTitle: 'Hasil penilaian independen',
       scoreLabel: 'Skor akhir',
+      scoreScaleSuffix: '/ 100',
+      meanLabel: 'Rata-rata terbobot',
+      cefrLabel: 'Estimasi CEFR',
+      assessedAtLabel: 'Dinilai pada',
+      unresolvedMetric: 'Tidak tersedia',
       feedbackLabel: 'Umpan balik tertulis',
       noFeedback: 'Tidak ada umpan balik tertulis untuk status sesi ini.',
+      dimensionsTitle: 'Rincian kriteria rubrik',
+      dimensionsEmpty:
+        'Rincian kriteria penilaian belum tersedia untuk sesi ini.',
+      strongestCriterion: 'Terkuat',
+      focusCriterion: 'Perlu perhatian',
+      radarChartLabel: 'Grafik radar kriteria rubrik',
       versionsTitle: 'Versi penilaian tersemat',
       unitVersionLabel: 'Versi unit',
       scenarioVersionLabel: 'Versi skenario',
       configVersionLabel: 'Versi konfigurasi',
       rubricVersionLabel: 'ID versi rubrik',
       aiConfigVersionLabel: 'ID konfigurasi AI',
+      provenanceLabel: 'Provenance rubrik & AI',
       questionsTitle: 'Bukti soal Catch the Point',
+      questionSlotLabel: (position) => `Slot ${position}`,
       questionTextHidden: 'Teks soal tidak ditampilkan untuk percobaan ini',
+      submissionAccepted: 'Jawaban diterima',
       vocabTitle: 'Item referensi Language Boost',
+      vocabStatusLabels: {
+        pending: 'Menunggu',
+        in_progress: 'Berlangsung',
+        passed: 'Lulus standar',
+        exhausted: 'Batas habis',
+        failed: 'Gagal',
+        skipped: 'Dilewati',
+      },
+      vocabTextKindLabels: {
+        word: 'Kata',
+        phrase: 'Frasa',
+        sentence: 'Kalimat',
+      },
+      activityNames: {
+        conversation: 'Meet the Guest',
+        activity: 'Catch the Point',
+        vocab_focus: 'Language Boost',
+      },
       speechEvidenceTitle: 'Bukti ucapan yang diizinkan',
+      speechAverageTitle: 'Rata-rata seluruh segmen',
+      speechSegmentsTitle: 'Rincian per segmen',
+      speechSegmentLabel: (index) => `Segmen #${index}`,
+      showAllSegments: (count) => `Tampilkan semua ${count} segmen`,
+      showFewerSegments: 'Tampilkan lebih sedikit',
       speechStatusLabels: {
         valid: 'Valid',
         insufficient: 'Tidak memadai',
@@ -2064,22 +2244,25 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       title: 'Pengaturan Akun',
       description:
         'Perbarui nama tampilan Dosen, preferensi bahasa antarmuka, dan kata sandi akun Anda.',
-      profileTitle: 'Profil terautentikasi',
-      profileDescription:
-        'Atribut identitas yang dikembalikan oleh pemeriksaan sesi Better Auth.',
+      accountPreferencesTitle: 'Akun & preferensi',
+      accountPreferencesDescription:
+        'Detail akun, bahasa antarmuka, dan preferensi tema.',
       nameLabel: 'Nama tampilan',
       emailLabel: 'Alamat email',
       roleLabel: 'Peran',
       statusLabel: 'Status akun',
       slugLabel: 'Pengenal akun',
-      preferencesTitle: 'Preferensi antarmuka',
-      preferencesDescription:
-        'Ubah label antarmuka antara bahasa Inggris dan Indonesia serta simpan preferensi Anda tanpa mengubah konten latihan bahasa Inggris.',
       languageLabel: 'Bahasa antarmuka',
       languageHelper:
-        'Pilihan bahasa disimpan di profil Anda untuk sesi berikutnya.',
-      localeSavedFeedback: 'Preferensi bahasa disimpan.',
-      localeSaveError: 'Tidak dapat menyimpan preferensi bahasa.',
+        'Ubah bahasa menu dan kontrol antara Inggris dan Indonesia. Materi latihan tetap berbahasa Inggris.',
+      localeSavedFeedback: 'Bahasa tersimpan di akun Anda.',
+      localeSaveError: 'Bahasa belum tersimpan. Coba lagi.',
+      appearanceLabel: 'Tampilan',
+      appearanceDescription:
+        'Beralih antara mode gelap dan terang. Preferensi Anda tersimpan di semua perangkat.',
+      darkModeOption: 'Mode gelap',
+      lightModeOption: 'Mode terang',
+      appearanceSaved: 'Tampilan tersimpan di akun Anda.',
       securityTitle: 'Profil dan kata sandi',
       securityDescription:
         'Perbarui nama tampilan atau ubah kata sandi akun Anda saat ini.',
@@ -2104,6 +2287,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       newPasswordSameAsCurrent:
         'Kata sandi baru harus berbeda dari kata sandi saat ini.',
       confirmPasswordMismatch: 'Konfirmasi kata sandi tidak cocok.',
+      showPasswordsLabel: 'Tampilkan kata sandi',
       savePasswordAction: 'Perbarui kata sandi',
       passwordSavedFeedback: 'Kata sandi berhasil diperbarui.',
       passwordInvalidCurrent: 'Kata sandi saat ini tidak sesuai.',

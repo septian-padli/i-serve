@@ -47,29 +47,32 @@ export function Pagination(props: PaginationProps) {
   const copy = getUiCopy(locale).patterns.pagination;
 
   if (props.mode === 'cursor') {
+    const hasCount = props.loadedCount !== undefined;
     return (
       <nav
         aria-label={props.ariaLabel ?? copy.label}
         className={cn(
-          'flex max-w-full min-w-0 flex-wrap items-center justify-between gap-3 pt-2',
+          'flex max-w-full min-w-0 flex-wrap items-center gap-3 pt-2',
+          hasCount ? 'justify-between' : 'justify-end',
           props.className,
         )}
       >
-        <p
-          aria-live="polite"
-          className="min-w-0 text-sm font-medium tabular-nums text-muted-foreground"
-        >
-          {props.loadedCount !== undefined && props.totalCount !== undefined
-            ? `${props.loadedCount} / ${props.totalCount}`
-            : props.loadedCount !== undefined
-              ? formatTemplate(copy.itemsTotal, { total: props.loadedCount })
-              : null}
-        </p>
+        {hasCount ? (
+          <p
+            aria-live="polite"
+            className="min-w-0 text-sm font-medium tabular-nums text-muted-foreground"
+          >
+            {props.totalCount !== undefined
+              ? `${props.loadedCount} / ${props.totalCount}`
+              : formatTemplate(copy.itemsTotal, { total: props.loadedCount! })}
+          </p>
+        ) : null}
 
         {props.hasMore ? (
           <Button
             type="button"
             variant="outline"
+            className="w-fit"
             loading={props.loadingMore}
             loadingLabel={copy.loadingMore}
             onClick={props.onLoadMore}

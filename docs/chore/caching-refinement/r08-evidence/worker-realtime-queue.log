@@ -1,0 +1,79 @@
+bun test v1.3.14 (0d9b296a)
+{"level":40,"time":"2026-12-20T20:14:31.880Z","service":"i-serve","userId":"WvJvv4erkN7Wpe7rq4xb9Me7R74h0EcZ","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+
+tests/realtime/gateway.test.ts:
+2026-12-20T20:14:31.880Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/src/features/email-verification/mailer.ts:87:11)
+
+{"level":40,"time":"2026-12-20T20:14:32.012Z","service":"i-serve","userId":"fN7o1W5Vudxu7oMA4cwuFxG3pUjkyuzo","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+2026-12-20T20:14:32.012Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/src/features/email-verification/mailer.ts:87:11)
+
+{"level":30,"time":"2026-12-20T20:14:32.117Z","service":"i-serve","component":"realtime-gateway","port":50917,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-20T20:14:32.592Z","service":"i-serve","component":"realtime-gateway","port":50928,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-20T20:14:32.798Z","service":"i-serve","component":"realtime-gateway","port":50930,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-20T20:14:33.681Z","service":"i-serve","component":"realtime-gateway","port":50936,"msg":"Conversation WebSocket gateway listening"}
+{"level":40,"time":"2026-12-20T20:14:34.716Z","service":"i-serve","userId":"LyKrq2DKBekFCDGtoJJDgY7cplDAkG0Q","reason":"DELIVERY_FAILED","msg":"Email verification delivery failed"}
+
+tests/worker/assess-conversation.test.ts:
+2026-12-20T20:14:34.716Z ERROR [Better Auth]: Failed to run background task: 82 |         : 'DELIVERY_FAILED';
+83 |     getLogger().warn(
+84 |       { userId: input.userId, reason },
+85 |       'Email verification delivery failed',
+86 |     );
+87 |     throw new EmailDeliveryError(reason);
+               ^
+EmailDeliveryError: Email delivery failed
+ reason: "DELIVERY_FAILED",
+
+      at sendEmailVerificationEmail (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/src/features/email-verification/mailer.ts:87:11)
+
+{"level":30,"time":"2026-12-20T20:14:34.869Z","service":"i-serve","component":"realtime-gateway","port":50955,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-20T20:14:34.981Z","service":"i-serve","component":"conversation-worker","msg":"Conversation pg-boss worker started"}
+{"level":30,"time":"2026-12-20T20:14:35.594Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a29517-7f57-7ce0-8056-d65c61340518","status":"completed","cefrLevel":"B2","msg":"Conversation assessment committed"}
+{"level":30,"time":"2026-12-20T20:14:35.602Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a29517-7f57-7ce0-8056-d65c61340518","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-20T20:14:36.014Z","service":"i-serve","component":"recompute-statistics-worker","sessionId":"01a29517-7f57-7ce0-8056-d65c61340518","recomputed":true,"msg":"Persisted statistics recomputation finished"}
+{"level":30,"time":"2026-12-20T20:14:36.135Z","service":"i-serve","component":"conversation-worker","msg":"Conversation pg-boss worker stopped"}
+{"level":30,"time":"2026-12-20T20:14:36.234Z","service":"i-serve","component":"realtime-gateway","port":50957,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-20T20:14:36.350Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a29517-849d-7b58-a2d9-54cfffc60872","status":"withheld","cefrLevel":null,"msg":"Conversation assessment committed"}
+{"level":30,"time":"2026-12-20T20:14:36.354Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a29517-849d-7b58-a2d9-54cfffc60872","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-20T20:14:36.448Z","service":"i-serve","component":"realtime-gateway","port":50959,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-20T20:14:36.557Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a29517-857b-74f7-8bf6-ff91d391f2b8","status":"completed","cefrLevel":"B2","msg":"Conversation assessment committed"}
+{"level":30,"time":"2026-12-20T20:14:36.559Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a29517-857b-74f7-8bf6-ff91d391f2b8","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-20T20:14:36.608Z","service":"i-serve","component":"realtime-gateway","port":50961,"msg":"Conversation WebSocket gateway listening"}
+{"level":40,"time":"2026-12-20T20:14:36.713Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a29517-8622-71f7-acca-0f697bb8d89a","failureCode":"INVALID_PROVIDER_JUDGMENT","msg":"Assessment failed after bounded retries"}
+{"level":30,"time":"2026-12-20T20:14:36.716Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a29517-8622-71f7-acca-0f697bb8d89a","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-20T20:14:36.773Z","service":"i-serve","component":"realtime-gateway","port":50963,"msg":"Conversation WebSocket gateway listening"}
+{"level":40,"time":"2026-12-20T20:14:36.859Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a29517-86c7-75c8-8486-222143c4eb90","reason":"EVIDENCE_EXPIRED","msg":"Assessment failed safely"}
+{"level":30,"time":"2026-12-20T20:14:36.862Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a29517-86c7-75c8-8486-222143c4eb90","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-20T20:14:36.937Z","service":"i-serve","component":"realtime-gateway","port":50965,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-20T20:14:37.017Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a29517-8767-7c23-9e8b-49d5a9e7f8ee","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-20T20:14:37.108Z","service":"i-serve","component":"realtime-gateway","port":50967,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-20T20:14:37.226Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a29517-880d-7661-9a46-3ba77b663b20","status":"completed","cefrLevel":"B2","msg":"Conversation assessment committed"}
+{"level":30,"time":"2026-12-20T20:14:37.229Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a29517-880d-7661-9a46-3ba77b663b20","outcome":"purged","msg":"Session temporary evidence purged"}
+{"level":30,"time":"2026-12-20T20:14:37.333Z","service":"i-serve","component":"realtime-gateway","port":50969,"msg":"Conversation WebSocket gateway listening"}
+{"level":30,"time":"2026-12-20T20:14:37.478Z","service":"i-serve","component":"assess-conversation-worker","sessionId":"01a29517-88e1-78f2-a890-e556468e52d8","status":"withheld","cefrLevel":null,"msg":"Conversation assessment committed"}
+{"level":30,"time":"2026-12-20T20:14:37.481Z","service":"i-serve","component":"evidence-cleanup","sessionId":"01a29517-88e1-78f2-a890-e556468e52d8","outcome":"purged","msg":"Session temporary evidence purged"}
+
+ 17 pass
+ 0 fail
+ 189 expect() calls
+Ran 17 tests across 5 files. [6.60s]

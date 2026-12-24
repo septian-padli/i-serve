@@ -4,10 +4,15 @@ import {
   type DatabaseClient,
 } from '../../infrastructure/database/client';
 import {
+  activityConfigurationVersions,
+  activityConfigurations,
   learningAssets,
+  learningUnits,
+  scenarios,
   vocabReferences,
 } from '../../infrastructure/database/schema';
 import { computeTtsSourceDigest } from '../../infrastructure/ai/tts/mock-tts-generator';
+import { isReusableAudioForItem } from './audio-reuse-validation';
 
 type DbReader = Pick<DatabaseClient['db'], 'select'>;
 
@@ -23,6 +28,8 @@ export interface VocabPoolRow {
   assetState: string | null;
   assetReviewedAt: Date | null;
   assetSourceDigest: string | null;
+  assetMetadata: unknown;
+  unitSlug: string;
 }
 
 export function expectedVocabAudioSourceDigest(referenceText: string): string {
@@ -34,12 +41,19 @@ export function expectedVocabAudioSourceDigest(referenceText: string): string {
 
 /** Ready, reviewed, source-matching reference audio for one reference row. */
 export function hasReviewedVocabAudio(row: VocabPoolRow): boolean {
+  const sharedOk = isReusableAudioForItem({
+    metadata: row.assetMetadata,
+    unitSlug: row.unitSlug,
+    text: row.referenceText,
+  });
   return (
     row.audioAssetId !== null &&
-    row.assetKind === 'vocab_example_audio' &&
     row.assetState === 'ready' &&
     row.assetReviewedAt !== null &&
-    row.assetSourceDigest === expectedVocabAudioSourceDigest(row.referenceText)
+    ((row.assetKind === 'vocab_example_audio' &&
+      row.assetSourceDigest ===
+        expectedVocabAudioSourceDigest(row.referenceText)) ||
+      sharedOk)
   );
 }
 
@@ -65,8 +79,26 @@ export async function loadVocabPool(
       assetState: learningAssets.state,
       assetReviewedAt: learningAssets.reviewedAt,
       assetSourceDigest: learningAssets.sourceDigest,
+      assetMetadata: learningAssets.generationMetadata,
+      unitSlug: learningUnits.slug,
     })
     .from(vocabReferences)
+    .innerJoin(
+      activityConfigurationVersions,
+      eq(
+        activityConfigurationVersions.id,
+        vocabReferences.configurationVersionId,
+      ),
+    )
+    .innerJoin(
+      activityConfigurations,
+      eq(
+        activityConfigurations.id,
+        activityConfigurationVersions.configurationId,
+      ),
+    )
+    .innerJoin(scenarios, eq(scenarios.id, activityConfigurations.scenarioId))
+    .innerJoin(learningUnits, eq(learningUnits.id, scenarios.unitId))
     .leftJoin(
       learningAssets,
       eq(learningAssets.id, vocabReferences.audioAssetId),
@@ -104,8 +136,26 @@ export async function loadEligibleVocabReferenceForAudio(
       assetState: learningAssets.state,
       assetReviewedAt: learningAssets.reviewedAt,
       assetSourceDigest: learningAssets.sourceDigest,
+      assetMetadata: learningAssets.generationMetadata,
+      unitSlug: learningUnits.slug,
     })
     .from(vocabReferences)
+    .innerJoin(
+      activityConfigurationVersions,
+      eq(
+        activityConfigurationVersions.id,
+        vocabReferences.configurationVersionId,
+      ),
+    )
+    .innerJoin(
+      activityConfigurations,
+      eq(
+        activityConfigurations.id,
+        activityConfigurationVersions.configurationId,
+      ),
+    )
+    .innerJoin(scenarios, eq(scenarios.id, activityConfigurations.scenarioId))
+    .innerJoin(learningUnits, eq(learningUnits.id, scenarios.unitId))
     .leftJoin(
       learningAssets,
       eq(learningAssets.id, vocabReferences.audioAssetId),

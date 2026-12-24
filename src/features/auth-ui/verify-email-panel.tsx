@@ -146,7 +146,7 @@ export function VerifyEmailPanel({
             <p className="text-sm leading-relaxed text-muted-foreground">
               {copy.verifyEmail.requestNewLinkNote}
             </p>
-            <ResendVerificationControl locale={locale} />
+            <ResendVerificationControl locale={locale} autoFocus />
           </>
         ) : null}
       </CardContent>

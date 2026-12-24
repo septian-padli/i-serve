@@ -3,7 +3,13 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, Settings2, Trash2 } from 'lucide-react';
+import {
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Plus,
+  Settings2,
+  Trash2,
+} from 'lucide-react';
 import type {
   ConfigList,
   Material,
@@ -15,6 +21,10 @@ import type {
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
+import { invalidateTargets } from '@/lib/query/invalidation';
+import { keys } from '@/lib/query/keys';
 import {
   ApiProblemError,
   m02Client,
@@ -42,9 +52,14 @@ import { cardVariants } from '@/components/ui/card';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { toast } from 'sonner';
 import { cn } from '@/lib/ui/cn';
 import { getLecturerCopy } from './copy';
-import { ActionFeedbackAlert, ReadinessPanel } from './shared';
+import {
+  mapWithConcurrency,
+  ReadinessPanel,
+  useUnsavedNavigationGuard,
+} from './shared';
 
 interface ScenarioRowMeta {
   scenario: ScenarioManagement;
@@ -66,11 +81,9 @@ function scenarioDisplayContent(s: ScenarioManagement) {
 
 export function UnitDetail({ unitSlug }: { unitSlug: string }) {
   const router = useRouter();
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
+  const queryClient = useQueryClient();
   const copy = getLecturerCopy(locale);
-  const [statistics, setStatistics] = React.useState<StatisticsView | null>(
-    null,
-  );
 
   const [loadState, setLoadState] = React.useState<
     'loading' | 'ready' | 'not_found' | 'error'
@@ -83,6 +96,10 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
     activities: [],
   });
   const [scenarios, setScenarios] = React.useState<ScenarioRowMeta[]>([]);
+  const [scenarioSearch, setScenarioSearch] = React.useState('');
+  const [scenarioStatusFilter, setScenarioStatusFilter] = React.useState<
+    'all' | 'published' | 'draft'
+  >('all');
 
   const [title, setTitle] = React.useState('');
   const [summary, setSummary] = React.useState('');
@@ -92,32 +109,78 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
     type: 'doc',
     content: [],
   });
+  const [materialsOpen, setMaterialsOpen] = React.useState(false);
+  const materialsPanelId = React.useId();
 
   const [titleError, setTitleError] = React.useState<string | null>(null);
-  const [feedback, setFeedback] = React.useState<string | null>(null);
-  const [actionError, setActionError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [statusConfirm, setStatusConfirm] = React.useState<
     'published' | 'unpublish' | 'discard' | 'delete' | null
   >(null);
+  const [baselineSnapshot, setBaselineSnapshot] = React.useState('');
+  const formSnapshot = React.useMemo(
+    () =>
+      JSON.stringify({
+        title,
+        summary,
+        objectives,
+        material,
+        newObjective,
+      }),
+    [title, summary, objectives, material, newObjective],
+  );
+  const hasUnsavedChanges =
+    loadState === 'ready' &&
+    baselineSnapshot.length > 0 &&
+    formSnapshot !== baselineSnapshot;
+  const { pendingHref, setPendingHref, confirmLeave } =
+    useUnsavedNavigationGuard(hasUnsavedChanges, (href) => router.push(href));
 
   const syncFormFromUnit = React.useCallback((u: UnitManagement) => {
     const active = u.draft?.content ?? u.published?.content;
     if (!active) return;
+    const nextMaterial = active.materials as RichTextDocument;
     setTitle(active.title);
     setSummary(active.summary ?? '');
     setObjectives([...active.objectives]);
-    setMaterial(active.materials as RichTextDocument);
+    setMaterial(nextMaterial);
+    setBaselineSnapshot(
+      JSON.stringify({
+        title: active.title,
+        summary: active.summary ?? '',
+        objectives: [...active.objectives],
+        material: nextMaterial,
+        newObjective: '',
+      }),
+    );
   }, []);
 
   const fetchUnitBundle = React.useCallback(async () => {
-    const [unitRes, readinessRes, scenariosPage] = await Promise.all([
+    const [unitRes, readinessRes] = await Promise.all([
       m02Client.getUnit(unitSlug),
       m02Client.checkUnitReadiness(unitSlug),
-      m02Client.listScenarios(unitSlug, { page: 1, pageSize: 100 }),
     ]);
-    const metas = await Promise.all(
-      scenariosPage.items.map(async (scenario) => {
+    const scenarioItems: ScenarioManagement[] = [];
+    let scenarioPageNo = 1;
+    let scenarioTotal = 0;
+    for (;;) {
+      const pageRes = await m02Client.listScenarios(unitSlug, {
+        page: scenarioPageNo,
+        pageSize: 100,
+        sort: 'updatedAt',
+        direction: 'desc',
+      });
+      scenarioItems.push(...pageRes.items);
+      scenarioTotal = Number(pageRes.pagination.total);
+      if (scenarioItems.length >= scenarioTotal || pageRes.items.length === 0) {
+        break;
+      }
+      scenarioPageNo += 1;
+    }
+    const metas = await mapWithConcurrency(
+      scenarioItems,
+      4,
+      async (scenario) => {
         try {
           const configs = await m02Client.listActivityConfigs(
             unitSlug,
@@ -127,7 +190,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
         } catch {
           return { scenario, configs: null };
         }
-      }),
+      },
     );
     return { unitRes, readinessRes, metas };
   }, [unitSlug]);
@@ -182,20 +245,19 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       cancelled = true;
     };
   }, [fetchUnitBundle, syncFormFromUnit]);
-  React.useEffect(() => {
-    let cancelled = false;
-    m06Client
-      .getUnitStatistics(unitSlug)
-      .then((view) => {
-        if (!cancelled) setStatistics(view);
-      })
-      .catch(() => {
-        if (!cancelled) setStatistics(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [unitSlug]);
+  // The editor bundle (draft content, readiness, ETag) is fetched fresh and
+  // never cached: it is mutable form/write-precondition state. Only the
+  // read-only statistics aggregate is eligible for the scoped cache.
+  const statisticsQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
+    queryKey: keys.lecturerUnitStatistics(profile.slug, unitSlug),
+    fetch: ({ signal }) => m06Client.getUnitStatistics(unitSlug, { signal }),
+    access: {},
+    ttl: 'lecturerManagement',
+  });
+  const statistics: StatisticsView | null =
+    statisticsQuery.status === 'ready' ? statisticsQuery.data : null;
   const aggregate =
     statistics?.status === 'ready' ? statistics.aggregate : null;
   const totalSessions = aggregate ? Number(aggregate.sourceSessionCount) : null;
@@ -215,29 +277,13 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       label: locale === 'id' ? 'Total sesi' : 'Total sessions',
       value: totalSessions,
       emptyValueLabel: copy.common.unavailableLabel,
+      tone: 'vocab-focus',
     },
     {
       label: locale === 'id' ? 'Sesi berskor' : 'Scored sessions',
       value: scoredSessions,
       emptyValueLabel: copy.common.unavailableLabel,
-    },
-    {
-      label: 'Meet the Guest',
-      value: activityCount('conversation'),
-      emptyValueLabel: copy.common.unavailableLabel,
-      tone: 'primary',
-    },
-    {
-      label: 'Catch the Point',
-      value: activityCount('activity'),
-      emptyValueLabel: copy.common.unavailableLabel,
-      tone: 'secondary',
-    },
-    {
-      label: 'Language Boost',
-      value: activityCount('vocab_focus'),
-      emptyValueLabel: copy.common.unavailableLabel,
-      tone: 'muted',
+      tone: 'conversation',
     },
     {
       label: locale === 'id' ? 'Tanpa skor' : 'Not scored',
@@ -246,7 +292,25 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
           ? totalSessions - scoredSessions
           : null,
       emptyValueLabel: copy.common.unavailableLabel,
-      tone: 'muted',
+      tone: 'ai-activity',
+    },
+    {
+      label: 'Meet the Guest',
+      value: activityCount('conversation'),
+      emptyValueLabel: copy.common.unavailableLabel,
+      tone: 'conversation',
+    },
+    {
+      label: 'Catch the Point',
+      value: activityCount('activity'),
+      emptyValueLabel: copy.common.unavailableLabel,
+      tone: 'ai-activity',
+    },
+    {
+      label: 'Language Boost',
+      value: activityCount('vocab_focus'),
+      emptyValueLabel: copy.common.unavailableLabel,
+      tone: 'vocab-focus',
     },
   ];
 
@@ -320,11 +384,29 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
     );
   };
 
+  const filteredScenarios = React.useMemo(
+    () =>
+      scenarios.filter((row) => {
+        if (
+          scenarioStatusFilter !== 'all' &&
+          row.scenario.status !== scenarioStatusFilter
+        ) {
+          return false;
+        }
+        return true;
+      }),
+    [scenarioStatusFilter, scenarios],
+  );
+
   const scenarioColumns: DataTableColumn<ScenarioRowMeta>[] = [
     {
       id: 'scenario',
       header: copy.unitDetail.scenarioColumns.scenario,
       isRowHeader: true,
+      enableSorting: true,
+      sortValue: (row) => scenarioDisplayContent(row.scenario).title,
+      filterValue: (row) =>
+        `${scenarioDisplayContent(row.scenario).title} ${row.scenario.slug}`,
       cell: (row) => {
         const content = scenarioDisplayContent(row.scenario);
         return (
@@ -359,6 +441,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       id: 'action',
       header: copy.unitDetail.scenarioColumns.action,
       align: 'right',
+      hideable: false,
       cell: (row) => (
         <div className="flex justify-end">
           <RowActionLink
@@ -374,10 +457,21 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
     },
   ];
 
+  const invalidateUnitCaches = React.useCallback(
+    () =>
+      invalidateTargets(
+        queryClient,
+        { profileSlug: profile.slug, role: 'lecturer' },
+        [
+          { resource: 'lecturer-unit', unitSlug },
+          { resource: 'lecturer-lookups' },
+        ],
+      ),
+    [queryClient, profile.slug, unitSlug],
+  );
+
   const handleSaveDraft = async (event: React.FormEvent) => {
     event.preventDefault();
-    setFeedback(null);
-    setActionError(null);
 
     if (!title.trim()) {
       setTitleError(copy.unitCreate.validationTitleRequired);
@@ -399,9 +493,23 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       setEtag(res.etag ?? '');
       syncFormFromUnit(res.data);
       setReadiness(await m02Client.checkUnitReadiness(unitSlug));
-      setFeedback(copy.common.savedFeedback);
+      await invalidateUnitCaches();
+      toast.success(copy.common.savedFeedback);
     } catch (err) {
-      setActionError(
+      if (err instanceof ApiProblemError && err.status === 412) {
+        // Stale precondition: refresh the authoritative unit/ETag but keep the
+        // dirty draft fields the lecturer is editing.
+        const fresh = await m02Client.getUnit(unitSlug).catch(() => null);
+        if (fresh) {
+          setUnit(fresh.data);
+          setEtag(fresh.etag ?? '');
+          const freshReadiness = await m02Client
+            .checkUnitReadiness(unitSlug)
+            .catch(() => null);
+          if (freshReadiness) setReadiness(freshReadiness);
+        }
+      }
+      toast.error(
         err instanceof Error
           ? `${copy.common.errorPrefix}: ${err.message}`
           : copy.common.errorPrefix,
@@ -425,8 +533,6 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
   };
 
   const handleConfirmAction = async () => {
-    setFeedback(null);
-    setActionError(null);
     const action = statusConfirm;
     setStatusConfirm(null);
     if (!action || !unit) return;
@@ -435,13 +541,15 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
     try {
       if (action === 'delete') {
         await m02Client.deleteUnit(unitSlug, etag);
+        await invalidateUnitCaches();
         router.push(localeHref('/admin/learning', locale));
         return;
       }
       if (action === 'discard') {
         await m02Client.discardUnitDraft(unitSlug, etag);
+        await invalidateUnitCaches();
         await refreshAll();
-        setFeedback(copy.common.deletedFeedback);
+        toast.success(copy.common.deletedFeedback);
         return;
       }
       if (action === 'published') {
@@ -450,7 +558,8 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
         setEtag(res.etag ?? '');
         syncFormFromUnit(res.data);
         setReadiness(await m02Client.checkUnitReadiness(unitSlug));
-        setFeedback(copy.common.statusUpdatedFeedback);
+        await invalidateUnitCaches();
+        toast.success(copy.common.statusUpdatedFeedback);
         return;
       }
       if (action === 'unpublish') {
@@ -459,10 +568,11 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
         setEtag(res.etag ?? '');
         syncFormFromUnit(res.data);
         setReadiness(await m02Client.checkUnitReadiness(unitSlug));
-        setFeedback(copy.common.statusUpdatedFeedback);
+        await invalidateUnitCaches();
+        toast.success(copy.common.statusUpdatedFeedback);
       }
     } catch (err) {
-      setActionError(
+      toast.error(
         err instanceof Error
           ? `${copy.common.errorPrefix}: ${err.message}`
           : copy.common.errorPrefix,
@@ -490,6 +600,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
             setLoadState('loading');
             void refreshAll();
           }}
+          locale={locale}
         />
       </div>
     );
@@ -585,16 +696,20 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
                 disabled={busy}
                 onClick={() => setStatusConfirm('delete')}
               >
-                {copy.common.deleteDraft}
+                <Trash2 aria-hidden="true" />
+                <span>{copy.common.deleteDraft}</span>
               </Button>
             ) : null}
           </div>
         }
       />
 
-      <ActionFeedbackAlert feedback={feedback} error={actionError} />
-
-      <ReadinessPanel report={readiness} locale={locale} />
+      <ReadinessPanel
+        report={readiness}
+        locale={locale}
+        isPublished={isPublished}
+        hasDraft={hasDraft}
+      />
 
       <form onSubmit={handleSaveDraft} className="space-y-6" noValidate>
         <SectionCard
@@ -673,10 +788,10 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
                   />
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="destructive-outline"
                     size="icon"
                     aria-label={`${copy.common.removeItem} ${idx + 1}`}
-                    className="shrink-0 text-muted-foreground hover:text-destructive-subtle-foreground"
+                    className="shrink-0"
                     onClick={() => {
                       setObjectives((prev) =>
                         prev.filter((item) => item.key !== objective.key),
@@ -708,25 +823,56 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
               </div>
             </div>
 
-            <div className="space-y-2 border-t border-border pt-5">
-              <h3 className="text-sm font-semibold text-foreground">
-                {copy.unitCreate.materialsTitle}
+            <div className="border-t border-border pt-5">
+              <h3>
+                <button
+                  type="button"
+                  aria-expanded={materialsOpen}
+                  aria-controls={materialsPanelId}
+                  onClick={() => setMaterialsOpen((prev) => !prev)}
+                  className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-md)] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <span className="text-sm font-semibold text-foreground transition-colors group-hover:text-primary">
+                    {copy.unitCreate.materialsTitle}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'inline-flex size-10 shrink-0 items-center justify-center rounded-full border transition-colors lg:size-9',
+                      materialsOpen
+                        ? 'border-transparent bg-primary-subtle text-accent-foreground'
+                        : 'border-[var(--control-border)] bg-transparent text-foreground group-hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)]',
+                    )}
+                  >
+                    {materialsOpen ? (
+                      <ChevronsDownUp className="size-4" />
+                    ) : (
+                      <ChevronsUpDown className="size-4" />
+                    )}
+                  </span>
+                </button>
               </h3>
-              <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+              <p className="mt-1 max-w-prose text-sm leading-relaxed text-muted-foreground">
                 {copy.unitCreate.materialsDescription}
               </p>
 
-              <RichTextEditor
-                id="unit-detail-material"
-                label={copy.unitCreate.materialLabel}
-                value={material}
-                onChange={setMaterial}
-                resolveAssetUrl={(assetId) =>
-                  `/api/v1/assets/${assetId}/mock-content`
-                }
-                locale={locale}
-                surface="inline"
-              />
+              <div
+                id={materialsPanelId}
+                hidden={!materialsOpen}
+                className="pt-4"
+              >
+                <RichTextEditor
+                  id="unit-detail-material"
+                  label={copy.unitCreate.materialLabel}
+                  value={material}
+                  onChange={setMaterial}
+                  resolveAssetUrl={(assetId) =>
+                    `/api/v1/assets/${assetId}/mock-content`
+                  }
+                  locale={locale}
+                  surface="inline"
+                />
+              </div>
             </div>
 
             <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
@@ -765,12 +911,49 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
       >
         <DataTable
           columns={scenarioColumns}
-          rows={scenarios}
+          rows={filteredScenarios}
           getRowKey={(row) => row.scenario.slug}
           caption={copy.unitDetail.scenariosTitle}
           mobileLayout="cards"
           mobileRender={renderScenarioCard}
           locale={locale}
+          preferences={{ tableId: 'lecturer-unit-scenarios' }}
+          pagination={{ mode: 'client', initialPageSize: 10 }}
+          toolbar={{
+            className: 'border-border/70 bg-background/60 p-3.5',
+            search: {
+              value: scenarioSearch,
+              onChange: setScenarioSearch,
+              placeholder:
+                locale === 'id' ? 'Cari skenario...' : 'Search scenarios...',
+            },
+            filters: [
+              {
+                id: 'scenario-status',
+                label: locale === 'id' ? 'Status skenario' : 'Scenario status',
+                value: scenarioStatusFilter,
+                options: [
+                  { value: 'all', label: locale === 'id' ? 'Semua' : 'All' },
+                  {
+                    value: 'published',
+                    label: locale === 'id' ? 'Terbit' : 'Published',
+                  },
+                  { value: 'draft', label: locale === 'id' ? 'Draf' : 'Draft' },
+                ],
+                onChange: (value) =>
+                  setScenarioStatusFilter(
+                    value as 'all' | 'published' | 'draft',
+                  ),
+              },
+            ],
+            hasActiveFilters:
+              scenarioSearch.trim().length > 0 ||
+              scenarioStatusFilter !== 'all',
+            onReset: () => {
+              setScenarioSearch('');
+              setScenarioStatusFilter('all');
+            },
+          }}
           emptyState={
             <EmptyState
               title={copy.unitDetail.noScenariosTitle}
@@ -826,6 +1009,11 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
                   : 'Unpublished draft changes will be discarded.'
                 : copy.unitDetail.unpublishConfirmDescription
         }
+        confirmIcon={
+          statusConfirm === 'delete' || statusConfirm === 'discard' ? (
+            <Trash2 aria-hidden="true" />
+          ) : undefined
+        }
         variant={
           statusConfirm === 'delete' || statusConfirm === 'discard'
             ? 'destructive'
@@ -833,6 +1021,19 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
         }
         locale={locale}
         onConfirm={() => void handleConfirmAction()}
+      />
+      <ConfirmDialog
+        open={pendingHref !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingHref(null);
+        }}
+        title={copy.common.unsavedTitle}
+        description={copy.common.unsavedDescription}
+        confirmLabel={copy.common.leaveWithoutSaving}
+        cancelLabel={copy.common.stayAndEdit}
+        variant="destructive"
+        locale={locale}
+        onConfirm={confirmLeave}
       />
     </div>
   );

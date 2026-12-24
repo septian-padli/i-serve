@@ -18,6 +18,10 @@ import type { UiLocale } from '@/lib/ui/types';
 import { Button } from '@/components/ui/button';
 import { BrandMark } from '@/components/layout/brand-mark';
 import { SkipLink } from '@/components/layout/skip-link';
+import {
+  ACTIVITY_TINT_CLASS,
+  type LearningActivityType,
+} from './activity-badge';
 import { ConfirmDialog } from './confirm-dialog';
 import { StatusBadge, type StatusBadgeKind } from './status-badge';
 
@@ -40,11 +44,13 @@ export interface PracticeFrameProps {
   title: string;
   subtitle?: string;
   progressLabel?: string;
+  activityType?: LearningActivityType;
   locale?: UiLocale;
   onExit: () => void;
   exitLabel?: string;
   confirmExit?: boolean;
   layout?: 'split' | 'centered';
+  headerSlot?: React.ReactNode;
   contextTitle?: string;
   contextPanel?: React.ReactNode;
   voiceState?: PracticeVoiceState;
@@ -85,11 +91,13 @@ export function PracticeFrame({
   title,
   subtitle,
   progressLabel,
+  activityType,
   locale = 'en',
   onExit,
   exitLabel,
   confirmExit = false,
   layout = 'centered',
+  headerSlot,
   contextTitle,
   contextPanel,
   voiceState,
@@ -112,6 +120,7 @@ export function PracticeFrame({
   };
 
   const VoiceIcon = voiceState ? VOICE_ICON_MAP[voiceState.status] : null;
+  const resolvedExitLabel = exitLabel ?? frameCopy.exitLabel;
 
   return (
     <div
@@ -123,29 +132,27 @@ export function PracticeFrame({
       <SkipLink label={uiCopy.actions.skipToContent} />
 
       <header className="sticky top-0 z-30 border-b border-border/70 bg-card">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
-          <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
-            <BrandMark href="/app" codename={uiCopy.brand.codename} compact />
+        <div className="mx-auto flex min-h-14 w-full max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:px-6 sm:py-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <BrandMark
+              href="/app"
+              codename={uiCopy.brand.codename}
+              compact
+              className="hidden sm:inline-flex"
+            />
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <p className="break-words text-sm font-semibold leading-snug text-foreground sm:text-base">
-                  {title}
-                </p>
-                <StatusBadge
-                  status="simulation"
-                  label={frameCopy.simulationBadge}
-                  locale={locale}
-                />
-              </div>
+              <p className="truncate text-sm font-semibold leading-snug text-foreground sm:text-base">
+                {title}
+              </p>
               {subtitle ? (
-                <p className="mt-0.5 break-words text-xs leading-relaxed text-muted-foreground">
+                <p className="hidden truncate text-xs leading-relaxed text-muted-foreground sm:block">
                   {subtitle}
                 </p>
               ) : null}
             </div>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {progressLabel ? (
               <span className="whitespace-nowrap rounded-full border border-border/70 bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground">
                 {progressLabel}
@@ -156,10 +163,23 @@ export function PracticeFrame({
               type="button"
               variant="outline"
               size="sm"
+              aria-label={resolvedExitLabel}
               onClick={handleExitClick}
+              className="shrink-0"
             >
               <LogOut className="size-4" aria-hidden="true" />
-              <span>{exitLabel ?? frameCopy.exitLabel}</span>
+              {exitLabel ? (
+                <span className="max-w-32 truncate sm:max-w-none">
+                  {resolvedExitLabel}
+                </span>
+              ) : (
+                <>
+                  <span className="sm:hidden">
+                    {frameCopy.exitCompactLabel}
+                  </span>
+                  <span className="hidden sm:inline">{resolvedExitLabel}</span>
+                </>
+              )}
             </Button>
           </div>
         </div>
@@ -168,16 +188,48 @@ export function PracticeFrame({
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 py-5 outline-none sm:px-6 sm:py-8"
+        className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-4 pt-[var(--gutter-block-start)] pb-6 outline-none sm:px-6 sm:pb-8"
       >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {subtitle ? (
+            <p className="text-xs font-medium text-muted-foreground sm:hidden">
+              {subtitle}
+            </p>
+          ) : null}
+          <StatusBadge
+            status="simulation"
+            label={frameCopy.simulationBadge}
+            locale={locale}
+          />
+        </div>
+
         {voiceState ? (
           <div
             role="status"
             aria-live="polite"
-            className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-border/70 bg-card px-4 py-3 shadow-[var(--shadow-surface)] sm:flex-row sm:items-center sm:justify-between"
+            className={cn(
+              'flex flex-col gap-3 rounded-[var(--radius-card)] border bg-card px-4 py-3 shadow-[var(--shadow-surface)] sm:flex-row sm:items-center sm:justify-between',
+              activityType === 'conversation' && voiceState.status !== 'error'
+                ? 'border-[var(--activity-conversation-line)]'
+                : activityType === 'activity' && voiceState.status !== 'error'
+                  ? 'border-[var(--activity-ai-line)]'
+                  : activityType === 'vocab_focus' &&
+                      voiceState.status !== 'error'
+                    ? 'border-[var(--activity-vocab-line)]'
+                    : 'border-border/70',
+            )}
           >
             <div className="flex min-w-0 items-start gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary-subtle text-secondary">
+              <span
+                className={cn(
+                  'flex size-10 shrink-0 items-center justify-center rounded-full',
+                  voiceState.status === 'error'
+                    ? 'bg-destructive/15 text-destructive'
+                    : activityType
+                      ? ACTIVITY_TINT_CLASS[activityType]
+                      : 'bg-secondary-subtle text-secondary',
+                )}
+              >
                 {VoiceIcon ? (
                   <VoiceIcon className="size-5" aria-hidden={true} />
                 ) : null}
@@ -200,6 +252,8 @@ export function PracticeFrame({
             />
           </div>
         ) : null}
+
+        {headerSlot ? <div>{headerSlot}</div> : null}
 
         {layout === 'split' && contextPanel ? (
           <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
@@ -239,7 +293,7 @@ export function PracticeFrame({
         )}
 
         {controls ? (
-          <div className="mt-auto rounded-[var(--radius-card)] border border-border/70 bg-card p-4 shadow-[var(--shadow-surface)] sm:p-5">
+          <div className="rounded-[var(--radius-card)] border border-border/70 bg-card p-4 shadow-[var(--shadow-surface)] sm:p-5">
             {controls}
           </div>
         ) : null}
@@ -252,6 +306,7 @@ export function PracticeFrame({
         description={frameCopy.exitConfirmDescription}
         confirmLabel={frameCopy.exitConfirmAction}
         cancelLabel={frameCopy.stayAction}
+        confirmIcon={<LogOut aria-hidden="true" />}
         variant="destructive"
         locale={locale}
         onConfirm={() => {

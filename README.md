@@ -93,6 +93,8 @@ Open `http://localhost:3000`. Migrations are replay-safe. The basic `bun run db:
 | Purpose                            | Command                                                      |
 | ---------------------------------- | ------------------------------------------------------------ |
 | Development server                 | `bun run dev`                                                |
+| Full dev stack (one terminal)      | `make dev`                                                   |
+| Dev stack over Tailscale           | `make dev:net`                                               |
 | Production build / local server    | `bun run build` / `bun run start`                            |
 | Lint / strict types                | `bun run lint` / `bun run typecheck`                         |
 | Format changed files               | `bunx prettier --write <paths>`                              |
@@ -105,8 +107,30 @@ Open `http://localhost:3000`. Migrations are replay-safe. The basic `bun run db:
 | Auth regression                    | `bun run auth:test`                                          |
 | First-Lecturer provisioning        | `bun run auth:bootstrap`                                     |
 | Reconcile missing Student profiles | `bun run auth:reconcile`                                     |
+| Test environment preflight         | `bun run test:preflight -- <unit|integration|e2e>`           |
+| Fast lightweight checks            | `bun run test:fast` or `bun run test:fast -- <eligible-test-path ...>` |
+| Broad non-E2E unit gate            | `bun run test:unit`                                          |
 | QA integration checks              | `bun run test:integration`                                   |
 | Browser E2E                        | `bun run test:e2e`                                           |
+| Build artifact verification        | `bun run build` then `bun run test:artifacts`                |
+| Freeze evidence gate               | `bun run test:evidence -- run --baseline <ref> --candidate <ref> --out <dir>` |
+
+### Isolated Worktree Development
+
+Each simultaneous checkout needs its own `.env`: set a unique `COMPOSE_PROJECT_NAME`, `POSTGRES_DEV_PORT`, `POSTGRES_TEST_PORT`, `GARAGE_S3_PORT` and `GARAGE_ADMIN_PORT`. Both database URLs and `S3_ENDPOINT` must match those ports. Generate independent database, authentication and Garage credentials; do not copy another checkout's secrets. Compose prefixes all database and Garage volumes with the project name.
+
+For the `i-serve-ui-refinement` worktree, use project `iserve-ui-refinement`, PostgreSQL ports `5534`/`5533`, Garage ports `3910`/`3913`, and `BETTER_AUTH_URL=http://127.0.0.1:3002`. Set `BETTER_AUTH_COOKIE_PREFIX=iserve-ui-refinement` because browser cookies do not distinguish ports. During development, both `localhost:3002` and `127.0.0.1:3002` work as entry points: the alternate host temporarily redirects to the loopback origin configured in `BETTER_AUTH_URL`, preserving the path and query. Authentication stays on that single origin so OAuth state and session cookies are not split between hosts; production routing and origin/CSRF checks are unchanged. Register exactly `<BETTER_AUTH_URL>/api/auth/callback/google` in the Google OAuth client's authorized redirect URIs. Restart `next dev` after changing `BETTER_AUTH_URL`. Local application overrides may live in ignored `.env.local`; Compose reads `.env`, not `.env.local`. Do not leave empty Google credential overrides in `.env.local` when the credentials are supplied by `.env`.
+
+```bash
+docker compose up -d --wait
+bun run db:migrate
+bun run db:seed --dev
+bun run db:seed:accounts --dev
+bun run db:seed:banners --dev
+bun run dev --port 3002
+```
+
+Run the whole stack in one terminal with `make dev` (web, realtime and worker on the localhost origin). For phone access over Tailscale, configure `tailscale serve` for port 443 (web) and 8443 (realtime), then run `make dev:net`: it resolves this machine's Tailscale DNS name, checks Serve, and overrides `BETTER_AUTH_URL`, `REALTIME_PUBLIC_URL` and `REALTIME_ALLOWED_ORIGINS` for that run. Under `dev:net`, authenticate through the Tailscale URL on every device; `localhost` shares neither cookies nor the WebSocket origin. Both targets use ports 3002/3003, so run only one at a time. If running the services separately, set `REALTIME_PORT=3003` and `REALTIME_PUBLIC_URL=ws://127.0.0.1:3003`, then run `bun run start:realtime` and `bun run start:worker` from this worktree. Keep AI in mock mode, email disabled and Google OAuth credentials empty for offline synthetic development. Never reset or seed another project's database. Restart existing application processes after changing environment settings.
 
 ### Accounts and Test Databases
 
@@ -114,7 +138,24 @@ Open `http://localhost:3000`. Migrations are replay-safe. The basic `bun run db:
 
 The full local dataset uses one UTC anchor, recovered unchanged on reseeding. `SEED_DATASET_ANCHOR` supplies deterministic isolated test input; a conflicting override fails. Catch the Point retains mixed-modality withholding rather than inventing scored Boolean evidence. See [F01–F07 remediation status](docs/chore/full-local-database-seeder/remediation.md) for supported outcomes and actual verification evidence.
 
-Database and auth tests reset isolated schemas in `TEST_DATABASE_URL`; the URL must name a test database and must differ from the development database. Remote test hosts are rejected unless explicitly allowlisted. Browser E2E uses a separate `iserve_e2e_test` database via `E2E_DATABASE_URL`, the synthetic Lecturer bootstrap variables and Playwright Chromium (`bunx playwright install chromium`); it runs against a production build on port 3100 by default. See [Test Strategy](docs/TEST_STRATEGY.md) for gate ownership.
+Database and auth tests reset isolated schemas in `TEST_DATABASE_URL`; the URL must name a test database and must differ from the development database. Remote test hosts are rejected unless explicitly allowlisted. `bun run test:unit`, `bun run test:integration`, and `bun run test:e2e` run preflight first, create an ephemeral isolated QA/E2E database, and drop it when the suite exits. Unit runs load a loopback SMTP stub so sign-up fixtures need no real relay; assertions that exercise the unavailable-mail path still remove SMTP values deliberately. Browser E2E uses `E2E_DATABASE_URL`, the synthetic Lecturer bootstrap variables and Playwright Chromium (`bunx playwright install chromium`); it runs against a production build on port 3100 by default with tracing off unless `E2E_TRACE=1`. Manual audio-player evidence screenshots are opt-in with `PLAYWRIGHT_CAPTURE_SCREENSHOTS=1` (optional directory override `PLAYWRIGHT_SCREENSHOT_DIR`); failure screenshots remain automatic. The audio matrix runs Firefox/WebKit targets when installed and skips them explicitly otherwise; set `E2E_REQUIRE_CROSS_BROWSER=1` for release verification so missing engines fail. `bun run test:artifacts` verifies bundle boundaries against an existing production build without starting Playwright or the app. See [Test Strategy](docs/TEST_STRATEGY.md) for gate ownership.
+
+`bun run test:fast` is an additive lightweight allowlist defined in `scripts/test/fast-suite.ts`. Its local `bunfig.fast.toml` and `tests/setup/fast-env.ts` keep offline AI provider modes, strip ambient database/SMTP/storage/OAuth credentials, and never start the SMTP stub. The fast suite requires no PostgreSQL, Docker, Garage, application or realtime server, Playwright browser, production build, paid service, real credentials or external network. `bun run test:fast -- <eligible-file> [more eligible files]` accepts repo-relative allowlisted test files and rejects missing, escaping, directory, unsupported or ineligible inputs before Bun starts. New or unclassified test files are excluded with a warning and remain discoverable through `test:unit` and the other full gates. `test:preflight` is a standalone diagnostic; do not run it before a full wrapper that already performs preflight.
+
+### Freeze Evidence Gate
+
+Run the evidence gate only when a candidate commit is frozen for closure or release evidence. It archives the baseline and candidate commits into isolated snapshots, runs the full unit suite serially on ephemeral QA databases, compares failure multisets, and writes a manifest bound to the baseline and candidate SHAs, tree SHAs, changed source file hashes, artifacts, and verdict.
+
+```bash
+bun run test:evidence -- run --baseline d5abe91 --candidate 5fe008a --out .tmp/evidence-gate/run-d5abe91-5fe008a
+bun run test:evidence -- check --dir .tmp/evidence-gate/run-d5abe91-5fe008a --candidate 5fe008a --baseline d5abe91
+```
+
+`check` rejects evidence when the candidate or baseline SHA differs, a tree or source hash changed, a log or artifact changed or is unlisted, the comparison or verdict is invalid, the benchmark exited nonzero, or `--head` is passed while the candidate is not `HEAD`. Optional benchmark execution uses `--benchmark "<command>"` with `EVIDENCE_BASELINE_SHA`, `EVIDENCE_CANDIDATE_SHA`, `EVIDENCE_BASELINE_REF`, `EVIDENCE_CANDIDATE_REF`, and `EVIDENCE_DIR`; `--benchmark-artifacts <dir>` copies and hashes generated artifacts. Routine edits use the smallest relevant check, including targeted `test:fast` for eligible lightweight files; only an approved freeze, closure, baseline comparison or release candidate needs this expensive gate. Fast-suite success does not replace full regression evidence.
+
+## 5.1 Shared Table Architecture
+
+All application data-management tables use TanStack Table V9 through `src/components/patterns/data-table/`. See [component contract](docs/chore/full-tanstack-table-migration/component-contract.md) for variants, URL state conventions, pagination modes, preferences and a consumer example. Do not add a second table engine or a third-party grid theme.
 
 ## 6. Development Workflow
 

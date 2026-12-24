@@ -20,6 +20,10 @@ import type {
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
+import { invalidateTargets } from '@/lib/query/invalidation';
+import { keys } from '@/lib/query/keys';
 import {
   ActivityTypeBadge,
   formatUtcTimestamp,
@@ -41,39 +45,74 @@ import {
   RowActionLink,
   SectionCard,
   StatusBadge,
+  useDataTableUrlState,
   type DataTableColumn,
   type StatCardProps,
 } from '@/components/patterns';
-import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
+import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
-import { ActionFeedbackAlert } from './shared';
 
 export function UserDetail({ userSlug }: { userSlug: string }) {
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
+  const queryClient = useQueryClient();
   const copy = getLecturerCopy(locale);
 
   const etagRef = React.useRef<string | null>(null);
-  const [viewState, setViewState] = React.useState<
-    'ready' | 'not_found' | 'error'
-  >('ready');
-  const [loadedKey, setLoadedKey] = React.useState('');
-  const [user, setUser] = React.useState<Profile | null>(null);
-  const [stats, setStats] = React.useState<StatisticsView | null>(null);
-  const [sessions, setSessions] = React.useState<LecturerResultSummary[]>([]);
-  const [reloadNonce, setReloadNonce] = React.useState(0);
-
-  const detailKey = `${userSlug}:${reloadNonce}`;
+  const urlState = useDataTableUrlState({
+    namespace: 'user-detail',
+    allowedSorts: ['createdAt'],
+    defaultSort: { sort: 'createdAt', direction: 'desc' },
+  });
+  const page = urlState.page;
+  const pageSize = urlState.pageSize;
+  type UserDetailPayload = {
+    profile: Profile;
+    etag: string | null;
+    stats: StatisticsView | null;
+  };
+  const userQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
+    queryKey: keys.lecturerUser(profile.slug, userSlug),
+    fetch: async ({ signal }): Promise<UserDetailPayload> => {
+      const res = await identityClient.getUser(userSlug, { signal });
+      const statsRes =
+        res.data.role === 'student'
+          ? await identityClient
+              .getUserStatistics(userSlug, { signal })
+              .catch(() => null)
+          : null;
+      return { profile: res.data, etag: res.etag, stats: statsRes };
+    },
+    access: {},
+    ttl: 'lecturerManagement',
+  });
+  const userData = userQuery.status === 'ready' ? userQuery.data : null;
+  const user = userData?.profile ?? null;
+  const stats = userData?.stats ?? null;
   const effectiveViewState: 'loading' | 'ready' | 'not_found' | 'error' =
-    loadedKey !== detailKey ? 'loading' : viewState;
+    userQuery.status === 'error'
+      ? userQuery.error instanceof ApiProblemError &&
+        (userQuery.error.status === 404 || userQuery.error.status === 400)
+        ? 'not_found'
+        : 'error'
+      : userQuery.status === 'loading'
+        ? 'loading'
+        : 'ready';
+  const userRefreshError =
+    userQuery.status === 'ready' ? userQuery.refreshError : null;
+  React.useEffect(() => {
+    if (userData) {
+      etagRef.current = userData.etag;
+    }
+  }, [userData]);
 
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [togglePending, setTogglePending] = React.useState(false);
   const [copiedSlug, setCopiedSlug] = React.useState(false);
-  const [feedback, setFeedback] = React.useState<string | null>(null);
-  const [actionError, setActionError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!copiedSlug) return;
@@ -81,57 +120,57 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
     return () => window.clearTimeout(timer);
   }, [copiedSlug]);
 
+  const historyParams = React.useMemo(
+    () => ({
+      studentSlug: userSlug,
+      page,
+      pageSize,
+      sort: (urlState.sorting.sort ?? 'createdAt') as
+        'createdAt' | 'updatedAt' | 'studentName' | 'activityType',
+      direction: urlState.sorting.direction ?? 'desc',
+      search: urlState.search || undefined,
+    }),
+    [
+      userSlug,
+      page,
+      pageSize,
+      urlState.sorting.sort,
+      urlState.sorting.direction,
+      urlState.search,
+    ],
+  );
+  const isStudent = user?.role === 'student';
+  const historyQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
+    queryKey: keys.lecturerUserResults(profile.slug, userSlug, historyParams),
+    fetch: ({ signal }) => m06Client.listResults(historyParams, { signal }),
+    access: {},
+    ttl: 'lecturerManagement',
+    enabled: isStudent,
+  });
+  const historyData =
+    isStudent && historyQuery.status === 'ready' ? historyQuery.data : null;
+  const sessions = historyData?.items ?? [];
+  const totalItems = Number(historyData?.pagination.total ?? 0) || 0;
+  const historyState: 'loading' | 'ready' | 'error' = !isStudent
+    ? 'ready'
+    : historyQuery.status === 'error'
+      ? 'error'
+      : historyQuery.status === 'loading'
+        ? 'loading'
+        : 'ready';
+  const historyRefreshError =
+    isStudent && historyQuery.status === 'ready'
+      ? historyQuery.refreshError
+      : null;
+
+  const historyTotalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   React.useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      try {
-        const res = await identityClient.getUser(userSlug);
-        if (cancelled) return;
-        etagRef.current = res.etag;
-        setUser(res.data);
-
-        if (res.data.role === 'student') {
-          const [statsRes, resultsRes] = await Promise.all([
-            identityClient.getUserStatistics(userSlug).catch(() => null),
-            m06Client
-              .listResults({
-                studentSlug: userSlug,
-                page: 1,
-                pageSize: 20,
-                sort: 'createdAt',
-                direction: 'desc',
-              })
-              .catch(() => null),
-          ]);
-          if (cancelled) return;
-          setStats(statsRes);
-          setSessions(resultsRes?.items ?? []);
-        } else {
-          setStats(null);
-          setSessions([]);
-        }
-        setViewState('ready');
-        setLoadedKey(detailKey);
-      } catch (error) {
-        if (cancelled) return;
-        if (
-          error instanceof ApiProblemError &&
-          (error.status === 404 || error.status === 400)
-        ) {
-          setViewState('not_found');
-        } else {
-          setViewState('error');
-        }
-        setLoadedKey(detailKey);
-      }
+    if (historyState === 'ready' && page > historyTotalPages) {
+      urlState.setPage(historyTotalPages);
     }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [userSlug, reloadNonce, detailKey]);
+  }, [historyState, page, historyTotalPages, urlState]);
 
   if (effectiveViewState === 'loading') {
     return (
@@ -165,13 +204,13 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
         <ErrorState
           title={copy.userDetail.errorTitle}
           description={copy.userDetail.errorDescription}
-          onRetry={() => setReloadNonce((n) => n + 1)}
+          onRetry={() => void userQuery.refetch()}
+          locale={locale}
         />
       </div>
     );
   }
 
-  const isStudent = user.role === 'student';
   const nextStatus = user.status === 'active' ? 'inactive' : 'active';
   const aggregate = stats?.status === 'ready' ? stats.aggregate : null;
   const totalSessions = Number(aggregate?.sourceSessionCount ?? 0);
@@ -310,6 +349,8 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
     {
       id: 'createdAt',
       header: copy.results.columns.createdAt,
+      enableSorting: true,
+      sortKey: 'createdAt',
       cell: (row) => (
         <span className="text-xs text-muted-foreground">
           {formatUtcTimestamp(row.session.status.createdAt, locale)}
@@ -320,6 +361,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
       id: 'action',
       header: copy.results.columns.action,
       align: 'right',
+      hideable: false,
       cell: (row) => (
         <div className="flex justify-end">
           <RowActionLink
@@ -383,8 +425,6 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
 
   const handleConfirmToggle = async () => {
     if (togglePending) return;
-    setFeedback(null);
-    setActionError(null);
     setTogglePending(true);
 
     try {
@@ -402,21 +442,32 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
         etag,
       );
       etagRef.current = updated.etag;
-      setUser(updated.data);
+      await invalidateTargets(
+        queryClient,
+        { profileSlug: profile.slug, role: 'lecturer' },
+        [
+          { resource: 'lecturer-user', userSlug },
+          { resource: 'lecturer-users', userSlug },
+        ],
+      );
       setConfirmOpen(false);
-      setFeedback(copy.common.statusUpdatedFeedback);
+      toast.success(copy.common.statusUpdatedFeedback);
     } catch (error) {
       setConfirmOpen(false);
       if (error instanceof ApiProblemError && error.status === 412) {
+        // Stale precondition: refresh the authoritative detail (and its ETag)
+        // through the scoped query instead of writing a stale copy to cache.
+        await queryClient.invalidateQueries({
+          queryKey: keys.lecturerUser(profile.slug, userSlug),
+        });
         const refreshed = await identityClient
           .getUser(user.slug)
           .catch(() => null);
         if (refreshed) {
           etagRef.current = refreshed.etag;
-          setUser(refreshed.data);
         }
       }
-      setActionError(
+      toast.error(
         `${copy.common.errorPrefix}: ${
           error instanceof ApiProblemError ? error.message : 'error'
         }`,
@@ -431,10 +482,6 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
       <PageHeader
         title={user.name}
         description={user.email}
-        backLink={{
-          label: copy.nav.backToUsers,
-          href: localeHref('/admin/users', locale),
-        }}
         breadcrumbs={[
           { label: copy.nav.dashboard, href: localeHref('/admin', locale) },
           {
@@ -448,12 +495,13 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
           isStudent ? (
             <Button
               type="button"
-              size="sm"
-              variant={nextStatus === 'active' ? 'subtle' : 'outline'}
-              className={cn(
-                nextStatus === 'inactive' &&
-                  'border-destructive/30 text-destructive hover:bg-destructive-subtle hover:text-destructive-subtle-foreground',
-              )}
+              size="default"
+              variant={
+                nextStatus === 'active'
+                  ? 'success-outline'
+                  : 'destructive-outline'
+              }
+              className="w-full sm:w-auto"
               disabled={togglePending}
               onClick={() => setConfirmOpen(true)}
             >
@@ -474,7 +522,26 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
         }
       />
 
-      <ActionFeedbackAlert feedback={feedback} error={actionError} />
+      {userRefreshError ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+        >
+          <span>
+            {locale === 'id'
+              ? 'Gagal memperbarui detail pengguna. Data terakhir tetap ditampilkan.'
+              : 'Unable to refresh user detail. Showing the last loaded data.'}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => userQuery.refetch()}
+          >
+            {locale === 'id' ? 'Coba lagi' : 'Try again'}
+          </Button>
+        </div>
+      ) : null}
 
       <SectionCard
         title={copy.userDetail.profileTitle}
@@ -554,9 +621,9 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
           </dl>
 
           {!isStudent ? (
-            <Alert variant="info">
+            <p className="text-sm leading-relaxed text-muted-foreground">
               {copy.userDetail.statusLecturerBlockedNote}
-            </Alert>
+            </p>
           ) : null}
         </div>
       </SectionCard>
@@ -596,24 +663,87 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
             title={copy.userDetail.historyTitle}
             description={copy.userDetail.historyDescription}
             badge={
-              sessions.length > 0 ? (
-                <Badge variant="neutral">{sessions.length}</Badge>
+              totalItems > 0 ? (
+                <Badge variant="neutral">{totalItems}</Badge>
               ) : undefined
             }
           >
+            {historyRefreshError ? (
+              <div
+                role="status"
+                className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+              >
+                <span>
+                  {locale === 'id'
+                    ? 'Gagal memperbarui riwayat. Data terakhir tetap ditampilkan.'
+                    : 'Unable to refresh history. Showing the last loaded data.'}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => historyQuery.refetch()}
+                >
+                  {locale === 'id' ? 'Coba lagi' : 'Try again'}
+                </Button>
+              </div>
+            ) : null}
             <DataTable
               columns={historyColumns}
               rows={sessions}
               getRowKey={(row) => row.session.status.sessionSlug}
               caption={copy.userDetail.historyTitle}
+              state={historyState}
               mobileLayout="cards"
               mobileRender={renderHistoryCard}
               locale={locale}
+              preferences={{ tableId: 'lecturer-user-detail-history' }}
+              sorting={{
+                sort: urlState.sorting.sort,
+                direction: urlState.sorting.direction,
+                defaultSort: { sort: 'createdAt', direction: 'desc' },
+                onChange: urlState.setSorting,
+              }}
+              pagination={{
+                mode: 'server',
+                page,
+                pageSize,
+                totalItems,
+                onPageChange: urlState.setPage,
+                onPageSizeChange: urlState.setPageSize,
+              }}
+              toolbar={{
+                className: 'border-border/70 bg-background/60 p-3.5',
+                search: {
+                  value: urlState.searchInput,
+                  onChange: urlState.setSearchInput,
+                  placeholder: copy.results.searchPlaceholder,
+                },
+                hasActiveFilters: urlState.hasActiveFilters,
+                onReset: urlState.reset,
+              }}
+              loadingState={
+                <LoadingState label={copy.userDetail.loadingLabel} />
+              }
+              errorState={
+                <ErrorState
+                  title={copy.userDetail.errorTitle}
+                  description={copy.userDetail.errorDescription}
+                  onRetry={() => void historyQuery.refetch()}
+                  locale={locale}
+                />
+              }
               emptyState={
                 <EmptyState
                   title={copy.userDetail.historyEmptyTitle}
                   description={copy.userDetail.historyEmptyDescription}
                   className="items-center border-dashed bg-background/50 py-10 text-center shadow-none"
+                />
+              }
+              noResultsState={
+                <EmptyState
+                  title={copy.userDetail.historyEmptyTitle}
+                  description={copy.userDetail.historyEmptyDescription}
                 />
               }
             />
@@ -632,7 +762,14 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
             ? copy.users.confirmActivateBody
             : copy.users.confirmDeactivateBody
         }
-        variant={nextStatus === 'inactive' ? 'destructive' : 'default'}
+        confirmIcon={
+          nextStatus === 'active' ? (
+            <UserCheck aria-hidden="true" />
+          ) : (
+            <UserX aria-hidden="true" />
+          )
+        }
+        variant={nextStatus === 'inactive' ? 'destructive' : 'success'}
         locale={locale}
         onConfirm={() => void handleConfirmToggle()}
       />

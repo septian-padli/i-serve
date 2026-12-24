@@ -1,0 +1,9 @@
+metric,scope,n,median_ms,min_ms,max_ms,method,notes
+lifecycle_lock_acquire_release,isolated temp state root,20,3.735,3.291,16.312,"performance.now around acquireLifecycleLock+releaseLifecycleLock","Includes currentProcessIdentity ps spawn, flock guard and atomic file write/unlink"
+lease_acquire_release,isolated temp state root,20,3.692,3.147,6.378,"performance.now around acquireLease+releaseLease","Includes currentProcessIdentity ps spawn, flock guard and atomic lease file write/unlink"
+registry_read_metadata_and_secrets,running t1 state root,20,0.050,0.040,0.117,"performance.now around readMetadata+readSecrets","No secrets printed; validation/parse only"
+ownership_docker_inspection,running t1,5,166.507,162.601,184.484,"performance.now around verifyOwnership(config,metadata)","Docker ps/inspect/ls calls; no changes to resources"
+postgres_identity_verification,running t1,5,6.259,4.810,15.330,"performance.now around verifyPostgresReady","Maintenance connection identity query"
+runner_context_acquire_release,running t1,3,265.412,253.495,268.232,"performance.now around acquireRunnerContext+context.release","Includes ownership inspection, PostgreSQL readiness/identity, lease acquire/release; overlaps component rows above - do not add"
+targeted_banner_invocation_first,running t1,1,2724.000,2724.000,2724.000,"shell time real","11 pass; child bun test internal 1.93 s; includes runner startup, lease/lock, DB create/drop, preflight, SMTP"
+targeted_banner_invocation_final,running t1,1,2541.000,2541.000,2541.000,"shell time real","11 pass; child bun test internal 1.86 s; final code after cleanup-helper extraction (earlier post-refactor run 2.504 s)"

@@ -1,0 +1,112 @@
+{
+  "generatedAt": "2026-12-20T12:25:00.000Z",
+  "branch": "caching-refinement",
+  "baselineRef": "74dd355723b949800d36c5097caa067c4a63d4406b40945c0d134fdb787f0749",
+  "candidateRef": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+  "commands": {
+    "targetedQueryTests": {
+      "command": "bun test src/lib/query",
+      "result": "PASS",
+      "pass": 46,
+      "fail": 0,
+      "files": 4,
+      "expectCalls": 210
+    },
+    "accessApiDbIntegration": {
+      "command": "bun test tests/integration/access-api.test.ts (isolated PostgreSQL QA database)",
+      "result": "PASS",
+      "pass": 9,
+      "fail": 0,
+      "expectCalls": 107,
+      "coverage": [
+        "student and lecturer roles",
+        "inactive/unauth/role guards and no-store",
+        "unit, scenario, banner and result categories",
+        "mixed permitted/denied/unknown/unpublished/withheld/disabled",
+        "combined unit+scenario parity and golden revisions",
+        "batch >20 rejection, malformed input and 512-char parameter limit",
+        "request-scoped query count reduction: unit 3->2, combined 5->2, all groups 7->4, scenario-only 2, banner/result 1, empty 0"
+      ]
+    },
+    "fullUnitBaseline": {
+      "command": "DATABASE_URL=<dev> TEST_DATABASE_URL=<isolated QA> E2E_DATABASE_URL=<isolated e2e> bun test src tests (clean detached worktree at 74dd355, frozen install)",
+      "result": "BASELINE_FAILURES",
+      "pass": 1373,
+      "skip": 2,
+      "fail": 56,
+      "errors": 3,
+      "tests": 1431,
+      "files": 150
+    },
+    "fullUnitCandidate": {
+      "command": "DATABASE_URL=<dev> TEST_DATABASE_URL=<isolated QA> E2E_DATABASE_URL=<isolated e2e> bun test src tests (candidate be204f5)",
+      "result": "PARITY_WITH_BASELINE",
+      "pass": 1406,
+      "skip": 2,
+      "fail": 56,
+      "errors": 3,
+      "tests": 1464,
+      "files": 153,
+      "newTests": 33,
+      "failureIdDiff": {
+        "onlyBaseline": [],
+        "onlyCandidate": []
+      },
+      "failureFiles": [
+        "unit-failures-baseline.txt",
+        "unit-failures-candidate.txt"
+      ]
+    },
+    "unitFailureAttribution": {
+      "clean74dd355": "56 fail / 3 errors; all failure IDs identical to candidate; exact error kind counts identical",
+      "historical7941076": "R01 closure clean baseline recorded 56 fail / 3 errors with identical failure parity; preserved historical r01-closure.md and r01-evidence unchanged",
+      "historicalE7d3696": "pre-R01 baseline evidence preserved unchanged; failures are inherited UI/test-environment legacy failures, not introduced by R01.1",
+      "note": "Full logs contained local ws ephemeral ports/session identifiers and are not committed; sanitized failure IDs are saved. No R01/R01.1-related failure remains."
+    },
+    "securityAndCachingE2e": {
+      "command": "bun --bun ./node_modules/.bin/playwright test e2e/auth-guards.spec.ts e2e/banners.spec.ts e2e/r01-access-api.spec.ts e2e/r01-caching.spec.ts",
+      "result": "PASS",
+      "pass": 19,
+      "fail": 0,
+      "database": "iserve_e2e_r01_1_ui_test on isolated loopback port 5545"
+    },
+    "targetedBenchmarkScenarios": {
+      "command": "bun scripts/benchmark/r01.1/run-snapshot.ts after --mode targeted",
+      "result": "PASS",
+      "pass": 31,
+      "fail": 0,
+      "repetitions": 5,
+      "scenarios": [
+        "warm_authorization_freshness",
+        "validation_failure_hides_cache",
+        "availability_revocation_and_restore",
+        "history_cursor_filter_reset",
+        "warm_catalog_batching",
+        "warm_practice_batching",
+        "ttl_expiry_revalidation (1 repetition)"
+      ]
+    },
+    "lint": {
+      "command": "bun run lint",
+      "result": "PASS",
+      "errors": 0,
+      "warnings": 2,
+      "note": "Both warnings are pre-existing: unused chromium import in e2e/audio-player.spec.ts and exhaustive-deps warning in src/features/student/activity-practice.tsx. The previous validationDeps spread warning in scoped-queries.ts is resolved without disabling the rule."
+    },
+    "typecheck": {
+      "command": "bun run typecheck",
+      "result": "PASS"
+    },
+    "contracts": {
+      "command": "bun run contracts:verify",
+      "result": "PASS",
+      "note": "OpenAPI valid; Redocly lint PASS with 10 warnings unchanged."
+    },
+    "productionBuild": {
+      "command": "bun run build",
+      "result": "PASS",
+      "buildId": "mELx_3paqzpT6h0XqvRNc7aCUZw0v6tTEIMgNCyprm",
+      "measuredCandidateBuildId": "7aCUZw0v6tTEIMgNCyprm"
+    }
+  }
+}

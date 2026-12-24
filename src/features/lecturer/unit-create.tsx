@@ -6,6 +6,8 @@ import { Plus, Trash2 } from 'lucide-react';
 import type { Material, Objective } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useQueryClient } from '@tanstack/react-query';
+import { invalidateTargets } from '@/lib/query/invalidation';
 import {
   ApiProblemError,
   m02Client,
@@ -25,12 +27,9 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
-import {
-  ActionFeedbackAlert,
-  isValidContentSlug,
-  slugifyTitle,
-} from './shared';
+import { isValidContentSlug, slugifyTitle } from './shared';
 
 /**
  * The rich text editor emits an update when it mounts with its normalized
@@ -57,7 +56,8 @@ function documentHasContent(doc: RichTextDocument): boolean {
 
 export function UnitCreate() {
   const router = useRouter();
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
+  const queryClient = useQueryClient();
   const copy = getLecturerCopy(locale);
 
   const [title, setTitle] = React.useState('');
@@ -72,7 +72,6 @@ export function UnitCreate() {
 
   const [titleError, setTitleError] = React.useState<string | null>(null);
   const [slugError, setSlugError] = React.useState<string | null>(null);
-  const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const titleRef = React.useRef<HTMLInputElement>(null);
   const slugRef = React.useRef<HTMLInputElement>(null);
@@ -134,7 +133,6 @@ export function UnitCreate() {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    setSubmitError(null);
 
     const trimmedTitle = title.trim();
     const trimmedSlug = slug.trim();
@@ -170,6 +168,11 @@ export function UnitCreate() {
         objectives: cleanedObjectives,
         materials: material as Material,
       });
+      await invalidateTargets(
+        queryClient,
+        { profileSlug: profile.slug, role: 'lecturer' },
+        [{ resource: 'lecturer-units', unitSlug: created.slug }],
+      );
       router.push(localeHref(`/admin/learning/${created.slug}`, locale));
     } catch (err) {
       if (err instanceof ApiProblemError) {
@@ -177,10 +180,10 @@ export function UnitCreate() {
           setSlugError(copy.unitCreate.validationSlugInUse);
           slugRef.current?.focus();
         } else {
-          setSubmitError(`${copy.common.errorPrefix}: ${err.message}`);
+          toast.error(`${copy.common.errorPrefix}: ${err.message}`);
         }
       } else {
-        setSubmitError(`${copy.common.errorPrefix}: unexpected error`);
+        toast.error(`${copy.common.errorPrefix}: unexpected error`);
       }
     } finally {
       setSubmitting(false);
@@ -204,11 +207,9 @@ export function UnitCreate() {
         status={<Badge variant="neutral">{copy.unitCreate.newUnitBadge}</Badge>}
       />
 
-      <ActionFeedbackAlert feedback={null} error={submitError} />
-
       <form onSubmit={handleSubmit} className="space-y-6" noValidate>
         <div className="grid gap-6 xl:grid-cols-12 xl:items-start">
-          <div className="space-y-6 xl:col-span-8">
+          <div className="min-w-0 space-y-6 xl:col-span-8">
             <SectionCard title={copy.unitCreate.unitInfoTitle}>
               <div className="space-y-4">
                 <FormField
@@ -305,10 +306,10 @@ export function UnitCreate() {
                     />
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="destructive-outline"
                       size="icon"
                       aria-label={`${copy.common.removeItem} ${idx + 1}`}
-                      className="shrink-0 text-muted-foreground hover:text-destructive-subtle-foreground"
+                      className="shrink-0"
                       onClick={() => handleRemoveObjective(objective.key)}
                     >
                       <Trash2 className="size-4" aria-hidden="true" />
@@ -375,7 +376,7 @@ export function UnitCreate() {
             </SectionCard>
           </div>
 
-          <aside className="xl:col-span-4 xl:sticky xl:top-24">
+          <aside className="min-w-0 xl:col-span-4 xl:sticky xl:top-24">
             <SectionCard
               title={copy.unitCreate.guidanceTitle}
               description={copy.unitCreate.guidanceBody}

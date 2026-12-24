@@ -1,0 +1,52 @@
+{
+  "generatedAt": "2026-12-20T09:56:15.721Z",
+  "snapshots": {
+    "before": {
+      "ref": "794107678ea0508354126bbdd4cd93973e310a002fe5bf864b0f62b2a171f3f1",
+      "head": "794107678ea0508354126bbdd4cd93973e310a002fe5bf864b0f62b2a171f3f1",
+      "trackedStatus": "",
+      "trackedDiffAgainstRef": "",
+      "lockfileSha256": "2640af9116199d29e823642530d97f2899ba0df4605b79004735a63fbdc942ae",
+      "packageJsonSha256": "3be58175131f035229ce630c526e809950ee833c7f1b1d68a678cd1783bc6c7a",
+      "buildId": "WfyhKqRTJDRDcFJcU3huA",
+      "note": "Next build regenerates the tracked next-env.d.ts type reference; it was restored to the commit version before this integrity check. Built .next artifacts remain."
+    },
+    "after": {
+      "ref": "74dd355723b949800d36c5097caa067c4a63d4406b40945c0d134fdb787f0749",
+      "head": "74dd355723b949800d36c5097caa067c4a63d4406b40945c0d134fdb787f0749",
+      "trackedStatus": "",
+      "trackedDiffAgainstRef": "",
+      "lockfileSha256": "2640af9116199d29e823642530d97f2899ba0df4605b79004735a63fbdc942ae",
+      "packageJsonSha256": "3be58175131f035229ce630c526e809950ee833c7f1b1d68a678cd1783bc6c7a",
+      "buildId": "IXVIcAZJ_VpSHeGX-ETR8",
+      "note": "Next build regenerates the tracked next-env.d.ts type reference; it was restored to the commit version before this integrity check. Built .next artifacts remain."
+    }
+  },
+  "main": {
+    "branch": "caching-refinement",
+    "head": "74dd355723b949800d36c5097caa067c4a63d4406b40945c0d134fdb787f0749",
+    "trackedDiffAgainstAfterRef": "docs/chore/caching-refinement/ISE-PROMPT-MASTER-R0-CLOSURE.md\nscripts/benchmark/r01/targeted.ts",
+    "trackedDiffAgainstBeforeRefStat": "src/app/api/v1/me/access/route.ts                 | 147 +++++++\n src/contracts/dto/access.ts                       |  57 +++\n src/contracts/dto/index.ts                        |  13 +\n src/contracts/generated/api-types.ts              |  94 +++++\n src/features/access/access-service.ts             | 370 +++++++++++++++++\n src/features/application/protected-dashboard.tsx  |   9 +-\n src/features/banners/use-banners.test.ts          |  25 ++\n src/features/banners/use-banners.ts               |  51 ++-\n src/features/dashboard/student-dashboard.tsx      |  49 ++-\n src/features/lecturer/banner-draft-state.test.ts  |  48 +++\n src/features/lecturer/banner-draft-state.ts       |  18 +\n src/features/lecturer/banner-management.tsx       | 128 ++++--\n src/features/lecturer/invitation-management.tsx   | 106 +++--\n src/features/lecturer/lecturer-dashboard-data.ts  |   3 +-\n src/features/lecturer/lecturer-overview.tsx       | 115 ++++--\n src/features/lecturer/lookup-options.test.ts      |  35 ++\n src/features/lecturer/lookup-options.ts           |  31 ++\n src/features/lecturer/query-helpers.test.ts       |  69 ++++\n src/features/lecturer/query-helpers.ts            |  20 +\n src/features/lecturer/result-detail.test.tsx      |  30 +-\n src/features/lecturer/result-detail.tsx           | 183 +++++++--\n src/features/lecturer/result-monitoring.tsx       | 300 ++++++++------\n src/features/lecturer/scenario-create.tsx         |  16 +-\n src/features/lecturer/scenario-detail.tsx         |  45 ++-\n src/features/lecturer/unit-create.tsx             |  10 +-\n src/features/lecturer/unit-detail.tsx             |  68 +++-\n src/features/lecturer/unit-management.tsx         | 110 +++--\n src/features/lecturer/user-detail.tsx             | 124 ++++--\n src/features/lecturer/user-management.tsx         |  85 ++--\n src/features/student/activity-practice.tsx        |  10 +-\n src/features/student/conversation-live-view.tsx   |  17 +-\n src/features/student/history-list.tsx             | 291 ++++++++++----\n src/features/student/history-query.test.ts        | 138 +++++++\n src/features/student/history-query.ts             |  81 ++++\n src/features/student/learning-catalog.tsx         | 108 +++--\n src/features/student/result-detail-view.tsx       | 124 +++++-\n src/features/student/result-summary-cache.test.ts | 316 +++++++++++++++\n src/features/student/result-summary-cache.ts      | 164 ++++++++\n src/features/student/student-cache.test.ts        |  64 +++\n src/features/student/student-cache.ts             |  27 ++\n src/features/student/unit-cache.test.ts           |  91 +++++\n src/features/student/unit-cache.ts                |  53 +++\n src/features/student/unit-detail-view.tsx         |  97 +++--\n src/features/student/use-practice-content.ts      |  90 +++--\n src/features/student/vocab-focus-practice.tsx     |   8 +-\n src/lib/query/access-client.ts                    | 208 ++++++++++\n src/lib/query/cache-security.ts                   | 134 ++++++-\n src/lib/query/foundation.test.ts                  | 464 ++++++++++++++++++++++\n src/lib/query/invalidation.ts                     | 335 ++++++++++++++++\n src/lib/query/keys.ts                             |  77 +++-\n src/lib/query/protected-query-provider.tsx        |  93 +++--\n src/lib/query/query-client.ts                     |  83 +++-\n src/lib/query/scoped-queries.ts                   | 406 ++++++++++++++++++-\n 53 files changed, 5129 insertions(+), 709 deletions(-)",
+    "statusPorcelain": "D docs/chore/caching-refinement/ISE-PROMPT-MASTER-R0-CLOSURE.md\n M scripts/benchmark/r01/targeted.ts\n?? docs/chore/caching-refinement/ISE-PROMPT-MASTER-R01-CLOSURE.md\n?? docs/chore/caching-refinement/r01-evidence/",
+    "allowedUntrackedPrefixes": [
+      "docs/chore/caching-refinement/",
+      "scripts/benchmark/r01/"
+    ]
+  },
+  "harnessScriptHashes": {
+    "README.md": "1738d80837b9a77c5b1d49de6703516a5e9a0153f2289f27dcf8db41e9fff0a0",
+    "aggregate.ts": "b375b7281cad47c919300239e27048b027fdb0243e4b6a657f1ea793be431c4e",
+    "build-snapshot.ts": "7124f545d21db3d45b7a76b9933db9722b9a433ca4b1edd34cad6d1aade84715",
+    "ensure-postgres.ts": "973c9ff7718a813ecd701a6fbd58424196142d290d27752a383dd73d030dddcf",
+    "init-db.ts": "fb2c0578f19da9e93292ae484d34050beb22c0359fc1278e0deddffb0aa0b4ed",
+    "lib.ts": "21325a497cbb8eee4d6a5de4ac04a3caa5cb66b0f0dd36f18fb323c1f3003830",
+    "measure.ts": "3fd161562a03b130984b7a80e4a4d4b34bfb180f829ac203a6994b1b08b66c30",
+    "run-benchmark.ts": "dc383776ceeb91dc71db766ab6f5a23d0e9eebe6492d8e3547bcb502969e660a",
+    "run-snapshot.ts": "b387b5381919881bc13bb05523740971279babe0101643a77f8d8f46219f49f6",
+    "seed-fixtures.ts": "4bc0e3ab8721953914f062eaa1c9e90f65ad152a4b2269aa40582ebe809078ec",
+    "server-process.ts": "46b72e2947053218f54e9c83ebbcfd11804eec99a58346a7b0d1efc6f5ca9afc",
+    "verify-fixtures.ts": "96e34eebcf9cb2af83039961ff4d157f33b3dbf45cf44366ffd823ec893b4d1c",
+    "verify-integrity.ts": "5de388ae42e18e1ba8412681d2b9944fda5217516d2ed2e24ae58d716e54780b"
+  },
+  "verdict": "application source and pinned dependency files unchanged in both snapshots"
+}

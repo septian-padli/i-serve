@@ -340,12 +340,47 @@ export async function verifyFullLocalSeed(
 
   const bannerIds = SEED_BANNERS.map((banner) => banner.bannerId);
   const bannerRows = await db
-    .select({ id: banners.id })
+    .select({ id: banners.id, imageAssetId: banners.imageAssetId })
     .from(banners)
     .where(inArray(banners.id, bannerIds));
   counts.banners = bannerRows.length;
+  counts.bannerAssets = 0;
   if (bannerRows.length !== 3)
     errors.push(`Expected three seeded banners; found ${bannerRows.length}`);
+  for (const banner of bannerRows) {
+    if (!banner.imageAssetId) {
+      errors.push(`Missing image asset for seeded banner: ${banner.id}`);
+      continue;
+    }
+    const [asset] = await db
+      .select()
+      .from(learningAssets)
+      .where(eq(learningAssets.id, banner.imageAssetId))
+      .limit(1);
+    if (!asset) {
+      errors.push(`Missing banner learning asset ${banner.imageAssetId}`);
+      continue;
+    }
+    counts.bannerAssets += 1;
+    if (
+      asset.kind !== 'image' ||
+      asset.contentType !== 'image/webp' ||
+      asset.state !== 'ready'
+    ) {
+      errors.push(`Banner asset metadata mismatch: ${asset.id}`);
+      continue;
+    }
+    const stored = await storage.getStoredObject(asset.objectKey);
+    if (
+      !stored ||
+      stored.bytes.byteLength !== asset.byteSize ||
+      sha256(stored.bytes) !== asset.sha256 ||
+      stored.sha256 !== asset.sha256 ||
+      stored.contentType !== 'image/webp'
+    ) {
+      errors.push(`Garage banner object mismatch: ${asset.objectKey}`);
+    }
+  }
 
   const fixtureSessions = await db
     .select({

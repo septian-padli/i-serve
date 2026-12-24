@@ -1,0 +1,101 @@
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import {
+  R0_EVIDENCE_DEFAULT,
+  R0_MAIN_ROOT,
+  R0_REF_AFTER,
+  R0_REF_BEFORE,
+  worktreeFor,
+  writeJson,
+  type R0Label,
+} from './lib';
+
+function git(cwd: string, args: string[]): string {
+  const result = spawnSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  if (result.status !== 0) {
+    throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
+  }
+  return result.stdout.trim();
+}
+
+function sha256(buffer: Uint8Array | string): string {
+  return createHash('sha256').update(buffer).digest('hex');
+}
+
+function scriptHashes(): Record<string, string> {
+  const dir = path.join(R0_MAIN_ROOT, 'scripts', 'benchmark', 'r0');
+  const hashes: Record<string, string> = {};
+  for (const entry of readdirSync(dir).sort()) {
+    if (!entry.endsWith('.ts') && !entry.endsWith('.md')) continue;
+    hashes[entry] = sha256(readFileSync(path.join(dir, entry)));
+  }
+  return hashes;
+}
+
+const snapshots: Record<string, unknown> = {};
+for (const label of ['before', 'after'] as R0Label[]) {
+  const dir = worktreeFor(label);
+  const ref = label === 'before' ? R0_REF_BEFORE : R0_REF_AFTER;
+  snapshots[label] = {
+    ref,
+    head: git(dir, ['rev-parse', 'HEAD']),
+    trackedStatus: git(dir, ['status', '--porcelain']),
+    trackedDiffAgainstRef: git(dir, ['diff', '--name-only', ref]),
+    lockfileSha256: sha256(readFileSync(path.join(dir, 'bun.lock'))),
+    packageJsonSha256: sha256(readFileSync(path.join(dir, 'package.json'))),
+    buildId: existsSync(path.join(dir, '.next', 'BUILD_ID'))
+      ? readFileSync(path.join(dir, '.next', 'BUILD_ID'), 'utf8').trim()
+      : null,
+    note: 'Next build regenerates the tracked next-env.d.ts type reference; it was restored to the commit version before this integrity check. Built .next artifacts remain.',
+  };
+}
+
+const main = {
+  branch: git(R0_MAIN_ROOT, ['branch', '--show-current']),
+  head: git(R0_MAIN_ROOT, ['rev-parse', 'HEAD']),
+  trackedDiffAgainstAfterRef: git(R0_MAIN_ROOT, [
+    'diff',
+    '--name-only',
+    R0_REF_AFTER,
+  ]),
+  trackedDiffAgainstBeforeRefStat: git(R0_MAIN_ROOT, [
+    'diff',
+    '--stat',
+    R0_REF_BEFORE,
+    R0_REF_AFTER,
+    '--',
+    'src',
+    'package.json',
+    'bun.lock',
+  ]),
+  statusPorcelain: git(R0_MAIN_ROOT, ['status', '--porcelain']),
+  allowedUntrackedPrefixes: [
+    'docs/chore/caching-refinement/',
+    'scripts/benchmark/r0/',
+  ],
+};
+const report = {
+  generatedAt: new Date().toISOString(),
+  snapshots,
+  main,
+  harnessScriptHashes: scriptHashes(),
+  verdict:
+    (snapshots.before as { trackedStatus: string }).trackedStatus === '' &&
+    (snapshots.after as { trackedStatus: string }).trackedStatus === '' &&
+    (snapshots.before as { trackedDiffAgainstRef: string })
+      .trackedDiffAgainstRef === '' &&
+    (snapshots.after as { trackedDiffAgainstRef: string })
+      .trackedDiffAgainstRef === ''
+      ? 'application source and pinned dependency files unchanged in both snapshots'
+      : 'INVESTIGATE TRACKED DIFF',
+};
+writeJson(path.join(R0_EVIDENCE_DEFAULT, 'source-integrity.json'), report);
+console.log(
+  JSON.stringify({ verdict: report.verdict, snapshots, main }, null, 2),
+);

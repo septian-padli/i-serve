@@ -1,8 +1,10 @@
 import type {
   ConversationEvaluationInput,
   ConversationEvaluatorAdapter,
+  EvaluatorCallOptions,
   EvaluatorCallResult,
 } from './types';
+import { parseRetryAfterMs } from './retry-policy';
 
 export const GEMINI_EVALUATOR_BASE_URL =
   'https://generativelanguage.googleapis.com/v1beta/models';
@@ -21,16 +23,19 @@ export type GeminiEvaluatorErrorCode =
 export class GeminiEvaluatorError extends Error {
   readonly code: GeminiEvaluatorErrorCode;
   readonly httpStatus?: number;
+  readonly retryAfterMs?: number;
 
   constructor(
     code: GeminiEvaluatorErrorCode,
     message: string,
     httpStatus?: number,
+    retryAfterMs?: number,
   ) {
     super(message);
     this.name = 'GeminiEvaluatorError';
     this.code = code;
     this.httpStatus = httpStatus;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -145,13 +150,21 @@ export function buildEvaluatorRequestBody(
 function mapHttpErrorCode(status: number): GeminiEvaluatorErrorCode {
   if (status === 401 || status === 403) return 'EVALUATOR_AUTH_FAILED';
   if (status === 429) return 'EVALUATOR_RATE_LIMITED';
-  if (status === 400) return 'EVALUATOR_BAD_REQUEST';
+  if (status >= 400 && status < 500 && status !== 408) {
+    return 'EVALUATOR_BAD_REQUEST';
+  }
   return 'EVALUATOR_UNAVAILABLE';
 }
 
 function isTimeoutError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   return error.name === 'AbortError' || error.name === 'TimeoutError';
+}
+
+function throwIfCallerAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+  }
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -241,13 +254,32 @@ export class GeminiEvaluatorAdapter implements ConversationEvaluatorAdapter {
 
   async evaluate(
     input: ConversationEvaluationInput,
+    options: EvaluatorCallOptions = {},
   ): Promise<EvaluatorCallResult> {
+    const callerSignal = options.signal ?? input.signal;
+    throwIfCallerAborted(callerSignal);
     const endpoint = buildGeminiEvaluatorEndpoint(
       this.config.model,
       this.config.baseUrl,
     );
-    const timeoutMs =
+    const configuredTimeoutMs =
       this.config.timeoutMs ?? GEMINI_EVALUATOR_DEFAULT_TIMEOUT_MS;
+    let timeoutMs = configuredTimeoutMs;
+    if (options.deadlineAtMs !== undefined) {
+      const remainingMs = options.deadlineAtMs - this.now();
+      if (remainingMs <= 0) {
+        throw new GeminiEvaluatorError(
+          'EVALUATOR_TIMEOUT',
+          'Gemini evaluator operation deadline exceeded',
+        );
+      }
+      timeoutMs = Math.min(configuredTimeoutMs, remainingMs);
+    }
+    timeoutMs = Math.max(1, timeoutMs);
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const requestSignal = callerSignal
+      ? AbortSignal.any([callerSignal, timeoutSignal])
+      : timeoutSignal;
     const requestBody = buildEvaluatorRequestBody(input);
     const startedAt = this.now();
 
@@ -260,10 +292,11 @@ export class GeminiEvaluatorAdapter implements ConversationEvaluatorAdapter {
           'x-goog-api-key': this.config.apiKey,
         },
         body: JSON.stringify(requestBody),
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: requestSignal,
       });
     } catch (error) {
-      if (isTimeoutError(error)) {
+      throwIfCallerAborted(callerSignal);
+      if (isTimeoutError(error) || timeoutSignal.aborted) {
         throw new GeminiEvaluatorError(
           'EVALUATOR_TIMEOUT',
           'Gemini evaluator request timed out',
@@ -275,6 +308,13 @@ export class GeminiEvaluatorAdapter implements ConversationEvaluatorAdapter {
       );
     }
 
+    throwIfCallerAborted(callerSignal);
+    if (timeoutSignal.aborted) {
+      throw new GeminiEvaluatorError(
+        'EVALUATOR_TIMEOUT',
+        'Gemini evaluator request timed out',
+      );
+    }
     const latencyMs = Math.max(0, this.now() - startedAt);
 
     if (!response.ok) {
@@ -283,6 +323,7 @@ export class GeminiEvaluatorAdapter implements ConversationEvaluatorAdapter {
         code,
         `Gemini evaluator request failed with status ${response.status}`,
         response.status,
+        parseRetryAfterMs(response.headers.get('retry-after'), this.now()),
       );
     }
 
@@ -293,7 +334,8 @@ export class GeminiEvaluatorAdapter implements ConversationEvaluatorAdapter {
         GEMINI_EVALUATOR_MAX_RESPONSE_BYTES,
       );
     } catch (error) {
-      if (isTimeoutError(error)) {
+      throwIfCallerAborted(callerSignal);
+      if (isTimeoutError(error) || timeoutSignal.aborted) {
         throw new GeminiEvaluatorError(
           'EVALUATOR_TIMEOUT',
           'Gemini evaluator response stream timed out',
@@ -307,6 +349,14 @@ export class GeminiEvaluatorAdapter implements ConversationEvaluatorAdapter {
       );
     }
 
+    throwIfCallerAborted(callerSignal);
+    if (timeoutSignal.aborted) {
+      throw new GeminiEvaluatorError(
+        'EVALUATOR_TIMEOUT',
+        'Gemini evaluator response stream timed out',
+        response.status,
+      );
+    }
     if (rawText === null) {
       throw new GeminiEvaluatorError(
         'EVALUATOR_MALFORMED_RESPONSE',
@@ -354,6 +404,7 @@ export class GeminiEvaluatorAdapter implements ConversationEvaluatorAdapter {
       httpStatus: response.status,
     };
 
+    throwIfCallerAborted(callerSignal);
     const candidateText = extractCandidateText(root);
     if (candidateText === null) {
       return {
@@ -371,6 +422,7 @@ export class GeminiEvaluatorAdapter implements ConversationEvaluatorAdapter {
       rawJudgment = null;
     }
 
+    throwIfCallerAborted(callerSignal);
     return {
       rawJudgment,
       providerRequestId,

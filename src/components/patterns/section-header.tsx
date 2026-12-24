@@ -32,39 +32,45 @@ export function SectionHeader({
   return (
     <div
       className={cn(
-        'flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between',
+        'flex flex-col gap-1.5',
         divider && 'border-b border-border pb-4',
         className,
       )}
     >
-      <div className="min-w-0 space-y-1.5">
-        {eyebrow ? (
-          <Text role="label" as="p">
-            {eyebrow}
-          </Text>
-        ) : null}
-        {title ? (
-          <Heading
-            id={id}
-            as={headingLevel}
-            role={headingLevel === 'h2' ? 'section' : 'subsection'}
-            className="text-balance"
-          >
-            {title}
-          </Heading>
-        ) : null}
-        {description ? (
-          <Text role="supporting" className="max-w-prose">
-            {description}
-          </Text>
+      {eyebrow ? (
+        <Text role="label" as="p">
+          {eyebrow}
+        </Text>
+      ) : null}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+        <div className="min-w-0 flex-1 space-y-1.5">
+          {title || badge ? (
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+              {title ? (
+                <Heading
+                  id={id}
+                  as={headingLevel}
+                  role={headingLevel === 'h2' ? 'section' : 'subsection'}
+                  className="text-balance"
+                >
+                  {title}
+                </Heading>
+              ) : null}
+              {badge}
+            </div>
+          ) : null}
+          {description ? (
+            <Text role="supporting" className="max-w-prose">
+              {description}
+            </Text>
+          ) : null}
+        </div>
+        {actions ? (
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:max-w-[50%] sm:shrink-0 sm:justify-end lg:max-w-none">
+            {actions}
+          </div>
         ) : null}
       </div>
-      {badge || actions ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
-          {badge}
-          {actions}
-        </div>
-      ) : null}
     </div>
   );
 }

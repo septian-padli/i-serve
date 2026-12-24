@@ -1,0 +1,17 @@
+{
+  "attempt": 1,
+  "runWindow": {
+    "startedAt": "2026-12-20T06:50:13.003Z",
+    "finishedAt": "2026-12-20T07:12:38.168Z"
+  },
+  "status": "discarded-before-publication",
+  "reason": [
+    "Telemetry classified browser-local data: URI image requests as external origin requests (65 per snapshot); no real network traffic occurred, but the classifier was too broad.",
+    "Owner-dev restore verification counted a transient dev-stack loop 'sleep 1' PID as a persistent process, producing a false 13/14 alive warning and exit code 1 despite health=200 and ports 3002/3003 restored."
+  ],
+  "remediation": [
+    "Ignored non-http(s) pseudo URLs in the CDP recorder and limited external classification to http(s) origins.",
+    "Tracked only persistent owner-dev PIDs for restore verification."
+  ],
+  "rerun": "Fresh databases were reseeded/cloned and both snapshots were rerun serially with identical protocol; the final committed evidence is the rerun. The discarded raw files were kept privately during analysis and removed as non-committable temp artifacts."
+}

@@ -44,6 +44,12 @@ const statisticsColumns = () => ({
   calculatedAt: timestamp('calculated_at', { withTimezone: true, mode: 'date' })
     .notNull()
     .defaultNow(),
+  /**
+   * Highest `app.assessment_statistics_revision_seq` value visible to the
+   * statistics query snapshot that computed this row. Used for freshness
+   * instead of wall-clock timestamp ordering.
+   */
+  appliedRevision: countBigint('applied_revision').notNull().default(0),
 });
 
 type StatisticsColumnRefs = {
@@ -55,6 +61,7 @@ type StatisticsColumnRefs = {
   scoreSeries: AnyPgColumn;
   metricDetails: AnyPgColumn;
   schemaVersion: AnyPgColumn;
+  appliedRevision: AnyPgColumn;
 };
 
 const statisticsChecks = (table: StatisticsColumnRefs) => [
@@ -72,6 +79,7 @@ const statisticsChecks = (table: StatisticsColumnRefs) => [
   check('stats_score_series_chk', isJsonArray(table.scoreSeries)),
   check('stats_metric_details_chk', isJsonObject(table.metricDetails)),
   check('stats_schema_chk', sql`${table.schemaVersion} > 0`),
+  check('stats_applied_revision_chk', sql`${table.appliedRevision} >= 0`),
 ];
 
 /** Personal overall statistics; no combined academic score across activities. */

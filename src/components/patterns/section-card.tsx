@@ -47,7 +47,7 @@ export function SectionCard({
       id={id}
       role={title ? 'group' : undefined}
       aria-labelledby={title ? headingId : undefined}
-      className={cn('overflow-hidden', className)}
+      className={cn('overflow-clip', className)}
     >
       {hasHeader ? (
         <CardHeader>

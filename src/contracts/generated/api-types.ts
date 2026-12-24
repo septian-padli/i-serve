@@ -28,6 +28,26 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/api/v1/me/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Validate fresh account scope and requested resource access revisions
+         * @description Minimal read-only fresh validation for cached restricted views. Validates active session, account status and role through the existing guard, then returns availability and opaque revision tokens only for identifiers explicitly requested by the caller. Returns no titles, content, counts or existence signal beyond the requested identifiers; unknown and unauthorized identifiers share the same denial shape.
+         */
+        get: operations["getAccessSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -345,7 +365,7 @@ export interface paths {
         };
         /**
          * List available published units
-         * @description Only published units with valid available scenarios; never include draft versions or private configuration.
+         * @description Only published units with valid available scenarios; never include draft versions or private configuration. With `view=card`, returns lightweight card summaries plus a page-scoped collection revision for the requested page/search/sort context; the default response shape is unchanged.
          */
         get: operations["listLearningUnits"];
         put?: never;
@@ -1957,11 +1977,35 @@ export interface paths {
         };
         /**
          * Read bounded, period-filtered Lecturer dashboard aggregate
-         * @description Returns internally consistent operational aggregates for the authorized Lecturer. Optional from (inclusive) and to (exclusive) UTC date-times filter every period-dependent metric; omitted values mean all time. Score series preserve comparability identity and synthetic provenance; no combined cross-activity average is produced.
+         * @description Returns internally consistent operational aggregates for the authorized Lecturer, including a bounded UTC daily activity trend (up to 90 days), CEFR level counts for completed assessments, and a current workspace snapshot. Optional from (inclusive) and to (exclusive) UTC date-times filter every period-dependent metric; omitted values mean all time. Score series preserve comparability identity and synthetic provenance; no combined cross-activity average is produced.
          */
         get: operations["getLecturerDashboard"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/privacy/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the authenticated student's research consent status
+         * @description Returns the server-configured research consent policy text and the caller's effective consent state. Subject identity comes solely from the authenticated session; query and body fields are ignored. When the policy is unconfigured, `policy.configured` is false, `policy.text` is null and consent is inactive with state `invalid`. Other roles receive 403.
+         */
+        get: operations["getResearchConsentStatus"];
+        put?: never;
+        /**
+         * Append an explicit research consent grant or withdrawal
+         * @description Accepts strictly `{ "decision": "granted" | "withdrawn" }`. The server derives the subject and recorder from the authenticated student identity and appends a row to the append-only consent ledger under the configured current policy version; unknown fields are rejected. Missing policy configuration fails closed with 403 `PRIVACY_APPROVAL_REQUIRED`. Withdrawal blocks future protected processing without deleting historical learning records.
+         */
+        post: operations["recordResearchConsentDecision"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2271,10 +2315,15 @@ export interface components {
         SimulationEvent: {
             key: string;
             trigger: string;
+            requiresEventKeys?: string[];
+            requiresFactKeys?: string[];
             outcomes: {
                 key: string;
                 description: string;
                 factKeys: string[];
+                invalidatesFactKeys?: string[];
+                requiresEventKeys?: string[];
+                requiresFactKeys?: string[];
             }[];
         };
         /** ScenarioContext */
@@ -2354,6 +2403,23 @@ export interface components {
             title: string;
             summary: string | null;
         };
+        /** UnitCard */
+        UnitCard: {
+            slug: components["schemas"]["ContentSlug"];
+            title: string;
+            summary: string | null;
+            objectives: components["schemas"]["Objective"][];
+            objectiveCount: number;
+            scenarioCount: number;
+            availableActivities: components["schemas"]["ActivityType"][];
+            version: number;
+        };
+        /** UnitCardPage */
+        UnitCardPage: {
+            items: components["schemas"]["UnitCard"][];
+            pagination: components["schemas"]["OffsetMeta"];
+            revision: string;
+        };
         /** ScenarioPublicSummary */
         ScenarioPublicSummary: {
             slug: string;
@@ -2396,6 +2462,8 @@ export interface components {
             draft: components["schemas"]["UnitVersion"] | null;
             /** Format: date-time */
             updatedAt: string;
+            scenarioCount?: number | null;
+            sourceSessionCount?: number | null;
         };
         /** UnitManagementPage */
         UnitManagementPage: {
@@ -2481,6 +2549,8 @@ export interface components {
                 objectiveKey: string;
                 rule: string;
                 required: boolean;
+                closing?: boolean;
+                verifiedFactKeys?: string[];
             }[];
             expectedOutcome: {
                 kind: string;
@@ -2503,6 +2573,22 @@ export interface components {
             maxAcademicAttempts: number | null;
             selectionPolicy: {
                 policyKey: string;
+                assessmentPolicy?: {
+                    /** @constant */
+                    version: 1;
+                    /** @constant */
+                    approvalState: "synthetic_fixture";
+                    /** @constant */
+                    scope: "synthetic_only";
+                    itemCount: number;
+                    maxAcademicAttempts: number;
+                    minimumScore: string;
+                    retryThreshold: string;
+                    /** @enum {string} */
+                    aggregation: "best" | "latest" | "average" | "first";
+                    roundingDecimals: number;
+                    textKinds: ("word" | "phrase" | "sentence")[];
+                };
             } | null;
             progressionPolicy: {
                 policyKey: string;
@@ -2747,6 +2833,12 @@ export interface components {
         HistoryPage: {
             items: components["schemas"]["SessionSummary"][];
             pagination: components["schemas"]["CursorMeta"];
+            summary?: {
+                total: number;
+                scored: number;
+                pendingOrWithheld: number;
+                failedOrCancelled: number;
+            };
         };
         /** ConversationProgress */
         ConversationProgress: {
@@ -3165,6 +3257,38 @@ export interface components {
                 lastActivityAt: string;
             }[];
             recentActivities: components["schemas"]["LecturerResultSummary"][];
+            /** @description Bounded UTC daily session counts split by speaking activity. */
+            dailyActivityTrend: {
+                /** Format: date */
+                date: string;
+                totalSessions: components["schemas"]["Count"];
+                conversationSessions: components["schemas"]["Count"];
+                activitySessions: components["schemas"]["Count"];
+                vocabFocusSessions: components["schemas"]["Count"];
+                completedInteractions: components["schemas"]["Count"];
+            }[];
+            /** @description Counts of completed assessed sessions with a persisted CEFR estimate, grouped by CEFR level and activity. */
+            cefrDistribution: {
+                /** @enum {string} */
+                cefrLevel: "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
+                totalCount: components["schemas"]["Count"];
+                conversationCount: components["schemas"]["Count"];
+                activityCount: components["schemas"]["Count"];
+                vocabFocusCount: components["schemas"]["Count"];
+            }[];
+            /** @description Current persisted account, invitation, catalog, and banner totals independent of reporting period. */
+            workspaceSummary: {
+                activeStudents: components["schemas"]["Count"];
+                inactiveStudents: components["schemas"]["Count"];
+                activeLecturers: components["schemas"]["Count"];
+                pendingInvitations: components["schemas"]["Count"];
+                publishedUnits: components["schemas"]["Count"];
+                draftUnits: components["schemas"]["Count"];
+                publishedScenarios: components["schemas"]["Count"];
+                draftScenarios: components["schemas"]["Count"];
+                activeBanners: components["schemas"]["Count"];
+                totalBanners: components["schemas"]["Count"];
+            };
             /** @description Truthful bounds for collections that may be truncated by the server row cap. */
             tableLimits: {
                 unitStatistics: {
@@ -3173,6 +3297,11 @@ export interface components {
                     truncated: boolean;
                 };
                 studentStatistics: {
+                    returnedCount: components["schemas"]["Count"];
+                    totalCount: components["schemas"]["Count"];
+                    truncated: boolean;
+                };
+                dailyActivityTrend: {
                     returnedCount: components["schemas"]["Count"];
                     totalCount: components["schemas"]["Count"];
                     truncated: boolean;
@@ -3569,6 +3698,66 @@ export interface components {
                 id: components["schemas"]["BannerLocalizedText"];
             };
         };
+        /** AccessSnapshot */
+        AccessSnapshot: {
+            scope: {
+                profileSlug: components["schemas"]["UserSlug"];
+                /** @enum {string} */
+                role: "student" | "lecturer";
+            };
+            units: {
+                slug: components["schemas"]["ContentSlug"];
+                available: boolean;
+                revision: string | null;
+            }[];
+            scenarios: {
+                unitSlug: components["schemas"]["ContentSlug"];
+                slug: components["schemas"]["ContentSlug"];
+                available: boolean;
+                revision: string | null;
+            }[];
+            banners: {
+                id: components["schemas"]["UuidV7"];
+                available: boolean;
+            }[];
+            results: {
+                sessionSlug: components["schemas"]["SessionSlug"];
+                available: boolean;
+                finalized: boolean;
+                revision: string | null;
+            }[];
+            catalog?: {
+                revision: string;
+            };
+        };
+        /** ResearchConsentDecision */
+        ResearchConsentDecision: {
+            /** @enum {string} */
+            decision: "granted" | "withdrawn";
+        };
+        /** ResearchConsentStatus */
+        ResearchConsentStatus: {
+            policy: {
+                configured: boolean;
+                version: string | null;
+                /** @constant */
+                scope: "protected_processing";
+                text: {
+                    en: string;
+                    id: string;
+                } | null;
+            };
+            consent: {
+                active: boolean;
+                /** @enum {string} */
+                state: "active" | "missing" | "withdrawn" | "stale_policy" | "scope_mismatch" | "invalid";
+                effectiveRecordId: string | null;
+                effectiveDecision: ("granted" | "withdrawn") | null;
+                effectivePolicyVersion: string | null;
+                /** Format: date-time */
+                recordedAt: string | null;
+            };
+        };
     };
     responses: {
         /** @description RFC 9457 problem response (application-specific extensions). */
@@ -3682,6 +3871,53 @@ export interface operations {
             /** @description Internal error */
             500: components["responses"]["Problem"];
             /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    getAccessSnapshot: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated up to 20 unit slugs to validate. */
+                unitSlugs?: string;
+                /** @description Comma-separated up to 20 unitSlug/scenarioSlug references. */
+                scenarioRefs?: string;
+                /** @description Comma-separated up to 20 banner UUIDv7 identifiers. */
+                bannerIds?: string;
+                /** @description Comma-separated up to 20 session slugs. */
+                resultSlugs?: string;
+                /** @description URL-encoded catalog list context (page, pageSize, sort, direction, search). When present, the snapshot returns a page-scoped catalog revision bound to that context. */
+                catalog?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessSnapshot"];
+                };
+            };
+            /** @description Malformed request */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive account */
+            403: components["responses"]["Problem"];
+            /** @description Invalid or excessive access validation identifiers */
+            422: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable */
             503: components["responses"]["Problem"];
         };
     };
@@ -4387,6 +4623,8 @@ export interface operations {
                 sort?: "title" | "slug";
                 direction?: "asc" | "desc";
                 search?: string;
+                /** @description When `card`, items use the lightweight UnitCard summary and the response carries a page-scoped revision for the exact page/search/sort/direction context. Omitted preserves the PublicUnitPage shape. */
+                view?: "card";
             };
             header?: never;
             path?: never;
@@ -4402,7 +4640,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PublicUnitPage"];
+                    "application/json": components["schemas"]["PublicUnitPage"] | components["schemas"]["UnitCardPage"];
                 };
             };
             /** @description Malformed request / invalid cursor */
@@ -4513,6 +4751,8 @@ export interface operations {
                 direction?: "asc" | "desc";
                 status?: "draft" | "published";
                 search?: string;
+                /** @description Optional bounded row summary projection for the active page. */
+                include?: "summary";
             };
             header?: never;
             path?: never;
@@ -7451,6 +7691,8 @@ export interface operations {
                 to?: string;
                 interactionStatus?: "created" | "active" | "interrupted" | "finished" | "failed" | "cancelled";
                 assessmentStatus?: "pending" | "processing" | "completed" | "withheld" | "failed" | "not_applicable";
+                /** @description Case-insensitive match across unit title, scenario title and session slug. Bound into the signed cursor scope. */
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -8279,6 +8521,8 @@ export interface operations {
                 interactionStatus?: "created" | "active" | "interrupted" | "finished" | "failed" | "cancelled";
                 assessmentStatus?: "pending" | "processing" | "completed" | "withheld" | "failed" | "not_applicable";
                 studentSlug?: components["schemas"]["UserSlug"];
+                /** @description Case-insensitive match across Student name, unit title, scenario title and session slug. */
+                search?: string;
             };
             header?: never;
             path?: never;
@@ -8881,6 +9125,64 @@ export interface operations {
             500: components["responses"]["Problem"];
             /** @description Dependency unavailable */
             503: components["responses"]["Problem"];
+        };
+    };
+    getResearchConsentStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current policy and consent status */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchConsentStatus"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: components["responses"]["Problem"];
+            /** @description Not a student */
+            403: components["responses"]["Problem"];
+        };
+    };
+    recordResearchConsentDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResearchConsentDecision"];
+            };
+        };
+        responses: {
+            /** @description Updated policy and consent status */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchConsentStatus"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: components["responses"]["Problem"];
+            /** @description Not a student or policy unconfigured */
+            403: components["responses"]["Problem"];
+            /** @description Invalid decision payload */
+            422: components["responses"]["Problem"];
         };
     };
     getHealth: {

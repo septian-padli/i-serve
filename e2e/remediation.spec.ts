@@ -4,7 +4,12 @@ import {
   LECTURER_PASSWORD,
   requireEnv,
 } from './support/accounts';
-import { registerStudent, signIn, uniqueStudentEmail } from './support/auth';
+import {
+  clearBrowserCookies,
+  registerStudent,
+  signIn,
+  uniqueStudentEmail,
+} from './support/auth';
 import { readBrowserFixtures } from './support/browser-fixtures';
 
 async function signInAsLecturer(page: Page): Promise<void> {
@@ -32,7 +37,7 @@ async function expectSearchHintReadable(
   page: Page,
   label: string,
 ): Promise<void> {
-  const search = page.getByRole('searchbox');
+  const search = page.getByRole('searchbox', { name: /^(Search|Cari)$/ });
   await expect(search).toHaveAttribute('placeholder', /\S/);
   await expect(search).toBeVisible();
   const measurement = await search.evaluate(async (element) => {
@@ -151,7 +156,7 @@ test.describe.serial('review remediation regressions', () => {
     await expect(
       page.getByRole('heading', {
         level: 1,
-        name: /Telephone Courtesy: Taking a Reservation by Phone/,
+        name: /Taking a Reservation by Phone/,
       }),
     ).toBeVisible();
     await expect(page.getByText('null', { exact: true })).toHaveCount(0);
@@ -174,11 +179,16 @@ test.describe.serial('review remediation regressions', () => {
         .getByRole('link', { name: 'Dashboard' }),
       'Breadcrumb link',
     );
-    await page.context().clearCookies();
+    await clearBrowserCookies(page);
     await registerStudent(page, 'QA Target Student', uniqueStudentEmail());
     await page.goto(
       '/app/learning/telephone-courtesy/reservation-call/activity',
     );
+    await minimumTargetBox(
+      page.getByRole('button', { name: 'Exit practice', exact: true }),
+      'Compact mobile practice exit button',
+    );
+    await page.setViewportSize({ width: 640, height: 844 });
     await minimumTargetBox(
       page.locator('a[aria-label="i-serve"]').first(),
       'Compact practice brand',
@@ -219,12 +229,17 @@ test.describe.serial('review remediation regressions', () => {
       `/admin/results/${readBrowserFixtures().conversationSessionSlug}?locale=id`,
     );
     await minimumTargetBox(
+      page.getByRole('link', { name: 'Kembali ke hasil', exact: true }),
+      'Mobile result back link',
+    );
+    await page.goto('/admin/results?locale=id');
+    await minimumTargetBox(
       page
         .getByRole('navigation', { name: 'Rute dosen' })
-        .getByRole('link', { name: 'Hasil', exact: true }),
-      'Hasil breadcrumb link',
+        .getByRole('link', { name: 'Dasbor', exact: true }),
+      'Dasbor breadcrumb link',
     );
-    await page.context().clearCookies();
+    await clearBrowserCookies(page);
     await registerStudent(page, 'QA Breadcrumb Student', uniqueStudentEmail());
     await page.goto('/app/learning');
     await minimumTargetBox(
@@ -239,6 +254,9 @@ test.describe.serial('review remediation regressions', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signInAsLecturer(page);
     await page.goto('/admin/learning');
+    await page
+      .getByRole('searchbox', { name: 'Search' })
+      .fill('Telephone Courtesy');
     await minimumTargetBox(
       page.getByRole('link', { name: /Telephone Courtesy/ }).first(),
       'Unit row link',

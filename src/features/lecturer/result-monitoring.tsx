@@ -2,19 +2,17 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Download } from 'lucide-react';
+import { Check, ChevronDown, Download, Search } from 'lucide-react';
 import type {
   ActivityType,
   AssessmentStatus,
   InteractionStatus,
   LecturerResultSummary,
-  PilotStatistics,
-  ResultPage,
-  Profile,
-  UnitManagement,
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
+import { keys } from '@/lib/query/keys';
 import { identityClient } from '@/features/identity/api-client';
 import {
   ActivityTypeBadge,
@@ -26,25 +24,46 @@ import {
   DataTable,
   EmptyState,
   ErrorState,
-  FilterBar,
   LoadingState,
   MetricGrid,
   PageHeader,
-  Pagination,
   RowActionLink,
   SectionCard,
   StatusBadge,
+  useDataTableUrlState,
   type DataTableColumn,
   type StatCardProps,
 } from '@/components/patterns';
-import { Alert } from '@/components/ui/alert';
+import { formatResultScore } from '@/components/patterns/result-detail-helpers';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
-const PAGE_SIZE = 10;
+import {
+  applyLookupPage,
+  createLookupPaginationState,
+  lookupHasMore,
+  lookupSearchKey,
+  lookupStateForScope,
+  nextLookupPage,
+  type LookupOption,
+  type LookupPaginationState,
+} from './lookup-pagination';
+import type { QueryKey } from '@tanstack/react-query';
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const RESULTS_DEFAULT_SORT = {
+  sort: 'createdAt',
+  direction: 'desc' as const,
+};
 
 function utcStartOfDate(value: string): string | undefined {
   if (!DATE_ONLY_RE.test(value)) return undefined;
@@ -60,6 +79,205 @@ function utcExclusiveEndOfDate(value: string): string | undefined {
   return date.toISOString();
 }
 
+const LOOKUP_PAGE_SIZE = 20;
+const LOOKUP_DEBOUNCE_MS = 300;
+function LookupSearchFilter({
+  profileSlug,
+  scopeKey = '',
+  queryKeyFor,
+  loadOptions,
+  defaultValue = 'all',
+  value,
+  label,
+  allLabel,
+  placeholder,
+  loadMoreLabel,
+  loadingMoreLabel,
+  retryLabel,
+  onChange,
+}: {
+  profileSlug: string;
+  scopeKey?: string;
+  queryKeyFor: (search: string | undefined, page: number) => QueryKey;
+  loadOptions: (
+    search: string | undefined,
+    page: number,
+    signal: AbortSignal,
+  ) => Promise<{ items: LookupOption[]; hasMore: boolean }>;
+  defaultValue?: string;
+  value: string;
+  label: string;
+  allLabel: string;
+  placeholder: string;
+  loadMoreLabel: string;
+  loadingMoreLabel: string;
+  retryLabel: string;
+  onChange: (value: string) => void;
+}) {
+  const triggerId = React.useId();
+  const inputId = React.useId();
+  const [open, setOpen] = React.useState(false);
+  const [queryInput, setQueryInput] = React.useState('');
+  const [debouncedSearch, setDebouncedSearch] = React.useState('');
+  const [lookupState, setLookupState] = React.useState<LookupPaginationState>(
+    () => createLookupPaginationState(scopeKey, undefined),
+  );
+  const [selectedLabel, setSelectedLabel] = React.useState('');
+  const searchKey = React.useMemo(
+    () => lookupSearchKey(debouncedSearch),
+    [debouncedSearch],
+  );
+  React.useEffect(() => {
+    const timer = setTimeout(
+      () => setDebouncedSearch(queryInput.trim()),
+      LOOKUP_DEBOUNCE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [queryInput]);
+  const activeLookup = lookupStateForScope(lookupState, scopeKey, searchKey);
+  const optionsQuery = useAuthorizedQuery({
+    profileSlug,
+    role: 'lecturer',
+    queryKey: queryKeyFor(searchKey, activeLookup.page),
+    fetch: ({ signal }) => loadOptions(searchKey, activeLookup.page, signal),
+    access: {},
+    ttl: 'lecturerManagement',
+  });
+  const readyResult =
+    optionsQuery.status === 'ready' ? optionsQuery.data : null;
+  if (readyResult !== null && lookupState.appliedResult !== readyResult) {
+    setLookupState((current) =>
+      applyLookupPage(current, scopeKey, searchKey, readyResult),
+    );
+  }
+  const items = activeLookup.items;
+  const hasMore = activeLookup.hasMore;
+  const selectedItem = items.find((item) => item.value === value);
+  const options = [
+    { value: defaultValue, label: allLabel },
+    ...(value !== defaultValue && !selectedItem
+      ? [{ value, label: selectedLabel || value }]
+      : []),
+    ...items,
+  ];
+  const isLoadingMore =
+    optionsQuery.status === 'loading' && activeLookup.page > 1;
+  const loadError = optionsQuery.status === 'error' ? optionsQuery.error : null;
+  const activeLabel =
+    options.find((option) => option.value === value)?.label ?? value;
+  return (
+    <div className="min-w-0">
+      <Label
+        htmlFor={triggerId}
+        className="mb-1.5 block text-sm leading-5 font-medium"
+      >
+        {label}
+      </Label>
+      <DropdownMenu open={open} onOpenChange={setOpen}>
+        <DropdownMenuTrigger asChild>
+          <button
+            id={triggerId}
+            type="button"
+            aria-label={label}
+            className="group flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-input)] border border-input bg-card px-3.5 py-2 text-left text-base text-foreground shadow-xs transition-colors duration-150 hover:bg-muted/40 focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9 sm:py-1 sm:text-sm"
+          >
+            <span className="truncate">{activeLabel}</span>
+            <ChevronDown
+              className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-data-[state=open]:rotate-180"
+              aria-hidden="true"
+            />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          className="w-(--radix-dropdown-menu-trigger-width) min-w-[16rem] p-2"
+        >
+          <div
+            className="relative mb-2"
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id={inputId}
+              type="search"
+              autoFocus
+              aria-label={placeholder}
+              value={queryInput}
+              placeholder={placeholder}
+              onChange={(event) => setQueryInput(event.target.value)}
+              className="min-h-9 py-1 pl-9 text-sm"
+            />
+          </div>
+          <DropdownMenuGroup className="max-h-60 overflow-y-auto">
+            {options.map((option) => {
+              const isSelected = option.value === value;
+              return (
+                <DropdownMenuItem
+                  key={option.value}
+                  onSelect={() => {
+                    setSelectedLabel(
+                      option.value === defaultValue ? '' : option.label,
+                    );
+                    onChange(option.value);
+                  }}
+                  className="justify-between gap-2"
+                >
+                  <span className="truncate">{option.label}</span>
+                  {isSelected ? (
+                    <Check
+                      className="size-4 shrink-0 text-primary"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                </DropdownMenuItem>
+              );
+            })}
+          </DropdownMenuGroup>
+          {loadError ? (
+            <div
+              className="mt-2 space-y-1.5 border-t border-border/60 px-1 pt-2"
+              role="alert"
+            >
+              <p className="text-xs text-destructive">{loadError.message}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => void optionsQuery.refetch()}
+              >
+                {retryLabel}
+              </Button>
+            </div>
+          ) : null}
+          {hasMore ? (
+            <div className="mt-2 border-t border-border/60 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                className="w-full"
+                disabled={optionsQuery.status === 'loading'}
+                onClick={(event) => {
+                  event.preventDefault();
+                  if (optionsQuery.status === 'loading') return;
+                  setLookupState((current) =>
+                    nextLookupPage(current, scopeKey, searchKey),
+                  );
+                }}
+              >
+                {isLoadingMore ? loadingMoreLabel : loadMoreLabel}
+              </Button>
+            </div>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
 export function ResultMonitoring({
   initialFromDate = '',
   initialToDate = '',
@@ -67,139 +285,40 @@ export function ResultMonitoring({
   initialFromDate?: string;
   initialToDate?: string;
 } = {}) {
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
 
-  const [search, setSearch] = React.useState('');
-  const [studentFilter, setStudentFilter] = React.useState('all');
-  const [unitFilter, setUnitFilter] = React.useState('all');
-  const [scenarioFilter, setScenarioFilter] = React.useState('all');
-  const [activityFilter, setActivityFilter] = React.useState<
-    'all' | ActivityType
-  >('all');
-  const [interactionFilter, setInteractionFilter] = React.useState<
-    'all' | InteractionStatus
-  >('all');
-  const [statusFilter, setStatusFilter] = React.useState<
-    'all' | AssessmentStatus
-  >('all');
-  const [fromDate, setFromDate] = React.useState(
-    DATE_ONLY_RE.test(initialFromDate) ? initialFromDate : '',
-  );
-  const [toDate, setToDate] = React.useState(
-    DATE_ONLY_RE.test(initialToDate) ? initialToDate : '',
-  );
-  const [page, setPage] = React.useState(1);
-  const [studentOptions, setStudentOptions] = React.useState<Profile[]>([]);
-  const [scenarioOptions, setScenarioOptions] = React.useState<
-    Array<{ value: string; label: string }>
-  >([]);
-
-  const [loadState, setLoadState] = React.useState<
-    'loading' | 'ready' | 'error'
-  >('loading');
-  const [resultPage, setResultPage] = React.useState<ResultPage | null>(null);
-  const [pilotStats, setPilotStats] = React.useState<PilotStatistics | null>(
-    null,
-  );
-  const [units, setUnits] = React.useState<UnitManagement[]>([]);
-  const [exportNotice, setExportNotice] = React.useState<{
-    variant: 'warning' | 'success' | 'destructive';
-    title: string;
-    message: string;
-  } | null>(null);
+  const urlState = useDataTableUrlState({
+    allowedSorts: ['createdAt', 'updatedAt', 'studentName', 'activityType'],
+    defaultSort: RESULTS_DEFAULT_SORT,
+    filterDefaults: {
+      student: 'all',
+      unit: 'all',
+      scenario: 'all',
+      activity: 'all',
+      interaction: 'all',
+      assessment: 'all',
+      fromDate: DATE_ONLY_RE.test(initialFromDate) ? initialFromDate : '',
+      toDate: DATE_ONLY_RE.test(initialToDate) ? initialToDate : '',
+    },
+  });
+  const search = urlState.search;
+  const studentFilter = urlState.filters.student ?? 'all';
+  const unitFilter = urlState.filters.unit ?? 'all';
+  const scenarioFilter = urlState.filters.scenario ?? 'all';
+  const activityFilter = (urlState.filters.activity ?? 'all') as
+    'all' | ActivityType;
+  const interactionFilter = (urlState.filters.interaction ?? 'all') as
+    'all' | InteractionStatus;
+  const statusFilter = (urlState.filters.assessment ?? 'all') as
+    'all' | AssessmentStatus;
+  const fromDate = urlState.filters.fromDate ?? '';
+  const toDate = urlState.filters.toDate ?? '';
+  const page = urlState.page;
+  const pageSize = urlState.pageSize;
+  const setPage = urlState.setPage;
   const [isExporting, setIsExporting] = React.useState(false);
-  const [reloadNonce, setReloadNonce] = React.useState(0);
   const csvNoteId = React.useId();
-
-  React.useEffect(() => {
-    let cancelled = false;
-    async function loadUnitsOnce() {
-      try {
-        const all: UnitManagement[] = [];
-        let unitPage = 1;
-        let total = 0;
-        for (;;) {
-          const res = await m02Client.listUnits({
-            page: unitPage,
-            pageSize: 100,
-            sort: 'title',
-            direction: 'asc',
-          });
-          all.push(...res.items);
-          total = Number(res.pagination.total);
-          if (all.length >= total || res.items.length === 0) break;
-          unitPage += 1;
-        }
-        if (!cancelled) setUnits(all);
-      } catch {
-        // Unit dropdown stays empty if unit listing fails; table still loads.
-      }
-    }
-    async function loadStudentsOnce() {
-      try {
-        const all: Profile[] = [];
-        let userPage = 1;
-        let total = 0;
-        for (;;) {
-          const res = await identityClient.listUsers({
-            page: userPage,
-            pageSize: 100,
-            role: 'student',
-            sort: 'name',
-            direction: 'asc',
-          });
-          all.push(...res.items);
-          total = Number(res.pagination.total);
-          if (all.length >= total || res.items.length === 0) break;
-          userPage += 1;
-        }
-        if (!cancelled) setStudentOptions(all);
-      } catch {
-        // The Student filter remains usable with All when options fail.
-      }
-    }
-    void loadUnitsOnce();
-    void loadStudentsOnce();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  React.useEffect(() => {
-    if (unitFilter === 'all') return;
-    let cancelled = false;
-    async function loadScenarios() {
-      try {
-        const all: Array<{ value: string; label: string }> = [];
-        let scenarioPage = 1;
-        let total = 0;
-        for (;;) {
-          const res = await m02Client.listScenarios(unitFilter, {
-            page: scenarioPage,
-            pageSize: 100,
-            sort: 'title',
-            direction: 'asc',
-          });
-          for (const item of res.items) {
-            const title =
-              item.published?.content.title ?? item.draft?.content.title;
-            all.push({ value: item.slug, label: title ?? item.slug });
-          }
-          total = Number(res.pagination.total);
-          if (all.length >= total || res.items.length === 0) break;
-          scenarioPage += 1;
-        }
-        if (!cancelled) setScenarioOptions(all);
-      } catch {
-        if (!cancelled) setScenarioOptions([]);
-      }
-    }
-    void loadScenarios();
-    return () => {
-      cancelled = true;
-    };
-  }, [unitFilter]);
 
   const resultQuery = React.useMemo(
     () => ({
@@ -212,12 +331,14 @@ export function ResultMonitoring({
       studentSlug: studentFilter === 'all' ? undefined : studentFilter,
       from: utcStartOfDate(fromDate),
       to: utcExclusiveEndOfDate(toDate),
+      search: search || undefined,
     }),
     [
       activityFilter,
       fromDate,
       interactionFilter,
       scenarioFilter,
+      search,
       statusFilter,
       studentFilter,
       toDate,
@@ -225,72 +346,61 @@ export function ResultMonitoring({
     ],
   );
 
-  React.useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      setLoadState('loading');
-      try {
-        const [pageData, statsData] = await Promise.all([
-          m06Client.listResults({
-            page,
-            pageSize: PAGE_SIZE,
-            sort: 'createdAt',
-            direction: 'desc',
-            ...resultQuery,
-          }),
-          m06Client.getPilotStatistics().catch(() => null),
-        ]);
-        if (cancelled) return;
-        setResultPage(pageData);
-        setPilotStats(statsData);
-        setLoadState('ready');
-      } catch {
-        if (cancelled) return;
-        setLoadState('error');
-      }
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [page, reloadNonce, resultQuery]);
+  const listParams = React.useMemo(
+    () => ({
+      page,
+      pageSize,
+      sort: (urlState.sorting.sort ?? 'createdAt') as
+        'createdAt' | 'updatedAt' | 'studentName' | 'activityType',
+      direction: urlState.sorting.direction ?? 'desc',
+      ...resultQuery,
+    }),
+    [
+      page,
+      pageSize,
+      urlState.sorting.sort,
+      urlState.sorting.direction,
+      resultQuery,
+    ],
+  );
+  const resultsQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
+    queryKey: keys.lecturerResults(profile.slug, listParams),
+    fetch: ({ signal }) => m06Client.listResults(listParams, { signal }),
+    access: {},
+    ttl: 'lecturerManagement',
+  });
+  const statsQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
+    queryKey: keys.lecturerPilotStatistics(profile.slug),
+    fetch: ({ signal }) => m06Client.getPilotStatistics({ signal }),
+    access: {},
+    ttl: 'lecturerManagement',
+  });
+  const resultPage = resultsQuery.status === 'ready' ? resultsQuery.data : null;
+  const pilotStats = statsQuery.status === 'ready' ? statsQuery.data : null;
+  const loadState: 'loading' | 'ready' | 'error' =
+    resultsQuery.status === 'error'
+      ? 'error'
+      : resultsQuery.status === 'loading'
+        ? 'loading'
+        : 'ready';
+  const resultsRefreshError =
+    resultsQuery.status === 'ready' ? resultsQuery.refreshError : null;
+  const statsRefreshError =
+    statsQuery.status === 'ready' ? statsQuery.refreshError : null;
+  const statsLoadFailed = statsQuery.status === 'error';
 
-  const rows = React.useMemo(() => {
-    const items = resultPage?.items ?? [];
-    const q = search.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter(
-      (item) =>
-        item.studentName.toLowerCase().includes(q) ||
-        item.session.unitTitle.toLowerCase().includes(q) ||
-        item.session.scenarioTitle.toLowerCase().includes(q) ||
-        item.session.status.sessionSlug.toLowerCase().includes(q),
-    );
-  }, [resultPage, search]);
+  const rows = resultPage?.items ?? [];
 
   const resetFilters = () => {
-    setSearch('');
-    setStudentFilter('all');
-    setUnitFilter('all');
-    setScenarioFilter('all');
-    setActivityFilter('all');
-    setInteractionFilter('all');
-    setStatusFilter('all');
-    setFromDate('');
-    setToDate('');
-    setPage(1);
+    urlState.reset();
   };
 
   const hasActiveFilters =
-    search.trim().length > 0 ||
-    studentFilter !== 'all' ||
-    unitFilter !== 'all' ||
-    scenarioFilter !== 'all' ||
-    activityFilter !== 'all' ||
-    interactionFilter !== 'all' ||
-    statusFilter !== 'all' ||
-    fromDate.length > 0 ||
-    toDate.length > 0;
+    urlState.hasActiveFilters || fromDate.length > 0 || toDate.length > 0;
 
   const summaryStats: StatCardProps[] = React.useMemo(() => {
     const conv = pilotStats?.activities.find(
@@ -307,28 +417,44 @@ export function ResultMonitoring({
       {
         label: copy.results.matchingResultsLabel,
         value: Number(resultPage?.pagination.total ?? '0'),
-        tone: 'primary',
+        tone: 'muted',
+        helperText:
+          locale === 'id' ? 'Sesuai filter aktif' : 'Current filter query',
       },
       {
         label: copy.results.allTimeScoredLabel('Meet the Guest'),
         value: conv ? Number(conv.scoredSessionCount) : null,
         emptyValueLabel: copy.common.unavailableLabel,
+        tone: 'conversation',
+        helperText:
+          locale === 'id' ? 'Total keseluruhan' : 'All-time pilot total',
       },
       {
         label: copy.results.allTimeScoredLabel('Catch the Point'),
         value: act ? Number(act.scoredSessionCount) : null,
         emptyValueLabel: copy.common.unavailableLabel,
+        tone: 'ai-activity',
+        helperText:
+          locale === 'id' ? 'Total keseluruhan' : 'All-time pilot total',
       },
       {
         label: copy.results.allTimeScoredLabel('Language Boost'),
         value: voc ? Number(voc.scoredSessionCount) : null,
         emptyValueLabel: copy.common.unavailableLabel,
+        tone: 'vocab-focus',
+        helperText:
+          locale === 'id' ? 'Total keseluruhan' : 'All-time pilot total',
       },
     ];
-  }, [copy.common.unavailableLabel, copy.results, pilotStats, resultPage]);
+  }, [
+    copy.common.unavailableLabel,
+    copy.results,
+    locale,
+    pilotStats,
+    resultPage,
+  ]);
 
   const handleExportCsv = async () => {
-    setExportNotice(null);
     setIsExporting(true);
     try {
       const { csv, filename } = await m06Client.exportResultsCsv({
@@ -341,44 +467,34 @@ export function ResultMonitoring({
       anchor.download = filename;
       anchor.click();
       URL.revokeObjectURL(url);
-      setExportNotice({
-        variant: 'success',
-        title: copy.results.csvExportSuccessTitle,
-        message: copy.results.csvExportSuccessMessage,
+      toast.success(copy.results.csvExportSuccessTitle, {
+        description: copy.results.csvExportSuccessMessage,
       });
     } catch (err) {
       if (
         err instanceof ApiProblemError &&
         err.code === 'EXPORT_POLICY_REQUIRED'
       ) {
-        setExportNotice({
-          variant: 'warning',
-          title: copy.results.csvExportTitle,
-          message: copy.results.csvExportPolicyPendingMessage,
+        toast.warning(copy.results.csvExportTitle, {
+          description: copy.results.csvExportPolicyPendingMessage,
         });
       } else if (
         err instanceof ApiProblemError &&
         err.code === 'PAYLOAD_TOO_LARGE'
       ) {
-        setExportNotice({
-          variant: 'warning',
-          title: copy.results.csvExportTitle,
-          message: copy.results.csvExportSizeLimitMessage,
+        toast.warning(copy.results.csvExportTitle, {
+          description: copy.results.csvExportSizeLimitMessage,
         });
       } else if (
         err instanceof ApiProblemError &&
         err.code === 'VALIDATION_FAILED'
       ) {
-        setExportNotice({
-          variant: 'destructive',
-          title: copy.results.csvExportErrorTitle,
-          message: copy.results.csvExportInvalidFilterMessage,
+        toast.error(copy.results.csvExportErrorTitle, {
+          description: copy.results.csvExportInvalidFilterMessage,
         });
       } else {
-        setExportNotice({
-          variant: 'destructive',
-          title: copy.results.csvExportErrorTitle,
-          message: copy.results.csvExportErrorFallback,
+        toast.error(copy.results.csvExportErrorTitle, {
+          description: copy.results.csvExportErrorFallback,
         });
       }
     } finally {
@@ -391,10 +507,13 @@ export function ResultMonitoring({
       id: 'student',
       header: copy.results.columns.student,
       isRowHeader: true,
+      enableSorting: true,
+      sortKey: 'studentName',
       cell: (row) => (
         <div className="space-y-0.5">
           <Link
             href={localeHref(`/admin/users/${row.studentSlug}`, locale)}
+            prefetch={false}
             className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-0 md:min-w-0"
           >
             {row.studentName}
@@ -408,6 +527,8 @@ export function ResultMonitoring({
     {
       id: 'activity',
       header: copy.results.columns.activity,
+      enableSorting: true,
+      sortKey: 'activityType',
       cell: (row) => (
         <ActivityTypeBadge
           locale={locale}
@@ -483,7 +604,8 @@ export function ResultMonitoring({
           }
         >
           {row.session.finalScore !== null
-            ? row.session.finalScore
+            ? (formatResultScore(row.session.finalScore) ??
+              row.session.finalScore)
             : copy.common.noScoreRecorded}
         </span>
       ),
@@ -491,6 +613,8 @@ export function ResultMonitoring({
     {
       id: 'createdAt',
       header: copy.results.columns.createdAt,
+      enableSorting: true,
+      sortKey: 'createdAt',
       cell: (row) => (
         <span className="text-xs text-muted-foreground">
           {formatUtcTimestamp(row.session.status.createdAt, locale)}
@@ -501,6 +625,7 @@ export function ResultMonitoring({
       id: 'action',
       header: copy.results.columns.action,
       align: 'right',
+      hideable: false,
       cell: (row) => (
         <div className="flex justify-end">
           <RowActionLink
@@ -509,6 +634,7 @@ export function ResultMonitoring({
               locale,
             )}
             label={copy.results.inspectAction}
+            prefetch={false}
           />
         </div>
       ),
@@ -516,7 +642,12 @@ export function ResultMonitoring({
   ];
 
   const totalCount = Number(resultPage?.pagination.total ?? '0');
-  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  React.useEffect(() => {
+    if (loadState === 'ready' && page > totalPages) {
+      setPage(totalPages);
+    }
+  }, [loadState, page, totalPages, setPage]);
 
   return (
     <div className="space-y-6">
@@ -529,244 +660,363 @@ export function ResultMonitoring({
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
         actions={
-          <div className="flex max-w-xs flex-col gap-2 sm:items-end">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isExporting}
-                aria-describedby={csvNoteId}
-                onClick={() => void handleExportCsv()}
-              >
-                <Download className="size-4" aria-hidden="true" />
-                <span>{copy.results.csvExportButton}</span>
-              </Button>
-              <Badge variant="neutral">
-                {copy.results.csvUnavailableBadge}
-              </Badge>
-            </div>
-            <p
-              id={csvNoteId}
-              className="text-left text-xs leading-relaxed text-muted-foreground sm:text-right"
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+            <Badge variant="neutral">{copy.results.csvUnavailableBadge}</Badge>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="flex-1 sm:flex-initial"
+              disabled={isExporting}
+              aria-describedby={csvNoteId}
+              onClick={() => void handleExportCsv()}
             >
-              {copy.results.csvExportDescription}
-            </p>
+              <Download className="size-4" aria-hidden="true" />
+              <span>{copy.results.csvExportButton}</span>
+            </Button>
           </div>
         }
       />
-
-      {exportNotice ? (
-        <Alert variant={exportNotice.variant} title={exportNotice.title}>
-          <p>{exportNotice.message}</p>
-        </Alert>
-      ) : null}
-
-      <FilterBar
-        locale={locale}
-        search={{
-          value: search,
-          onChange: (value) => {
-            setSearch(value);
-          },
-          placeholder: copy.results.searchPlaceholder,
-        }}
-        filters={[
-          {
-            id: 'results-student',
-            label: copy.results.studentFilterLabel,
-            value: studentFilter,
-            options: [
-              { value: 'all', label: copy.results.allOption },
-              ...studentOptions.map((student) => ({
-                value: student.slug,
-                label: student.name,
-              })),
-            ],
-            onChange: (value) => {
-              setStudentFilter(value);
-              setPage(1);
-            },
-          },
-          {
-            id: 'results-unit',
-            label: copy.results.unitFilterLabel,
-            value: unitFilter,
-            options: [
-              { value: 'all', label: copy.results.allOption },
-              ...units.map((u) => ({
-                value: u.slug,
-                label:
-                  u.published?.content.title ??
-                  u.draft?.content.title ??
-                  u.slug,
-              })),
-            ],
-            onChange: (value) => {
-              setUnitFilter(value);
-              setScenarioFilter('all');
-              setScenarioOptions([]);
-              setPage(1);
-            },
-          },
-          {
-            id: 'results-scenario',
-            label: copy.results.scenarioFilterLabel,
-            value: scenarioFilter,
-            options: [
-              { value: 'all', label: copy.results.allOption },
-              ...(unitFilter === 'all' ? [] : scenarioOptions),
-            ],
-            onChange: (value) => {
-              setScenarioFilter(value);
-              setPage(1);
-            },
-          },
-          {
-            id: 'results-activity',
-            label: copy.results.activityFilterLabel,
-            value: activityFilter,
-            options: [
-              { value: 'all', label: copy.results.allOption },
-              { value: 'conversation', label: 'Meet the Guest' },
-              { value: 'activity', label: 'Catch the Point' },
-              { value: 'vocab_focus', label: 'Language Boost' },
-            ],
-            onChange: (value) => {
-              setActivityFilter(value as 'all' | ActivityType);
-              setPage(1);
-            },
-          },
-          {
-            id: 'results-interaction',
-            label: copy.results.interactionFilterLabel,
-            value: interactionFilter,
-            options: [
-              { value: 'all', label: copy.results.allOption },
-              ...(
-                Object.entries(copy.results.interactionStatuses) as Array<
-                  [InteractionStatus, string]
-                >
-              ).map(([value, label]) => ({ value, label })),
-            ],
-            onChange: (value) => {
-              setInteractionFilter(value as 'all' | InteractionStatus);
-              setPage(1);
-            },
-          },
-          {
-            id: 'results-assessment',
-            label: copy.results.assessmentFilterLabel,
-            value: statusFilter,
-            options: [
-              { value: 'all', label: copy.results.allOption },
-              ...(
-                Object.entries(copy.results.assessmentStatuses) as Array<
-                  [AssessmentStatus, string]
-                >
-              ).map(([value, label]) => ({ value, label })),
-            ],
-            onChange: (value) => {
-              setStatusFilter(value as 'all' | AssessmentStatus);
-              setPage(1);
-            },
-          },
-        ]}
-        hasActiveFilters={hasActiveFilters}
-        onReset={resetFilters}
-      />
-
-      <div className="grid gap-3 rounded-lg border border-border/80 bg-card/70 p-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="results-date-from">
-            {copy.results.dateFromLabel}
-          </Label>
-          <Input
-            id="results-date-from"
-            type="date"
-            value={fromDate}
-            onChange={(event) => {
-              setFromDate(event.target.value);
-              setPage(1);
-            }}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="results-date-to">{copy.results.dateToLabel}</Label>
-          <Input
-            id="results-date-to"
-            type="date"
-            value={toDate}
-            onChange={(event) => {
-              setToDate(event.target.value);
-              setPage(1);
-            }}
-          />
-        </div>
-        <p className="text-xs leading-relaxed text-muted-foreground sm:col-span-2">
-          {copy.results.dateRangeNote}
-        </p>
-      </div>
 
       <SectionCard
         title={copy.results.statsTitle}
         description={copy.results.statsDescription}
       >
-        <MetricGrid
-          items={summaryStats}
-          columns={4}
-          ariaLabel={copy.results.statsTitle}
-        />
+        <div className="space-y-3">
+          <MetricGrid
+            items={summaryStats}
+            columns={4}
+            ariaLabel={copy.results.statsTitle}
+          />
+          {statsLoadFailed || statsRefreshError ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+            >
+              <span>
+                {locale === 'id'
+                  ? 'Statistik pilot tidak tersedia saat ini.'
+                  : 'Pilot statistics are currently unavailable.'}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => statsQuery.refetch()}
+              >
+                {locale === 'id' ? 'Coba lagi' : 'Try again'}
+              </Button>
+            </div>
+          ) : null}
+        </div>
       </SectionCard>
 
       <SectionCard title={copy.results.tableCaption}>
-        {loadState === 'loading' ? (
-          <LoadingState label={copy.results.loadingLabel} />
-        ) : loadState === 'error' ? (
-          <ErrorState
-            title={copy.common.errorPrefix}
-            description={copy.results.emptyDescription}
-            onRetry={() => setReloadNonce((n) => n + 1)}
-          />
-        ) : (
-          <div className="space-y-4">
-            <DataTable
-              columns={columns}
-              rows={rows}
-              getRowKey={(row) => row.session.status.sessionSlug}
-              caption={copy.results.tableCaption}
-              mobileLayout="cards"
-              locale={locale}
-              emptyState={
-                <EmptyState
-                  title={copy.results.emptyTitle}
-                  description={copy.results.emptyDescription}
-                  action={
-                    hasActiveFilters ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={resetFilters}
+        <div className="space-y-4">
+          <p
+            id={csvNoteId}
+            className="text-xs leading-relaxed text-muted-foreground"
+          >
+            {copy.results.csvExportDescription}
+          </p>
+          {resultsRefreshError ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+            >
+              <span>
+                {locale === 'id'
+                  ? 'Gagal memperbarui daftar hasil. Data terakhir tetap ditampilkan.'
+                  : 'Unable to refresh results. Showing the last loaded data.'}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => resultsQuery.refetch()}
+              >
+                {locale === 'id' ? 'Coba lagi' : 'Try again'}
+              </Button>
+            </div>
+          ) : null}
+          <DataTable
+            columns={columns}
+            rows={rows}
+            getRowKey={(row) => row.session.status.sessionSlug}
+            caption={copy.results.tableCaption}
+            state={loadState}
+            mobileLayout="cards"
+            locale={locale}
+            preferences={{ tableId: 'lecturer-results' }}
+            sorting={{
+              sort: urlState.sorting.sort,
+              direction: urlState.sorting.direction,
+              defaultSort: RESULTS_DEFAULT_SORT,
+              onChange: urlState.setSorting,
+            }}
+            pagination={{
+              mode: 'server',
+              page,
+              pageSize,
+              totalItems: totalCount,
+              onPageChange: urlState.setPage,
+              onPageSizeChange: urlState.setPageSize,
+            }}
+            toolbar={{
+              variant: 'embedded',
+              search: {
+                value: urlState.searchInput,
+                onChange: urlState.setSearchInput,
+                placeholder: copy.results.searchPlaceholder,
+              },
+              filters: [
+                {
+                  id: 'results-activity',
+                  label: copy.results.activityFilterLabel,
+                  value: activityFilter,
+                  options: [
+                    { value: 'all', label: copy.results.allOption },
+                    { value: 'conversation', label: 'Meet the Guest' },
+                    { value: 'activity', label: 'Catch the Point' },
+                    { value: 'vocab_focus', label: 'Language Boost' },
+                  ],
+                  onChange: (value) => urlState.setFilter('activity', value),
+                },
+                {
+                  id: 'results-interaction',
+                  label: copy.results.interactionFilterLabel,
+                  value: interactionFilter,
+                  options: [
+                    { value: 'all', label: copy.results.allOption },
+                    ...(
+                      Object.entries(copy.results.interactionStatuses) as Array<
+                        [InteractionStatus, string]
                       >
-                        {copy.results.resetFiltersLabel}
-                      </Button>
-                    ) : undefined
-                  }
-                />
-              }
-            />
-            {totalCount > 0 ? (
-              <Pagination
-                mode="offset"
-                page={page}
-                totalPages={totalPages}
-                totalItems={totalCount}
-                onPageChange={setPage}
+                    ).map(([value, label]) => ({ value, label })),
+                  ],
+                  onChange: (value) => urlState.setFilter('interaction', value),
+                },
+                {
+                  id: 'results-assessment',
+                  label: copy.results.assessmentFilterLabel,
+                  value: statusFilter,
+                  options: [
+                    { value: 'all', label: copy.results.allOption },
+                    ...(
+                      Object.entries(copy.results.assessmentStatuses) as Array<
+                        [AssessmentStatus, string]
+                      >
+                    ).map(([value, label]) => ({ value, label })),
+                  ],
+                  onChange: (value) => urlState.setFilter('assessment', value),
+                },
+              ],
+              hasActiveFilters,
+              onReset: resetFilters,
+              extraFilters: (
+                <>
+                  <LookupSearchFilter
+                    profileSlug={profile.slug}
+                    queryKeyFor={(search, page) =>
+                      keys.lecturerLookupUnits(profile.slug, search, page)
+                    }
+                    loadOptions={async (search, page, signal) => {
+                      const res = await m02Client.listUnits(
+                        {
+                          page,
+                          pageSize: LOOKUP_PAGE_SIZE,
+                          sort: 'title',
+                          direction: 'asc',
+                          search: search || undefined,
+                        },
+                        { signal },
+                      );
+                      return {
+                        items: res.items.map((item) => ({
+                          value: item.slug,
+                          label:
+                            item.published?.content.title ??
+                            item.draft?.content.title ??
+                            item.slug,
+                        })),
+                        hasMore: lookupHasMore(res.pagination),
+                      };
+                    }}
+                    value={unitFilter}
+                    loadMoreLabel={copy.results.loadMoreLabel}
+                    loadingMoreLabel={copy.results.loadingMoreLabel}
+                    retryLabel={copy.results.lookupRetryLabel}
+                    label={copy.results.unitFilterLabel}
+                    allLabel={copy.results.allOption}
+                    placeholder={
+                      locale === 'id' ? 'Cari judul unit' : 'Search unit title'
+                    }
+                    onChange={(value) =>
+                      urlState.setFilters({ unit: value, scenario: 'all' })
+                    }
+                  />
+                  <LookupSearchFilter
+                    profileSlug={profile.slug}
+                    queryKeyFor={(search, page) =>
+                      keys.lecturerLookupStudents(profile.slug, search, page)
+                    }
+                    loadOptions={async (search, page, signal) => {
+                      const res = await identityClient.listUsers(
+                        {
+                          page,
+                          pageSize: LOOKUP_PAGE_SIZE,
+                          role: 'student',
+                          sort: 'name',
+                          direction: 'asc',
+                          search: search || undefined,
+                        },
+                        { signal },
+                      );
+                      return {
+                        items: res.items.map((item) => ({
+                          value: item.slug,
+                          label: item.name,
+                        })),
+                        hasMore: lookupHasMore(res.pagination),
+                      };
+                    }}
+                    value={studentFilter}
+                    loadMoreLabel={copy.results.loadMoreLabel}
+                    loadingMoreLabel={copy.results.loadingMoreLabel}
+                    retryLabel={copy.results.lookupRetryLabel}
+                    label={copy.results.studentFilterLabel}
+                    allLabel={copy.results.allOption}
+                    placeholder={
+                      locale === 'id'
+                        ? 'Cari nama mahasiswa'
+                        : 'Search student name'
+                    }
+                    onChange={(value) => urlState.setFilter('student', value)}
+                  />
+                  {unitFilter === 'all' ? null : (
+                    <LookupSearchFilter
+                      key={unitFilter}
+                      profileSlug={profile.slug}
+                      queryKeyFor={(search, page) =>
+                        keys.lecturerLookupScenarios(
+                          profile.slug,
+                          unitFilter,
+                          search,
+                          page,
+                        )
+                      }
+                      loadOptions={async (search, page, signal) => {
+                        const res = await m02Client.listScenarios(
+                          unitFilter,
+                          {
+                            page,
+                            pageSize: LOOKUP_PAGE_SIZE,
+                            sort: 'title',
+                            direction: 'asc',
+                            search: search || undefined,
+                          },
+                          { signal },
+                        );
+                        return {
+                          items: res.items.map((item) => ({
+                            value: item.slug,
+                            label:
+                              item.published?.content.title ??
+                              item.draft?.content.title ??
+                              item.slug,
+                          })),
+                          hasMore: lookupHasMore(res.pagination),
+                        };
+                      }}
+                      value={scenarioFilter}
+                      loadMoreLabel={copy.results.loadMoreLabel}
+                      loadingMoreLabel={copy.results.loadingMoreLabel}
+                      retryLabel={copy.results.lookupRetryLabel}
+                      label={copy.results.scenarioFilterLabel}
+                      allLabel={copy.results.allOption}
+                      placeholder={
+                        locale === 'id'
+                          ? 'Cari judul skenario'
+                          : 'Search scenario title'
+                      }
+                      onChange={(value) =>
+                        urlState.setFilter('scenario', value)
+                      }
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <Label
+                      htmlFor="results-date-from"
+                      className="mb-1.5 block text-sm leading-5 font-medium"
+                    >
+                      {copy.results.dateFromLabel}
+                    </Label>
+                    <Input
+                      id="results-date-from"
+                      type="date"
+                      className="sm:min-h-9 sm:py-1"
+                      value={fromDate}
+                      onChange={(event) =>
+                        urlState.setFilter('fromDate', event.target.value)
+                      }
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <Label
+                      htmlFor="results-date-to"
+                      className="mb-1.5 block text-sm leading-5 font-medium"
+                    >
+                      {copy.results.dateToLabel}
+                    </Label>
+                    <Input
+                      id="results-date-to"
+                      type="date"
+                      className="sm:min-h-9 sm:py-1"
+                      value={toDate}
+                      onChange={(event) =>
+                        urlState.setFilter('toDate', event.target.value)
+                      }
+                    />
+                  </div>
+                </>
+              ),
+              helperText: <p>{copy.results.dateRangeNote}</p>,
+            }}
+            loadingState={<LoadingState label={copy.results.loadingLabel} />}
+            errorState={
+              <ErrorState
+                title={copy.common.errorPrefix}
+                description={copy.results.emptyDescription}
+                onRetry={() => {
+                  void resultsQuery.refetch();
+                  void statsQuery.refetch();
+                }}
                 locale={locale}
               />
-            ) : null}
-          </div>
-        )}
+            }
+            emptyState={
+              <EmptyState
+                title={copy.results.emptyTitle}
+                description={copy.results.emptyDescription}
+              />
+            }
+            noResultsState={
+              <EmptyState
+                title={copy.results.emptyTitle}
+                description={copy.results.emptyDescription}
+                action={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={resetFilters}
+                  >
+                    {copy.results.resetFiltersLabel}
+                  </Button>
+                }
+              />
+            }
+          />
+        </div>
       </SectionCard>
     </div>
   );

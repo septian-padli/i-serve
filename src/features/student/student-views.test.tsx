@@ -19,10 +19,17 @@ import {
   toUnitPublic,
 } from '@/features/prototype';
 import { buildStudentDashboardData } from './student-data';
-import type { ScenarioPublic } from '@/contracts/dto';
+import type {
+  ActivityType,
+  ScenarioPublic,
+  UnitCard,
+  UnitPublic,
+} from '@/contracts/dto';
 import type { Profile } from '@/contracts/dto/profile';
 import {
   ActivityPractice,
+  ConversationDetailView,
+  ConversationLiveView,
   ConversationPractice,
   HistoryList,
   LearningCatalog,
@@ -31,6 +38,7 @@ import {
   UnitDetailView,
   VocabFocusPractice,
 } from './index';
+import { getUiCopy } from '@/lib/ui/i18n';
 import { getStudentUiCopy } from './student-copy';
 import {
   findOwnResult,
@@ -69,13 +77,14 @@ const MOCK_APP_ROUTER = {
 function renderWithStudentShell(
   node: React.ReactNode,
   locale: 'en' | 'id' = 'en',
+  preferredTheme: Profile['preferredTheme'] = 'dark',
 ) {
   return renderToStaticMarkup(
     <AppRouterContext.Provider value={MOCK_APP_ROUTER}>
       <PathnameContext.Provider value="/app">
         <SearchParamsContext.Provider value={new URLSearchParams()}>
           <StudentProtectedDashboard
-            profile={SYNTHETIC_PROFILE}
+            profile={{ ...SYNTHETIC_PROFILE, preferredTheme }}
             preferredLocale={locale}
           >
             {node}
@@ -84,6 +93,30 @@ function renderWithStudentShell(
       </PathnameContext.Provider>
     </AppRouterContext.Provider>,
   );
+}
+
+/**
+ * Catalog consumes lightweight UnitCard summaries, not UnitPublic detail.
+ * Prototype fixtures still describe full units, so tests derive the card
+ * projection the server would return for the same content.
+ */
+function toUnitCard(unit: UnitPublic): UnitCard {
+  const activities = new Set<ActivityType>();
+  for (const scenario of unit.scenarios) {
+    for (const activity of scenario.activities) {
+      if (activity.available) activities.add(activity.activityType);
+    }
+  }
+  return {
+    slug: unit.slug,
+    title: unit.title,
+    summary: unit.summary,
+    objectives: unit.objectives.slice(0, 2),
+    objectiveCount: unit.objectives.length,
+    scenarioCount: unit.scenarios.length,
+    availableActivities: [...activities],
+    version: unit.version,
+  };
 }
 
 describe('student helpers and slug boundaries', () => {
@@ -209,6 +242,15 @@ describe('student routes SSR rendering and boundaries', () => {
       );
       expect(home).toContain('Student Test');
       expect(home).toContain('Telephone Courtesy');
+      expect(home).toContain('role="progressbar"');
+      expect(home).not.toContain('book-mic-illustration.webp');
+      if (locale === 'en') {
+        expect(home).toContain('Completed');
+        expect(home).toContain('Review unit');
+      } else {
+        expect(home).toContain('Selesai');
+        expect(home).toContain('Tinjau unit');
+      }
 
       const publishedUnits = PROTOTYPE_FIXTURES.units
         .filter((u) => u.status === 'published')
@@ -237,7 +279,7 @@ describe('student routes SSR rendering and boundaries', () => {
       };
 
       const catalog = renderWithStudentShell(
-        <LearningCatalog initialUnits={publishedUnits} />,
+        <LearningCatalog initialCards={publishedUnits.map(toUnitCard)} />,
         locale,
       );
       expect(catalog).toContain('Telephone Courtesy');
@@ -273,6 +315,8 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(unitOk).toContain(
         getStudentUiCopy(locale).unitDetail.startActivity.activity,
       );
+      expect(unitOk).toContain('bg-[color:var(--activity-conversation-ink)]');
+      expect(unitOk).toContain('bg-[color:var(--activity-ai-ink)]');
 
       const unitMenu = renderWithStudentShell(
         <UnitDetailView
@@ -285,6 +329,7 @@ describe('student routes SSR rendering and boundaries', () => {
       );
       expect(unitMenu).not.toContain('Taking a Food Order');
       expect(unitMenu).not.toContain('Room Service Requests');
+      expect(unitMenu).toContain('bg-[color:var(--activity-vocab-ink)]');
 
       const unitMissing = renderWithStudentShell(
         <UnitDetailView
@@ -306,8 +351,93 @@ describe('student routes SSR rendering and boundaries', () => {
         />,
         locale,
       );
+      const convCopy = getStudentUiCopy(locale).conversation;
       expect(conv).toContain('<h1');
-      expect(conv).toContain(getStudentUiCopy(locale).conversation.startAction);
+      expect(conv).toContain(convCopy.startAction);
+      expect(conv).toContain(convCopy.detail.micCheckTitle);
+      expect(conv).toContain(convCopy.detail.micCheckAction);
+      expect(conv).toContain('bg-[var(--activity-conversation-soft)]');
+      expect(conv).toContain('bg-[var(--activity-conversation)]');
+      expect(conv).toContain('border-[var(--activity-conversation-line)]');
+      expect(conv).not.toContain('bg-[var(--activity-ai)]');
+      expect(conv).not.toContain('bg-[var(--activity-vocab-soft)]/75');
+      expect(conv).toContain(convCopy.initiatorStudentShort);
+      expect(conv).not.toContain(convCopy.interruptionsLabel);
+      expect(conv).not.toContain(convCopy.replay.modeLabel);
+
+      const conversationDetailWithReplay = renderWithStudentShell(
+        <ConversationDetailView
+          unitSlug={reservationUnitFixture.slug}
+          scenarioSlug={reservationScenarioPublic.slug}
+          initialUnit={reservationUnitFixture}
+          initialScenario={reservationScenarioPublic}
+          enableReplay
+        />,
+        locale,
+      );
+      expect(conversationDetailWithReplay).toContain(convCopy.replay.modeLabel);
+      expect(conversationDetailWithReplay).toContain(convCopy.replay.label);
+      expect(conversationDetailWithReplay).not.toContain(
+        convCopy.replay.fileLabel,
+      );
+
+      const convLiveDark = renderWithStudentShell(
+        <ConversationLiveView
+          unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
+          scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
+          initialUnit={reservationUnitFixture}
+          initialScenario={reservationScenarioPublic}
+        />,
+        locale,
+        'dark',
+      );
+      expect(convLiveDark).toContain('h-dvh');
+      expect(convLiveDark).toContain('overflow-hidden');
+      expect(convLiveDark).toContain('data-orb-appearance="dark"');
+      expect(convLiveDark).toContain('aria-pressed="false"');
+      expect(convLiveDark).toContain(convCopy.live.captionsToggleLabel);
+      expect(convLiveDark).toContain(convCopy.live.transcriptLabel);
+      expect(convLiveDark).toContain(convCopy.live.exitLabel);
+      expect(convLiveDark).not.toContain(convCopy.live.captionsEphemeralNote);
+      expect(convLiveDark).toContain(convCopy.live.endCallDialogDescription);
+      expect(convLiveDark).toContain(convCopy.live.exitDialogDescription);
+      expect(convLiveDark).toContain(
+        'bg-[color:var(--activity-conversation-ink)]',
+      );
+      expect(convLiveDark).toContain('max-w-md');
+      expect(convLiveDark).toContain('w-[min(23rem,90vw)]');
+      expect(convLiveDark).toContain('min-w-0 flex-1 space-y-2');
+      expect(convLiveDark).toContain(
+        'bg-destructive text-destructive-foreground',
+      );
+      expect(convLiveDark).toContain('bg-info-subtle');
+      expect(convLiveDark).toContain(
+        'bg-[var(--activity-conversation-soft)]/40',
+      );
+      expect(
+        convLiveDark.indexOf(convCopy.live.captionsToggleLabel),
+      ).toBeLessThan(
+        convLiveDark.indexOf(
+          convCopy.live.objectivesButton(
+            0,
+            reservationScenarioPublic.objectives.length,
+          ),
+        ),
+      );
+      expect(convCopy.live.bargeInCompact.split(/\s+/)).toHaveLength(1);
+      expect(convCopy.live.endCallCompact.split(/\s+/)).toHaveLength(1);
+
+      const convLiveLight = renderWithStudentShell(
+        <ConversationLiveView
+          unitSlug={PROTOTYPE_SLUGS.units.telephoneCourtesy}
+          scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
+          initialUnit={reservationUnitFixture}
+          initialScenario={reservationScenarioPublic}
+        />,
+        locale,
+        'light',
+      );
+      expect(convLiveLight).toContain('data-orb-appearance="light"');
 
       const act = renderWithStudentShell(
         <ActivityPractice
@@ -371,6 +501,13 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(history).toContain(
         `aria-label="${historyCopy.common.viewResult}"`,
       );
+      expect(history).toContain(`>${historyCopy.history.viewAction}</span>`);
+      expect(history).toContain(historyCopy.history.compositionTitle);
+      expect(history).toContain(
+        `aria-label="${historyCopy.history.compositionAriaLabel}"`,
+      );
+      expect(history).toContain('bg-success-subtle');
+      expect(history).toContain('bg-warning-subtle');
       const allLoadedLabel =
         locale === 'id' ? 'Semua item ditampilkan' : 'All items shown';
       expect(history.split(allLoadedLabel).length - 1).toBe(1);
@@ -390,6 +527,60 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(resultZero).toContain(
         getStudentUiCopy(locale).resultDetail.zeroScoreNote,
       );
+      expect(resultZero).not.toContain('[SYNTHETIC] ');
+      expect(resultZero).toContain(
+        getStudentUiCopy(locale).conversation.summary.practiceAgainAction,
+      );
+      expect(resultZero).toContain(
+        getStudentUiCopy(locale).resultDetail.contextTitle,
+      );
+      expect(resultZero).toContain(
+        getStudentUiCopy(locale).common.assessmentStatuses.completed,
+      );
+      expect(resultZero).not.toContain(
+        getStudentUiCopy(locale).common.interactionStatuses.finished,
+      );
+      expect(resultZero).toContain('aria-expanded="true"');
+      expect(resultZero).toContain('aria-expanded="false"');
+      expect(resultZero).toContain('hidden lg:block');
+
+      const zeroDetail = toResultDetail(zeroResultFixture);
+      const speechDetail = {
+        ...zeroDetail,
+        speechMetrics: [
+          {
+            source: { kind: 'conversation' as const, segmentNo: 1 },
+            status: 'valid' as const,
+            locale: 'en-US',
+            assessedAt: '2026-12-18T08:00:00.000Z',
+            metrics: {
+              accuracyScore: '92',
+              fluencyScore: '89',
+              completenessScore: '95',
+              prosodyScore: null,
+              pronunciationScore: '90',
+              words: [],
+            },
+          },
+        ],
+      };
+      const resultWithSpeech = renderWithStudentShell(
+        <ResultDetailView
+          sessionSlug={speechDetail.session.status.sessionSlug}
+          initialDetail={speechDetail}
+        />,
+        locale,
+      );
+      const speechTitleIdx = resultWithSpeech.indexOf(
+        getStudentUiCopy(locale).resultDetail.speechEvidenceTitle,
+      );
+      expect(speechTitleIdx).toBeGreaterThan(-1);
+      const speechCardSnippet = resultWithSpeech.slice(
+        Math.max(0, speechTitleIdx - 220),
+        speechTitleIdx + 480,
+      );
+      expect(speechCardSnippet).not.toContain('lg:hidden');
+      expect(speechCardSnippet).toContain('aria-expanded="false"');
 
       const createdDetail = {
         ...toResultDetail(zeroResultFixture),
@@ -435,10 +626,342 @@ describe('student routes SSR rendering and boundaries', () => {
       const settingsCopy = getStudentUiCopy(locale).settings;
       expect(settings).toContain('Student Test');
       expect(settings).toContain('student-test@example.test');
+      expect(settings).toContain('usr-demo-student-synthetic-1');
+      expect(settings).toContain('settings-language-label');
+      expect(settings).toContain('settings-appearance-label');
+      expect(settings).toContain('settings-profile-name');
+      expect(settings).toContain('aria-label="English (EN)"');
+      expect(settings).toContain('aria-label="Bahasa Indonesia (ID)"');
       expect(settings).toContain(settingsCopy.audioPrivacyTitle);
       expect(settings).toContain(settingsCopy.audioPrivacyDetail);
       expect(settings).not.toContain('Better Auth');
       expect(settings).not.toContain('UTC');
+    }
+  });
+
+  test('student dashboard distinguishes synthetic badges, completed units, and in-progress units', () => {
+    for (const locale of ['en', 'id'] as const) {
+      const html = renderWithStudentShell(
+        <StudentDashboard
+          profile={SYNTHETIC_PROFILE}
+          locale={locale}
+          data={{
+            progress: {
+              status: 'ready',
+              completedActivities: 6,
+              totalActivities: 9,
+              percent: 67,
+              byUnit: {
+                'handling-complaint': {
+                  status: 'ready',
+                  completedActivities: 3,
+                  totalActivities: 3,
+                  percent: 100,
+                },
+                'menu-talk': {
+                  status: 'ready',
+                  completedActivities: 3,
+                  totalActivities: 6,
+                  percent: 50,
+                },
+                'room-service': {
+                  status: 'ready',
+                  completedActivities: 0,
+                  totalActivities: 3,
+                  percent: 0,
+                },
+              },
+            },
+            attemptSummary: {
+              sessionCount: 6,
+              scoredCount: 4,
+              withoutScoreCount: 2,
+              pendingCount: 1,
+              withheldCount: 0,
+              pendingOrWithheldCount: 1,
+              failedOrCancelledCount: 1,
+            },
+            learningUnits: [
+              {
+                unitSlug: 'handling-complaint',
+                unitTitle: '[SYNTHETIC] Handling Complaint',
+                unitSummary: 'Handle restaurant complaints calmly.',
+                scenarioCount: 1,
+                objectivesCount: 5,
+                enabledActivities: ['conversation', 'activity', 'vocab_focus'],
+                href: '/app/learning/handling-complaint',
+              },
+              {
+                unitSlug: 'menu-talk',
+                unitTitle: '[SYNTHETIC] Menu Talk and Order Taking',
+                unitSummary: 'Recommend dishes and confirm orders.',
+                scenarioCount: 2,
+                objectivesCount: 4,
+                enabledActivities: ['conversation', 'activity', 'vocab_focus'],
+                href: '/app/learning/menu-talk',
+              },
+              {
+                unitSlug: 'room-service',
+                unitTitle: 'Room Service Basics',
+                unitSummary: 'Take in-room dining requests.',
+                scenarioCount: 1,
+                objectivesCount: 3,
+                enabledActivities: ['conversation'],
+                href: '/app/learning/room-service',
+              },
+            ],
+            activityStatistics: [
+              {
+                activityType: 'conversation',
+                statistics: {
+                  status: 'ready',
+                  aggregate: {
+                    definitionVersion: 'synthetic-v1',
+                    calculatedAt: '2026-12-09T03:00:00Z',
+                    sourceSessionCount: '6',
+                    scoredSessionCount: '4',
+                    statusCounts: {
+                      interaction: { finished: '6' },
+                      assessment: { completed: '4', pending: '2' },
+                    },
+                    activityBreakdown: [
+                      {
+                        activityType: 'conversation',
+                        sessionCount: '6',
+                        scoredSessionCount: '4',
+                      },
+                    ],
+                    scoreSeries: [
+                      {
+                        activityType: 'conversation',
+                        comparisonKey:
+                          'synthetic-default-conversation-rubric:v1:cefr-weighted-v1:0-100:synthetic',
+                        scoreScale: { minimum: '0', maximum: '100' },
+                        eligibleCount: '4',
+                        averageScore: '19.17',
+                        synthetic: true,
+                      },
+                    ],
+                  },
+                },
+              },
+              {
+                activityType: 'activity',
+                statistics: {
+                  status: 'pending',
+                  aggregate: {
+                    definitionVersion: 'synthetic-v1',
+                    calculatedAt: '2026-12-09T03:00:00Z',
+                    sourceSessionCount: '6',
+                    scoredSessionCount: '0',
+                    statusCounts: {
+                      interaction: { finished: '6' },
+                      assessment: { pending: '6' },
+                    },
+                    activityBreakdown: [
+                      {
+                        activityType: 'activity',
+                        sessionCount: '6',
+                        scoredSessionCount: '0',
+                      },
+                    ],
+                    scoreSeries: [],
+                  },
+                },
+              },
+              {
+                activityType: 'vocab_focus',
+                statistics: {
+                  status: 'ready',
+                  aggregate: null,
+                },
+              },
+            ],
+            recentActivities: [],
+            sectionStates: {
+              learning: 'ready',
+              history: 'ready',
+              statistics: 'ready',
+            },
+          }}
+        />,
+        locale,
+      );
+
+      expect(html).not.toContain('[SYNTHETIC] Handling Complaint');
+      expect(html).toContain('>Handling Complaint<');
+      expect(html).toMatch(
+        /<a[^>]*href="\/app\/learning\/handling-complaint"[^>]*>Handling Complaint<\/a>/,
+      );
+      expect(html).toContain('aria-valuenow="67"');
+      expect(html).toContain('aria-valuenow="100"');
+      expect(html).toContain('aria-valuenow="50"');
+      expect(html).toContain('aria-valuenow="0"');
+      expect(html).not.toContain(
+        'synthetic-default-conversation-rubric:v1:cefr-weighted-v1:0-100:synthetic',
+      );
+      expect(html).toContain('19.17');
+      expect(html).toContain('rounded-[var(--radius-panel)]');
+      expect(html).toContain('sm:grid-cols-2 lg:grid-cols-3');
+      expect(html).toContain('/assets/images/meet-the-guest.webp');
+
+      if (locale === 'en') {
+        expect(html).toContain('Synthetic');
+        expect(html).toContain('Completed');
+        expect(html).toContain('In progress');
+        expect(html).toContain('Review unit');
+        expect(html).toContain('Continue');
+        expect(html).toContain('Open unit');
+        expect(html).toContain('>Learning</a>');
+        expect(html).toContain('aria-label="Overall session summary"');
+        expect(html).toContain('Synthetic series');
+        expect(html).toContain('Pending calculation');
+        expect(html).not.toContain('>Ready<');
+      } else {
+        expect(html).toContain('Sintetis');
+        expect(html).toContain('Selesai');
+        expect(html).toContain('Sedang berjalan');
+        expect(html).toContain('Tinjau unit');
+        expect(html).toContain('Lanjutkan');
+        expect(html).toContain('Buka unit');
+        expect(html).toContain('>Pembelajaran</a>');
+        expect(html).toContain('aria-label="Ringkasan sesi keseluruhan"');
+        expect(html).toContain('Seri sintetis');
+        expect(html).toContain('Menunggu perhitungan');
+        expect(html).not.toContain('>Siap<');
+      }
+      expect(html).toContain('w-full sm:w-auto');
+      expect(html.indexOf('<h1')).toBeLessThan(html.indexOf('aspect-[4/1]'));
+    }
+  });
+
+  test('student dashboard caps recent practice attempts at 3 and directs to history when more exist', () => {
+    const baseSessions = getOwnSessions(
+      PROTOTYPE_FIXTURES.sessions,
+      PROTOTYPE_SLUGS.users.student,
+    );
+    const recentActivities = [0, 1, 2, 3, 4].map((index) => {
+      const source = baseSessions[index % baseSessions.length]!;
+      const summary = toSessionSummary(source);
+      return {
+        ...summary,
+        scenarioTitle: `Recent Scenario ${index + 1}`,
+        status: {
+          ...summary.status,
+          sessionSlug: `recent-session-${index + 1}`,
+        },
+      };
+    });
+
+    for (const locale of ['en', 'id'] as const) {
+      const html = renderWithStudentShell(
+        <StudentDashboard
+          profile={SYNTHETIC_PROFILE}
+          locale={locale}
+          data={{
+            progress: {
+              status: 'ready',
+              completedActivities: 1,
+              totalActivities: 3,
+              percent: 33,
+              byUnit: {},
+            },
+            attemptSummary: {
+              sessionCount: 18,
+              scoredCount: 10,
+              withoutScoreCount: 8,
+              pendingCount: 2,
+              withheldCount: 1,
+              pendingOrWithheldCount: 3,
+              failedOrCancelledCount: 0,
+            },
+            learningUnits: [],
+            activityStatistics: [],
+            recentActivities,
+            sectionStates: {
+              learning: 'ready',
+              history: 'ready',
+              statistics: 'ready',
+            },
+          }}
+        />,
+        locale,
+      );
+
+      expect(html).toContain('Recent Scenario 1');
+      expect(html).toContain('Recent Scenario 2');
+      expect(html).toContain('Recent Scenario 3');
+      expect(html).not.toContain('Recent Scenario 4');
+      expect(html).not.toContain('Recent Scenario 5');
+
+      if (locale === 'en') {
+        expect(html).toContain('Showing the latest 3 of 18 practice attempts.');
+        expect(html).toContain(
+          '15 earlier practice attempts are available on the history page.',
+        );
+        expect(html).toContain('View full history');
+        expect(html).toContain('href="/app/history"');
+      } else {
+        expect(html).toContain(
+          'Menampilkan 3 percobaan terbaru dari 18 percobaan.',
+        );
+        expect(html).toContain(
+          '15 percobaan latihan lainnya tersedia di halaman riwayat.',
+        );
+        expect(html).toContain('Lihat seluruh riwayat');
+        expect(html).toContain('href="/app/history?locale=id"');
+      }
+    }
+  });
+
+  test('LearningCatalog separates [SYNTHETIC] prefix into a badge, caps card objectives at two, and omits header illustration', () => {
+    const baseUnit = toUnitPublic(
+      PROTOTYPE_FIXTURES.units.filter((u) => u.status === 'published')[0],
+      PROTOTYPE_FIXTURES.scenarios,
+    );
+    const syntheticCards: UnitCard[] = [
+      {
+        ...toUnitCard(baseUnit),
+        slug: 'handling-complaint',
+        title: '[SYNTHETIC] Handling Complaint',
+        objectives: [
+          { key: 'obj-1', text: 'Listen attentively to the guest.' },
+          { key: 'obj-2', text: 'Acknowledge concerns with empathy.' },
+        ],
+        objectiveCount: 3,
+        scenarioCount: 1,
+        availableActivities: ['conversation'],
+      },
+    ];
+
+    for (const locale of ['en', 'id'] as const) {
+      const html = renderWithStudentShell(
+        <LearningCatalog initialCards={syntheticCards} />,
+        locale,
+      );
+      const copy = getStudentUiCopy(locale);
+
+      expect(html).not.toContain('[SYNTHETIC] Handling Complaint');
+      expect(html).toContain('>Handling Complaint<');
+      expect(html).toContain(copy.learning.syntheticBadgeLabel);
+      expect(html).toContain(copy.learning.unitIndexLabel(1));
+      expect(html).not.toContain('/assets/images/book-mic-illustration.webp');
+      expect(html).toContain('Listen attentively to the guest.');
+      expect(html).toContain('Acknowledge concerns with empathy.');
+      expect(html).not.toContain('Offer a realistic resolution.');
+      expect(html).toContain(copy.learning.moreObjectivesCount(1));
+      expect(html).toContain(copy.learning.objectivesCount(3));
+      expect(html).toContain(copy.learning.unitScenariosCount(1));
+      expect(html).toContain(copy.common.openUnit);
+      expect(html).not.toContain(copy.learning.unitVersionPrefix);
+      expect(html).toContain(copy.learning.searchPlaceholder);
+      expect(html).toContain('aria-haspopup="menu"');
+      expect(html).toContain(
+        `aria-label="${copy.learning.activityFilterLabel}"`,
+      );
+      expect(html.indexOf(copy.learning.allActivitiesOption)).toBeLessThan(
+        html.indexOf(copy.learning.searchPlaceholder),
+      );
     }
   });
 
@@ -485,6 +1008,35 @@ describe('student routes SSR rendering and boundaries', () => {
         ).toBe(false);
       }
       expect(source.includes('\u2014')).toBe(false);
+    }
+  });
+});
+describe('student error state retry localization', () => {
+  test('StudentDashboard error sections render the active locale retry label', () => {
+    for (const locale of ['en', 'id'] as const) {
+      const data = buildStudentDashboardData({
+        locale,
+        units: null,
+        sessions: null,
+        activityStatistics: [],
+        states: {
+          learning: 'error',
+          history: 'error',
+          statistics: 'error',
+        },
+      });
+      const markup = renderWithStudentShell(
+        <StudentDashboard
+          profile={SYNTHETIC_PROFILE}
+          locale={locale}
+          data={data}
+        />,
+        locale,
+      );
+      const expected = getUiCopy(locale).actions.retry;
+      const other = getUiCopy(locale === 'en' ? 'id' : 'en').actions.retry;
+      expect(markup).toContain(`>${expected}</button>`);
+      expect(markup).not.toContain(`>${other}</button>`);
     }
   });
 });

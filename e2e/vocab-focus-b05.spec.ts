@@ -4,7 +4,17 @@ import {
   LECTURER_PASSWORD,
   requireEnv,
 } from './support/accounts';
-import { registerStudent, signIn, uniqueStudentEmail } from './support/auth';
+import {
+  clearBrowserCookies,
+  registerStudent,
+  signIn,
+  uniqueStudentEmail,
+} from './support/auth';
+import {
+  bindDraftE2eAiBundle,
+  registerPublishedE2eProvenance,
+  withE2eDatabase,
+} from './support/seed-practice';
 
 const UNIT_SLUG = 'vocab-focus-b05';
 const SCENARIO_SLUG = 'vocab-learning';
@@ -30,9 +40,7 @@ async function signInAsLecturer(page: Page): Promise<void> {
 }
 
 function referenceRow(page: Page, text: string) {
-  return page
-    .locator(`input[value=${JSON.stringify(text)}]`)
-    .locator('xpath=ancestor::div[contains(@class,"space-y-3")][1]');
+  return page.getByRole('row').filter({ hasText: text }).first();
 }
 
 async function recordPronunciation(page: Page): Promise<void> {
@@ -44,7 +52,10 @@ async function recordPronunciation(page: Page): Promise<void> {
   await expect(
     page.getByText('Recording preview', { exact: true }),
   ).toBeVisible();
-  await expect(page.locator('main audio[src^="blob:"]')).toBeVisible();
+  await expect(
+    page.locator('main [data-audio-player-type]').last(),
+  ).toBeVisible();
+  await expect(page.locator('main audio[src^="blob:"]')).toHaveCount(1);
 }
 
 async function submitPronunciation(page: Page): Promise<void> {
@@ -96,6 +107,12 @@ test.describe.serial('B05 Language Boost browser verification', () => {
       page.getByText('Language Boost settings saved.', { exact: true }),
     ).toBeVisible();
     await expect(page.locator('#vocab-settings-item-count')).toHaveValue('3');
+    await withE2eDatabase((db) =>
+      bindDraftE2eAiBundle(db, UNIT_SLUG, SCENARIO_SLUG, 'vocab_focus'),
+    );
+    await page.reload();
+    await page.getByRole('tab', { name: /Language Boost/ }).click();
+    await expect(page.locator('#vocab-settings-item-count')).toHaveValue('3');
 
     for (const text of REFERENCE_TEXTS) {
       const row = referenceRow(page, text);
@@ -104,11 +121,11 @@ test.describe.serial('B05 Language Boost browser verification', () => {
         row.getByRole('button', { name: 'Approve Audio' }),
       ).toBeVisible({ timeout: 30_000 });
       if (text === REFERENCE_TEXTS[0]) {
+        await row.getByRole('button', { name: 'Expand row' }).click();
         await row.getByRole('button', { name: 'Preview audio' }).click();
-        await expect(row.locator('audio')).toHaveAttribute(
-          'src',
-          /\/api\/v1\/assets\//,
-        );
+        await expect(
+          page.locator('tr[data-expanded-for] audio'),
+        ).toHaveAttribute('src', /\/api\/v1\/assets\//);
       }
       await row.getByRole('button', { name: 'Approve Audio' }).click();
       await expect(
@@ -130,8 +147,10 @@ test.describe.serial('B05 Language Boost browser verification', () => {
       await availability.click();
     }
     await expect(availability).toBeChecked();
-
-    await page.context().clearCookies();
+    await withE2eDatabase((db) =>
+      registerPublishedE2eProvenance(db, UNIT_SLUG, SCENARIO_SLUG),
+    );
+    await clearBrowserCookies(page);
     await page.context().grantPermissions(['microphone']);
     const studentEmail = uniqueStudentEmail();
     await registerStudent(page, 'QA Vocab Student', studentEmail);

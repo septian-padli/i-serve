@@ -31,6 +31,12 @@ const serverEnvironmentSchema = z.object({
     );
   }, 'DATABASE_URL must use PostgreSQL'),
   BETTER_AUTH_SECRET: z.string().min(32),
+  BETTER_AUTH_COOKIE_PREFIX: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .default('better-auth'),
   BETTER_AUTH_URL: z.url().refine((value) => {
     return (
       URL.canParse(value) &&
@@ -99,6 +105,16 @@ const serverEnvironmentSchema = z.object({
     .min(1_000)
     .max(300_000)
     .default(15_000),
+  /**
+   * Worker reconciliation interval for missed conversation assessment
+   * dispatches and stale statistics. Defaults to one minute; zero disables.
+   */
+  ASSESSMENT_RECONCILE_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(86_400_000)
+    .default(60_000),
   /**
    * AI provider selection. `mock` is the deterministic synthetic implementation
    * used by tests, CI and the staging demo; `real` requires the matching

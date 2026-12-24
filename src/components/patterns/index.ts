@@ -30,9 +30,27 @@ export {
 } from './activity-badge';
 export {
   DataTable,
+  DataTableColumnVisibility,
+  dataTableFeatures,
+  useDataTableUrlState,
+  useDataTablePreferences,
+  DEFAULT_PAGE_SIZE,
+  PAGE_SIZE_OPTIONS,
   type DataTableProps,
   type DataTableColumn,
-} from './data-table';
+  type DataTableToolbar,
+  type DataTableSorting,
+  type DataTablePagination,
+  type DataTableServerPagination,
+  type DataTableClientPagination,
+  type DataTableCursorPagination,
+  type DataTableSelection,
+  type DataTableExpansion,
+  type DataTablePreferences,
+  type DataTableVariant,
+  type DataTableUrlState,
+  type UseDataTableUrlStateOptions,
+} from './data-table/index';
 export { RowActionLink, type RowActionLinkProps } from './row-action-link';
 export {
   FilterBar,
@@ -60,10 +78,22 @@ export {
   type PracticeVoiceStatus,
 } from './practice-frame';
 export {
+  ConversationTranscript,
+  sliceTextAtProgress,
+  type ConversationTranscriptProps,
+  type ConversationTranscriptItem,
+} from './conversation-transcript';
+export {
   RichTextContent,
   type RichTextContentProps,
 } from './rich-text-content';
-export { Tabs, type TabsProps, type TabItem } from './tabs';
+export { Tabs, type TabsProps, type TabItem, type TabsTone } from './tabs';
+export {
+  AudioPlayer,
+  AudioPlayerProvider,
+  type AudioPlayerProps,
+  type AudioPlayerType,
+} from './audio-player';
 export { ResponsiveNav, type ResponsiveNavProps } from './responsive-nav';
 export {
   createEmptyMaterialDocument,

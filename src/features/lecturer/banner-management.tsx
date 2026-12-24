@@ -3,11 +3,16 @@
 import * as React from 'react';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
-import { Plus, Save } from 'lucide-react';
+import { Plus, Save, Trash2 } from 'lucide-react';
+import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
+import { invalidateTargets } from '@/lib/query/invalidation';
+import { keys } from '@/lib/query/keys';
 import { bannersClient } from '@/features/banners/api-client';
 import {
   toBannerDraft,
@@ -27,9 +32,9 @@ import {
   SectionHeader,
   ConfirmDialog,
 } from '@/components/patterns';
-import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 import { getBannerManagementCopy } from './banner-copy';
 import {
   BANNER_MAX_COUNT,
@@ -38,9 +43,9 @@ import {
   duplicateBannerDraft,
   toStudentBannerSlides,
 } from './banner-helpers';
+import { decideBannerHydration } from './banner-draft-state';
 import { BannerRepeaterItem } from './banner-repeater-item';
 import { getLecturerCopy } from './copy';
-import { ActionFeedbackAlert } from './shared';
 
 type BusyAction = 'save' | 'discard' | 'create' | 'duplicate' | 'delete' | null;
 
@@ -56,7 +61,16 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 export function BannerManagement() {
-  const { locale } = useProtectedSession();
+  const { locale, profile } = useProtectedSession();
+  const queryClient = useQueryClient();
+  const bannersQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
+    queryKey: keys.lecturerBanners(profile.slug),
+    fetch: ({ signal }) => bannersClient.listAdmin({ signal }),
+    access: {},
+    ttl: 'lecturerManagement',
+  });
   const copy = getBannerManagementCopy(locale);
   const lecturerCopy = getLecturerCopy(locale);
   const uiCopy = getUiCopy(locale);
@@ -75,25 +89,39 @@ export function BannerManagement() {
     null,
   );
   const [busy, setBusy] = React.useState<BusyAction>(null);
-  const [feedback, setFeedback] = React.useState<string | null>(null);
-  const [actionError, setActionError] = React.useState<string | null>(null);
   const [previewLocaleOverride, setPreviewLocaleOverride] =
     React.useState<UiLocale | null>(null);
   const previewLocale = previewLocaleOverride ?? locale;
-
+  const skipHydrationRef = React.useRef(false);
   const refreshFromServer = React.useCallback(
     async (options: {
       showLoading: boolean;
       resetExpansion: boolean;
       errorFallback: string;
+      // Force a fresh authorized read when no mutation already invalidated the
+      // lecturer banner query (discard, retry). Mutation paths invalidate and
+      // await the same query first, so reading the cache reuses that single
+      // server-authoritative fetch instead of issuing a second one.
+      refetch?: boolean;
     }) => {
+      const queryKey = keys.lecturerBanners(profile.slug);
       if (options.showLoading) {
         setLoadState('loading');
       }
-      setActionError(null);
-      setFeedback(null);
       try {
-        const { items } = await bannersClient.listAdmin();
+        if (options.refetch) {
+          await queryClient.refetchQueries(
+            { queryKey, exact: true, type: 'active' },
+            { cancelRefetch: false },
+          );
+        }
+        const state = queryClient.getQueryState<{
+          value: { items: Parameters<typeof toBannerDrafts>[0] };
+        }>(queryKey);
+        if (!state || state.status === 'error' || state.data === undefined) {
+          throw state?.error ?? new Error(options.errorFallback);
+        }
+        const items = state.data.value.items;
         const nextDrafts = toBannerDrafts(items);
         const etagEntries = await Promise.all(
           items.map(
@@ -113,29 +141,18 @@ export function BannerManagement() {
         if (options.resetExpansion) {
           setExpandedIds(nextDrafts[0] ? { [nextDrafts[0].id]: true } : {});
         }
+        skipHydrationRef.current = true;
         setLoadState('ready');
       } catch (error) {
         if (options.showLoading) {
           setLoadState('error');
         } else {
-          setActionError(errorMessage(error, options.errorFallback));
+          toast.error(errorMessage(error, options.errorFallback));
         }
       }
     },
-    [],
+    [queryClient, profile.slug],
   );
-
-  React.useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void refreshFromServer({
-        showLoading: true,
-        resetExpansion: true,
-        errorFallback: '',
-      });
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [refreshFromServer]);
-
   const dirtyIds = React.useMemo(
     () =>
       drafts
@@ -146,6 +163,18 @@ export function BannerManagement() {
 
   const dirtyIdSet = React.useMemo(() => new Set(dirtyIds), [dirtyIds]);
 
+  // Mutation dependents (lecturer banner list + student banner alias) are only
+  // invalidated after the server accepted the write.
+  const invalidateBannerCaches = React.useCallback(
+    () =>
+      invalidateTargets(
+        queryClient,
+        { profileSlug: profile.slug, role: 'lecturer' },
+        [{ resource: 'lecturer-banners' }],
+      ),
+    [queryClient, profile.slug],
+  );
+
   const orderChanged = React.useMemo(() => {
     if (savedOrder.length !== drafts.length) {
       return true;
@@ -154,6 +183,64 @@ export function BannerManagement() {
   }, [drafts, savedOrder]);
 
   const hasUnsavedChanges = dirtyIds.length > 0 || orderChanged;
+  const lastHydratedDataRef = React.useRef<unknown>(null);
+  const effectiveLoadState: 'loading' | 'ready' | 'error' =
+    bannersQuery.status === 'error'
+      ? 'error'
+      : bannersQuery.status === 'loading'
+        ? 'loading'
+        : loadState;
+  const bannersRefreshError =
+    bannersQuery.status === 'ready' ? bannersQuery.refreshError : null;
+  React.useEffect(() => {
+    if (bannersQuery.status !== 'ready') {
+      return;
+    }
+    const data = bannersQuery.data;
+    const decision = decideBannerHydration({
+      alreadyHydrated: lastHydratedDataRef.current === data,
+      hasUnsavedChanges,
+      skipRequested: skipHydrationRef.current,
+    });
+    if (decision === 'already-hydrated') {
+      return;
+    }
+    if (decision === 'skip-once') {
+      skipHydrationRef.current = false;
+    }
+    if (decision !== 'hydrate') {
+      // Never clobber unsaved draft edits with a background refresh.
+      lastHydratedDataRef.current = data;
+      return;
+    }
+    lastHydratedDataRef.current = data;
+    const items = data.items;
+    let cancelled = false;
+    async function hydrate() {
+      const nextDrafts = toBannerDrafts(items);
+      const etagEntries = await Promise.all(
+        items.map(
+          async (banner) =>
+            [banner.id, await computeBannerAdminEtag(banner)] as const,
+        ),
+      );
+      if (cancelled) return;
+      setDrafts(nextDrafts);
+      setEtags(Object.fromEntries(etagEntries));
+      setBaselines(
+        Object.fromEntries(
+          nextDrafts.map((draft) => [draft.id, draftSignature(draft)]),
+        ),
+      );
+      setSavedOrder(nextDrafts.map((draft) => draft.id));
+      setExpandedIds(nextDrafts[0] ? { [nextDrafts[0].id]: true } : {});
+      setLoadState('ready');
+    }
+    void hydrate();
+    return () => {
+      cancelled = true;
+    };
+  }, [bannersQuery.status, bannersQuery.data, hasUnsavedChanges]);
 
   React.useEffect(() => {
     if (!hasUnsavedChanges) {
@@ -166,6 +253,15 @@ export function BannerManagement() {
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [hasUnsavedChanges]);
+
+  const unsavedNotifiedRef = React.useRef(false);
+
+  React.useEffect(() => {
+    if (hasUnsavedChanges && !unsavedNotifiedRef.current) {
+      toast.warning(copy.unsavedChangesNotice);
+    }
+    unsavedNotifiedRef.current = hasUnsavedChanges;
+  }, [hasUnsavedChanges, copy.unsavedChangesNotice]);
 
   const previewCopy = React.useMemo(
     () => getStudentDashboardCopy(previewLocale).student,
@@ -188,7 +284,6 @@ export function BannerManagement() {
     if (fromIndex === toIndex) {
       return;
     }
-    setFeedback(null);
     setDrafts((prev) => {
       if (
         fromIndex < 0 ||
@@ -210,7 +305,6 @@ export function BannerManagement() {
 
   const handleUpdateDraft = React.useCallback(
     (id: string, nextDraft: StudentBannerDraft) => {
-      setFeedback(null);
       setDrafts((prev) =>
         prev.map((item) => (item.id === id ? nextDraft : item)),
       );
@@ -223,8 +317,6 @@ export function BannerManagement() {
       return;
     }
     setBusy('create');
-    setActionError(null);
-    setFeedback(null);
     void (async () => {
       try {
         const base = createEmptyBannerDraft(drafts.length + 1);
@@ -240,13 +332,14 @@ export function BannerManagement() {
         setEtags((prev) => ({ ...prev, [draft.id]: nextEtag }));
         setSavedOrder((prev) => [...prev, draft.id]);
         setExpandedIds((prev) => ({ ...prev, [draft.id]: true }));
+        await invalidateBannerCaches();
       } catch (error) {
-        setActionError(errorMessage(error, copy.saveErrorFallback));
+        toast.error(errorMessage(error, copy.saveErrorFallback));
       } finally {
         setBusy(null);
       }
     })();
-  }, [busy, drafts.length, copy.saveErrorFallback]);
+  }, [busy, drafts.length, copy.saveErrorFallback, invalidateBannerCaches]);
 
   const handleDuplicate = React.useCallback(
     (index: number) => {
@@ -255,8 +348,6 @@ export function BannerManagement() {
         return;
       }
       setBusy('duplicate');
-      setActionError(null);
-      setFeedback(null);
       void (async () => {
         try {
           const copyDraft = duplicateBannerDraft(source);
@@ -280,14 +371,15 @@ export function BannerManagement() {
           setEtags((prev) => ({ ...prev, [draft.id]: nextEtag }));
           setSavedOrder((prev) => [...prev, draft.id]);
           setExpandedIds((prev) => ({ ...prev, [draft.id]: true }));
+          await invalidateBannerCaches();
         } catch (error) {
-          setActionError(errorMessage(error, copy.saveErrorFallback));
+          toast.error(errorMessage(error, copy.saveErrorFallback));
         } finally {
           setBusy(null);
         }
       })();
     },
-    [busy, drafts, copy.saveErrorFallback],
+    [busy, drafts, copy.saveErrorFallback, invalidateBannerCaches],
   );
 
   const handleRequestRemove = React.useCallback(
@@ -296,7 +388,7 @@ export function BannerManagement() {
         return;
       }
       if (hasUnsavedChanges) {
-        setActionError(copy.unsavedChangesNotice);
+        toast.warning(copy.unsavedChangesNotice);
         return;
       }
       setDeleteTargetId(id);
@@ -309,14 +401,13 @@ export function BannerManagement() {
       return;
     }
     setBusy('delete');
-    setActionError(null);
-    setFeedback(null);
     try {
       const etag = etags[deleteTargetId];
       if (!etag) {
         throw new Error(copy.deleteErrorFallback);
       }
       await bannersClient.remove(deleteTargetId, etag);
+      await invalidateBannerCaches();
       // Deleting a banner compacts the positions of later banners, so refresh
       // their authoritative ETags before the next save.
       await refreshFromServer({
@@ -325,7 +416,7 @@ export function BannerManagement() {
         errorFallback: copy.deleteErrorFallback,
       });
     } catch (error) {
-      setActionError(errorMessage(error, copy.deleteErrorFallback));
+      toast.error(errorMessage(error, copy.deleteErrorFallback));
     } finally {
       setBusy(null);
       setDeleteTargetId(null);
@@ -336,6 +427,7 @@ export function BannerManagement() {
     etags,
     copy.deleteErrorFallback,
     refreshFromServer,
+    invalidateBannerCaches,
   ]);
 
   const handleSave = React.useCallback(() => {
@@ -343,8 +435,6 @@ export function BannerManagement() {
       return;
     }
     setBusy('save');
-    setActionError(null);
-    setFeedback(null);
     void (async () => {
       const writesById = new Map(
         drafts.map((draft) => [
@@ -392,9 +482,10 @@ export function BannerManagement() {
         }
 
         setSavedOrder(drafts.map((draft) => draft.id));
-        setFeedback(copy.saveSuccessMessage);
+        await invalidateBannerCaches();
+        toast.success(copy.saveSuccessMessage);
       } catch (error) {
-        setActionError(errorMessage(error, copy.saveErrorFallback));
+        toast.error(errorMessage(error, copy.saveErrorFallback));
       } finally {
         setBusy(null);
       }
@@ -408,6 +499,7 @@ export function BannerManagement() {
     orderChanged,
     copy.saveErrorFallback,
     copy.saveSuccessMessage,
+    invalidateBannerCaches,
   ]);
 
   const handleDiscard = React.useCallback(() => {
@@ -420,6 +512,7 @@ export function BannerManagement() {
         showLoading: false,
         resetExpansion: false,
         errorFallback: copy.discardErrorFallback,
+        refetch: true,
       });
       setBusy(null);
     })();
@@ -457,11 +550,12 @@ export function BannerManagement() {
               : draft,
           ),
         );
+        await invalidateBannerCaches();
       } catch (error) {
         throw new Error(errorMessage(error, copy.imageField.errorUploadFailed));
       }
     },
-    [etags, copy.imageField.errorUploadFailed],
+    [etags, copy.imageField.errorUploadFailed, invalidateBannerCaches],
   );
 
   const handleRemoveImage = React.useCallback(
@@ -482,11 +576,12 @@ export function BannerManagement() {
             draft.id === bannerId ? { ...draft, image: undefined } : draft,
           ),
         );
+        await invalidateBannerCaches();
       } catch (error) {
         throw new Error(errorMessage(error, copy.imageField.errorRemoveFailed));
       }
     },
-    [etags, copy.imageField.errorRemoveFailed],
+    [etags, copy.imageField.errorRemoveFailed, invalidateBannerCaches],
   );
 
   const toggleExpand = React.useCallback((id: string) => {
@@ -507,7 +602,7 @@ export function BannerManagement() {
     { label: copy.navLabel },
   ];
 
-  if (loadState === 'loading') {
+  if (effectiveLoadState === 'loading') {
     return (
       <div className="space-y-6">
         <PageHeader
@@ -521,7 +616,7 @@ export function BannerManagement() {
     );
   }
 
-  if (loadState === 'error') {
+  if (effectiveLoadState === 'error') {
     return (
       <div className="space-y-6">
         <PageHeader
@@ -534,13 +629,14 @@ export function BannerManagement() {
           title={copy.loadErrorTitle}
           description={copy.loadErrorDescription}
           retryLabel={copy.retryAction}
-          onRetry={() =>
+          onRetry={() => {
             void refreshFromServer({
               showLoading: true,
               resetExpansion: true,
               errorFallback: copy.loadErrorDescription,
-            })
-          }
+              refetch: true,
+            });
+          }}
         />
       </div>
     );
@@ -556,26 +652,40 @@ export function BannerManagement() {
         breadcrumbs={breadcrumbs}
         breadcrumbLabel={lecturerCopy.nav.workspaceNavLabel}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleAddBanner}
-              disabled={addDisabled}
-              title={limitReached ? copy.limitReachedMessage : undefined}
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              <span>{copy.addBannerAction}</span>
-            </Button>
-          </div>
+          <Button
+            type="button"
+            size="default"
+            className="w-full sm:w-auto"
+            onClick={handleAddBanner}
+            disabled={addDisabled}
+            title={limitReached ? copy.limitReachedMessage : undefined}
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            <span>{copy.addBannerAction}</span>
+          </Button>
         }
       />
 
-      {hasUnsavedChanges ? (
-        <Alert variant="warning">{copy.unsavedChangesNotice}</Alert>
+      {bannersRefreshError ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+        >
+          <span>
+            {locale === 'id'
+              ? 'Gagal memperbarui banner. Data terakhir tetap ditampilkan.'
+              : 'Unable to refresh banners. Showing the last loaded data.'}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => bannersQuery.refetch()}
+          >
+            {locale === 'id' ? 'Coba lagi' : 'Try again'}
+          </Button>
+        </div>
       ) : null}
-
-      <ActionFeedbackAlert feedback={feedback} error={actionError} />
 
       <SectionCard
         title={copy.previewSectionTitle}
@@ -584,21 +694,29 @@ export function BannerManagement() {
           <div
             role="group"
             aria-label={copy.previewLocaleLabel}
-            className="inline-flex items-center rounded-full border border-border bg-muted p-0.5"
+            className="inline-flex w-fit items-center gap-1 rounded-full border border-border bg-muted p-1"
           >
-            {(['en', 'id'] as const).map((targetLocale) => (
-              <Button
-                key={targetLocale}
-                type="button"
-                size="sm"
-                aria-pressed={previewLocale === targetLocale}
-                variant={previewLocale === targetLocale ? 'default' : 'ghost'}
-                onClick={() => setPreviewLocaleOverride(targetLocale)}
-                className="h-8 rounded-full px-3 text-xs"
-              >
-                {targetLocale.toUpperCase()}
-              </Button>
-            ))}
+            {(['en', 'id'] as const).map((targetLocale) => {
+              const isSelected = previewLocale === targetLocale;
+              return (
+                <Button
+                  key={targetLocale}
+                  type="button"
+                  size="sm"
+                  aria-pressed={isSelected}
+                  variant={isSelected ? 'secondary' : 'ghost'}
+                  onClick={() => setPreviewLocaleOverride(targetLocale)}
+                  className={cn(
+                    'min-h-10 rounded-full px-3.5 text-xs sm:min-h-8 sm:px-3',
+                    isSelected
+                      ? 'font-semibold'
+                      : 'text-muted-foreground hover:bg-card/60 hover:text-foreground',
+                  )}
+                >
+                  {targetLocale.toUpperCase()}
+                </Button>
+              );
+            })}
           </div>
         }
       >
@@ -624,32 +742,38 @@ export function BannerManagement() {
           title={copy.repeaterSectionTitle}
           description={copy.repeaterSectionDescription}
           divider
+          badge={
+            <Badge variant="neutral" size="sm">
+              {copy.repeaterCountSummary(drafts.length, activeCount)}
+            </Badge>
+          }
           actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="neutral">
-                {copy.repeaterCountSummary(drafts.length, activeCount)}
-              </Badge>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleDiscard}
-                disabled={busy !== null || !hasUnsavedChanges}
-              >
-                {copy.discardChangesAction}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleSave}
-                disabled={busy !== null || !hasUnsavedChanges}
-                loading={busy === 'save'}
-                loadingLabel={copy.savingLabel}
-              >
-                <Save className="size-4" aria-hidden="true" />
-                <span>{copy.saveChangesAction}</span>
-              </Button>
-            </div>
+            hasUnsavedChanges || busy === 'save' ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="default"
+                  className="flex-1 sm:flex-initial"
+                  onClick={handleDiscard}
+                  disabled={busy !== null || !hasUnsavedChanges}
+                >
+                  {copy.discardChangesAction}
+                </Button>
+                <Button
+                  type="button"
+                  size="default"
+                  className="flex-1 sm:flex-initial"
+                  onClick={handleSave}
+                  disabled={busy !== null || !hasUnsavedChanges}
+                  loading={busy === 'save'}
+                  loadingLabel={copy.savingLabel}
+                >
+                  <Save className="size-4" aria-hidden="true" />
+                  <span>{copy.saveChangesAction}</span>
+                </Button>
+              </>
+            ) : undefined
           }
         />
 
@@ -713,6 +837,7 @@ export function BannerManagement() {
         title={copy.deleteDialogTitle}
         description={copy.deleteDialogDescription}
         confirmLabel={copy.deleteConfirmAction}
+        confirmIcon={<Trash2 aria-hidden="true" />}
         variant="destructive"
         loading={busy === 'delete'}
         locale={locale}

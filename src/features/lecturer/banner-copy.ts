@@ -92,6 +92,9 @@ export interface BannerManagementCopy {
     replaceAction: string;
     adjustCropAction: string;
     removeImageAction: string;
+    removeDialogTitle: string;
+    removeDialogDescription: string;
+    removeConfirmAction: string;
     croppedBadge: (width: number, height: number) => string;
     uploadingLabel: string;
     errorInvalidType: string;
@@ -175,8 +178,8 @@ const COPY: Record<UiLocale, BannerManagementCopy> = {
       textSectionDescription:
         'Write the badge, headline, and summary shown on the left side of the banner.',
       contentTabsLabel: 'Banner text language',
-      localeTabEn: 'English (EN)',
-      localeTabId: 'Indonesian (ID)',
+      localeTabEn: 'EN',
+      localeTabId: 'ID',
       badgeFieldLabel: 'Badge label (optional)',
       badgePlaceholder: 'e.g. Featured · leave blank to hide',
       titleFieldLabel: 'Headline',
@@ -218,6 +221,10 @@ const COPY: Record<UiLocale, BannerManagementCopy> = {
       replaceAction: 'Replace image',
       adjustCropAction: 'Adjust crop',
       removeImageAction: 'Remove image',
+      removeDialogTitle: 'Remove this banner image?',
+      removeDialogDescription:
+        'The uploaded image will be removed immediately. The banner will keep its text and fall back to its color theme.',
+      removeConfirmAction: 'Remove image',
       croppedBadge: (width, height) => `${width} × ${height} px (4:1)`,
       uploadingLabel: 'Uploading image...',
       errorInvalidType: 'Unsupported file type. Use WEBP, PNG, or JPG.',
@@ -309,8 +316,8 @@ const COPY: Record<UiLocale, BannerManagementCopy> = {
       textSectionDescription:
         'Isi label badge, judul, dan ringkasan yang tampil di sisi kiri banner.',
       contentTabsLabel: 'Bahasa teks banner',
-      localeTabEn: 'English (EN)',
-      localeTabId: 'Indonesia (ID)',
+      localeTabEn: 'EN',
+      localeTabId: 'ID',
       badgeFieldLabel: 'Label badge (opsional)',
       badgePlaceholder: 'mis. Sorotan · kosongkan jika tanpa badge',
       titleFieldLabel: 'Judul banner',
@@ -351,6 +358,10 @@ const COPY: Record<UiLocale, BannerManagementCopy> = {
       replaceAction: 'Ganti gambar',
       adjustCropAction: 'Atur potongan',
       removeImageAction: 'Hapus gambar',
+      removeDialogTitle: 'Hapus gambar banner ini?',
+      removeDialogDescription:
+        'Gambar yang diunggah akan langsung dihapus. Teks banner tetap tersimpan dan latar kembali ke tema warnanya.',
+      removeConfirmAction: 'Hapus gambar',
       croppedBadge: (width, height) => `${width} × ${height} px (4:1)`,
       uploadingLabel: 'Mengunggah gambar...',
       errorInvalidType:

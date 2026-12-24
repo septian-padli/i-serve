@@ -67,6 +67,19 @@ describe('seed statistics integrity', () => {
       'metricDetails',
     ]);
   });
+  test('matches expanded source rows when grouped rows carry counts', () => {
+    const expanded = [rows[0]!, rows[0]!, rows[1]!];
+    const grouped = [
+      { ...rows[0]!, rowCount: 2 },
+      { ...rows[1]!, rowCount: 1 },
+    ];
+    const expected = computeAggregateFromRows(expanded);
+    const actual = computeAggregateFromRows(grouped);
+    expect(actual).toEqual(expected);
+    expect(actual.sourceSessionCount).toBe(3);
+    expect(actual.scoredSessionCount).toBe(2);
+    expect(actual.scoreSeries[0]?.averageScore).toBe('80');
+  });
   test('rejects reordered score series', () => {
     const mixedRows = [
       ...rows,

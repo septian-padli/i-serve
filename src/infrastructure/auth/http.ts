@@ -1,4 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
+import { getSessionCookie } from 'better-auth/cookies';
 import { accounts, users, verifications } from '../database/schema';
 import { profileSchema } from '../../contracts/dto/profile';
 import { getServerEnvironment } from '../config/env';
@@ -193,9 +194,11 @@ function emailUnavailableResponse(request: Request): Response {
  * cookie; the library still validates it.
  */
 function hasAuthSessionCookie(request: Request): boolean {
-  const cookie = request.headers.get('cookie');
-  if (!cookie) return false;
-  return /(?:^|;\s*)(?:__Secure-)?better-auth[.-]session_token=/.test(cookie);
+  return Boolean(
+    getSessionCookie(request, {
+      cookiePrefix: getServerEnvironment().BETTER_AUTH_COOKIE_PREFIX,
+    }),
+  );
 }
 
 /**

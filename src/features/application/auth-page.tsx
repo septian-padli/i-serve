@@ -25,6 +25,7 @@ import {
 import { invitationClient } from '@/features/identity/invitation-client';
 import { profileSchema } from '@/contracts/dto/profile';
 import type { UiLocale } from '@/lib/ui/types';
+import { publishSessionEnded } from '@/lib/query/cache-sync';
 import { DocumentLanguage } from './document-language';
 import { localeHref } from './locale';
 
@@ -215,6 +216,7 @@ export function AuthPage({
         headers: { 'Content-Type': 'application/json' },
         body: '{}',
       }).catch(() => null);
+      publishSessionEnded();
 
       return {
         ok: false,

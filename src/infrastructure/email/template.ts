@@ -42,7 +42,7 @@ export interface SupportingBlockOptions {
   eyebrow?: string;
   title: string;
   body: string;
-  tone?: 'paper' | 'deep' | 'cobalt';
+  tone?: 'paper' | 'deep' | 'blue';
 }
 
 export interface EmailFooterOptions {
@@ -147,9 +147,9 @@ export function renderSupportingBlock(options: SupportingBlockOptions): string {
   const bg = tone === 'deep' ? colors.paperDeep : colors.paper;
   const border = tone === 'deep' ? colors.borderDeep : colors.border;
   const eyebrowColor =
-    tone === 'cobalt' ? colors.brandCobalt : colors.brandFuchsiaDeep;
+    tone === 'blue' ? colors.brandBlue : colors.brandFuchsiaDeep;
   const eyebrowBg =
-    tone === 'cobalt' ? colors.brandCobaltWash : colors.brandFuchsiaWash;
+    tone === 'blue' ? colors.brandBlueWash : colors.brandFuchsiaWash;
 
   const eyebrowHtml = options.eyebrow
     ? `<p style="margin: 0 0 8px 0;"><span style="display: inline-block; background-color: ${eyebrowBg}; color: ${eyebrowColor}; font-family: ${fonts.body}; font-size: 10px; font-weight: 700; line-height: 1.2; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 9px; border-radius: ${radii.pill};">${escapeHtml(options.eyebrow)}</span></p>`

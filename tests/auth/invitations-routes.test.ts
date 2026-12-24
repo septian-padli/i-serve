@@ -715,6 +715,7 @@ describe('invitation continuation and direct registration', () => {
     const preview = await callPreview({ token });
     expect(preview.status).toBe(200);
     const previewBody = invitationPreviewSchema.parse(await preview.json());
+    expect(JSON.stringify(previewBody)).not.toContain(token);
     expect(previewBody).toMatchObject({
       status: 'valid',
       email,
@@ -816,6 +817,16 @@ describe('invitation continuation and direct registration', () => {
       await replay.json(),
     );
     expect(replayBody.profile.slug).toBe(registeredBody.profile.slug);
+
+    const conflict = await callRegister(
+      continuation,
+      { name: 'Registered Lecturer', password },
+      `register-route-conflict-${stamp}`,
+    );
+    expect(conflict.status).toBe(409);
+    expect(problemSchema.parse(await conflict.json()).code).toBe(
+      'IDEMPOTENCY_CONFLICT',
+    );
 
     const signedIn = await signInWithApi(email, password);
     expect(signedIn.response.status).toBe(200);

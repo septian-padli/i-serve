@@ -96,4 +96,121 @@ describe('Select UI component', () => {
     expect(html).toContain('Assessed (completed)');
     expect(html).toContain('role="combobox"');
   });
+
+  test('FilterBar supports embedded variant without nested card box and single-row tablet layout for one filter', () => {
+    const html = renderToStaticMarkup(
+      <FilterBar
+        variant="embedded"
+        search={{
+          value: '',
+          onChange: () => {},
+          placeholder: 'Search by unit title or slug...',
+        }}
+        filters={[
+          {
+            id: 'unit-status',
+            label: 'Status',
+            value: 'all',
+            options: [{ value: 'all', label: 'All statuses' }],
+            onChange: () => {},
+          },
+        ]}
+        onReset={() => {}}
+        hasActiveFilters
+      />,
+    );
+
+    expect(html).toContain('border-b border-border pb-4');
+    expect(html).not.toContain('rounded-[var(--radius-card)]');
+    expect(html).toContain('sm:flex-row sm:flex-wrap sm:items-end');
+    expect(html).toContain('sm:w-48');
+    expect(html).toContain('w-full sm:w-auto');
+  });
+
+  test('FilterBar uses two-column grid on tablet when multiple filters are present', () => {
+    const html = renderToStaticMarkup(
+      <FilterBar
+        search={{
+          value: '',
+          onChange: () => {},
+        }}
+        filters={[
+          {
+            id: 'role',
+            label: 'Role',
+            value: 'all',
+            options: [{ value: 'all', label: 'All roles' }],
+            onChange: () => {},
+          },
+          {
+            id: 'status',
+            label: 'Status',
+            value: 'all',
+            options: [{ value: 'all', label: 'All statuses' }],
+            onChange: () => {},
+          },
+        ]}
+      />,
+    );
+
+    expect(html).toContain(
+      'rounded-[var(--radius-card)] border border-border bg-card p-4',
+    );
+    expect(html).toContain('sm:grid-cols-2');
+    expect(html).toContain('grid grid-cols-1 items-end gap-3');
+  });
+
+  test('FilterBar uses a two-tier symmetric grid for dense multi-filter panels', () => {
+    const html = renderToStaticMarkup(
+      <FilterBar
+        variant="embedded"
+        search={{
+          value: '',
+          onChange: () => {},
+          placeholder: 'Student, unit, scenario',
+        }}
+        filters={[
+          {
+            id: 'student',
+            label: 'Student',
+            value: 'all',
+            options: [{ value: 'all', label: 'All' }],
+            onChange: () => {},
+          },
+          {
+            id: 'unit',
+            label: 'Unit',
+            value: 'all',
+            options: [{ value: 'all', label: 'All' }],
+            onChange: () => {},
+          },
+          {
+            id: 'scenario',
+            label: 'Scenario',
+            value: 'all',
+            options: [{ value: 'all', label: 'All' }],
+            onChange: () => {},
+          },
+          {
+            id: 'activity',
+            label: 'Activity',
+            value: 'all',
+            options: [{ value: 'all', label: 'All' }],
+            onChange: () => {},
+          },
+        ]}
+        extraFilters={<div data-testid="date-slot">Date field</div>}
+        helperText={<p>UTC helper note</p>}
+        onReset={() => {}}
+        hasActiveFilters
+        actions={<button type="button">Columns</button>}
+      />,
+    );
+
+    expect(html).toContain('border-b border-border pb-4');
+    expect(html).toContain('sm:grid-cols-2 xl:grid-cols-4');
+    expect(html).toContain('data-testid="date-slot"');
+    expect(html).toContain('UTC helper note');
+    expect(html).toContain('Columns');
+  });
 });

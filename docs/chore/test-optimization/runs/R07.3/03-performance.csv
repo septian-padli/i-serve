@@ -1,0 +1,35 @@
+metric,scope,value_ms,unit,source,note
+t1_up_wall,r0733a,6760,ms,measured,test:env:up t1
+t2_up_wall,r0733a,6510,ms,measured,test:env:up t2
+t1_container_mem_m1,r0733a,31.16,MiB,measured,idle after t1 up
+t2_container_mem_m2,r0733a,28.22,MiB,measured,idle after t2 up
+t1_container_mem_m2_later,r0733a,48.27,MiB,measured,idle later during dual-slot activity (M2 initial t1 reading 31.16 MiB)
+workload_a_t1_duration,r0733a,2455,ms,measured,11 pass banners-service + banner-image-service
+workload_b_t2_duration,r0733a,2806,ms,measured,21 pass invitations-routes
+sequential_total,r0733a,5292,ms,measured,corrected matched sequential run
+parallel_total_pair1,r0733a,2889,ms,measured,t1+t2 concurrent
+parallel_total_pair2,r0733a,2899,ms,measured,t1+t2 concurrent repeat
+parallel_overlap_pair1,r0733a,2421,ms,measured,execution interval overlap
+parallel_speedup_pair1,r0733a,1.83,x,derived,5292/2889
+parallel_reduction_pair1,r0733a,45.4,percent,derived,(5292-2889)/5292*100
+parent_429_retry_sleep,baseline,11004,ms,measured,full profile dashboard fixture baseline
+dashboard_accounts_baseline,baseline,12999,ms,measured,phase-accounts
+dashboard_fixtures_baseline,baseline,13387,ms,measured,dashboard-fixtures
+http_fixtures_baseline,baseline,13550,ms,measured,browser+dashboard fixtures
+global_setup_total_baseline,baseline,14990,ms,measured,full profile
+playwright_child_wall_baseline,baseline,36009,ms,measured,aa-dashboard-results filter test (product failure)
+dashboard_accounts_after,optimization,1931,ms,measured,phase-accounts
+dashboard_fixtures_after,optimization,2475,ms,measured,dashboard-fixtures
+http_fixtures_after,optimization,2647,ms,measured,browser+dashboard fixtures
+global_setup_total_after,optimization,4011,ms,measured,full profile
+playwright_child_wall_after,optimization,24797,ms,measured,aa-dashboard-results filter test (same product failure)
+dashboard_fixtures_reduction,comparison,10912,ms,derived,13387-2475
+dashboard_fixtures_reduction_percent,comparison,81.5,percent,derived,(13387-2475)/13387*100
+remediation_dashboard_fixtures_final,optimization,2366,ms,measured,remediation passing spec final edit
+remediation_global_setup_final,optimization,3769,ms,measured,remediation passing spec final edit
+remediation_child_wall_final,optimization,7319,ms,measured,remediation passing spec final edit
+test_env_regression_final,r0733a,342,count,measured,0 fail 1713 expect 22 files
+production_builds,r0733a,0,count,measured,existing artifact reused untouched
+static_typecheck_errors,r0733a,0,count,measured,tsc --noEmit
+m7_swap_used,m7,2844,MiB,measured,after cleanup host swap total 4096 MiB
+m7_disk_free,m7,33,GiB,measured,after cleanup

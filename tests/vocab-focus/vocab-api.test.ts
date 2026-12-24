@@ -307,9 +307,15 @@ describe('M05 Vocab Focus REST lifecycle', () => {
 
   test('fails closed for real-participant Vocab sessions even with privacy, rubric approval, and thresholds', async () => {
     const previousPrivacy = process.env.ISERVE_PRIVACY_APPROVED;
+    const previousConsentPolicy = process.env.RESEARCH_CONSENT_POLICY_VERSION;
+    const previousConsentPolicyEn = process.env.RESEARCH_CONSENT_POLICY_TEXT_EN;
+    const previousConsentPolicyId = process.env.RESEARCH_CONSENT_POLICY_TEXT_ID;
     process.env.ISERVE_PRIVACY_APPROVED = 'true';
-    try {
-      const response = await sessionsRoute.POST(
+    process.env.RESEARCH_CONSENT_POLICY_VERSION = 'test-consent-v1';
+    process.env.RESEARCH_CONSENT_POLICY_TEXT_EN = 'Approved EN test policy';
+    process.env.RESEARCH_CONSENT_POLICY_TEXT_ID = 'Kebijakan ID uji';
+    const requestRealSession = () =>
+      sessionsRoute.POST(
         new Request(`${BASE_URL}/api/v1/sessions`, {
           method: 'POST',
           headers: {
@@ -325,6 +331,22 @@ describe('M05 Vocab Focus REST lifecycle', () => {
           }),
         }),
       );
+    try {
+      const withoutConsent = await requestRealSession();
+      expect(withoutConsent.status).toBe(403);
+      expect(problemSchema.parse(await withoutConsent.json()).code).toBe(
+        'PRIVACY_APPROVAL_REQUIRED',
+      );
+      await sql`
+        INSERT INTO app.research_consents (
+          subject_profile_id, policy_version, scope, decision, recorded_by
+        )
+        VALUES (
+          ${student1ProfileId}, 'test-consent-v1', 'protected_processing',
+          'granted', 'test:integration'
+        )
+      `;
+      const response = await requestRealSession();
       expect(response.status, await response.clone().text()).toBe(409);
       expect(problemSchema.parse(await response.json()).code).toBe(
         'ACADEMIC_POLICY_REQUIRED',
@@ -340,6 +362,21 @@ describe('M05 Vocab Focus REST lifecycle', () => {
         delete process.env.ISERVE_PRIVACY_APPROVED;
       } else {
         process.env.ISERVE_PRIVACY_APPROVED = previousPrivacy;
+      }
+      if (previousConsentPolicy === undefined) {
+        delete process.env.RESEARCH_CONSENT_POLICY_VERSION;
+      } else {
+        process.env.RESEARCH_CONSENT_POLICY_VERSION = previousConsentPolicy;
+      }
+      if (previousConsentPolicyEn === undefined) {
+        delete process.env.RESEARCH_CONSENT_POLICY_TEXT_EN;
+      } else {
+        process.env.RESEARCH_CONSENT_POLICY_TEXT_EN = previousConsentPolicyEn;
+      }
+      if (previousConsentPolicyId === undefined) {
+        delete process.env.RESEARCH_CONSENT_POLICY_TEXT_ID;
+      } else {
+        process.env.RESEARCH_CONSENT_POLICY_TEXT_ID = previousConsentPolicyId;
       }
     }
   });

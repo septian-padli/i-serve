@@ -4,10 +4,18 @@ import { cn } from '@/lib/ui/cn';
 import { cardVariants } from '@/components/ui/card';
 import * as React from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import type { ConfigManagement, ConversationConfig } from '@/contracts/dto';
-import { m02Client } from '@/features/learning-content/api-client';
+import type {
+  ConfigManagement,
+  ConversationConfig,
+  Readiness,
+} from '@/contracts/dto';
+import {
+  ApiProblemError,
+  m02Client,
+} from '@/features/learning-content/api-client';
 import type { UiLocale } from '@/lib/ui/types';
 import { MetricGrid, SectionCard, StatusBadge } from '@/components/patterns';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
@@ -91,6 +99,62 @@ export function ScenarioConversationTab({
   const [newObjKey, setNewObjKey] = React.useState('');
   const [newObjRule, setNewObjRule] = React.useState('');
   const [busy, setBusy] = React.useState(false);
+  const readinessKey = `${unitSlug}:${scenarioSlug}:${configEtag ?? ''}`;
+  const [readinessResult, setReadinessResult] = React.useState<{
+    key: string;
+    state: 'ready' | 'error';
+    activity: Readiness['activities'][number] | null;
+  } | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!configManagement) return;
+    void m02Client
+      .checkActivityReadiness(unitSlug, scenarioSlug, 'conversation')
+      .then((result) => {
+        if (cancelled) return;
+        setReadinessResult({
+          key: readinessKey,
+          state: 'ready',
+          activity:
+            result.activities.find(
+              (activity) => activity.activityType === 'conversation',
+            ) ?? null,
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setReadinessResult({
+          key: readinessKey,
+          state: 'error',
+          activity: null,
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [configEtag, configManagement, readinessKey, scenarioSlug, unitSlug]);
+
+  const readinessState = !configManagement
+    ? 'ready'
+    : readinessResult?.key === readinessKey
+      ? readinessResult.state
+      : 'loading';
+  const readiness =
+    readinessState === 'ready' ? (readinessResult?.activity ?? null) : null;
+  const readinessIssues = readiness?.issues ?? [];
+  const issueLabel = (issueCode: string, fallback: string) =>
+    copy.scenarioDetail.activity.activityIssueLabels[issueCode] ?? fallback;
+  const formatActionError = (err: unknown): string => {
+    if (err instanceof ApiProblemError && err.issues.length > 0) {
+      return `${err.message}: ${err.issues
+        .map((issue) => issueLabel(issue.code, issue.message))
+        .join('; ')}`;
+    }
+    return err instanceof Error
+      ? `${copy.common.errorPrefix}: ${err.message}`
+      : copy.common.errorPrefix;
+  };
 
   const handleSave = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -114,11 +178,7 @@ export function ScenarioConversationTab({
       await onRefresh();
       onSuccess(copy.common.savedFeedback);
     } catch (err) {
-      onError(
-        err instanceof Error
-          ? `${copy.common.errorPrefix}: ${err.message}`
-          : copy.common.errorPrefix,
-      );
+      onError(formatActionError(err));
     } finally {
       setBusy(false);
     }
@@ -137,55 +197,91 @@ export function ScenarioConversationTab({
       await onRefresh();
       onSuccess(copy.common.statusUpdatedFeedback);
     } catch (err) {
-      onError(
-        err instanceof Error
-          ? `${copy.common.errorPrefix}: ${err.message}`
-          : copy.common.errorPrefix,
-      );
+      onError(formatActionError(err));
     } finally {
       setBusy(false);
     }
   };
 
   const hasDraft = Boolean(configManagement?.draft);
+  const canPublish =
+    hasDraft &&
+    Boolean(configEtag) &&
+    readinessState === 'ready' &&
+    readiness?.ready === true;
 
   return (
     <div className="space-y-6">
-      <SectionCard
-        title={copy.scenarioDetail.conversation.title}
-        description={copy.scenarioDetail.conversation.description}
-        badge={
-          <StatusBadge
-            status={configManagement?.published ? 'published' : 'draft'}
-            locale={locale}
-          />
-        }
-        actions={
-          hasDraft && configEtag ? (
-            <Button
-              type="button"
-              size="sm"
-              disabled={busy}
-              onClick={() => void handlePublishConfig()}
-            >
-              {copy.common.publishSynthetic}
-            </Button>
-          ) : null
-        }
-      >
-        <p className="text-xs text-muted-foreground">
-          {configManagement
-            ? hasDraft
-              ? `Draft v${configManagement.draft!.version}`
-              : `Published v${configManagement.published?.version ?? 1}`
-            : locale === 'id'
-              ? 'Belum ada konfigurasi; simpan untuk membuat draf v1.'
-              : 'No configuration yet; save to create draft v1.'}
-        </p>
-      </SectionCard>
-
       <form onSubmit={handleSave} className="space-y-6">
-        <SectionCard title={copy.scenarioDetail.conversation.title}>
+        <SectionCard
+          title={copy.scenarioDetail.conversation.title}
+          description={copy.scenarioDetail.conversation.description}
+          badge={
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge
+                status={configManagement?.published ? 'published' : 'draft'}
+                locale={locale}
+              />
+              <span className="text-xs font-medium text-muted-foreground">
+                {configManagement
+                  ? hasDraft
+                    ? `Draft v${configManagement.draft!.version}`
+                    : `Published v${configManagement.published?.version ?? 1}`
+                  : locale === 'id'
+                    ? 'Belum ada konfigurasi'
+                    : 'Not saved yet'}
+              </span>
+            </div>
+          }
+          actions={
+            hasDraft && configEtag ? (
+              <Button
+                type="button"
+                size="default"
+                className="w-full sm:w-auto"
+                disabled={busy || !canPublish}
+                onClick={() => void handlePublishConfig()}
+              >
+                {copy.common.publishSynthetic}
+              </Button>
+            ) : undefined
+          }
+        >
+          {configManagement ? (
+            readinessState === 'loading' ? (
+              <Alert variant="info">
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {copy.scenarioDetail.activity.activityReadinessLoading}
+                </p>
+              </Alert>
+            ) : readinessState === 'error' || !readiness ? (
+              <Alert variant="destructive">
+                <p className="text-xs leading-relaxed">
+                  {copy.scenarioDetail.activity.activityReadinessError}
+                </p>
+              </Alert>
+            ) : readinessIssues.length > 0 ? (
+              <Alert
+                variant="warning"
+                title={copy.scenarioDetail.activity.activityReadinessBlocked}
+              >
+                <ul
+                  className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground"
+                  aria-label={copy.common.readinessTitle}
+                >
+                  {readinessIssues.map((issue) => (
+                    <li key={`${issue.code}:${issue.path}`}>
+                      {issueLabel(issue.code, issue.message)}
+                    </li>
+                  ))}
+                </ul>
+              </Alert>
+            ) : (
+              <Alert variant="success" title={copy.common.readinessReady}>
+                {copy.common.readinessReadyNote}
+              </Alert>
+            )
+          ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField
               id="conv-initiator"
@@ -667,17 +763,16 @@ export function ScenarioConversationTab({
               </Button>
             </div>
           </div>
+          <div className="mt-6 flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
+            <Button type="submit" disabled={busy} className="w-full sm:w-auto">
+              {hasDraft || !configManagement
+                ? copy.common.saveDraft
+                : locale === 'id'
+                  ? 'Simpan sebagai draf baru'
+                  : 'Save as new draft'}
+            </Button>
+          </div>
         </SectionCard>
-
-        <div className="flex justify-end">
-          <Button type="submit" disabled={busy} className="w-full sm:w-auto">
-            {hasDraft || !configManagement
-              ? copy.common.saveDraft
-              : locale === 'id'
-                ? 'Simpan sebagai draf baru'
-                : 'Save as new draft'}
-          </Button>
-        </div>
       </form>
 
       <SectionCard

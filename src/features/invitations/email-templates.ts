@@ -115,7 +115,7 @@ export function buildInvitationEmail(params: {
       eyebrow: 'Eligible account',
       title: 'Already have an eligible account?',
       body: 'Sign in using the invited email address and accept the invitation.',
-      tone: 'cobalt',
+      tone: 'blue',
     }),
     spacerRow(16),
     renderSupportingBlock({
@@ -149,7 +149,7 @@ export function buildInvitationEmail(params: {
       eyebrow: 'Akun memenuhi syarat',
       title: 'Sudah memiliki akun yang memenuhi syarat?',
       body: 'Masuk menggunakan alamat email yang diundang lalu terima undangannya.',
-      tone: 'cobalt',
+      tone: 'blue',
     }),
     spacerRow(16),
     renderSupportingBlock({

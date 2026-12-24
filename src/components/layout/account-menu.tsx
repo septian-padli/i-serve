@@ -14,6 +14,8 @@ export interface AccountMenuProps {
   identity: UiIdentity;
   onSignOut?: () => void;
   signOutLoading?: boolean;
+  settingsHref?: string;
+  currentPath?: string;
   className?: string;
 }
 
@@ -22,6 +24,8 @@ export function AccountMenu({
   identity,
   onSignOut,
   signOutLoading = false,
+  settingsHref = '/app/settings',
+  currentPath,
   className,
 }: AccountMenuProps) {
   const copy = getUiCopy(locale);
@@ -29,6 +33,12 @@ export function AccountMenu({
 
   const initial = identity.displayName.trim().charAt(0).toUpperCase();
   const triggerLabel = `${identity.displayName} — ${copy.landmarks.accountControls}`;
+  const isSettingsActive = Boolean(
+    settingsHref &&
+    currentPath &&
+    (currentPath === settingsHref ||
+      currentPath.startsWith(`${settingsHref}/`)),
+  );
 
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
@@ -91,18 +101,23 @@ export function AccountMenu({
             </div>
           </div>
 
-          <div className="border-t border-line p-2">
-            <Button
-              asChild
-              variant="ghost"
-              className="w-full justify-start gap-2.5 rounded-[var(--radius-md)] px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <Link href="/app/settings">
-                <Settings aria-hidden="true" />
-                <span>{copy.actions.settings}</span>
-              </Link>
-            </Button>
-          </div>
+          {settingsHref ? (
+            <div className="border-t border-line p-2">
+              <Button
+                asChild
+                variant="ghost"
+                className="w-full justify-start gap-2.5 px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
+              >
+                <Link
+                  href={settingsHref}
+                  aria-current={isSettingsActive ? 'page' : undefined}
+                >
+                  <Settings aria-hidden="true" />
+                  <span>{copy.actions.settings}</span>
+                </Link>
+              </Button>
+            </div>
+          ) : null}
 
           {onSignOut ? (
             <div className="border-t border-line p-2">
@@ -111,7 +126,7 @@ export function AccountMenu({
                 variant="ghost"
                 loading={signOutLoading}
                 onClick={onSignOut}
-                className="w-full justify-start gap-2.5 rounded-[var(--radius-md)] px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="w-full justify-start gap-2.5 px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 <LogOut aria-hidden="true" />
                 <span>{copy.actions.signOut}</span>

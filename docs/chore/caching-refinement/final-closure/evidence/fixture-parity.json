@@ -1,0 +1,377 @@
+{
+  "generatedAt": "2026-12-22T20:59:25.512Z",
+  "labels": [
+    "before",
+    "after"
+  ],
+  "databaseNames": {
+    "before": "iserve_e2e_r04_before_test",
+    "after": "iserve_e2e_r04_after_test"
+  },
+  "before": {
+    "label": "before",
+    "database": "postgresql://***@127.0.0.1:5548/iserve_e2e_r04_before_test",
+    "publishedUnitRows": 6,
+    "catalogEligibleUnits": [
+      {
+        "slug": "benchmark-checkout-courtesy",
+        "title": "[SYNTHETIC] Benchmark Checkout Courtesy",
+        "scenarios": 1
+      },
+      {
+        "slug": "benchmark-spa-welcome",
+        "title": "[SYNTHETIC] Benchmark Spa Welcome",
+        "scenarios": 1
+      },
+      {
+        "slug": "catch-the-point",
+        "title": "[SYNTHETIC] Catch the Point Lab",
+        "scenarios": 1
+      },
+      {
+        "slug": "menu-talk",
+        "title": "[SYNTHETIC] Menu Talk",
+        "scenarios": 1
+      },
+      {
+        "slug": "telephone-courtesy",
+        "title": "[SYNTHETIC] Telephone Courtesy",
+        "scenarios": 1
+      },
+      {
+        "slug": "vocab-focus-b05",
+        "title": "[SYNTHETIC] Vocab Focus Lab",
+        "scenarios": 1
+      }
+    ],
+    "accounts": [
+      {
+        "email": "e2e-dashboard-student-a@example.test",
+        "role": "student",
+        "status": "active"
+      },
+      {
+        "email": "e2e-dashboard-student-b@example.test",
+        "role": "student",
+        "status": "active"
+      },
+      {
+        "email": "e2e-fixture-student@example.test",
+        "role": "student",
+        "status": "active"
+      },
+      {
+        "email": "r0-lecturer@example.test",
+        "role": "lecturer",
+        "status": "active"
+      }
+    ],
+    "tableHashes": {
+      "learning_units": {
+        "rows": 7,
+        "hash": "efd312c7ed04d4f9"
+      },
+      "learning_unit_versions": {
+        "rows": 7,
+        "hash": "c5af209c8c38c341"
+      },
+      "scenarios": {
+        "rows": 7,
+        "hash": "0cb59931bbf398a0"
+      },
+      "scenario_versions": {
+        "rows": 6,
+        "hash": "0b15bb6974cd04e3"
+      },
+      "activity_configurations": {
+        "rows": 9,
+        "hash": "48d19bc69bcd2c08"
+      },
+      "activity_configuration_versions": {
+        "rows": 9,
+        "hash": "33b0ed93dba8ec2b"
+      },
+      "conversation_configurations": {
+        "rows": 5,
+        "hash": "df9d816854c5552b"
+      },
+      "user_profiles": {
+        "rows": 4,
+        "hash": "da6ec3e2d72f54fe"
+      },
+      "rubric_versions": {
+        "rows": 4,
+        "hash": "577a6672b6ddd858"
+      },
+      "practice_sessions": {
+        "rows": 16,
+        "hash": "519f3bcac010518e"
+      },
+      "assessment_results": {
+        "rows": 13,
+        "hash": "11c5010dbe1adda0"
+      },
+      "conversation_sessions": {
+        "rows": 11,
+        "hash": "3d9712fb3b0f6e54"
+      },
+      "activity_sessions": {
+        "rows": 4,
+        "hash": "0409f10e1cb4a6eb"
+      },
+      "activity_answers": {
+        "rows": 15,
+        "hash": "e4848e4fb852e090"
+      },
+      "activity_statistics": {
+        "rows": 3,
+        "hash": "f5e6d5136eb48459"
+      },
+      "scenario_statistics": {
+        "rows": 3,
+        "hash": "bbb452d783860e2f"
+      },
+      "student_statistics": {
+        "rows": 2,
+        "hash": "a256b0fa99228be5"
+      },
+      "student_activity_statistics": {
+        "rows": 5,
+        "hash": "fb9a4292ba09a110"
+      },
+      "learning_assets": {
+        "rows": 5,
+        "hash": "c49b84f3346b3d98"
+      },
+      "banners": {
+        "rows": 1,
+        "hash": "2d01cb62ccfe0251"
+      },
+      "banner_translations": {
+        "rows": 2,
+        "hash": "5dfc66b67453128b"
+      }
+    },
+    "sessionStates": [
+      "ses-r0poll0000000000000000000001:conversation:finished:pending",
+      "ses-r0poll0000000000000000000002:conversation:finished:pending",
+      "ses-r0poll0000000000000000000003:conversation:finished:pending",
+      "ses-r0poll0000000000000000000004:conversation:finished:pending",
+      "ses-r0poll0000000000000000000005:conversation:finished:pending",
+      "ses-19a7b749557d429f90575b3f03871b83:conversation:cancelled:none",
+      "ses-afcf8c4bf5464c178248164a0cd00079:conversation:finished:completed",
+      "ses-3032a28d723a4d558da7f84451c51e1f:conversation:finished:completed",
+      "ses-07997b27f2f14a5ca73567aad1d7dac4:activity:finished:withheld",
+      "ses-fcb8ddc7932649b285e06defcd3d8f6b:activity:finished:completed",
+      "ses-571477517a59489d94038644ec268e50:vocab_focus:finished:none",
+      "ses-9c68d9c8ec4049ed8a8393e9dfdbba14:activity:finished:completed",
+      "ses-632031b854bf4ac9a301c503907633db:conversation:finished:pending",
+      "ses-cc260f3fc5b54420af1ddc7ee9a53f4f:conversation:finished:pending",
+      "ses-620fbe234ec84ea1b77ab4523fdf5f3d:conversation:finished:pending",
+      "ses-cde62a3e1c1a4d80a590b5688013f658:activity:created:none"
+    ],
+    "banner": {
+      "id": "01a29f8d-4397-7fb2-97b5-2ecf86c08a7d",
+      "title": "R04 Synthetic Banner",
+      "is_active": true
+    }
+  },
+  "after": {
+    "label": "after",
+    "database": "postgresql://***@127.0.0.1:5548/iserve_e2e_r04_after_test",
+    "publishedUnitRows": 6,
+    "catalogEligibleUnits": [
+      {
+        "slug": "benchmark-checkout-courtesy",
+        "title": "[SYNTHETIC] Benchmark Checkout Courtesy",
+        "scenarios": 1
+      },
+      {
+        "slug": "benchmark-spa-welcome",
+        "title": "[SYNTHETIC] Benchmark Spa Welcome",
+        "scenarios": 1
+      },
+      {
+        "slug": "catch-the-point",
+        "title": "[SYNTHETIC] Catch the Point Lab",
+        "scenarios": 1
+      },
+      {
+        "slug": "menu-talk",
+        "title": "[SYNTHETIC] Menu Talk",
+        "scenarios": 1
+      },
+      {
+        "slug": "telephone-courtesy",
+        "title": "[SYNTHETIC] Telephone Courtesy",
+        "scenarios": 1
+      },
+      {
+        "slug": "vocab-focus-b05",
+        "title": "[SYNTHETIC] Vocab Focus Lab",
+        "scenarios": 1
+      }
+    ],
+    "accounts": [
+      {
+        "email": "e2e-dashboard-student-a@example.test",
+        "role": "student",
+        "status": "active"
+      },
+      {
+        "email": "e2e-dashboard-student-b@example.test",
+        "role": "student",
+        "status": "active"
+      },
+      {
+        "email": "e2e-fixture-student@example.test",
+        "role": "student",
+        "status": "active"
+      },
+      {
+        "email": "r0-lecturer@example.test",
+        "role": "lecturer",
+        "status": "active"
+      }
+    ],
+    "tableHashes": {
+      "learning_units": {
+        "rows": 7,
+        "hash": "efd312c7ed04d4f9"
+      },
+      "learning_unit_versions": {
+        "rows": 7,
+        "hash": "c5af209c8c38c341"
+      },
+      "scenarios": {
+        "rows": 7,
+        "hash": "0cb59931bbf398a0"
+      },
+      "scenario_versions": {
+        "rows": 6,
+        "hash": "0b15bb6974cd04e3"
+      },
+      "activity_configurations": {
+        "rows": 9,
+        "hash": "48d19bc69bcd2c08"
+      },
+      "activity_configuration_versions": {
+        "rows": 9,
+        "hash": "33b0ed93dba8ec2b"
+      },
+      "conversation_configurations": {
+        "rows": 5,
+        "hash": "df9d816854c5552b"
+      },
+      "user_profiles": {
+        "rows": 4,
+        "hash": "da6ec3e2d72f54fe"
+      },
+      "rubric_versions": {
+        "rows": 4,
+        "hash": "577a6672b6ddd858"
+      },
+      "practice_sessions": {
+        "rows": 16,
+        "hash": "519f3bcac010518e"
+      },
+      "assessment_results": {
+        "rows": 13,
+        "hash": "11c5010dbe1adda0"
+      },
+      "conversation_sessions": {
+        "rows": 11,
+        "hash": "3d9712fb3b0f6e54"
+      },
+      "activity_sessions": {
+        "rows": 4,
+        "hash": "0409f10e1cb4a6eb"
+      },
+      "activity_answers": {
+        "rows": 15,
+        "hash": "e4848e4fb852e090"
+      },
+      "activity_statistics": {
+        "rows": 3,
+        "hash": "f5e6d5136eb48459"
+      },
+      "scenario_statistics": {
+        "rows": 3,
+        "hash": "bbb452d783860e2f"
+      },
+      "student_statistics": {
+        "rows": 2,
+        "hash": "a256b0fa99228be5"
+      },
+      "student_activity_statistics": {
+        "rows": 5,
+        "hash": "fb9a4292ba09a110"
+      },
+      "learning_assets": {
+        "rows": 5,
+        "hash": "c49b84f3346b3d98"
+      },
+      "banners": {
+        "rows": 1,
+        "hash": "2d01cb62ccfe0251"
+      },
+      "banner_translations": {
+        "rows": 2,
+        "hash": "5dfc66b67453128b"
+      }
+    },
+    "sessionStates": [
+      "ses-r0poll0000000000000000000001:conversation:finished:pending",
+      "ses-r0poll0000000000000000000002:conversation:finished:pending",
+      "ses-r0poll0000000000000000000003:conversation:finished:pending",
+      "ses-r0poll0000000000000000000004:conversation:finished:pending",
+      "ses-r0poll0000000000000000000005:conversation:finished:pending",
+      "ses-19a7b749557d429f90575b3f03871b83:conversation:cancelled:none",
+      "ses-afcf8c4bf5464c178248164a0cd00079:conversation:finished:completed",
+      "ses-3032a28d723a4d558da7f84451c51e1f:conversation:finished:completed",
+      "ses-07997b27f2f14a5ca73567aad1d7dac4:activity:finished:withheld",
+      "ses-fcb8ddc7932649b285e06defcd3d8f6b:activity:finished:completed",
+      "ses-571477517a59489d94038644ec268e50:vocab_focus:finished:none",
+      "ses-9c68d9c8ec4049ed8a8393e9dfdbba14:activity:finished:completed",
+      "ses-632031b854bf4ac9a301c503907633db:conversation:finished:pending",
+      "ses-cc260f3fc5b54420af1ddc7ee9a53f4f:conversation:finished:pending",
+      "ses-620fbe234ec84ea1b77ab4523fdf5f3d:conversation:finished:pending",
+      "ses-cde62a3e1c1a4d80a590b5688013f658:activity:created:none"
+    ],
+    "banner": {
+      "id": "01a29f8d-4397-7fb2-97b5-2ecf86c08a7d",
+      "title": "R04 Synthetic Banner",
+      "is_active": true
+    }
+  },
+  "identical": true,
+  "diffs": [],
+  "fixtureStateParity": {
+    "pollingSessionSlugs": [
+      "ses-r0poll0000000000000000000001",
+      "ses-r0poll0000000000000000000002",
+      "ses-r0poll0000000000000000000003",
+      "ses-r0poll0000000000000000000004",
+      "ses-r0poll0000000000000000000005"
+    ],
+    "browserFixtures": {
+      "conversationSessionSlug": "ses-620fbe234ec84ea1b77ab4523fdf5f3d",
+      "activitySessionSlug": "ses-cde62a3e1c1a4d80a590b5688013f658"
+    },
+    "dashboardFixtures": {
+      "studentA": {
+        "conversationOld": "ses-afcf8c4bf5464c178248164a0cd00079",
+        "conversationLatestPending": "ses-cc260f3fc5b54420af1ddc7ee9a53f4f",
+        "conversationCancelled": "ses-19a7b749557d429f90575b3f03871b83",
+        "activityWithheld": "ses-07997b27f2f14a5ca73567aad1d7dac4",
+        "vocabPending": "ses-571477517a59489d94038644ec268e50",
+        "catchConversationPending": "ses-632031b854bf4ac9a301c503907633db"
+      },
+      "studentB": {
+        "conversationCompleted": "ses-3032a28d723a4d558da7f84451c51e1f",
+        "activityZero": "ses-fcb8ddc7932649b285e06defcd3d8f6b",
+        "activityCustomRubric": "ses-9c68d9c8ec4049ed8a8393e9dfdbba14"
+      }
+    }
+  }
+}

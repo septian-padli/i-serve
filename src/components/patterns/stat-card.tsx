@@ -14,6 +14,8 @@ export interface StatCardProps {
     | 'primary'
     | 'secondary'
     | 'muted'
+    | 'success'
+    | 'warning'
     | 'conversation'
     | 'ai-activity'
     | 'vocab-focus';
@@ -23,8 +25,13 @@ export interface StatCardProps {
 const TONE_CLASSES: Record<NonNullable<StatCardProps['tone']>, string> = {
   default: 'border-border bg-card',
   primary: 'border-primary/25 bg-primary-subtle',
-  secondary: 'border-secondary/25 bg-secondary-subtle',
+  secondary:
+    'border-[var(--secondary-card-line)] bg-[var(--secondary-card-soft)]',
   muted: 'border-border bg-muted/60',
+  success:
+    'border-[color-mix(in_srgb,var(--success)_28%,transparent)] bg-success-subtle',
+  warning:
+    'border-[color-mix(in_srgb,var(--warning)_28%,transparent)] bg-warning-subtle',
   conversation:
     'border-[var(--activity-conversation-line)] bg-[var(--activity-conversation-soft)]',
   'ai-activity':
@@ -136,7 +143,7 @@ export function MetricTile({
 
 export interface MetricGridProps {
   items?: readonly StatCardProps[];
-  columns?: 2 | 3 | 4 | 6;
+  columns?: 2 | 3 | 4 | 5 | 6;
   ariaLabel?: string;
   className?: string;
   children?: React.ReactNode;
@@ -149,6 +156,7 @@ const COLUMN_CLASSES: Record<
   2: 'grid-cols-1 sm:grid-cols-2',
   3: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3',
   4: 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4',
+  5: 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-5',
   6: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6',
 };
 

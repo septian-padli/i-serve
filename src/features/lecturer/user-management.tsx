@@ -9,6 +9,9 @@ import { cardVariants } from '@/components/ui/card';
 import type { Profile } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
+import { keys } from '@/lib/query/keys';
 import {
   ApiProblemError,
   identityClient,
@@ -18,14 +21,14 @@ import {
   DataTable,
   EmptyState,
   ErrorState,
-  FilterBar,
   LoadingState,
   PageHeader,
-  Pagination,
   SectionCard,
   StatusBadge,
+  useDataTableUrlState,
   type DataTableColumn,
 } from '@/components/patterns';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
@@ -36,18 +39,18 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { IconButton } from '@/components/ui/icon-button';
+import { toast } from 'sonner';
 import { getLecturerCopy, type LecturerCopy } from './copy';
 import { InvitationManagement } from './invitation-management';
-import { ActionFeedbackAlert } from './shared';
+import { invalidateAfterMutation } from './query-helpers';
 
-const PAGE_SIZE = 10;
+const USERS_DEFAULT_SORT = { sort: 'createdAt', direction: 'desc' as const };
 
 interface UserRowActionsProps {
   user: Profile;
   locale: UiLocale;
   copy: LecturerCopy;
   togglePending: boolean;
-  triggerSize?: 'sm' | 'default';
   onRequestToggle: (target: {
     userSlug: string;
     nextStatus: 'active' | 'inactive';
@@ -59,7 +62,6 @@ function UserRowActions({
   locale,
   copy,
   togglePending,
-  triggerSize = 'sm',
   onRequestToggle,
 }: UserRowActionsProps) {
   const openingDialogRef = React.useRef(false);
@@ -71,7 +73,8 @@ function UserRowActions({
       <DropdownMenuTrigger asChild>
         <IconButton
           variant="ghost"
-          size={triggerSize}
+          size="sm"
+          className="size-11 md:size-9"
           label={`${copy.users.columns.action}: ${user.name}`}
           icon={<MoreHorizontal aria-hidden="true" />}
         />
@@ -124,69 +127,76 @@ function UserRowActions({
 
 export function UserManagement() {
   const { profile, locale } = useProtectedSession();
+  const queryClient = useQueryClient();
   const copy = getLecturerCopy(locale);
 
-  const [search, setSearch] = React.useState('');
-  const [roleFilter, setRoleFilter] = React.useState<
-    'all' | 'student' | 'lecturer'
-  >('all');
-  const [statusFilter, setStatusFilter] = React.useState<
-    'all' | 'active' | 'inactive'
-  >('all');
-  const [page, setPage] = React.useState(1);
-  const [reloadNonce, setReloadNonce] = React.useState(0);
-
-  const [viewState, setViewState] = React.useState<'ready' | 'error'>('ready');
-  const [loadedKey, setLoadedKey] = React.useState('');
-  const [users, setUsers] = React.useState<Profile[]>([]);
-  const [totalItems, setTotalItems] = React.useState(0);
-
-  const queryKey = `${page}:${roleFilter}:${statusFilter}:${search}:${reloadNonce}`;
+  const urlState = useDataTableUrlState({
+    namespace: 'users',
+    allowedSorts: ['createdAt', 'name', 'email', 'status'],
+    defaultSort: USERS_DEFAULT_SORT,
+    filterDefaults: { role: 'all', status: 'all' },
+  });
+  const search = urlState.search;
+  const searchInput = urlState.searchInput;
+  const setSearchInput = urlState.setSearchInput;
+  const roleFilter =
+    (urlState.filters.role as 'all' | 'student' | 'lecturer') ?? 'all';
+  const statusFilter =
+    (urlState.filters.status as 'all' | 'active' | 'inactive') ?? 'all';
+  const page = urlState.page;
+  const pageSize = urlState.pageSize;
+  const listParams = React.useMemo(
+    () => ({
+      page,
+      pageSize,
+      sort: (urlState.sorting.sort ?? 'createdAt') as
+        'createdAt' | 'name' | 'email' | 'status',
+      direction: urlState.sorting.direction ?? 'desc',
+      role: roleFilter === 'all' ? undefined : roleFilter,
+      status: statusFilter === 'all' ? undefined : statusFilter,
+      search: search || undefined,
+    }),
+    [
+      page,
+      pageSize,
+      urlState.sorting.sort,
+      urlState.sorting.direction,
+      roleFilter,
+      statusFilter,
+      search,
+    ],
+  );
+  const usersQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
+    queryKey: keys.lecturerUsers(profile.slug, listParams),
+    fetch: ({ signal }) => identityClient.listUsers(listParams, { signal }),
+    access: {},
+    ttl: 'lecturerManagement',
+  });
+  const usersData = usersQuery.status === 'ready' ? usersQuery.data : null;
+  const users = usersData?.items ?? [];
+  const totalItems = Number(usersData?.pagination.total ?? 0) || 0;
   const effectiveViewState: 'loading' | 'ready' | 'error' =
-    loadedKey !== queryKey ? 'loading' : viewState;
-
+    usersQuery.status === 'error'
+      ? 'error'
+      : usersQuery.status === 'loading'
+        ? 'loading'
+        : 'ready';
+  const usersRefreshError =
+    usersQuery.status === 'ready' ? usersQuery.refreshError : null;
   const [pendingToggle, setPendingToggle] = React.useState<{
     userSlug: string;
     nextStatus: 'active' | 'inactive';
   } | null>(null);
   const [togglePending, setTogglePending] = React.useState(false);
-  const [feedback, setFeedback] = React.useState<string | null>(null);
-  const [actionError, setActionError] = React.useState<string | null>(null);
 
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   React.useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      try {
-        const res = await identityClient.listUsers({
-          page,
-          pageSize: PAGE_SIZE,
-          sort: 'createdAt',
-          direction: 'desc',
-          role: roleFilter === 'all' ? undefined : roleFilter,
-          status: statusFilter === 'all' ? undefined : statusFilter,
-          search: search.trim() || undefined,
-        });
-        if (cancelled) return;
-        setUsers(res.items);
-        setTotalItems(Number(res.pagination.total) || 0);
-        setViewState('ready');
-        setLoadedKey(queryKey);
-      } catch {
-        if (!cancelled) {
-          setViewState('error');
-          setLoadedKey(queryKey);
-        }
-      }
+    if (effectiveViewState === 'ready' && page > totalPages) {
+      urlState.setPage(totalPages);
     }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [page, roleFilter, statusFilter, search, reloadNonce, queryKey]);
-
-  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+  }, [effectiveViewState, page, totalPages, urlState]);
   const accountCountLabel =
     locale === 'id'
       ? `${totalItems} akun`
@@ -232,7 +242,6 @@ export function UserManagement() {
               locale={locale}
               copy={copy}
               togglePending={togglePending}
-              triggerSize="default"
               onRequestToggle={setPendingToggle}
             />
           </div>
@@ -263,35 +272,39 @@ export function UserManagement() {
   };
 
   const resetFilters = () => {
-    setSearch('');
-    setRoleFilter('all');
-    setStatusFilter('all');
-    setPage(1);
+    urlState.reset();
   };
 
   const handleConfirmToggle = async () => {
     if (!pendingToggle || togglePending) return;
     const target = pendingToggle;
-    setFeedback(null);
-    setActionError(null);
     setTogglePending(true);
 
     try {
-      const current = await identityClient.getUser(target.userSlug);
-      if (!current.etag) {
-        throw new Error('Missing user ETag');
-      }
-      await identityClient.setUserStatus(
-        target.userSlug,
-        target.nextStatus,
-        current.etag,
+      await invalidateAfterMutation(
+        queryClient,
+        { profileSlug: profile.slug, role: 'lecturer' },
+        [
+          { resource: 'lecturer-user', userSlug: target.userSlug },
+          { resource: 'lecturer-users', userSlug: target.userSlug },
+        ],
+        async () => {
+          const current = await identityClient.getUser(target.userSlug);
+          if (!current.etag) {
+            throw new Error('Missing user ETag');
+          }
+          await identityClient.setUserStatus(
+            target.userSlug,
+            target.nextStatus,
+            current.etag,
+          );
+        },
       );
       setPendingToggle(null);
-      setFeedback(copy.common.statusUpdatedFeedback);
-      setReloadNonce((n) => n + 1);
+      toast.success(copy.common.statusUpdatedFeedback);
     } catch (error) {
       setPendingToggle(null);
-      setActionError(
+      toast.error(
         `${copy.common.errorPrefix}: ${
           error instanceof ApiProblemError ? error.message : 'error'
         }`,
@@ -306,6 +319,9 @@ export function UserManagement() {
       id: 'name',
       header: copy.users.columns.name,
       isRowHeader: true,
+      cellClassName: 'whitespace-nowrap',
+      enableSorting: true,
+      sortKey: 'name',
       cell: (user) => (
         <div className="min-w-0 space-y-0.5">
           <Link
@@ -326,6 +342,9 @@ export function UserManagement() {
     {
       id: 'email',
       header: copy.users.columns.email,
+      cellClassName: 'whitespace-nowrap',
+      enableSorting: true,
+      sortKey: 'email',
       cell: (user) => (
         <span className="text-xs text-muted-foreground">{user.email}</span>
       ),
@@ -344,17 +363,21 @@ export function UserManagement() {
     {
       id: 'locale',
       header: copy.users.columns.locale,
+      cellClassName: 'whitespace-nowrap',
       cell: (user) => renderLocaleValue(user.preferredLocale),
     },
     {
       id: 'status',
       header: copy.users.columns.status,
+      enableSorting: true,
+      sortKey: 'status',
       cell: (user) => <StatusBadge status={user.status} locale={locale} />,
     },
     {
       id: 'action',
       header: copy.users.columns.action,
       align: 'right',
+      hideable: false,
       cell: (user) => (
         <div className="flex justify-end">
           <UserRowActions
@@ -381,8 +404,6 @@ export function UserManagement() {
         breadcrumbLabel={copy.nav.workspaceNavLabel}
       />
 
-      <ActionFeedbackAlert feedback={feedback} error={actionError} />
-
       <SectionCard
         title={copy.users.studentsTitle}
         description={copy.users.studentsDescription}
@@ -393,98 +414,124 @@ export function UserManagement() {
         }
       >
         <div className="space-y-4">
-          <FilterBar
-            locale={locale}
-            className="border-border/70 bg-background/60 p-3.5"
-            search={{
-              value: search,
-              onChange: (value) => {
-                setSearch(value);
-                setPage(1);
-              },
-              placeholder: copy.users.searchPlaceholder,
-            }}
-            filters={[
-              {
-                id: 'user-role',
-                label: copy.users.roleFilterLabel,
-                value: roleFilter,
-                options: [
-                  { value: 'all', label: copy.users.allRoles },
-                  { value: 'student', label: copy.users.roleStudent },
-                  { value: 'lecturer', label: copy.users.roleLecturer },
-                ],
-                onChange: (value) => {
-                  setRoleFilter(value as 'all' | 'student' | 'lecturer');
-                  setPage(1);
-                },
-              },
-              {
-                id: 'user-status',
-                label: copy.users.statusFilterLabel,
-                value: statusFilter,
-                options: [
-                  { value: 'all', label: copy.users.allStatuses },
-                  {
-                    value: 'active',
-                    label: locale === 'id' ? 'Aktif' : 'Active',
-                  },
-                  {
-                    value: 'inactive',
-                    label: locale === 'id' ? 'Nonaktif' : 'Inactive',
-                  },
-                ],
-                onChange: (value) => {
-                  setStatusFilter(value as 'all' | 'active' | 'inactive');
-                  setPage(1);
-                },
-              },
-            ]}
-            hasActiveFilters={
-              search.trim().length > 0 ||
-              roleFilter !== 'all' ||
-              statusFilter !== 'all'
+          {usersRefreshError ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+            >
+              <span>
+                {locale === 'id'
+                  ? 'Gagal memperbarui daftar pengguna. Data terakhir tetap ditampilkan.'
+                  : 'Unable to refresh users. Showing the last loaded data.'}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => usersQuery.refetch()}
+              >
+                {locale === 'id' ? 'Coba lagi' : 'Try again'}
+              </Button>
+            </div>
+          ) : null}
+          <DataTable
+            columns={userColumns}
+            rows={users}
+            getRowKey={(user) => user.slug}
+            caption={copy.users.studentsTitle}
+            state={effectiveViewState}
+            refreshing={
+              usersQuery.status === 'ready' && usersQuery.isRefreshing
             }
-            onReset={resetFilters}
-          />
-
-          {effectiveViewState === 'loading' ? (
-            <LoadingState label={copy.users.loadingLabel} />
-          ) : effectiveViewState === 'error' ? (
-            <ErrorState
-              title={copy.users.errorTitle}
-              description={copy.users.errorDescription}
-              onRetry={() => setReloadNonce((n) => n + 1)}
-            />
-          ) : (
-            <>
-              <DataTable
-                columns={userColumns}
-                rows={users}
-                getRowKey={(user) => user.slug}
-                caption={copy.users.studentsTitle}
-                mobileLayout="cards"
-                mobileRender={renderUserCard}
+            mobileLayout="cards"
+            mobileRender={renderUserCard}
+            locale={locale}
+            preferences={{ tableId: 'lecturer-users' }}
+            sorting={{
+              sort: urlState.sorting.sort,
+              direction: urlState.sorting.direction,
+              defaultSort: USERS_DEFAULT_SORT,
+              onChange: urlState.setSorting,
+            }}
+            pagination={{
+              mode: 'server',
+              page,
+              pageSize,
+              totalItems,
+              onPageChange: urlState.setPage,
+              onPageSizeChange: urlState.setPageSize,
+            }}
+            toolbar={{
+              variant: 'embedded',
+              search: {
+                value: searchInput,
+                onChange: setSearchInput,
+                placeholder: copy.users.searchPlaceholder,
+              },
+              filters: [
+                {
+                  id: 'user-role',
+                  label: copy.users.roleFilterLabel,
+                  value: roleFilter,
+                  options: [
+                    { value: 'all', label: copy.users.allRoles },
+                    { value: 'student', label: copy.users.roleStudent },
+                    { value: 'lecturer', label: copy.users.roleLecturer },
+                  ],
+                  onChange: (value) => urlState.setFilter('role', value),
+                },
+                {
+                  id: 'user-status',
+                  label: copy.users.statusFilterLabel,
+                  value: statusFilter,
+                  options: [
+                    { value: 'all', label: copy.users.allStatuses },
+                    {
+                      value: 'active',
+                      label: locale === 'id' ? 'Aktif' : 'Active',
+                    },
+                    {
+                      value: 'inactive',
+                      label: locale === 'id' ? 'Nonaktif' : 'Inactive',
+                    },
+                  ],
+                  onChange: (value) => urlState.setFilter('status', value),
+                },
+              ],
+              hasActiveFilters: urlState.hasActiveFilters,
+              onReset: resetFilters,
+            }}
+            loadingState={<LoadingState label={copy.users.loadingLabel} />}
+            errorState={
+              <ErrorState
+                title={copy.users.errorTitle}
+                description={copy.users.errorDescription}
+                onRetry={() => void usersQuery.refetch()}
                 locale={locale}
-                emptyState={
-                  <EmptyState
-                    title={copy.users.emptyTitle}
-                    description={copy.users.emptyDescription}
-                  />
+              />
+            }
+            emptyState={
+              <EmptyState
+                title={copy.users.emptyTitle}
+                description={copy.users.emptyDescription}
+              />
+            }
+            noResultsState={
+              <EmptyState
+                title={copy.users.emptyTitle}
+                description={copy.users.emptyDescription}
+                action={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={resetFilters}
+                  >
+                    {locale === 'id' ? 'Atur ulang filter' : 'Reset filters'}
+                  </Button>
                 }
               />
-              {totalItems > 0 && totalPages > 1 ? (
-                <Pagination
-                  mode="offset"
-                  page={page}
-                  totalPages={totalPages}
-                  totalItems={totalItems}
-                  onPageChange={setPage}
-                  locale={locale}
-                />
-              ) : null}
-            </>
-          )}
+            }
+          />
         </div>
       </SectionCard>
 
@@ -492,22 +539,26 @@ export function UserManagement() {
         title={copy.users.lecturersTitle}
         description={copy.users.lecturersDescription}
       >
-        <div className="space-y-4">
-          <div className="space-y-1.5 rounded-[var(--radius-md)] border border-border bg-background/60 p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="font-semibold text-foreground">{profile.name}</p>
+        <div className="space-y-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-base font-semibold text-foreground">
+                {profile.name}
+              </p>
+              <p className="break-words text-sm text-muted-foreground">
+                {profile.email}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Badge variant="secondary">
                 {copy.users.currentAccountBadge}
               </Badge>
               <StatusBadge status={profile.status} locale={locale} />
             </div>
-            <p className="break-words text-sm text-muted-foreground">
-              {profile.email}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {copy.users.realAccountNote}
-            </p>
           </div>
+          <p className="border-t border-border/70 pt-3 text-xs leading-relaxed text-muted-foreground">
+            {copy.users.realAccountNote}
+          </p>
         </div>
       </SectionCard>
 
@@ -524,8 +575,15 @@ export function UserManagement() {
             ? copy.users.confirmActivateBody
             : copy.users.confirmDeactivateBody
         }
+        confirmIcon={
+          pendingToggle?.nextStatus === 'active' ? (
+            <UserCheck aria-hidden="true" />
+          ) : (
+            <UserX aria-hidden="true" />
+          )
+        }
         variant={
-          pendingToggle?.nextStatus === 'inactive' ? 'destructive' : 'default'
+          pendingToggle?.nextStatus === 'inactive' ? 'destructive' : 'success'
         }
         locale={locale}
         onConfirm={() => void handleConfirmToggle()}

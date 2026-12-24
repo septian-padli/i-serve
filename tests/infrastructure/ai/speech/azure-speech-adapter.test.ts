@@ -398,6 +398,105 @@ describe('AzureSpeechAdapter', () => {
     },
   );
 
+  test('pre-aborted caller signal stops before any provider fetch', async () => {
+    let called = false;
+    const adapter = new AzureSpeechAdapter(
+      {
+        key: 'secret-azure-key',
+        region: 'southeastasia',
+        endpoint: null,
+        locale: 'en-US',
+      },
+      {
+        fetchImpl: (async () => {
+          called = true;
+          throw new Error('should not be called');
+        }) as unknown as typeof fetch,
+      },
+    );
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      adapter.assessSegment(baseInput({ signal: controller.signal })),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(called).toBe(false);
+  });
+
+  test('in-flight caller cancellation aborts fetch signal and suppresses late response', async () => {
+    const gate = Promise.withResolvers<void>();
+    let capturedSignal: AbortSignal | null | undefined;
+    const adapter = new AzureSpeechAdapter(
+      {
+        key: 'secret-azure-key',
+        region: 'southeastasia',
+        endpoint: null,
+        locale: 'en-US',
+      },
+      {
+        fetchImpl: (async (
+          _url: string | URL | Request,
+          init?: RequestInit,
+        ) => {
+          capturedSignal = init?.signal;
+          await gate.promise;
+          return new Response(
+            JSON.stringify({
+              RecognitionStatus: 'Success',
+              Duration: 1_000_000,
+              NBest: [{ PronScore: 90 }],
+            }),
+            { status: 200 },
+          );
+        }) as unknown as typeof fetch,
+      },
+    );
+    const controller = new AbortController();
+    const pending = adapter.assessSegment(
+      baseInput({ signal: controller.signal }),
+    );
+    expect(capturedSignal).toBeDefined();
+    controller.abort();
+    expect(capturedSignal?.aborted).toBe(true);
+    gate.resolve();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  test('timeout still maps to SPEECH_PROVIDER_TIMEOUT with billed=false when caller signal is present', async () => {
+    const adapter = new AzureSpeechAdapter(
+      {
+        key: 'secret-azure-key',
+        region: 'southeastasia',
+        endpoint: null,
+        locale: 'en-US',
+        timeoutMs: 5,
+      },
+      {
+        fetchImpl: ((_url: string | URL | Request, init?: RequestInit) => {
+          const { promise, reject } = Promise.withResolvers<Response>();
+          const signal = init?.signal;
+          if (!signal) {
+            reject(new Error('missing request signal'));
+            return promise;
+          }
+          signal.addEventListener(
+            'abort',
+            () => reject(signal.reason ?? new Error('aborted')),
+            { once: true },
+          );
+          return promise;
+        }) as unknown as typeof fetch,
+      },
+    );
+    const controller = new AbortController();
+    const result = await adapter.assessSegment(
+      baseInput({ signal: controller.signal }),
+    );
+    expect(controller.signal.aborted).toBe(false);
+    expect(result.evidence.status).toBe('technical_failed');
+    expect(result.evidence.failureCode).toBe('SPEECH_PROVIDER_TIMEOUT');
+    expect(result.usageMetrics.billed).toBe(false);
+  });
+
   test('maps AbortError to SPEECH_PROVIDER_TIMEOUT and malformed JSON to SPEECH_PROVIDER_MALFORMED_RESPONSE', async () => {
     const timeoutAdapter = new AzureSpeechAdapter(
       {

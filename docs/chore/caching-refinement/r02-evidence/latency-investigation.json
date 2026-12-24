@@ -1,0 +1,66 @@
+{
+  "generatedAt": "2026-12-20T15:10:00Z",
+  "flaggedSteps": [
+    {
+      "journey": "student_catalog_flow",
+      "condition": "cold",
+      "step": "unit_detail",
+      "baselineP50Ms": 110.55,
+      "candidateP50Ms": 148.52,
+      "p50DeltaPct": 34.35,
+      "baselineP95Ms": 188.71,
+      "candidateP95Ms": 162.25,
+      "p95DeltaPct": -14.02,
+      "dataGetBaseline": 1,
+      "dataGetCandidate": 2,
+      "sqlCallsBaseline": 26,
+      "sqlCallsCandidate": 32
+    },
+    {
+      "journey": "student_catalog_flow",
+      "condition": "warm",
+      "step": "unit_detail",
+      "baselineP50Ms": 96.09,
+      "candidateP50Ms": 97.93,
+      "p50DeltaPct": 1.91,
+      "baselineP95Ms": 112.32,
+      "candidateP95Ms": 137.79,
+      "p95DeltaPct": 22.68,
+      "dataGetBaseline": 0,
+      "dataGetCandidate": 0,
+      "sqlCallsBaseline": 8,
+      "sqlCallsCandidate": 8
+    },
+    {
+      "journey": "student_practice_reuse",
+      "condition": "warm",
+      "step": "unit_detail",
+      "baselineP50Ms": 95.82,
+      "candidateP50Ms": 98.41,
+      "p50DeltaPct": 2.70,
+      "baselineP95Ms": 104.60,
+      "candidateP95Ms": 122.96,
+      "p95DeltaPct": 17.55,
+      "dataGetBaseline": 0,
+      "dataGetCandidate": 0,
+      "sqlCallsBaseline": 8,
+      "sqlCallsCandidate": 8
+    }
+  ],
+  "recheck": {
+    "method": "Identical harness, separate 5-repetition paired run for both snapshots, owner dev paused, output in latency-recheck/. Only the six main journeys were used for this focused latency recheck; supplementary polling rows failed because the after DB had already been mutated by targeted probes. All main-journey rows were valid.",
+    "studentCatalogFlowColdCatalog": {"baselineP50Ms": 196.54, "candidateP50Ms": 150.18, "baselineP95Ms": 201.03, "candidateP95Ms": 171.43, "baselineSql": 67, "candidateSql": 31},
+    "studentCatalogFlowColdUnitDetail": {"baselineP50Ms": 134.25, "candidateP50Ms": 167.13, "p50DeltaPct": 24.50, "baselineP95Ms": 141.07, "candidateP95Ms": 172.71, "baselineSql": 26, "candidateSql": 32, "baselineDataGet": 1, "candidateDataGet": 2},
+    "studentCatalogFlowWarmUnitDetail": {"baselineP50Ms": 103.15, "candidateP50Ms": 91.44, "baselineP95Ms": 117.18, "candidateP95Ms": 100.73},
+    "studentPracticeReuseWarmUnitDetail": {"baselineP50Ms": 100.66, "candidateP50Ms": 96.77, "baselineP95Ms": 101.56, "candidateP95Ms": 97.01},
+    "studentPracticeReuseColdUnitDetail": {"baselineP50Ms": 130.31, "candidateP50Ms": 138.60, "baselineP95Ms": 133.69, "candidateP95Ms": 210.06}
+  },
+  "conclusion": {
+    "coldFirstUnitOpenCostShifted": true,
+    "explanation": "The catalog no longer eagerly fetches all six full unit details. Opening the first unit now issues one detail GET (+6 SQL) that the baseline had paid during the catalog step. Across catalog+first-unit step p50: 20-rep 304.67->317.50 ms (+4.21%), 5-rep 330.79->317.31 ms (-4.08%); SQL 93->63 and data GETs 9->4. This is the documented first-click tradeoff, not a hidden regression.",
+    "warmP95NotReproduced": true,
+    "warmExplanation": "Warm unit-detail p95 spikes in the 20-rep sample did not reproduce in the 5-rep equal comparison (both p50 and p95 lower) and request/SQL/byte counts are identical (0 data, 1 access, 8 SQL, ~2317 B). No material reproducible R02 regression found.",
+    "coldPracticeUnitDetailOutlier": "20-rep p50 -0.80%, p95 -15.07%; 5-rep p50 +6.37% with one p95 tail sample (210.06 ms). Same deferred detail GET/SQL cost as catalog flow; not a separate regression.",
+    "artifacts": ["latency-recheck/raw-observations-before.csv", "latency-recheck/raw-observations-after.csv", "raw-observations-before.csv", "raw-observations-after.csv"]
+  }
+}

@@ -6,21 +6,17 @@ import {
 } from '@/features/learning-content/http';
 import { getAuthDb } from '@/infrastructure/auth/database';
 import { requestIdFrom } from '@/infrastructure/auth/problem';
-
 export const dynamic = 'force-dynamic';
-
-/** Local mock content stream for previewing images and generated audio. */
-export async function GET(
+async function serveMockAssetContent(
   request: Request,
   context: { params: Promise<{ assetId: string }> },
+  includeBody: boolean,
 ): Promise<Response> {
   const authResult = await requireActiveIdentity(request);
   if (!authResult.ok) return authResult.response;
-
   const { assetId } = await context.params;
   const idParsed = parseUuidParam(assetId, 'assetId');
   if (!idParsed.ok) return domainFailureResponse(request, idParsed.failure);
-
   const url = new URL(request.url);
   const outcome = await loadMockAssetContent(
     getAuthDb(),
@@ -30,6 +26,7 @@ export async function GET(
       studentId: authResult.identity.profileId,
       expires: url.searchParams.get('expires'),
       sig: url.searchParams.get('sig'),
+      policyScope: url.searchParams.get('scope'),
     },
   );
   if (!outcome.ok) return domainFailureResponse(request, outcome.failure);
@@ -42,7 +39,7 @@ export async function GET(
   };
   const range = request.headers.get('range');
   if (!range) {
-    return new Response(Buffer.from(outcome.bytes), {
+    return new Response(includeBody ? Buffer.from(outcome.bytes) : null, {
       status: 200,
       headers: { ...headers, 'content-length': String(totalBytes) },
     });
@@ -68,7 +65,7 @@ export async function GET(
     });
   }
   const chunk = outcome.bytes.subarray(start, end + 1);
-  return new Response(Buffer.from(chunk), {
+  return new Response(includeBody ? Buffer.from(chunk) : null, {
     status: 206,
     headers: {
       ...headers,
@@ -76,4 +73,17 @@ export async function GET(
       'content-length': String(chunk.byteLength),
     },
   });
+}
+/** Local mock content stream for previewing images and generated audio. */
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ assetId: string }> },
+): Promise<Response> {
+  return serveMockAssetContent(request, context, true);
+}
+export async function HEAD(
+  request: Request,
+  context: { params: Promise<{ assetId: string }> },
+): Promise<Response> {
+  return serveMockAssetContent(request, context, false);
 }

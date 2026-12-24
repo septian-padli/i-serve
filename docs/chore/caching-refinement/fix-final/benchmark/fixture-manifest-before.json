@@ -1,0 +1,174 @@
+{
+  "label": "before",
+  "generatedAt": "2026-12-20T23:44:22.432Z",
+  "publishedUnits": 6,
+  "publishedScenarios": 6,
+  "units": [
+    {
+      "slug": "benchmark-checkout-courtesy",
+      "title": "[SYNTHETIC] Benchmark Checkout Courtesy",
+      "scenario_count": 1
+    },
+    {
+      "slug": "benchmark-spa-welcome",
+      "title": "[SYNTHETIC] Benchmark Spa Welcome",
+      "scenario_count": 1
+    },
+    {
+      "slug": "catch-the-point",
+      "title": "[SYNTHETIC] Catch the Point Lab",
+      "scenario_count": 1
+    },
+    {
+      "slug": "menu-talk",
+      "title": "[SYNTHETIC] Menu Talk",
+      "scenario_count": 2
+    },
+    {
+      "slug": "telephone-courtesy",
+      "title": "[SYNTHETIC] Telephone Courtesy",
+      "scenario_count": 1
+    },
+    {
+      "slug": "vocab-focus-b05",
+      "title": "[SYNTHETIC] Vocab Focus Lab",
+      "scenario_count": 1
+    }
+  ],
+  "accounts": [
+    {
+      "email": "e2e-dashboard-student-a@example.test",
+      "role": "student",
+      "status": "active"
+    },
+    {
+      "email": "e2e-dashboard-student-b@example.test",
+      "role": "student",
+      "status": "active"
+    },
+    {
+      "email": "e2e-fixture-student@example.test",
+      "role": "student",
+      "status": "active"
+    },
+    {
+      "email": "r0-lecturer@example.test",
+      "role": "lecturer",
+      "status": "active"
+    }
+  ],
+  "tables": {
+    "learning_units": {
+      "rows": 7,
+      "hash": "c16b73e8a6397131"
+    },
+    "learning_unit_versions": {
+      "rows": 7,
+      "hash": "95ef4706a41117f5"
+    },
+    "scenarios": {
+      "rows": 7,
+      "hash": "94afb1a5e02ccacc"
+    },
+    "scenario_versions": {
+      "rows": 6,
+      "hash": "25e71d56de8417ca"
+    },
+    "activity_configurations": {
+      "rows": 9,
+      "hash": "f018b9659bf44b78"
+    },
+    "activity_configuration_versions": {
+      "rows": 9,
+      "hash": "ea6a98868717d3b2"
+    },
+    "user_profiles": {
+      "rows": 4,
+      "hash": "1a8bb21288f0e438"
+    },
+    "rubric_versions": {
+      "rows": 4,
+      "hash": "3272534a4e500d5a"
+    },
+    "practice_sessions": {
+      "rows": 16,
+      "hash": "ddf7f9394c91bb08"
+    },
+    "assessment_results": {
+      "rows": 13,
+      "hash": "9d9f4cd0596b3216"
+    },
+    "conversation_sessions": {
+      "rows": 11,
+      "hash": "6a079c93dc185c2e"
+    },
+    "activity_sessions": {
+      "rows": 4,
+      "hash": "2c636bd72029a74c"
+    },
+    "activity_answers": {
+      "rows": 15,
+      "hash": "c730912d56dd4423"
+    },
+    "activity_statistics": {
+      "rows": 3,
+      "hash": "b9749b5d67463e34"
+    },
+    "scenario_statistics": {
+      "rows": 3,
+      "hash": "b511660b865a780d"
+    },
+    "student_statistics": {
+      "rows": 2,
+      "hash": "614d0b44e609466f"
+    },
+    "student_activity_statistics": {
+      "rows": 5,
+      "hash": "3b2dc4f2274f24f2"
+    },
+    "learning_assets": {
+      "rows": 5,
+      "hash": "1d3be6697f6a7895"
+    },
+    "banners": {
+      "rows": 1,
+      "hash": "fb2a14a297c43729"
+    },
+    "banner_translations": {
+      "rows": 2,
+      "hash": "8634c88c113d7477"
+    }
+  },
+  "banner": {
+    "id": "01a295d7-9178-7655-b652-83ca352a83dd",
+    "title": "R04 Synthetic Banner"
+  },
+  "fixtureSets": {
+    "browserFixtures": {
+      "conversationSessionSlug": "ses-a28114b5c5844bda8327a58524d91dd5",
+      "activitySessionSlug": "ses-2d57509d784949109700db2a5a23e5db"
+    },
+    "dashboardFixtures": {
+      "studentA": {
+        "conversationOld": "ses-9205386dfbda40a1999b6bdbd194788f",
+        "conversationLatestPending": "ses-4f2afe5ffa854b56b9f5412d0888fad1",
+        "conversationCancelled": "ses-0ba8721eb59440c19d08758e8a737b23",
+        "activityWithheld": "ses-26fe3c8e7723471d81f6bc8f68e596f6",
+        "vocabPending": "ses-68924855e4bc47e086783f266abf5bde",
+        "catchConversationPending": "ses-5be871e1518d4bddbf9d3f72fdd2da01"
+      },
+      "studentB": {
+        "conversationCompleted": "ses-90d9eb854fbe4fa19a37e31bd67d7998",
+        "activityZero": "ses-d2b8311da8074d858a6b72e94c416df3",
+        "activityCustomRubric": "ses-55e1c55fd84044ce8445af15f8ec8b91"
+      }
+    },
+    "pollingSessions": [
+      "ses-r0poll0000000000000000000001",
+      "ses-r0poll0000000000000000000002",
+      "ses-r0poll0000000000000000000003",
+      "ses-r0poll0000000000000000000004",
+      "ses-r0poll0000000000000000000005"
+    ]
+  }
+}

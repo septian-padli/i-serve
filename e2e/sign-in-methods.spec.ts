@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { SQL } from 'bun';
 import { e2eDatabaseUrl } from '../tests/integration/helpers';
 import {
+  clearBrowserCookies,
   STUDENT_PASSWORD,
   uniqueStudentEmail,
   registerStudent,
@@ -56,10 +57,6 @@ test.describe('Google authentication surfaces', () => {
   test('login and registration offer Google with localized OAuth notices', async ({
     page,
   }) => {
-    test.skip(
-      !process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET,
-      'Google OAuth credentials are not configured for this environment',
-    );
     await page.goto('/login');
     const google = page.getByRole('button', { name: /continue with google/i });
     await expect(google).toBeVisible();
@@ -180,7 +177,7 @@ test.describe('Guided Google link', () => {
   }) => {
     const email = uniqueStudentEmail();
     await registerStudent(page, 'Guided Link Student', email);
-    await page.context().clearCookies();
+    await clearBrowserCookies(page);
 
     let capturedBody: unknown = null;
     await page.route(
@@ -223,7 +220,7 @@ test.describe('Guided Google link', () => {
   }) => {
     const email = uniqueStudentEmail();
     await registerStudent(page, 'Guided Fallback Student', email);
-    await page.context().clearCookies();
+    await clearBrowserCookies(page);
 
     await page.route(
       '**/api/v1/account/sign-in-methods/google/link',

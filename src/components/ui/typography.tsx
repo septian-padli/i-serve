@@ -13,7 +13,8 @@ export const headingVariants = cva('text-foreground', {
       display:
         'font-display text-[clamp(2.5rem,6vw,4.5rem)] leading-[0.95] tracking-[-0.02em]',
       page: 'font-display text-[clamp(1.75rem,2.6vw,2.25rem)] leading-[1.08] tracking-[-0.015em]',
-      section: 'font-display text-[1.5rem] leading-tight tracking-[-0.01em]',
+      section:
+        'font-display text-[1.25rem] leading-tight tracking-[-0.01em] sm:text-[1.5rem]',
       subsection: 'text-lg font-semibold leading-snug tracking-tight',
       card: 'text-base font-semibold leading-snug',
     },

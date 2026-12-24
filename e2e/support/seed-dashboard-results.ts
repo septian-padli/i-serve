@@ -5,8 +5,14 @@ import {
   type DashboardE2eFixtures,
   type DashboardFixtureAccount,
 } from './dashboard-fixtures';
+import {
+  assertRunCookiePrefix,
+  fixtureAuthRequest,
+  withFixtureAuthEnvironment,
+} from './fixture-auth';
 import { createDatabaseClient } from '../../src/infrastructure/database/client';
 import { recomputeStatisticsForSession } from '../../src/features/statistics/statistics-service';
+import { registerPublishedE2eProvenance } from './seed-practice';
 
 const PASSWORD = 'QaDashboard!Passw0rd-2026';
 
@@ -36,20 +42,8 @@ function readCookieHeader(response: Response): string {
     .join('; ');
 }
 
-async function authRequestWithRetry(
-  url: string,
-  init: RequestInit,
-): Promise<Response> {
-  let response = await fetch(url, init);
-  for (let attempt = 0; attempt < 3 && response.status === 429; attempt += 1) {
-    const retryAfter = Number(response.headers.get('retry-after') ?? 10);
-    await Bun.sleep(Math.min(Math.max(retryAfter, 1) + 1, 15) * 1000);
-    response = await fetch(url, init);
-  }
-  return response;
-}
-
 async function ensureFixtureAccount(
+  databaseUrl: string,
   sql: SQL,
   baseUrl: string,
   account: DashboardFixtureAccount,
@@ -58,14 +52,8 @@ async function ensureFixtureAccount(
     SELECT id FROM app.users WHERE email = ${account.email} LIMIT 1
   `;
   if (existing.length === 0) {
-    const signup = await authRequestWithRetry(
-      `${baseUrl}/api/auth/sign-up/email`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', origin: baseUrl },
-        body: JSON.stringify(account),
-        redirect: 'manual',
-      },
+    const signup = await withFixtureAuthEnvironment(databaseUrl, baseUrl, () =>
+      fixtureAuthRequest(baseUrl, '/sign-up/email', account),
     );
     if (!signup.ok) {
       throw new Error(
@@ -79,19 +67,28 @@ async function ensureFixtureAccount(
       `Dashboard fixture account was not created for ${account.email}`,
     );
   }
-  const response = await authRequestWithRetry(
-    `${baseUrl}/api/auth/sign-in/email`,
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', origin: baseUrl },
-      body: JSON.stringify({
-        email: account.email,
-        password: account.password,
-      }),
-      redirect: 'manual',
+  const { response, cookie } = await withFixtureAuthEnvironment(
+    databaseUrl,
+    baseUrl,
+    async () => {
+      const signinResponse = await fixtureAuthRequest(
+        baseUrl,
+        '/sign-in/email',
+        {
+          email: account.email,
+          password: account.password,
+        },
+      );
+      const sessionCookie = readCookieHeader(signinResponse);
+      if (signinResponse.ok && sessionCookie) {
+        assertRunCookiePrefix(
+          sessionCookie,
+          `Dashboard fixture ${account.email}`,
+        );
+      }
+      return { response: signinResponse, cookie: sessionCookie };
     },
   );
-  const cookie = readCookieHeader(response);
   if (!response.ok || !cookie) {
     throw new Error(
       `Dashboard fixture sign-in failed for ${account.email} with ${response.status}`,
@@ -447,8 +444,18 @@ export async function seedDashboardResultsFixtures(
   const sql = client.sql as unknown as SQL;
 
   try {
-    const cookieA = await ensureFixtureAccount(sql, baseUrl, STUDENT_A);
-    const cookieB = await ensureFixtureAccount(sql, baseUrl, STUDENT_B);
+    const cookieA = await ensureFixtureAccount(
+      databaseUrl,
+      sql,
+      baseUrl,
+      STUDENT_A,
+    );
+    const cookieB = await ensureFixtureAccount(
+      databaseUrl,
+      sql,
+      baseUrl,
+      STUDENT_B,
+    );
     await ensureUnpublishedContent(sql);
     await ensureCustomActivityRubric(sql);
 
@@ -468,7 +475,11 @@ export async function seedDashboardResultsFixtures(
     // Publish a newer content version only after the historical session is
     // pinned to version 1, preserving the same logical Unit and Scenario.
     await bumpTelephoneCourtesyUnitVersion(sql);
-
+    await registerPublishedE2eProvenance(
+      sql,
+      'telephone-courtesy',
+      'reservation-call',
+    );
     const conversationSlugLatestPending = await createSession(
       baseUrl,
       cookieA,
