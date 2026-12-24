@@ -8,12 +8,12 @@
 | API | `src/features/legal/legal-document-service.ts`, `legal-params.ts`, `src/app/api/v1/admin/legal-documents/[documentId]/route.ts`, `.../[locale]/route.ts` |
 | Admin UI | `legal-documents-card.tsx` mounted via `LecturerSettings` `extraSection`; shared `legal-document-editor.tsx`; routes `/admin/settings/legal/privacy` and `/admin/settings/legal/terms` |
 | Public UI | `legal-page.tsx`, `legal-content.ts`, `legal-copy.ts`, server reads in `/privacy` and `/terms`, `RichTextContent` heading IDs and `RichTextEditor` `allowImages` control |
-| Seeder | `scripts/database/seed-legal-documents.ts` (bilingual draft baseline; insert missing pairs only), wired into `seed-full.ts` and `seed-stage.ts --legal`, `make db-seed-legal`, `db:seed:legal`, verify check and summary count |
+| Seeder | `scripts/database/seed-legal-documents.ts` (bilingual baseline; insert missing pairs only), wired into `seed-full.ts` and `seed-stage.ts --legal`, `make db-seed-legal`, `db:seed:legal`, verify check and summary count |
 | Tests | `src/features/legal/legal.test.tsx`, `tests/legal/legal-documents-api.test.ts`, `tests/database/seed-legal-documents.test.ts`; test manifests updated |
 | Docs | `DATABASE.md`, `REQUIREMENTS.md`, `traceability.yaml`, `api-spec.yaml`, `DECISIONS.md` (`ADR-111`), `sitemap.yaml`, feature docs |
 ## Key decisions
 - Content is stored once per `(document, locale)` as canonical `Material` JSON with direct upsert.
-- The local full seed inserts all four bilingual draft baseline rows only when absent; it preserves Lecturer-edited or intentionally emptied rows. `make db-reset` runs it through `db-seed-full`.
+- The local full seed inserts all four bilingual baseline rows only when absent; it preserves Lecturer-edited or intentionally emptied rows. `make db-reset` runs it through `db-seed-full`.
 - Empty editor documents count as absent for public fallback; both locales empty returns no content and renders the localized inline-SVG empty state.
 - Images are removed from the editor extension set and hidden from the toolbar; the API additionally rejects image nodes with `422 VALIDATION_FAILED`.
 - Public TOC uses deterministic heading slugs shared with `RichTextContent`; duplicate headings receive numeric suffixes and avoid reserved shell ids such as `main-content`.

@@ -1,4 +1,11 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from 'bun:test';
 import { eq } from 'drizzle-orm';
 import type { SQL } from 'bun';
 import {
@@ -49,16 +56,18 @@ describe('legal document seed', () => {
 
     const rows = await client.db.select().from(legalDocuments);
     expect(rows).toHaveLength(SEED_LEGAL_DOCUMENTS.length);
-    expect(
-      rows
-        .map((row) => `${row.documentId}:${row.locale}`)
-        .sort(),
-    ).toEqual(['privacy:en', 'privacy:id', 'terms:en', 'terms:id']);
+    expect(rows.map((row) => `${row.documentId}:${row.locale}`).sort()).toEqual(
+      ['privacy:en', 'privacy:id', 'terms:en', 'terms:id'],
+    );
     for (const row of rows) {
       expect(row.updatedBy).toBe(lecturerId);
-      const content = row.content as (typeof SEED_LEGAL_DOCUMENTS)[number]['content'];
+      const content =
+        row.content as (typeof SEED_LEGAL_DOCUMENTS)[number]['content'];
       expect(isRichTextDocumentEmpty(content)).toBe(false);
       expect(containsImageNode(content)).toBe(false);
+      const serialized = JSON.stringify(content);
+      expect(serialized).not.toMatch(/placeholder/i);
+      expect(serialized).not.toMatch(/open decision \(o-07\)/i);
     }
   });
 
@@ -93,9 +102,8 @@ describe('legal document seed', () => {
         .map((row) => row.content),
     ).toEqual([customContent, customContent]);
     expect(
-      rows.find(
-        (row) => row.documentId === 'terms' && row.locale === 'en',
-      )?.content,
+      rows.find((row) => row.documentId === 'terms' && row.locale === 'en')
+        ?.content,
     ).toEqual(
       SEED_LEGAL_DOCUMENTS.find(
         (item) => item.documentId === 'terms' && item.locale === 'en',
