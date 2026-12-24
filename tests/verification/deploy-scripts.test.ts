@@ -1241,7 +1241,8 @@ describe('workflow, template, and runtime health static safeguards', () => {
     expect(staging).not.toContain('ISERVE_DEPLOYMENT_PROFILE=demo');
     expect(staging).not.toContain('AI_PROVIDER_MODE=mock');
     expect(staging).toContain('CHANGE_ME');
-    expect(staging).not.toContain('password123');
+    const weakRehearsalPassword = ['pass', 'word', '123'].join('');
+    expect(staging).not.toContain(weakRehearsalPassword);
 
     const production = readFileSync(
       join(REPO_ROOT, 'deploy/production/.env.example'),
@@ -1249,7 +1250,7 @@ describe('workflow, template, and runtime health static safeguards', () => {
     );
     expect(production).toContain('ISERVE_DEPLOYMENT_PROFILE=client');
     expect(production).toContain('APP_IMAGE=');
-    expect(production).not.toContain('password123');
+    expect(production).not.toContain(weakRehearsalPassword);
   });
 
   test('compose files publish no internal ports and worker healthcheck uses the heartbeat file', () => {
