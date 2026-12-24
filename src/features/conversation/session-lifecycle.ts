@@ -112,6 +112,12 @@ export async function createConversationSession(
       | { kind: 'replay'; sessionSlug: string }
       | { kind: 'failure'; failure: DomainFailure }
     > => {
+      // Serialize first use of one creation key so concurrent duplicate-tab or
+      // retried submissions replay the committed session instead of racing to
+      // the unique constraint and surfacing a technical failure.
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${params.studentId}), hashtext(${creationKey}))`,
+      );
       const [existing] = await tx
         .select({
           id: practiceSessions.id,
