@@ -328,7 +328,12 @@ async function seedActivity(
   report.publishedActivities += 1;
 }
 
-async function seedUnit(
+/**
+ * Seeds one fixture Unit and its scenarios/activities inside the caller's
+ * transaction. Exported so the staging internal-QA initializer reuses the same
+ * persistence, sealing and provenance path instead of a second seed shape.
+ */
+export async function seedUnit(
   tx: SeedTx,
   spec: SeedUnit,
   report: SeedReport,
