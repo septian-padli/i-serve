@@ -51,6 +51,7 @@ import {
   terminalAssessmentStatisticsRevision,
 } from '../../features/statistics/statistics-service';
 import { purgeSessionEvidence } from './cleanup-evidence';
+import { DEFAULT_ASSESSMENT_STALE_CLAIM_MS } from './assess-conversation';
 
 type AppDb = DatabaseClient['db'];
 
@@ -68,6 +69,8 @@ export interface AssessActivityDependencies {
   evaluatorAdapter: ConversationEvaluatorAdapter;
   boss?: PgBoss;
   maxEvaluatorRetries?: number;
+  /** Processing claims older than this are eligible for reconciliation. */
+  staleClaimMs?: number;
   /** pg-boss job abort signal; an aborted job must not write late results. */
   signal?: AbortSignal;
 }
@@ -123,6 +126,7 @@ interface ClaimedActivityContext {
 async function claimActivityAssessmentJob(
   db: AppDb,
   sessionId: string,
+  staleClaimMs: number = DEFAULT_ASSESSMENT_STALE_CLAIM_MS,
 ): Promise<
   | { kind: 'claimed'; context: ClaimedActivityContext }
   | {
@@ -147,6 +151,8 @@ async function claimActivityAssessmentJob(
       assessment_status: string;
       assessed_at: Date | null;
       processing_revision: number | string;
+      updated_at: Date;
+      claim_stale: boolean;
     }>(sql`
       SELECT ps.id AS session_id,
              ps.activity_type,
@@ -161,7 +167,9 @@ async function claimActivityAssessmentJob(
              ar.rubric_version_id,
              ar.status AS assessment_status,
              ar.assessed_at,
-             ar.processing_revision
+             ar.processing_revision,
+             ar.updated_at,
+             (ar.updated_at <= now() - (${staleClaimMs}::double precision * interval '1 millisecond')) AS claim_stale
         FROM app.practice_sessions ps
         JOIN app.assessment_results ar ON ar.session_id = ps.id
        WHERE ps.id = ${sessionId}
@@ -183,6 +191,15 @@ async function claimActivityAssessmentJob(
       };
     }
     if (row.interaction_status !== 'finished') {
+      return {
+        kind: 'skip',
+        outcome: 'not_ready',
+        status: row.assessment_status,
+      };
+    }
+    if (row.assessment_status === 'processing' && !row.claim_stale) {
+      // Another worker still owns a fresh claim; duplicate delivery must not
+      // invalidate it. Stale claims are reclaimed after `staleClaimMs`.
       return {
         kind: 'skip',
         outcome: 'not_ready',
@@ -830,13 +847,33 @@ export async function processAssessActivityJob(
   });
 
   throwIfAborted(deps.signal);
-  const claim = await claimActivityAssessmentJob(deps.db, payload.sessionId);
+  const staleClaimMs = deps.staleClaimMs ?? DEFAULT_ASSESSMENT_STALE_CLAIM_MS;
+  const claim = await claimActivityAssessmentJob(
+    deps.db,
+    payload.sessionId,
+    staleClaimMs,
+  );
   if (claim.kind === 'skip') {
     return { outcome: claim.outcome, status: claim.status };
   }
 
   const claimed = claim.context;
   let shouldPurgeEvidence = false;
+  const claimHeartbeatMs = Math.max(1000, Math.floor(staleClaimMs / 3));
+  const claimHeartbeat = setInterval(() => {
+    void deps.db
+      .execute(
+        sql`
+        UPDATE app.assessment_results
+           SET updated_at = now()
+         WHERE id = ${claimed.resultId}
+           AND processing_revision = ${claimed.processingRevision}
+           AND assessed_at IS NULL
+      `,
+      )
+      .catch(() => undefined);
+  }, claimHeartbeatMs);
+  claimHeartbeat.unref?.();
 
   try {
     throwIfAborted(deps.signal);
@@ -1181,6 +1218,7 @@ export async function processAssessActivityJob(
     }
     throw error;
   } finally {
+    clearInterval(claimHeartbeat);
     if (shouldPurgeEvidence) {
       await purgeSessionEvidence(
         deps.db,

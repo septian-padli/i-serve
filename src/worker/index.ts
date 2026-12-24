@@ -144,6 +144,7 @@ export function createConversationWorker(
                 speechAdapter: options.speechAdapter,
                 evaluatorAdapter: options.evaluatorAdapter,
                 maxEvaluatorRetries: options.maxEvaluatorRetries,
+                staleClaimMs: options.assessmentStaleClaimMs,
                 signal: job.signal,
               },
               parsed.data,
@@ -169,6 +170,7 @@ export function createConversationWorker(
               {
                 db: options.db,
                 boss: options.boss,
+                staleClaimMs: options.assessmentStaleClaimMs,
                 feedbackGenerator: options.vocabFeedbackGenerator,
               },
               parsed.data,
@@ -255,7 +257,7 @@ export function createConversationWorker(
               ) {
                 logger.info(
                   { component: 'assessment-reconcile', ...result },
-                  'Conversation assessment reconciliation finished',
+                  'Assessment reconciliation finished',
                 );
               }
             })
@@ -265,7 +267,7 @@ export function createConversationWorker(
                   component: 'assessment-reconcile',
                   err: error instanceof Error ? error.message : String(error),
                 },
-                'Conversation assessment reconciliation failed',
+                'Assessment reconciliation failed',
               );
             })
             .finally(() => {

@@ -23,6 +23,7 @@ import {
   STATISTICS_ORDERING_LOCK_KEY,
   terminalAssessmentStatisticsRevision,
 } from '../../features/statistics/statistics-service';
+import { DEFAULT_ASSESSMENT_STALE_CLAIM_MS } from './assess-conversation';
 
 type AppDb = DatabaseClient['db'];
 
@@ -53,6 +54,8 @@ export interface VocabFeedbackCallResult {
 export interface AssessVocabDependencies {
   db: AppDb;
   boss?: PgBoss;
+  /** Processing claims older than this are eligible for reconciliation. */
+  staleClaimMs?: number;
   feedbackGenerator?: (input: {
     sessionId: string;
     finalScore: string | null;
@@ -109,6 +112,7 @@ async function defaultVocabFeedbackGenerator(input: {
 async function claimVocabAssessmentJob(
   db: AppDb,
   sessionId: string,
+  staleClaimMs: number = DEFAULT_ASSESSMENT_STALE_CLAIM_MS,
 ): Promise<
   | { kind: 'claimed'; context: ClaimedVocabContext }
   | {
@@ -129,6 +133,8 @@ async function claimVocabAssessmentJob(
       assessment_status: string;
       assessed_at: Date | null;
       processing_revision: number | string;
+      updated_at: Date;
+      claim_stale: boolean;
       synthetic: boolean;
       item_count: number | null;
       minimum_score: string | null;
@@ -149,7 +155,9 @@ async function claimVocabAssessmentJob(
              ar.id AS result_id,
              ar.status AS assessment_status,
              ar.assessed_at,
-             ar.processing_revision
+             ar.processing_revision,
+             ar.updated_at,
+             (ar.updated_at <= now() - (${staleClaimMs}::double precision * interval '1 millisecond')) AS claim_stale
         FROM app.practice_sessions ps
         JOIN app.assessment_results ar ON ar.session_id = ps.id
         JOIN app.activity_configuration_versions acv
@@ -175,6 +183,15 @@ async function claimVocabAssessmentJob(
       };
     }
     if (row.interaction_status !== 'finished') {
+      return {
+        kind: 'skip',
+        outcome: 'not_ready',
+        status: row.assessment_status,
+      };
+    }
+    if (row.assessment_status === 'processing' && !row.claim_stale) {
+      // Another worker still owns a fresh claim; duplicate delivery must not
+      // invalidate it. Stale claims are reclaimed after `staleClaimMs`.
       return {
         kind: 'skip',
         outcome: 'not_ready',
@@ -260,7 +277,12 @@ export async function processAssessVocabJob(
     sessionId: payload.sessionId,
   });
 
-  const claim = await claimVocabAssessmentJob(deps.db, payload.sessionId);
+  const staleClaimMs = deps.staleClaimMs ?? DEFAULT_ASSESSMENT_STALE_CLAIM_MS;
+  const claim = await claimVocabAssessmentJob(
+    deps.db,
+    payload.sessionId,
+    staleClaimMs,
+  );
   if (claim.kind === 'skip') {
     if (claim.outcome === 'failed') {
       return {
@@ -273,232 +295,260 @@ export async function processAssessVocabJob(
   }
 
   const claimed = claim.context;
-  // Existing synthetic sessions without an explicit policy retain the
-  // provisional average aggregation; real sessions never aggregate.
-  const effectivePolicy: VocabAssessmentPolicy | null = claimed.synthetic
-    ? (claimed.policy ??
-      ({
-        aggregation: 'average',
-        roundingDecimals: 0,
-      } as VocabAssessmentPolicy))
-    : null;
+  const claimHeartbeatMs = Math.max(1000, Math.floor(staleClaimMs / 3));
+  const claimHeartbeat = setInterval(() => {
+    void deps.db
+      .execute(
+        sql`
+        UPDATE app.assessment_results
+           SET updated_at = now()
+         WHERE id = ${claimed.resultId}
+           AND processing_revision = ${claimed.processingRevision}
+           AND assessed_at IS NULL
+      `,
+      )
+      .catch(() => undefined);
+  }, claimHeartbeatMs);
+  claimHeartbeat.unref?.();
 
-  const itemRows = await deps.db
-    .select({
-      itemId: vocabSessionItems.id,
-      position: vocabSessionItems.position,
-      status: vocabSessionItems.status,
-      selectedAttemptId: vocabSessionItems.selectedAttemptId,
-      referenceText: vocabReferences.referenceText,
-      textKind: vocabReferences.textKind,
-    })
-    .from(vocabSessionItems)
-    .innerJoin(
-      vocabReferences,
-      eq(vocabReferences.id, vocabSessionItems.referenceId),
-    )
-    .where(eq(vocabSessionItems.sessionId, claimed.sessionId))
-    .orderBy(asc(vocabSessionItems.position));
-
-  const attemptRows = await deps.db
-    .select({
-      id: vocabItemAttempts.id,
-      itemId: vocabItemAttempts.itemId,
-      academicAttemptNo: vocabItemAttempts.academicAttemptNo,
-      status: vocabItemAttempts.status,
-      itemScore: vocabItemAttempts.itemScore,
-      meetsThreshold: vocabItemAttempts.meetsThreshold,
-    })
-    .from(vocabItemAttempts)
-    .innerJoin(
-      vocabSessionItems,
-      eq(vocabSessionItems.id, vocabItemAttempts.itemId),
-    )
-    .where(eq(vocabSessionItems.sessionId, claimed.sessionId));
-
-  const attemptsById = new Map<string, (typeof attemptRows)[number]>();
-  const academicCounts = new Map<string, number>();
-  for (const row of attemptRows) {
-    attemptsById.set(row.id, row);
-    if (row.academicAttemptNo !== null) {
-      academicCounts.set(row.itemId, (academicCounts.get(row.itemId) ?? 0) + 1);
-    }
-  }
-
-  const summaries: VocabFeedbackItemSummary[] = [];
-  const scorableValues: number[] = [];
-
-  for (const item of itemRows) {
-    const selected = item.selectedAttemptId
-      ? attemptsById.get(item.selectedAttemptId)
-      : undefined;
-    const rawScore =
-      selected && selected.status === 'assessed' && selected.itemScore !== null
-        ? Number(selected.itemScore)
-        : NaN;
-    if (Number.isFinite(rawScore) && rawScore >= 0) {
-      scorableValues.push(rawScore);
-    }
-    summaries.push({
-      position: item.position,
-      referenceText: item.referenceText,
-      textKind: item.textKind,
-      status: item.status,
-      itemScore:
-        selected && selected.status === 'assessed' ? selected.itemScore : null,
-      meetsThreshold:
-        selected && selected.status === 'assessed'
-          ? selected.meetsThreshold
-          : null,
-      academicAttempts: academicCounts.get(item.itemId) ?? 0,
-    });
-  }
-
-  // A09 owns the final aggregation policy. Until it is approved, only
-  // explicitly synthetic sessions receive the provisional mock aggregation;
-  // real-content sessions remain withheld rather than presenting an invented
-  // final score as academically valid.
-  const finalScore =
-    claimed.synthetic && effectivePolicy && scorableValues.length > 0
-      ? aggregateVocabScores(scorableValues, effectivePolicy)
+  try {
+    // Existing synthetic sessions without an explicit policy retain the
+    // provisional average aggregation; real sessions never aggregate.
+    const effectivePolicy: VocabAssessmentPolicy | null = claimed.synthetic
+      ? (claimed.policy ??
+        ({
+          aggregation: 'average',
+          roundingDecimals: 0,
+        } as VocabAssessmentPolicy))
       : null;
 
-  const generateFeedback =
-    deps.feedbackGenerator ?? defaultVocabFeedbackGenerator;
-  let feedbackText: string | null = null;
-  let feedbackSucceeded = false;
+    const itemRows = await deps.db
+      .select({
+        itemId: vocabSessionItems.id,
+        position: vocabSessionItems.position,
+        status: vocabSessionItems.status,
+        selectedAttemptId: vocabSessionItems.selectedAttemptId,
+        referenceText: vocabReferences.referenceText,
+        textKind: vocabReferences.textKind,
+      })
+      .from(vocabSessionItems)
+      .innerJoin(
+        vocabReferences,
+        eq(vocabReferences.id, vocabSessionItems.referenceId),
+      )
+      .where(eq(vocabSessionItems.sessionId, claimed.sessionId))
+      .orderBy(asc(vocabSessionItems.position));
 
-  // Real-participant sessions are withheld pending the approved A09 policy;
-  // they must not receive fabricated mock feedback or a provider provenance
-  // row until a real feedback integration exists.
-  if (claimed.synthetic) {
-    const startedAt = new Date();
-    try {
-      const generated = await generateFeedback({
-        sessionId: claimed.sessionId,
-        finalScore,
-        items: summaries,
-      });
-      const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
-      const trimmed = generated.feedback.trim();
-      if (trimmed.length > 0) {
-        feedbackText = trimmed;
-        feedbackSucceeded = true;
+    const attemptRows = await deps.db
+      .select({
+        id: vocabItemAttempts.id,
+        itemId: vocabItemAttempts.itemId,
+        academicAttemptNo: vocabItemAttempts.academicAttemptNo,
+        status: vocabItemAttempts.status,
+        itemScore: vocabItemAttempts.itemScore,
+        meetsThreshold: vocabItemAttempts.meetsThreshold,
+      })
+      .from(vocabItemAttempts)
+      .innerJoin(
+        vocabSessionItems,
+        eq(vocabSessionItems.id, vocabItemAttempts.itemId),
+      )
+      .where(eq(vocabSessionItems.sessionId, claimed.sessionId));
+
+    const attemptsById = new Map<string, (typeof attemptRows)[number]>();
+    const academicCounts = new Map<string, number>();
+    for (const row of attemptRows) {
+      attemptsById.set(row.id, row);
+      if (row.academicAttemptNo !== null) {
+        academicCounts.set(
+          row.itemId,
+          (academicCounts.get(row.itemId) ?? 0) + 1,
+        );
       }
-
-      await deps.db
-        .insert(aiUsageRecords)
-        .values({
-          sessionId: claimed.sessionId,
-          aiConfigurationVersionId: claimed.aiConfigurationVersionId,
-          operationKey: `vocab-feedback:${claimed.sessionId}:rev:${claimed.processingRevision}`,
-          capability: 'vocab_feedback',
-          provider: 'google',
-          actualModel: generated.actualModel,
-          providerRequestId: generated.providerRequestId,
-          status: feedbackSucceeded ? 'succeeded' : 'failed',
-          startedAt,
-          endedAt,
-          usageMetrics: generated.usageMetrics,
-          failureCode: feedbackSucceeded ? null : 'EMPTY_FEEDBACK',
-        })
-        .onConflictDoNothing({ target: aiUsageRecords.operationKey });
-    } catch {
-      const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
-      await deps.db
-        .insert(aiUsageRecords)
-        .values({
-          sessionId: claimed.sessionId,
-          aiConfigurationVersionId: claimed.aiConfigurationVersionId,
-          operationKey: `vocab-feedback:${claimed.sessionId}:rev:${claimed.processingRevision}`,
-          capability: 'vocab_feedback',
-          provider: 'google',
-          status: 'failed',
-          startedAt,
-          endedAt,
-          failureCode: 'FEEDBACK_PROVIDER_ERROR',
-        })
-        .onConflictDoNothing({ target: aiUsageRecords.operationKey });
     }
-  }
 
-  const now = new Date();
-  const committed = await deps.db.transaction(async (tx) => {
-    await tx.execute(
-      sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
-    );
-    const locked = await tx.execute<{
-      assessed_at: Date | null;
-      processing_revision: number | string;
-    }>(sql`
+    const summaries: VocabFeedbackItemSummary[] = [];
+    const scorableValues: number[] = [];
+
+    for (const item of itemRows) {
+      const selected = item.selectedAttemptId
+        ? attemptsById.get(item.selectedAttemptId)
+        : undefined;
+      const rawScore =
+        selected &&
+        selected.status === 'assessed' &&
+        selected.itemScore !== null
+          ? Number(selected.itemScore)
+          : NaN;
+      if (Number.isFinite(rawScore) && rawScore >= 0) {
+        scorableValues.push(rawScore);
+      }
+      summaries.push({
+        position: item.position,
+        referenceText: item.referenceText,
+        textKind: item.textKind,
+        status: item.status,
+        itemScore:
+          selected && selected.status === 'assessed'
+            ? selected.itemScore
+            : null,
+        meetsThreshold:
+          selected && selected.status === 'assessed'
+            ? selected.meetsThreshold
+            : null,
+        academicAttempts: academicCounts.get(item.itemId) ?? 0,
+      });
+    }
+
+    // A09 owns the final aggregation policy. Until it is approved, only
+    // explicitly synthetic sessions receive the provisional mock aggregation;
+    // real-content sessions remain withheld rather than presenting an invented
+    // final score as academically valid.
+    const finalScore =
+      claimed.synthetic && effectivePolicy && scorableValues.length > 0
+        ? aggregateVocabScores(scorableValues, effectivePolicy)
+        : null;
+
+    const generateFeedback =
+      deps.feedbackGenerator ?? defaultVocabFeedbackGenerator;
+    let feedbackText: string | null = null;
+    let feedbackSucceeded = false;
+
+    // Real-participant sessions are withheld pending the approved A09 policy;
+    // they must not receive fabricated mock feedback or a provider provenance
+    // row until a real feedback integration exists.
+    if (claimed.synthetic) {
+      const startedAt = new Date();
+      try {
+        const generated = await generateFeedback({
+          sessionId: claimed.sessionId,
+          finalScore,
+          items: summaries,
+        });
+        const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
+        const trimmed = generated.feedback.trim();
+        if (trimmed.length > 0) {
+          feedbackText = trimmed;
+          feedbackSucceeded = true;
+        }
+
+        await deps.db
+          .insert(aiUsageRecords)
+          .values({
+            sessionId: claimed.sessionId,
+            aiConfigurationVersionId: claimed.aiConfigurationVersionId,
+            operationKey: `vocab-feedback:${claimed.sessionId}:rev:${claimed.processingRevision}`,
+            capability: 'vocab_feedback',
+            provider: 'google',
+            actualModel: generated.actualModel,
+            providerRequestId: generated.providerRequestId,
+            status: feedbackSucceeded ? 'succeeded' : 'failed',
+            startedAt,
+            endedAt,
+            usageMetrics: generated.usageMetrics,
+            failureCode: feedbackSucceeded ? null : 'EMPTY_FEEDBACK',
+          })
+          .onConflictDoNothing({ target: aiUsageRecords.operationKey });
+      } catch {
+        const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
+        await deps.db
+          .insert(aiUsageRecords)
+          .values({
+            sessionId: claimed.sessionId,
+            aiConfigurationVersionId: claimed.aiConfigurationVersionId,
+            operationKey: `vocab-feedback:${claimed.sessionId}:rev:${claimed.processingRevision}`,
+            capability: 'vocab_feedback',
+            provider: 'google',
+            status: 'failed',
+            startedAt,
+            endedAt,
+            failureCode: 'FEEDBACK_PROVIDER_ERROR',
+          })
+          .onConflictDoNothing({ target: aiUsageRecords.operationKey });
+      }
+    }
+
+    const now = new Date();
+    const committed = await deps.db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
+      );
+      const locked = await tx.execute<{
+        assessed_at: Date | null;
+        processing_revision: number | string;
+      }>(sql`
       SELECT assessed_at, processing_revision
         FROM app.assessment_results
        WHERE id = ${claimed.resultId}
        FOR UPDATE
     `);
-    const current = locked[0];
-    if (
-      !current ||
-      current.assessed_at !== null ||
-      Number(current.processing_revision) !== claimed.processingRevision
-    ) {
-      return false;
-    }
+      const current = locked[0];
+      if (
+        !current ||
+        current.assessed_at !== null ||
+        Number(current.processing_revision) !== claimed.processingRevision
+      ) {
+        return false;
+      }
 
-    await tx
-      .update(assessmentResults)
-      .set({
-        status: finalScore !== null ? 'completed' : 'withheld',
-        finalScore,
-        weightedMean: null,
-        cefrLevel: null,
-        feedbackStatus: claimed.synthetic
-          ? feedbackSucceeded
-            ? 'completed'
-            : 'failed'
-          : 'not_applicable',
-        feedback: claimed.synthetic && feedbackSucceeded ? feedbackText : null,
-        feedbackLanguage: 'en',
-        scoreDetails: {
-          kind: 'vocab_focus',
-          itemCount: summaries.length,
-          scoredItemCount: scorableValues.length,
-          passedCount: summaries.filter((s) => s.status === 'passed').length,
-          exhaustedCount: summaries.filter((s) => s.status === 'exhausted')
-            .length,
+      await tx
+        .update(assessmentResults)
+        .set({
+          status: finalScore !== null ? 'completed' : 'withheld',
+          finalScore,
+          weightedMean: null,
+          cefrLevel: null,
+          feedbackStatus: claimed.synthetic
+            ? feedbackSucceeded
+              ? 'completed'
+              : 'failed'
+            : 'not_applicable',
+          feedback:
+            claimed.synthetic && feedbackSucceeded ? feedbackText : null,
+          feedbackLanguage: 'en',
+          scoreDetails: {
+            kind: 'vocab_focus',
+            itemCount: summaries.length,
+            scoredItemCount: scorableValues.length,
+            passedCount: summaries.filter((s) => s.status === 'passed').length,
+            exhaustedCount: summaries.filter((s) => s.status === 'exhausted')
+              .length,
+          },
+          assessedAt: now,
+          ...terminalAssessmentStatisticsRevision,
+          feedbackAt: now,
+          failureCode: null,
+        })
+        .where(eq(assessmentResults.id, claimed.resultId));
+
+      return true;
+    });
+
+    if (committed) {
+      if (deps.boss) {
+        await enqueueRecomputeStatistics(deps.boss, {
+          sessionId: claimed.sessionId,
+        });
+      }
+      logger.info(
+        {
+          status: finalScore !== null ? 'completed' : 'withheld',
+          finalScore,
         },
-        assessedAt: now,
-        ...terminalAssessmentStatisticsRevision,
-        feedbackAt: now,
-        failureCode: null,
-      })
-      .where(eq(assessmentResults.id, claimed.resultId));
-
-    return true;
-  });
-
-  if (committed) {
-    if (deps.boss) {
-      await enqueueRecomputeStatistics(deps.boss, {
-        sessionId: claimed.sessionId,
-      });
+        'Language Boost assessment committed',
+      );
     }
-    logger.info(
-      {
-        status: finalScore !== null ? 'completed' : 'withheld',
-        finalScore,
-      },
-      'Language Boost assessment committed',
-    );
-  }
 
-  if (finalScore === null) {
-    return { outcome: 'withheld', resultId: claimed.resultId };
-  }
+    if (finalScore === null) {
+      return { outcome: 'withheld', resultId: claimed.resultId };
+    }
 
-  return {
-    outcome: 'completed',
-    resultId: claimed.resultId,
-    finalScore,
-  };
+    return {
+      outcome: 'completed',
+      resultId: claimed.resultId,
+      finalScore,
+    };
+  } finally {
+    clearInterval(claimHeartbeat);
+  }
 }
