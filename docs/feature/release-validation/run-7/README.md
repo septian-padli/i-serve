@@ -1,6 +1,7 @@
 # RUN 7 — Offline Integration, Stabilization and Acceptance Candidate
 
 > Date: 2026-12-24 (WIB). Repository: `septian-padli/i-serve`. Primary branch: `conversation-production`. Verdict: **`OFFLINE_ACCEPTANCE_CANDIDATE`**.
+> Run 7.1 follow-up: see [../run-7-1/README.md](../run-7-1/README.md) for dispositions of R7-14/R7-18/R7-19/R7-26/R7-27/R7-28, full offline regression and local `dev-padli` integration. This Run 7 report remains the historical snapshot.
 
 ## Executive summary
 
