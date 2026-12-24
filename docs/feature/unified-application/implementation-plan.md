@@ -6,17 +6,17 @@
 
 | ID | Status | Depends on | Owner and deliverable | Exit evidence |
 |---|---|---|---|---|
-| UA-00 | PARTIAL | — | Coordinator verifies whether earlier documentation cleanup was applied. Retain historical decisions. | Record actual source version and conflicting guidance |
-| UA-01 | PARTIAL | UA-00 | Coordinator completes [inventory](current-state-audit.md) across writers, readers, jobs, UI and export. | F01–F09 mapped to files, tests and owners |
-| UA-02 | PROPOSED | UA-01 | Coordinator defines server policy inputs, eligibility reasons, compatibility and migration choice. | Reviewed decision table and agreed write ownership |
-| UA-03 | PLANNED | UA-02 | Provider lead consolidates effective mode resolution, error behavior and usage attribution. | V01–V03, V12 |
-| UA-04 | PLANNED | UA-02 | Seed lead separates shared initialization, QA fixtures and live bootstrap. | V04–V06 |
-| UA-05 | PLANNED | UA-02 | Session lead implements trusted classification, consent checks and stable version binding. | V07–V09, V16 |
-| UA-06 | PLANNED | UA-03, UA-05 | Assessment lead shares scoring paths where evidence and policy match. Preserve hold reasons. | V10–V12 |
-| UA-07 | PLANNED | UA-05 | Reporting lead filters reads, aggregates, caches and exports before projection. | V13–V15 |
-| UA-08 | PLANNED | UA-04, UA-06, UA-07 | UI lead checks both locales, practice history and operator visibility. Coordinator reconciles configuration and documentation. | V17–V18 |
-| UA-09 | PLANNED | UA-03 through UA-08 | Coordinator rehearses migration where required, integrates corrections and runs offline regression. | V01–V19, independent review, tested SHA |
-| UA-10 | PLANNED | UA-09 | Operator evaluates staging isolation, configuration, recovery, costs and approvals. | V20–V22 separately reported as ready, blocked or executed |
+| UA-00 | DONE | — | Coordinator verified aligned baseline `74b901ab` and recorded branch/source evidence. | Baseline and worktree evidence in [post-execution](post-execution.md) |
+| UA-01 | DONE | UA-00 | Coordinator completed inventory across writers, readers, jobs, UI and export. | F01–F09 dispositions and tests recorded in [post-execution](post-execution.md) |
+| UA-02 | DONE | UA-01 | Coordinator defined shared server policy, eligibility reasons and no-eligibility-migration choice (ADR-112). | Evidence policy and reporting eligibility tests |
+| UA-03 | DONE | UA-02 | Provider lead consolidated mode resolution, fail-closed errors, deployment preflight and provider-aware usage attribution. | V01–V03, V12; provider/preflight tests |
+| UA-04 | DONE | UA-02 | Seed lead separated shared initialization from mock QA and live-profile bootstrap with ownership guards. | V04–V06; seed-profile and guard tests |
+| UA-05 | DONE | UA-02 | Session lead implemented trusted classification, consent rechecks before provider calls and stable version binding. | V07–V09, V16; policy/worker tests |
+| UA-06 | DONE | UA-03, UA-05 | Assessment lead shared scoring paths where evidence and policy match and preserved typed withheld outcomes. | V10–V12; scoring parity and withheld tests |
+| UA-07 | DONE | UA-05 | Reporting lead applied eligibility before projection, aggregation, pagination and CSV export; consent changes refresh statistics. | V13–V15; reporting/export tests |
+| UA-08 | DONE | UA-04, UA-06, UA-07 | UI lead verified both locales, practice history, internal QA disclosure and label cleanup; coordinator reconciled configuration and docs. | V17–V18; bilingual/UI and browser tests |
+| UA-09 | DONE | UA-03 through UA-08 | Coordinator integrated corrections, ran offline regression and resolved independent review findings. | V01–V19 evidence in [post-execution](post-execution.md) |
+| UA-10 | PARTIAL | UA-09 | Offline preparation complete; operator live/staging decisions and approvals remain external. | V20–V22 NOT RUN, ready/blocked gates recorded in [post-execution](post-execution.md) |
 
 ## Efficient execution
 

@@ -1,6 +1,6 @@
 # Unified Application
 
-**Decision:** Padli selected Option B, one application with internal provenance. **Stage:** planning, 24 December 2026 WIB. No implementation or release is claimed.
+**Decision:** Padli selected Option B, one application with internal provenance. **Stage:** offline implementation complete, 25 December 2026 WIB. Live/staging/participant gates remain NOT RUN; see [Post-execution](post-execution.md) for evidence and external blockers.
 
 Repository: `septian-padli/i-serve` · [dev at 36fc7f2b](https://github.com/septian-padli/i-serve/tree/36fc7f2b95483466e21eeb141070a5f3f03f4ac8890e21a65adcdafdb610a3be). Recheck the working branch and record its SHA before implementation. This package stands independently of the earlier documentation cleanup.
 

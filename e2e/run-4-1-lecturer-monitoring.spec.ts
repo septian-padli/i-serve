@@ -118,11 +118,11 @@ async function expectedRows(filters: {
     const policy = readResearchConsentPolicyConfig({
       ...process.env,
       RESEARCH_CONSENT_POLICY_VERSION:
-        process.env.RESEARCH_CONSENT_POLICY_VERSION ?? 'r41-browser-consent-v1',
+        process.env.RESEARCH_CONSENT_POLICY_VERSION || 'r41-browser-consent-v1',
       RESEARCH_CONSENT_POLICY_TEXT_EN:
-        process.env.RESEARCH_CONSENT_POLICY_TEXT_EN ?? 'e2e-test-policy',
+        process.env.RESEARCH_CONSENT_POLICY_TEXT_EN || 'e2e-test-policy',
       RESEARCH_CONSENT_POLICY_TEXT_ID:
-        process.env.RESEARCH_CONSENT_POLICY_TEXT_ID ?? 'e2e-test-policy',
+        process.env.RESEARCH_CONSENT_POLICY_TEXT_ID || 'e2e-test-policy',
     });
     // Playwright's E2E server forces ISERVE_PRIVACY_APPROVED=true.
     const privacyApproved = true;

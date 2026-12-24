@@ -1404,7 +1404,19 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** One additive migration (check constraint allowlist), one contract narrowing (`ResultProvenance`), regenerated OpenAPI bundle and api-types, and client deployment preflight requirements. Display labels derived from mutable titles are removed from ordinary screens; internal QA disclosure lives at entry/operator level.
 - **References:** docs/feature/unified-application/target-architecture.md, data-migration.md, provider-and-seeding.md, validation-plan.md, docs/DATABASE.md, docs/DEPLOYMENT.md.
 - **Supersedes / superseded by:** Refines ADR-108 export boundary without expanding research access; does not approve real providers, academic formulas or research export.
-
+### ADR-113 — Offline enforcement of unified eligibility and consent refresh (`INTERNAL`)
+- **Date / owner:** 2026-12-25; implemented under the approved unified-application plan (offline scope only).
+- **Context:** Independent review found edge cases: consent withdrawal could leave persisted aggregates stale, processing policy was checked only before the whole assessment pipeline, strict deployment preflight accepted missing real credentials, and SQL reporting contradictions needed to match evidence-origin classification.
+- **Decision:**
+  1. Consent decisions refresh the student's terminal statistics synchronously after the append-only ledger write; statistics recomputation preserves the global revision even when no source rows match.
+  2. Activity and conversation workers re-check processing policy immediately before every speech or evaluator provider call and commit a terminal withheld outcome without further calls on denial; failed terminal writes purge evidence only when the worker owns the claim.
+  3. Reconciliation still considers ineligible terminal results when their aggregate rows exist, so policy-withheld outcomes repair stored aggregates after enqueue failures without creating endless empty-row loops.
+  4. Strict deployment preflight rejects missing real provider credentials, parses quoted `.env` values with trailing comments, rejects blank profiles and logs only allowlisted profile names.
+  5. SQL reporting eligibility mirrors evidence-origin classification: synthetic provenance rows on a participant-marked session are contradictory.
+- **Rationale / alternatives:** Reusing the existing ledger, persisted aggregate tables, worker claim guards and deployment preflight avoids new tables or services. Read-time aggregation would add query cost and cross-surface duplication.
+- **Consequences:** Consent POST may synchronously recompute affected statistics; policy changes via deployment environment still require operator recomputation during staging preparation. No live provider or research export approval is granted.
+- **References:** docs/feature/unified-application/post-execution.md, src/worker/handlers/assess-activity.ts, src/worker/handlers/assess-conversation.ts, src/features/policy/reporting-eligibility.ts, scripts/runtime/ai-deployment-preflight.ts.
+- **Supersedes / superseded by:** Supplements ADR-112; preserves ADR-108 export boundary and open privacy/academic gates.
 ## 4. Future Decision Entry Template
 
 Use the next stable ADR ID; do not reuse or silently rewrite a superseded decision. Record dates and explicit approvals when known. Link the replacing record when a decision changes.
