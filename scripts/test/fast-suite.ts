@@ -158,6 +158,7 @@ export const KNOWN_EXCLUDED_TEST_FILES = [
   'src/lib/query/foundation.test.ts',
   'src/lib/query/intent-prefetch.test.ts',
   'tests/activity/activity-api.test.ts',
+  'tests/activity/p04-mixed-answer-assessment.test.ts',
   'tests/activity/assess-activity.test.ts',
   'tests/activity/b04-catch-the-point.test.ts',
   'tests/activity/p12-contextual-selection.test.ts',
