@@ -221,7 +221,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     expect(rows).toHaveLength(233);
     const csvFiles = rows.map((row) => row.file_path ?? '');
     expect(new Set(csvFiles).size).toBe(233);
-    expect(MANIFEST).toHaveLength(282);
+    expect(MANIFEST).toHaveLength(289);
     const lifecycleDrift: Record<string, true> = {
       'tests/test-env/locking-concurrency.test.ts': true,
       'tests/test-env/runner-shutdown.test.ts': true,
@@ -282,6 +282,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     ).toEqual(
       [
         ...SCHEDULER_TEST_FILES,
+        'src/components/ui/button.test.tsx',
         'e2e/fh13-banner-refresh.spec.ts',
         'e2e/fh14-session-isolation.spec.ts',
         'e2e/run-3-1-browser.spec.ts',
@@ -289,6 +290,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         'e2e/run-4-1-contextual-browser.spec.ts',
         'e2e/run-4-1-lecturer-monitoring.spec.ts',
         'e2e/run-7-1-browser-lifecycle.spec.ts',
+        'src/features/legal/legal.test.tsx',
         'tests/activity/p04-mixed-answer-assessment.test.ts',
         'tests/activity/p12-contextual-selection.test.ts',
         'tests/activity/p12-hardening.test.ts',
@@ -296,10 +298,15 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         'tests/calibration/compare.test.ts',
         'tests/calibration/oracle.test.ts',
         'tests/conversation/run-5-resilience.test.ts',
+        'tests/database/seed-legal-documents.test.ts',
         'tests/health/run-5-operational-diagnostics.test.ts',
         'tests/infrastructure/ai/evaluator/evaluator-retry-policy.test.ts',
         'tests/infrastructure/ai/evaluator/gemini-evaluator-adapter-retry.test.ts',
+        'tests/infrastructure/deploy-ai-preflight.test.ts',
+        'tests/infrastructure/provider-identity.test.ts',
         'tests/learning-content/p12-contextual-eligibility.test.ts',
+        'tests/legal/legal-documents-api.test.ts',
+        'tests/policy/evidence-policy.test.ts',
         'tests/realtime/run-5-resilience.test.ts',
         'tests/run-3-residuals/r21-01-02-abort-stale.test.ts',
         'tests/run-3-residuals/r21-03-04-withheld-statistics.test.ts',
@@ -336,7 +343,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
 
   test('current repository inventory reconciles without drift or marker contradictions', () => {
     const reconciliation = reconcileManifest();
-    expect(reconciliation.discovered).toHaveLength(282);
+    expect(reconciliation.discovered).toHaveLength(289);
     expect(reconciliation.unknown).toEqual([]);
     expect(reconciliation.stale).toEqual([]);
     expect(reconciliation.duplicateFiles).toEqual([]);

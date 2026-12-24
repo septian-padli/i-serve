@@ -33,6 +33,7 @@ readonly REQUIRED_PATHS=(
   /app/scripts/auth/reconcile-profiles.ts
   /app/scripts/runtime/start-realtime.ts
   /app/scripts/runtime/start-worker.ts
+  /app/scripts/runtime/ai-deployment-preflight.ts
   /app/scripts/storage/purge-staging-bucket.ts
 )
 

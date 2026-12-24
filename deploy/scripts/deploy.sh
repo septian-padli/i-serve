@@ -88,6 +88,18 @@ if [[ "$pull_ok" -ne 1 ]]; then
   exit 1
 fi
 
+echo "Checking deployment AI configuration in $ENV_FILE..."
+preflight_args=()
+if [[ "$(basename "$ENV_DIR")" == "production" ]]; then
+  preflight_args+=(--production)
+fi
+if ! docker compose run --rm --no-deps -T app bun \
+  scripts/runtime/ai-deployment-preflight.ts --stdin \
+  ${preflight_args[@]+"${preflight_args[@]}"} < "$ENV_FILE"; then
+  echo "Error: Deployment AI preflight rejected $ENV_FILE; rollout stopped before migrations or service restart." >&2
+  exit 1
+fi
+
 echo "Running Drizzle database migrations..."
 docker compose run --rm --no-deps app bun scripts/database/migrate.ts
 

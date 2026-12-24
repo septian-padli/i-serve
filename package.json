@@ -39,6 +39,7 @@
     "auth:test": "bun test tests/auth",
     "auth:bootstrap": "bun scripts/auth/bootstrap-lecturer.ts",
     "auth:reconcile": "bun scripts/auth/reconcile-profiles.ts",
+    "deploy:preflight": "bun scripts/runtime/ai-deployment-preflight.ts",
     "test:env:up": "bun scripts/test-env/cli.ts up",
     "test:env:status": "bun scripts/test-env/cli.ts status",
     "test:env:doctor": "bun scripts/test-env/cli.ts doctor",
