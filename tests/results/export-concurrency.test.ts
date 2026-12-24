@@ -331,7 +331,7 @@ afterAll(async () => {
   }
   if (dbClient) await dbClient.close();
   if (sql) await sql.close();
-  await auth.closeAuthDatabase();
+  await auth.closeAuth();
 }, 30_000);
 
 describe('CSV export consistency, concurrency and serialization', () => {
