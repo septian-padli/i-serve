@@ -326,6 +326,11 @@ beforeAll(async () => {
     approvedAt: new Date().toISOString(),
     approvalReference: 'test:integration',
   });
+  const participantConv = await createPublishedConversationFixture(sql, {
+    synthetic: false,
+    approvedAt: new Date().toISOString(),
+    approvalReference: 'test:integration',
+  });
   const activity = await createPublishedActivityFixture(sql, {
     questionCount: 5,
     lecturerProfileId: lecturerAId,
@@ -428,13 +433,13 @@ beforeAll(async () => {
   const s9 = await insertSession({
     key: 'b-real',
     studentId: studentBId,
-    fixture: conv,
+    fixture: participantConv,
     activityType: 'conversation',
     createdAt: '2026-12-11T01:00:00.000Z',
     synthetic: false,
     searchMarker: 'H5 Student Beta',
   });
-  await insertAssessment(s9.id, conv, 'completed', '55');
+  await insertAssessment(s9.id, participantConv, 'completed', '55');
 
   // Off-range ISO instants: exact half-open boundaries and non-UTC offsets.
   const s10 = await insertSession({
