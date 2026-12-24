@@ -344,7 +344,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     ]);
   });
 
-  test('14 full E2E profiles and 3 realtime profiles reserve effective realtime', () => {
+  test('14 full E2E profiles and 4 realtime profiles reserve effective realtime', () => {
     const e2eEntries = MANIFEST.filter((entry) => entry.backend === 'e2e');
     expect(e2eEntries).toHaveLength(32);
     const full = e2eEntries.filter(
@@ -355,13 +355,13 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     const realtime = e2eEntries.filter(
       (entry) => entry.executionCategory === 'e2e_realtime',
     );
-    expect(realtime).toHaveLength(3);
+    expect(realtime).toHaveLength(4);
     expect(realtime.every((entry) => entry.effectiveRealtime)).toBe(true);
     expect(e2eEntries.filter((entry) => entry.realtimeRequired)).toHaveLength(
-      3,
+      4,
     );
     expect(e2eEntries.filter((entry) => entry.effectiveRealtime)).toHaveLength(
-      17,
+      18,
     );
     expect(
       e2eEntries

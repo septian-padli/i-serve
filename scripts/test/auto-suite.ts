@@ -215,7 +215,7 @@ const E2E_FIXTURE_PROFILES: ReadonlyArray<readonly [string, string]> = [
   ['e2e/remediation.spec.ts', 'e2e_browser,dashboard'],
   ['e2e/route-matrix.spec.ts', 'e2e_browser'],
   ['e2e/run-3-1-browser.spec.ts', 'e2e_browser,dashboard'],
-  ['e2e/run-4-1-browser-acceptance.spec.ts', 'e2e_browser'],
+  ['e2e/run-4-1-browser-acceptance.spec.ts', 'e2e_browser,realtime'],
   ['e2e/run-4-1-contextual-browser.spec.ts', 'e2e_browser'],
   ['e2e/run-4-1-lecturer-monitoring.spec.ts', 'e2e_browser'],
   ['e2e/sign-in-methods.spec.ts', 'e2e_full'],
@@ -228,8 +228,10 @@ const E2E_FIXTURE_PROFILES: ReadonlyArray<readonly [string, string]> = [
 
 function e2eEntries(): ManifestEntry[] {
   return E2E_FIXTURE_PROFILES.map(([file, fixtureProfile]): ManifestEntry => {
-    const realtimeCategory = fixtureProfile === 'e2e_realtime';
-    const effectiveRealtime = realtimeCategory || fixtureProfile === 'e2e_full';
+    const profiles = fixtureProfile.split(',');
+    const realtimeCategory =
+      profiles.includes('e2e_realtime') || profiles.includes('realtime');
+    const effectiveRealtime = realtimeCategory || profiles.includes('e2e_full');
     return {
       file,
       suite: 'e2e',

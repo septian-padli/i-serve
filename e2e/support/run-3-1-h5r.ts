@@ -94,6 +94,9 @@ export function workerEnv(
     DATABASE_URL: e2eDatabaseUrl(),
     BETTER_AUTH_SECRET: secret,
     BETTER_AUTH_URL: baseUrl(),
+    ...(process.env.TEMPORARY_EVIDENCE_DIR
+      ? { TEMPORARY_EVIDENCE_DIR: process.env.TEMPORARY_EVIDENCE_DIR }
+      : {}),
     ASSET_STORAGE_DRIVER: 'mock',
     AI_ALLOW_SYNTHETIC_IN_PRODUCTION: 'true',
     AI_PROVIDER_MODE: 'mock',
