@@ -160,175 +160,183 @@ function createBossSpy(): {
   return { boss, sent };
 }
 
-async function insertFinishedSession(params: {
-  studentId: string;
-  unitVersionId: string;
-  scenarioVersionId: string;
-  configurationVersionId: string;
-  activityType: 'conversation' | 'activity' | 'vocab_focus';
-  aiConfigurationVersionId: string;
-  synthetic: boolean;
-}): Promise<string> {
-  const [created] = (await sql`
-    INSERT INTO app.practice_sessions (
-      student_id, slug, unit_version_id, scenario_version_id,
-      activity_configuration_version_id, activity_type,
-      ai_configuration_version_id, creation_key, interaction_status,
-      end_reason, started_at, ended_at, last_activity_at, created_at, updated_at,
-      synthetic
-    )
-    VALUES (
-      ${params.studentId}, ${sessionSlug()}, ${params.unitVersionId},
-      ${params.scenarioVersionId}, ${params.configurationVersionId},
-      ${params.activityType}, ${params.aiConfigurationVersionId},
-      ${`worker-policy-${crypto.randomUUID()}`}, 'finished', 'manual_finish',
-      now() - interval '60 seconds', now(), now(), now() - interval '60 seconds',
-      now(), ${params.synthetic}
-    )
-    RETURNING id
-  `) as Array<{ id: string }>;
-  return created!.id;
-}
-
-async function insertPendingResult(
-  sessionId: string,
-  rubricVersionId: string,
-  aiConfigurationVersionId: string,
-): Promise<void> {
-  await sql`
-    INSERT INTO app.assessment_results
-      (session_id, rubric_version_id, ai_configuration_version_id, status,
-       feedback_status, processing_revision)
-    VALUES (
-      ${sessionId}, ${rubricVersionId}, ${aiConfigurationVersionId},
-      'pending', 'pending', 0
-    )
-  `;
-}
-
 async function createConversationSession(params: {
   fixture: SealedConversationFixture;
   studentId: string;
   synthetic: boolean;
 }): Promise<string> {
-  const sessionId = await insertFinishedSession({
-    studentId: params.studentId,
-    unitVersionId: params.fixture.unitVersionId,
-    scenarioVersionId: params.fixture.scenarioVersionId,
-    configurationVersionId: params.fixture.configurationVersionId,
-    activityType: 'conversation',
-    aiConfigurationVersionId: params.fixture.aiConfigurationVersionId,
-    synthetic: params.synthetic,
+  return sql.begin(async (tx) => {
+    const [created] = (await tx`
+      INSERT INTO app.practice_sessions (
+        student_id, slug, unit_version_id, scenario_version_id,
+        activity_configuration_version_id, activity_type,
+        ai_configuration_version_id, creation_key, interaction_status,
+        end_reason, started_at, ended_at, last_activity_at, created_at, updated_at,
+        synthetic
+      )
+      VALUES (
+        ${params.studentId}, ${sessionSlug()}, ${params.fixture.unitVersionId},
+        ${params.fixture.scenarioVersionId}, ${params.fixture.configurationVersionId},
+        'conversation', ${params.fixture.aiConfigurationVersionId},
+        ${`worker-policy-${crypto.randomUUID()}`}, 'finished', 'manual_finish',
+        now() - interval '60 seconds', now(), now(), now() - interval '60 seconds',
+        now(), ${params.synthetic}
+      )
+      RETURNING id
+    `) as Array<{ id: string }>;
+    const sessionId = created!.id;
+    await tx`
+      INSERT INTO app.conversation_sessions (session_id)
+      VALUES (${sessionId})
+    `;
+    await tx`
+      INSERT INTO app.assessment_results
+        (session_id, rubric_version_id, ai_configuration_version_id, status,
+         feedback_status, processing_revision)
+      VALUES (
+        ${sessionId}, ${params.fixture.rubricVersionId},
+        ${params.fixture.aiConfigurationVersionId}, 'pending', 'pending', 0
+      )
+    `;
+    return sessionId;
   });
-  await sql`
-    INSERT INTO app.conversation_sessions (session_id)
-    VALUES (${sessionId})
-  `;
-  await insertPendingResult(
-    sessionId,
-    params.fixture.rubricVersionId,
-    params.fixture.aiConfigurationVersionId,
-  );
-  return sessionId;
 }
-
 async function createActivitySession(params: {
   fixture: SealedActivityFixture;
   studentId: string;
   synthetic: boolean;
   mixed?: boolean;
 }): Promise<string> {
-  const sessionId = await insertFinishedSession({
-    studentId: params.studentId,
-    unitVersionId: params.fixture.unitVersionId,
-    scenarioVersionId: params.fixture.scenarioVersionId,
-    configurationVersionId: params.fixture.configurationVersionId,
-    activityType: 'activity',
-    aiConfigurationVersionId: params.fixture.aiConfigurationVersionId,
-    synthetic: params.synthetic,
-  });
-  await sql`
-    INSERT INTO app.activity_sessions
-      (session_id, configuration_version_id, selection_completed_at)
-    VALUES (${sessionId}, ${params.fixture.configurationVersionId}, now())
-  `;
-  const questions = (await sql`
-    SELECT id
-      FROM app.activity_questions
-     WHERE configuration_version_id = ${params.fixture.configurationVersionId}
-     ORDER BY position ASC
-     LIMIT 5
-  `) as Array<{ id: string }>;
-  if (questions.length !== 5) {
-    throw new Error('Expected five activity questions');
-  }
-  for (let index = 0; index < questions.length; index += 1) {
-    const [slot] = (await sql`
-      INSERT INTO app.activity_session_questions
-        (session_id, configuration_version_id, question_id, position)
+  return sql.begin(async (tx) => {
+    const [created] = (await tx`
+      INSERT INTO app.practice_sessions (
+        student_id, slug, unit_version_id, scenario_version_id,
+        activity_configuration_version_id, activity_type,
+        ai_configuration_version_id, creation_key, interaction_status,
+        end_reason, started_at, ended_at, last_activity_at, created_at, updated_at,
+        synthetic
+      )
       VALUES (
-        ${sessionId}, ${params.fixture.configurationVersionId},
-        ${questions[index]!.id}, ${index + 1}
+        ${params.studentId}, ${sessionSlug()}, ${params.fixture.unitVersionId},
+        ${params.fixture.scenarioVersionId}, ${params.fixture.configurationVersionId},
+        'activity', ${params.fixture.aiConfigurationVersionId},
+        ${`worker-policy-${crypto.randomUUID()}`}, 'created', null,
+        null, null, now() - interval '60 seconds', now() - interval '60 seconds',
+        now(), ${params.synthetic}
       )
       RETURNING id
     `) as Array<{ id: string }>;
-    if (params.mixed === true && index === 0) {
-      await sql`
-        INSERT INTO app.activity_answers
-          (session_question_id, submission_key, submission_no, status,
-           answer_type, boolean_value, accepted_at)
-        VALUES (
-          ${slot!.id}, ${`answer-${crypto.randomUUID()}`}, 1, 'accepted',
-          'boolean', true, now()
-        )
-      `;
-    } else {
-      await sql`
-        INSERT INTO app.activity_answers
-          (session_question_id, submission_key, submission_no, status,
-           answer_type, accepted_at)
-        VALUES (
-          ${slot!.id}, ${`answer-${crypto.randomUUID()}`}, 1, 'accepted',
-          'audio', now()
-        )
-      `;
+    const sessionId = created!.id;
+    await tx`
+      INSERT INTO app.activity_sessions
+        (session_id, configuration_version_id, selection_completed_at)
+      VALUES (${sessionId}, ${params.fixture.configurationVersionId}, now())
+    `;
+    const questions = (await tx`
+      SELECT id
+        FROM app.activity_questions
+       WHERE configuration_version_id = ${params.fixture.configurationVersionId}
+       ORDER BY position ASC
+       LIMIT 5
+    `) as Array<{ id: string }>;
+    if (questions.length !== 5) {
+      throw new Error('Expected five activity questions');
     }
-  }
-  await insertPendingResult(
-    sessionId,
-    params.fixture.rubricVersionId,
-    params.fixture.aiConfigurationVersionId,
-  );
-  return sessionId;
+    for (let index = 0; index < questions.length; index += 1) {
+      const [slot] = (await tx`
+        INSERT INTO app.activity_session_questions
+          (session_id, configuration_version_id, question_id, position)
+        VALUES (
+          ${sessionId}, ${params.fixture.configurationVersionId},
+          ${questions[index]!.id}, ${index + 1}
+        )
+        RETURNING id
+      `) as Array<{ id: string }>;
+      if (params.mixed === true && index === 0) {
+        await tx`
+          INSERT INTO app.activity_answers
+            (session_question_id, submission_key, submission_no, status,
+             answer_type, boolean_value, accepted_at)
+          VALUES (
+            ${slot!.id}, ${`answer-${crypto.randomUUID()}`}, 1, 'accepted',
+            'boolean', true, now()
+          )
+        `;
+      } else {
+        await tx`
+          INSERT INTO app.activity_answers
+            (session_question_id, submission_key, submission_no, status,
+             answer_type, accepted_at)
+          VALUES (
+            ${slot!.id}, ${`answer-${crypto.randomUUID()}`}, 1, 'accepted',
+            'audio', now()
+          )
+        `;
+      }
+    }
+    await tx`
+      UPDATE app.practice_sessions
+         SET interaction_status = 'finished',
+             end_reason = 'manual_finish',
+             started_at = now() - interval '60 seconds',
+             ended_at = now(),
+             last_activity_at = now()
+       WHERE id = ${sessionId}
+    `;
+    await tx`
+      INSERT INTO app.assessment_results
+        (session_id, rubric_version_id, ai_configuration_version_id, status,
+         feedback_status, processing_revision)
+      VALUES (
+        ${sessionId}, ${params.fixture.rubricVersionId},
+        ${params.fixture.aiConfigurationVersionId}, 'pending', 'pending', 0
+      )
+    `;
+    return sessionId;
+  });
 }
-
 async function createVocabSession(params: {
   fixture: SealedVocabFixture;
   studentId: string;
   synthetic: boolean;
 }): Promise<string> {
-  const sessionId = await insertFinishedSession({
-    studentId: params.studentId,
-    unitVersionId: params.fixture.unitVersionId,
-    scenarioVersionId: params.fixture.scenarioVersionId,
-    configurationVersionId: params.fixture.configurationVersionId,
-    activityType: 'vocab_focus',
-    aiConfigurationVersionId: params.fixture.aiConfigurationVersionId,
-    synthetic: params.synthetic,
+  return sql.begin(async (tx) => {
+    const [created] = (await tx`
+      INSERT INTO app.practice_sessions (
+        student_id, slug, unit_version_id, scenario_version_id,
+        activity_configuration_version_id, activity_type,
+        ai_configuration_version_id, creation_key, interaction_status,
+        end_reason, started_at, ended_at, last_activity_at, created_at, updated_at,
+        synthetic
+      )
+      VALUES (
+        ${params.studentId}, ${sessionSlug()}, ${params.fixture.unitVersionId},
+        ${params.fixture.scenarioVersionId}, ${params.fixture.configurationVersionId},
+        'vocab_focus', ${params.fixture.aiConfigurationVersionId},
+        ${`worker-policy-${crypto.randomUUID()}`}, 'finished', 'manual_finish',
+        now() - interval '60 seconds', now(), now(), now() - interval '60 seconds',
+        now(), ${params.synthetic}
+      )
+      RETURNING id
+    `) as Array<{ id: string }>;
+    const sessionId = created!.id;
+    await tx`
+      INSERT INTO app.vocab_sessions
+        (session_id, configuration_version_id, target_item_count)
+      VALUES (${sessionId}, ${params.fixture.configurationVersionId}, 1)
+    `;
+    await tx`
+      INSERT INTO app.assessment_results
+        (session_id, rubric_version_id, ai_configuration_version_id, status,
+         feedback_status, processing_revision)
+      VALUES (
+        ${sessionId}, ${params.fixture.rubricVersionId},
+        ${params.fixture.aiConfigurationVersionId}, 'pending', 'pending', 0
+      )
+    `;
+    return sessionId;
   });
-  await sql`
-    INSERT INTO app.vocab_sessions
-      (session_id, configuration_version_id, target_item_count)
-    VALUES (${sessionId}, ${params.fixture.configurationVersionId}, 1)
-  `;
-  await insertPendingResult(
-    sessionId,
-    params.fixture.rubricVersionId,
-    params.fixture.aiConfigurationVersionId,
-  );
-  return sessionId;
 }
-
 async function seedConversationEvidence(
   store: MemoryEvidenceStore,
   sessionId: string,
@@ -921,24 +929,14 @@ describe('trusted worker policy rechecks', () => {
   });
 
   test('V16 legacy replay: synthetic legacy stays reviewable internal QA without relabeling', async () => {
-    const legacyFixture = await createPublishedConversationFixture(sql, {
-      synthetic: true,
-      initiator: 'student',
-    });
+    // A sealed tuple without a provenance row marked synthetic represents a
+    // pre-policy legacy record; provenance rows are immutable and never deleted.
     const student = await createProfile(sql, 'student');
     const sessionId = await createConversationSession({
-      fixture: legacyFixture,
+      fixture: nonSyntheticConversationFixture,
       studentId: student.profileId,
       synthetic: true,
     });
-    await sql`
-      DELETE FROM app.synthetic_provenance
-       WHERE activity_type = 'conversation'
-         AND unit_version_id = ${legacyFixture.unitVersionId}
-         AND scenario_version_id = ${legacyFixture.scenarioVersionId}
-         AND configuration_version_id = ${legacyFixture.configurationVersionId}
-         AND ai_configuration_version_id = ${legacyFixture.aiConfigurationVersionId}
-    `;
     const resolved = await resolveSessionEvidencePolicy(dbClient.db, sessionId);
     expect(resolved).not.toBeNull();
     expect(resolved!.sessionSynthetic).toBe(true);

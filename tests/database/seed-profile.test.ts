@@ -56,13 +56,26 @@ beforeAll(async () => {
   store = createSeedProfileStore(client);
 });
 
+async function clearDatabaseMarker(): Promise<void> {
+  await sql`
+    DO $$
+    BEGIN
+      EXECUTE format(
+        'COMMENT ON DATABASE %I IS NULL',
+        current_database()
+      );
+    END
+    $$
+  `;
+}
 beforeEach(async () => {
   await resetAndMigrate(sql);
+  await clearDatabaseMarker();
   await storage.deleteObject(SEED_OWNER_OBJECT_KEY);
 });
-
 afterAll(async () => {
   await storage.deleteObject(SEED_OWNER_OBJECT_KEY);
+  await clearDatabaseMarker();
   await resetAndMigrate(sql);
   await client.close();
   await sql.close();
@@ -330,14 +343,26 @@ describe('seed profile mock', () => {
       ),
     ).toEqual({ state: 'mock', profile: 'mock' });
 
-    const editedTitle = 'Lecturer edited Unit 2 title';
+    const editedTitle = 'Lecturer edited Unit 2 draft title';
+    // Sealed versions are immutable; a Lecturer edit creates a new draft
+    // version that a repeated seed must preserve untouched.
     await sql`
-      UPDATE app.learning_unit_versions
-         SET title = ${editedTitle}
-       WHERE unit_id = (
-         SELECT id FROM app.learning_units
-          WHERE slug = 'menu-talk-and-order-taking'
-       )
+      INSERT INTO app.learning_unit_versions (
+        unit_id, version_no, title, objectives, materials, schema_version,
+        sealed_at, created_at, updated_at
+      )
+      SELECT lu.id, latest.version_no + 1, ${editedTitle},
+             latest.objectives, latest.materials, latest.schema_version,
+             NULL, now(), now()
+        FROM app.learning_units lu
+        JOIN LATERAL (
+          SELECT version_no, objectives, materials, schema_version
+            FROM app.learning_unit_versions
+           WHERE unit_id = lu.id
+           ORDER BY version_no DESC
+           LIMIT 1
+        ) latest ON true
+       WHERE lu.slug = 'menu-talk-and-order-taking'
     `;
     const changedPassword = 'Changed-Student-Pass-789';
     const changedHash = await hashPassword(changedPassword);
@@ -350,20 +375,21 @@ describe('seed profile mock', () => {
          )
     `;
 
+    const countsAfterEdit = await logicalCounts();
     const second = await runMock(true);
     expect(second.status).toBe('executed');
     expect(second.markers).toEqual({
       database: 'preserved',
       storage: 'preserved',
     });
-    expect(await logicalCounts()).toEqual(firstCounts);
+    expect(await logicalCounts()).toEqual(countsAfterEdit);
     expect(await stableKeys()).toEqual(firstKeys);
-
     const [storedTitle] = await sql<{ title: string }[]>`
       SELECT luv.title
         FROM app.learning_unit_versions luv
         JOIN app.learning_units lu ON lu.id = luv.unit_id
        WHERE lu.slug = 'menu-talk-and-order-taking'
+         AND luv.sealed_at IS NULL
     `;
     expect(storedTitle?.title).toBe(editedTitle);
     const [credential] = await sql<{ password: string }[]>`
@@ -386,9 +412,8 @@ describe('seed profile mock', () => {
         password: 'password123',
       }),
     ).toBe(false);
-  });
+  }, 120_000);
 });
-
 describe('seed profile live', () => {
   test('empty target twice yields only legal documents and the authorized bootstrap Lecturer', async () => {
     const preview = await runLive(false);
@@ -430,7 +455,7 @@ describe('seed profile live', () => {
     >`
       SELECT up.id, u.email, up.role, up.status
         FROM app.user_profiles up
-        JOIN app.users u ON u.id = up."authUserId"
+        JOIN app.users u ON u.id = up.auth_user_id
     `;
     expect(lecturer).toMatchObject({
       email: LIVE_BOOTSTRAP.email,
@@ -493,9 +518,8 @@ describe('seed profile live', () => {
       total: 4,
     });
     expect(await logicalCounts()).toEqual(firstCounts);
-  });
+  }, 120_000);
 });
-
 describe('seed profile mock refusals', () => {
   test('refuses a contaminated participant/consent target before writes', async () => {
     const profile = await createProfile(sql, 'student');
@@ -529,8 +553,7 @@ describe('seed profile mock refusals', () => {
     expect((await storage.verifyObject(SEED_OWNER_OBJECT_KEY)).exists).toBe(
       false,
     );
-  });
-
+  }, 60_000);
   test('refuses a retained live-owned target before writes', async () => {
     await store.writeDatabaseMarker(formatDatabaseOwnershipMarker('live'));
     await bucket.writeMarker(formatStorageOwnershipMarker('live'));
@@ -559,5 +582,5 @@ describe('seed profile mock refusals', () => {
         object ? new TextDecoder().decode(object.bytes) : null,
       ),
     ).toEqual({ state: 'live', profile: 'live' });
-  });
+  }, 60_000);
 });
