@@ -3,6 +3,13 @@ import {
   P24_UAT_COVERAGE,
   type P24CoverageRow,
 } from './coverage';
+import {
+  CANONICAL_PREREQUISITE_IDS,
+  CANONICAL_SCENARIO_IDS,
+  MAPPING_CORRECTION_VERSION,
+  applyMappingCorrection,
+  buildCorrectedCoverage,
+} from './correction';
 
 export type ValidationResult = {
   readonly ok: boolean;
@@ -115,7 +122,10 @@ const PLAN_LEVEL_ACCEPTANCE_IDS: Record<string, true> = {
   'P24-A20': true,
 };
 
-export function validateUatPackage(bundle: UatBundle): ValidationResult {
+export function validateUatPackage(
+  bundle: UatBundle,
+  coverage: readonly P24CoverageRow[] = P24_UAT_COVERAGE,
+): ValidationResult {
   const errors: string[] = [];
   const seenIds: Record<string, true> = {};
   const acceptanceById: Record<string, string[]> = {};
@@ -123,7 +133,7 @@ export function validateUatPackage(bundle: UatBundle): ValidationResult {
   const roadmapById: Record<string, string[]> = {};
   for (const id of ACCEPTANCE_IDS) acceptanceById[id] = [];
   for (const id of ROADMAP_IDS) roadmapById[id] = [];
-  for (const row of P24_UAT_COVERAGE) {
+  for (const row of coverage) {
     if (coverageById[row.id]) errors.push(`duplicate coverage row: ${row.id}`);
     coverageById[row.id] = row;
   }
@@ -274,7 +284,7 @@ export function validateUatPackage(bundle: UatBundle): ValidationResult {
     }
   }
 
-  for (const row of P24_UAT_COVERAGE) {
+  for (const row of coverage) {
     for (const id of row.scenarioIds) {
       if (!seenIds[id])
         errors.push(`${row.id} references unknown scenario ${id}`);
@@ -318,7 +328,7 @@ export function validateUatPackage(bundle: UatBundle): ValidationResult {
   if ((bundle.researcher.stopConditions ?? []).length === 0) {
     errors.push('researcher stopConditions must not be empty');
   }
-  const coverageByIds = new Map(P24_UAT_COVERAGE.map((row) => [row.id, row]));
+  const coverageByIds = new Map(coverage.map((row) => [row.id, row]));
   for (const scenario of scenarios) {
     for (const id of scenario.acceptanceIds) {
       const row = coverageByIds.get(id);
@@ -347,7 +357,7 @@ export function validateUatPackage(bundle: UatBundle): ValidationResult {
   const prerequisiteById = new Map(
     bundle.researcher.prerequisites.map((prereq) => [prereq.id, prereq]),
   );
-  for (const row of P24_UAT_COVERAGE) {
+  for (const row of coverage) {
     for (const id of row.scenarioIds) {
       const scenario = scenarioById.get(id);
       if (scenario && !scenario.acceptanceIds.includes(row.id)) {
@@ -378,6 +388,119 @@ export function validateUatPackage(bundle: UatBundle): ValidationResult {
     prerequisiteCount: bundle.researcher.prerequisites.length,
     acceptanceCoverage,
     roadmapCoverage,
+  };
+}
+
+export type ForwardCorrectionResult = {
+  readonly version: string;
+  readonly errors: readonly string[];
+  readonly result: ValidationResult;
+  readonly correctedBundle: UatBundle;
+  readonly correctedCoverage: readonly P24CoverageRow[];
+};
+
+export function validateForwardCorrection(
+  bundle: UatBundle,
+): ForwardCorrectionResult {
+  const errors: string[] = [];
+  const correctedBundle = applyMappingCorrection(bundle);
+  const correctedCoverage = buildCorrectedCoverage();
+  const canonicalScenarios = [
+    ...bundle.student.scenarios,
+    ...bundle.lecturer.scenarios,
+  ];
+  const correctedScenarios = [
+    ...correctedBundle.student.scenarios,
+    ...correctedBundle.lecturer.scenarios,
+  ];
+  const canonicalIds = canonicalScenarios.map((scenario) => scenario.id);
+  const correctedIds = correctedScenarios.map((scenario) => scenario.id);
+  const canonicalIdSet = new Set(canonicalIds);
+  if (
+    canonicalIds.length !== CANONICAL_SCENARIO_IDS.length ||
+    CANONICAL_SCENARIO_IDS.some((id) => !canonicalIdSet.has(id))
+  ) {
+    errors.push(
+      `forward correction requires canonical 17 scenario ids (found ${canonicalIds.length})`,
+    );
+  }
+  if (correctedIds.join('|') !== canonicalIds.join('|')) {
+    errors.push('forward correction must preserve scenario ids and order');
+  }
+  if (correctedCoverage.length !== ACCEPTANCE_IDS.length) {
+    errors.push(
+      `forward correction must preserve 20 acceptance criteria (found ${correctedCoverage.length})`,
+    );
+  }
+  if (correctedCoverage.some((row) => !ACCEPTANCE_IDS.includes(row.id))) {
+    errors.push(
+      'forward correction must not add acceptance criteria beyond P24-A01..P24-A20',
+    );
+  }
+  if (correctedScenarios.some((scenario) => scenario.id === 'UAT-LC-07')) {
+    errors.push('forward correction must not adopt proposed UAT-LC-07');
+  }
+  if (correctedCoverage.some((row) => row.id === 'P24-A21')) {
+    errors.push('forward correction must not adopt proposed P24-A21');
+  }
+  const prereqIds = bundle.researcher.prerequisites.map((prereq) => prereq.id);
+  const prereqSet = new Set(prereqIds);
+  if (
+    prereqIds.length !== CANONICAL_PREREQUISITE_IDS.length ||
+    CANONICAL_PREREQUISITE_IDS.some((id) => !prereqSet.has(id))
+  ) {
+    errors.push(
+      `forward correction requires canonical 9 researcher prerequisites (found ${prereqIds.length})`,
+    );
+  }
+  const scenarioById = new Map(
+    correctedScenarios.map((scenario) => [scenario.id, scenario]),
+  );
+  const coverageById = new Map(correctedCoverage.map((row) => [row.id, row]));
+  const lc02 = scenarioById.get('UAT-LC-02');
+  const lc03 = scenarioById.get('UAT-LC-03');
+  const lc04 = scenarioById.get('UAT-LC-04');
+  const lc06 = scenarioById.get('UAT-LC-06');
+  if (!lc02 || lc02.acceptanceIds.includes('P24-A14')) {
+    errors.push('forward correction must remove P24-A14 from UAT-LC-02');
+  }
+  if (!lc03 || lc03.acceptanceIds.includes('P24-A14')) {
+    errors.push('forward correction must remove P24-A14 from UAT-LC-03');
+  }
+  if (!lc04 || lc04.acceptanceIds.join(',') !== 'P24-A14') {
+    errors.push('forward correction must map UAT-LC-04 only to P24-A14');
+  }
+  if (!lc06 || lc06.acceptanceIds.join(',') !== 'P24-A15') {
+    errors.push('forward correction must retain UAT-LC-06 for P24-A15');
+  }
+  const a05 = coverageById.get('P24-A05');
+  if (
+    !a05 ||
+    a05.audience !== 'MIXED' ||
+    !['UAT-ST-02', 'UAT-LC-02', 'UAT-LC-03'].every((id) =>
+      a05.scenarioIds.includes(id),
+    )
+  ) {
+    errors.push(
+      'forward correction must map P24-A05 to UAT-ST-02, UAT-LC-02 and UAT-LC-03 as MIXED',
+    );
+  }
+  const a14 = coverageById.get('P24-A14');
+  if (!a14 || a14.scenarioIds.join(',') !== 'UAT-LC-04') {
+    errors.push('forward correction must map P24-A14 to UAT-LC-04 only');
+  }
+  const a15 = coverageById.get('P24-A15');
+  if (!a15 || a15.scenarioIds.join(',') !== 'UAT-LC-06') {
+    errors.push('forward correction must retain UAT-LC-06 for P24-A15');
+  }
+  const result = validateUatPackage(correctedBundle, correctedCoverage);
+  errors.push(...result.errors);
+  return {
+    version: MAPPING_CORRECTION_VERSION,
+    errors,
+    result,
+    correctedBundle,
+    correctedCoverage,
   };
 }
 
@@ -436,13 +559,14 @@ export async function runValidatorCli(
 ): Promise<{ exitCode: number; summary: string; errors: string[] }> {
   const bundle = await loadUatBundle(dataDir);
   const result = validateUatPackage(bundle);
+  const forward = validateForwardCorrection(bundle);
   const roadmapErrors = validateRoadmapTraceCsv(
     await Bun.file(roadmapPath).text(),
   );
-  const errors = [...result.errors, ...roadmapErrors];
+  const errors = [...result.errors, ...forward.errors, ...roadmapErrors];
   const summary =
     errors.length === 0
-      ? `UAT package validated: ${result.scenarioCount} scenarios, ${result.prerequisiteCount} prerequisites, ${result.acceptanceCoverage.length} acceptance criteria, ${result.roadmapCoverage.length} roadmap rows.`
+      ? `UAT package validated: ${result.scenarioCount} scenarios, ${result.prerequisiteCount} prerequisites, ${result.acceptanceCoverage.length} acceptance criteria, ${result.roadmapCoverage.length} roadmap rows; forward correction ${forward.version} validated (${forward.result.scenarioCount} scenarios, ${forward.result.acceptanceCoverage.length} acceptance criteria).`
       : `UAT package validation FAILED: ${errors.length} error(s)`;
   return { exitCode: errors.length === 0 ? 0 : 1, summary, errors };
 }

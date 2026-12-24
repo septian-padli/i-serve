@@ -2,13 +2,18 @@ import { P24_UAT_COVERAGE, type P24CoverageRow } from './coverage';
 import { P01_TO_P24_TRACEABILITY } from './roadmap-trace';
 import {
   renderLecturerMarkdown,
+  renderMappingCorrectionMarkdown,
   renderMarkdown,
   renderResearcherMarkdown,
   renderScenarioCsv,
   renderStudentMarkdown,
 } from './render';
 import { J6_15_TO_J6_20 } from './journeys';
-import { validateUatPackage, type UatBundle } from './validate-package';
+import {
+  validateForwardCorrection,
+  validateUatPackage,
+  type UatBundle,
+} from './validate-package';
 
 const DATA_DIR = import.meta.dir + '/data';
 
@@ -301,6 +306,12 @@ async function main() {
     for (const error of result.errors) console.error(`- ${error}`);
     process.exit(1);
   }
+  const forward = validateForwardCorrection(bundle);
+  if (forward.errors.length > 0) {
+    console.error('UAT forward correction validation FAILED:');
+    for (const error of forward.errors) console.error(`- ${error}`);
+    process.exit(1);
+  }
 
   const rows = coverageRows(bundle);
   const base =
@@ -327,9 +338,13 @@ async function main() {
       renderLecturerMarkdown(bundle.lecturer.scenarios),
     ),
     Bun.write(`${base}/uat-researcher.md`, renderResearcherMarkdown(bundle)),
+    Bun.write(
+      `${base}/uat-mapping-correction-v1.md`,
+      renderMappingCorrectionMarkdown(),
+    ),
   ]);
   console.log(
-    `UAT package validated: ${result.scenarioCount} scenarios, ${result.prerequisiteCount} prerequisites, ${result.acceptanceCoverage.length} acceptance criteria, ${P01_TO_P24_TRACEABILITY.length} roadmap rows; 9 docs generated.`,
+    `UAT package validated: ${result.scenarioCount} scenarios, ${result.prerequisiteCount} prerequisites, ${result.acceptanceCoverage.length} acceptance criteria, ${P01_TO_P24_TRACEABILITY.length} roadmap rows; forward correction ${forward.version} validated; 9 Run 6A docs + 1 forward correction generated.`,
   );
 }
 

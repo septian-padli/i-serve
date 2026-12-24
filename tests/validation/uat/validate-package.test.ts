@@ -15,9 +15,14 @@ import type {
 } from '../../../scripts/validation/uat/validate-package';
 import {
   runValidatorCli,
+  validateForwardCorrection,
   validateRoadmapTraceCsv,
   validateUatPackage,
 } from '../../../scripts/validation/uat/validate-package';
+import {
+  applyMappingCorrection,
+  buildCorrectedCoverage,
+} from '../../../scripts/validation/uat/correction';
 
 const DATA_DIR = import.meta.dir + '/../../../scripts/validation/uat/data';
 
@@ -47,6 +52,46 @@ describe('UAT package validator', () => {
     );
     expect(result.roadmapCoverage).toEqual(
       [...Array(24)].map((_, i) => `P${String(i + 1).padStart(2, '0')}`),
+    );
+    const forward = validateForwardCorrection({
+      student,
+      lecturer,
+      researcher,
+    });
+    expect(forward.errors).toEqual([]);
+    expect(forward.result.ok).toBe(true);
+    expect(forward.result.scenarioCount).toBe(17);
+    expect(forward.result.prerequisiteCount).toBe(9);
+    expect(forward.result.acceptanceCoverage).toHaveLength(20);
+    expect(forward.result.roadmapCoverage).toHaveLength(24);
+    const forwardLecturer = new Map(
+      forward.correctedBundle.lecturer.scenarios.map((scenario) => [
+        scenario.id,
+        scenario,
+      ]),
+    );
+    expect(forwardLecturer.get('UAT-LC-02')?.acceptanceIds).toEqual([
+      'P24-A05',
+    ]);
+    expect(forwardLecturer.get('UAT-LC-03')?.acceptanceIds).toEqual([
+      'P24-A05',
+    ]);
+    expect(forwardLecturer.get('UAT-LC-04')?.acceptanceIds).toEqual([
+      'P24-A14',
+    ]);
+    expect(forwardLecturer.get('UAT-LC-04')?.steps.join(' ')).toContain(
+      'authorized result inspection',
+    );
+    expect(forwardLecturer.get('UAT-LC-06')?.acceptanceIds).toEqual([
+      'P24-A15',
+    ]);
+    expect(forwardLecturer.has('UAT-LC-07')).toBe(false);
+    expect(
+      forward.correctedCoverage.find((row) => row.id === 'P24-A14')
+        ?.scenarioIds,
+    ).toEqual(['UAT-LC-04']);
+    expect(forward.correctedCoverage.some((row) => row.id === 'P24-A21')).toBe(
+      false,
     );
   });
 
@@ -175,6 +220,24 @@ describe('UAT package validator', () => {
         ),
       ),
     ).toBe(true);
+    const corrected = applyMappingCorrection({
+      student: await load('student'),
+      lecturer: await load('lecturer'),
+      researcher: await loadResearcher(),
+    });
+    const lc04 = corrected.lecturer.scenarios.find((s) => s.id === 'UAT-LC-04');
+    if (!lc04) throw new Error('missing UAT-LC-04');
+    lc04.acceptanceIds = ['P24-A21'];
+    const correctedResult = validateUatPackage(
+      corrected,
+      buildCorrectedCoverage(),
+    );
+    expect(correctedResult.ok).toBe(false);
+    expect(
+      correctedResult.errors.some((e) =>
+        e.includes('unknown acceptance id P24-A21'),
+      ),
+    ).toBe(true);
   });
   test('rejects Run 4 dependency naming a Run 5 item', async () => {
     const student = await load('student');
@@ -301,6 +364,23 @@ describe('UAT package validator', () => {
     expect(bad).toEqual([]);
   });
   test('rejects malformed researcher prerequisites and duplicate stop conditions', async () => {
+    const extended = {
+      student: await load('student'),
+      lecturer: await load('lecturer'),
+      researcher: await loadResearcher(),
+    };
+    const lc07 = structuredClone(
+      extended.lecturer.scenarios.find((s) => s.id === 'UAT-LC-06'),
+    );
+    if (!lc07) throw new Error('missing UAT-LC-06');
+    lc07.id = 'UAT-LC-07';
+    extended.lecturer.scenarios.push(lc07);
+    const forward = validateForwardCorrection(extended);
+    expect(
+      forward.errors.some((error) =>
+        error.includes('canonical 17 scenario ids'),
+      ),
+    ).toBe(true);
     const researcher = await loadResearcher();
     researcher.prerequisites[0].status = 'APPROVED';
     researcher.stopConditions.push(researcher.stopConditions[0]);
