@@ -451,7 +451,10 @@ describe('H4 student result state rendering', () => {
       expect(zero).toContain(copy.resultDetail.zeroScoreNote);
       expect(zero).toContain(copy.resultDetail.unresolvedMetric);
       expect(zero).not.toContain(copy.resultDetail.withheldNotice);
-      expect(zero).toContain(copy.resultDetail.rubricPinLabel);
+      expect(zero).not.toContain('rubric-v1');
+      expect(zero).not.toContain('ai-v1');
+      expect(zero).not.toContain('[SYNTHETIC]');
+      expect(zero).toContain('Unit H4');
     },
   );
 });

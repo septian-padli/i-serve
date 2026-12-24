@@ -17,6 +17,7 @@ import { identityClient } from '@/features/identity/api-client';
 import {
   ActivityTypeBadge,
   formatUtcTimestamp,
+  splitSyntheticTitle,
 } from '@/features/dashboard/dashboard-shared';
 import { m02Client } from '@/features/learning-content/api-client';
 import { ApiProblemError, m06Client } from '@/features/results/api-client';
@@ -542,10 +543,10 @@ export function ResultMonitoring({
       cell: (row) => (
         <div className="space-y-0.5">
           <p className="font-medium text-foreground">
-            {row.session.scenarioTitle}
+            {splitSyntheticTitle(row.session.scenarioTitle)}
           </p>
           <p className="text-xs text-muted-foreground">
-            {row.session.unitTitle}
+            {splitSyntheticTitle(row.session.unitTitle)}
           </p>
         </div>
       ),
@@ -834,10 +835,11 @@ export function ResultMonitoring({
                       return {
                         items: res.items.map((item) => ({
                           value: item.slug,
-                          label:
+                          label: splitSyntheticTitle(
                             item.published?.content.title ??
-                            item.draft?.content.title ??
-                            item.slug,
+                              item.draft?.content.title ??
+                              item.slug,
+                          ),
                         })),
                         hasMore: lookupHasMore(res.pagination),
                       };
@@ -920,10 +922,11 @@ export function ResultMonitoring({
                         return {
                           items: res.items.map((item) => ({
                             value: item.slug,
-                            label:
+                            label: splitSyntheticTitle(
                               item.published?.content.title ??
-                              item.draft?.content.title ??
-                              item.slug,
+                                item.draft?.content.title ??
+                                item.slug,
+                            ),
                           })),
                           hasMore: lookupHasMore(res.pagination),
                         };

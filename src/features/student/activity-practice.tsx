@@ -1436,9 +1436,7 @@ export function ActivityPractice({
     publicScenario.summary ??
     publicScenario.context.setting ??
     '';
-  const { isSynthetic, cleanTitle: cleanUnitTitle } = splitSyntheticTitle(
-    publicUnit.title,
-  );
+  const cleanUnitTitle = splitSyntheticTitle(publicUnit.title);
   const micMessage =
     micStatus === 'checking'
       ? copy.conversation.detail.micChecking
@@ -1483,15 +1481,6 @@ export function ActivityPractice({
                 >
                   {publicScenario.title}
                 </Heading>
-                {isSynthetic ? (
-                  <Badge
-                    variant="outline"
-                    size="sm"
-                    className="hidden shrink-0 sm:inline-flex"
-                  >
-                    {copy.learning.syntheticBadgeLabel}
-                  </Badge>
-                ) : null}
                 <Badge
                   variant="ai-activity"
                   size="sm"
@@ -1747,14 +1736,6 @@ export function ActivityPractice({
           className="w-[min(23rem,90vw)]"
         >
           <dl className="space-y-5 text-sm">
-            {isSynthetic ? (
-              <div>
-                <Badge variant="outline">
-                  {copy.learning.syntheticBadgeLabel}
-                </Badge>
-              </div>
-            ) : null}
-
             {scenarioSummary ? (
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -2070,9 +2051,6 @@ export function ActivityPractice({
           >
             {publicScenario.title}
           </Heading>
-          {isSynthetic ? (
-            <Badge variant="outline">{copy.learning.syntheticBadgeLabel}</Badge>
-          ) : null}
         </div>
       }
       controls={undefined}

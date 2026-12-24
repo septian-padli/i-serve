@@ -2,6 +2,12 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
+import {
+  PathnameContext,
+  SearchParamsContext,
+} from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
+import { AuthPage } from '@/features/application/auth-page';
+import { InternalQaNotice } from '@/features/auth-ui';
 import { getUiCopy } from '@/lib/ui/i18n';
 import { getStudentUiCopy } from '@/features/student/student-copy';
 import { ErrorState } from '@/components/ui/state-feedback';
@@ -215,5 +221,48 @@ describe('P22 C09 objective progress presentation', () => {
     expect(notAllMet).not.toContain(
       id.conversation.live.objectivesAwaitingClosingNote,
     );
+  });
+});
+describe('internal QA disclosure at sign-in', () => {
+  function renderLogin({
+    locale = 'en',
+    internalQaDisclosure,
+  }: { locale?: 'en' | 'id'; internalQaDisclosure?: boolean } = {}): string {
+    return renderToStaticMarkup(
+      <AppRouterContext.Provider value={MOCK_APP_ROUTER}>
+        <PathnameContext.Provider value="/login">
+          <SearchParamsContext.Provider value={new URLSearchParams()}>
+            <AuthPage
+              mode="login"
+              locale={locale}
+              internalQaDisclosure={internalQaDisclosure}
+            />
+          </SearchParamsContext.Provider>
+        </PathnameContext.Provider>
+      </AppRouterContext.Provider>,
+    );
+  }
+  test('renders the bilingual EN/ID disclosure only when enabled', () => {
+    const notice = renderToStaticMarkup(<InternalQaNotice locale="en" />);
+    expect(notice).toContain('Internal QA workspace');
+    expect(notice).toContain('Ruang kerja QA internal');
+    expect(notice).toContain('It is not certified evidence.');
+    expect(notice).toContain('Data ini bukan bukti tersertifikasi.');
+    const enabledEn = renderLogin({
+      locale: 'en',
+      internalQaDisclosure: true,
+    });
+    expect(enabledEn).toContain('data-testid="internal-qa-disclosure"');
+    expect(enabledEn).toContain('Internal QA workspace');
+    expect(enabledEn).toContain('Data ini bukan bukti tersertifikasi.');
+    const enabledId = renderLogin({
+      locale: 'id',
+      internalQaDisclosure: true,
+    });
+    expect(enabledId).toContain('Internal QA workspace');
+    expect(enabledId).toContain('It is not certified evidence.');
+    expect(enabledId).toContain('Ruang kerja QA internal');
+    expect(renderLogin({ locale: 'en' })).not.toContain('Internal QA');
+    expect(renderLogin({ locale: 'id' })).not.toContain('Internal QA');
   });
 });

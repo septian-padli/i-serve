@@ -188,7 +188,7 @@ function SpotlightUnitPanel({
   copy: StudentDashboardCopy;
   canOpenLearning: boolean;
 }) {
-  const { isSynthetic, cleanTitle } = splitSyntheticTitle(unit.unitTitle);
+  const cleanTitle = splitSyntheticTitle(unit.unitTitle);
   const {
     hasReadyProgress,
     unitTotal,
@@ -224,11 +224,6 @@ function SpotlightUnitPanel({
                 {copy.student.nextFocusLabel}
               </Badge>
             )}
-            {isSynthetic ? (
-              <Badge variant="neutral" size="sm">
-                {copy.student.syntheticBadgeLabel}
-              </Badge>
-            ) : null}
           </div>
 
           <div className="space-y-1.5 sm:space-y-2">
@@ -410,7 +405,7 @@ function OtherUnitRow({
   copy: StudentDashboardCopy;
   canOpenLearning: boolean;
 }) {
-  const { isSynthetic, cleanTitle } = splitSyntheticTitle(unit.unitTitle);
+  const cleanTitle = splitSyntheticTitle(unit.unitTitle);
   const {
     hasReadyProgress,
     unitTotal,
@@ -437,11 +432,6 @@ function OtherUnitRow({
                 cleanTitle
               )}
             </h4>
-            {isSynthetic ? (
-              <Badge variant="neutral" size="sm">
-                {copy.student.syntheticBadgeLabel}
-              </Badge>
-            ) : null}
             {isUnitCompleted ? (
               <Badge variant="success" size="sm">
                 <CheckCircle2 aria-hidden="true" />
@@ -766,7 +756,9 @@ function RecentAttemptRow({
                 {copy.common.activityLabels[activityType]}
               </span>
               <span aria-hidden="true">·</span>
-              <span className="truncate">{summary.unitTitle}</span>
+              <span className="truncate">
+                {splitSyntheticTitle(summary.unitTitle)}
+              </span>
               <span aria-hidden="true">·</span>
               <time
                 dateTime={createdAt}
@@ -778,7 +770,7 @@ function RecentAttemptRow({
             </div>
 
             <h3 className="text-sm font-semibold leading-snug text-foreground sm:text-base">
-              {summary.scenarioTitle}
+              {splitSyntheticTitle(summary.scenarioTitle)}
             </h3>
 
             <p className="flex items-center gap-1.5 text-xs">

@@ -393,7 +393,7 @@ describe('catalog card rendering', () => {
 
     expect(html).toContain('>Handling Complaint<');
     expect(html).not.toContain('[SYNTHETIC]');
-    expect(html).toContain(copy.learning.syntheticBadgeLabel);
+    expect(html).not.toContain('Synthetic');
     expect(html).toContain('Resolve a guest complaint calmly.');
     expect(html).toContain('Listen attentively to the guest.');
     expect(html).toContain('Acknowledge concerns with empathy.');

@@ -581,8 +581,8 @@ export function ScenarioActivityTab({
     setBusyAction('generate-all');
     const loadingToastId = toast.loading(
       locale === 'id'
-        ? 'Membuat audio mock yang belum tersedia...'
-        : 'Generating missing mock audio...',
+        ? 'Membuat audio sementara yang belum tersedia...'
+        : 'Generating missing placeholder audio...',
     );
     try {
       const res = await m02Client.generateMissingQuestionAudio(

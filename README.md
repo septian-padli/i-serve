@@ -77,7 +77,7 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-Generate a local database password and an independent authentication secret (for example `openssl rand -hex 32`). Fill `POSTGRES_PASSWORD`, both PostgreSQL URLs and `BETTER_AUTH_SECRET`; keep database names and ports consistent with Compose. `BETTER_AUTH_URL` is the trusted origin, initially `http://localhost:3000`. Never commit these values.
+Generate a local database password and an independent authentication secret (for example `openssl rand -hex 32`). Fill `POSTGRES_PASSWORD`, both PostgreSQL URLs and `BETTER_AUTH_SECRET`; keep database names and ports consistent with Compose. `BETTER_AUTH_URL` is the trusted origin, initially `http://localhost:3000`. Never commit these values. `ISERVE_INTERNAL_QA_DISCLOSURE` defaults to `false`; set it to `true` only for seeded demo/QA workspaces to show the bilingual EN/ID internal QA notice at `/login`.
 
 ```sh
 docker compose up -d --wait postgres-dev postgres-test

@@ -494,9 +494,7 @@ export function ResultDetailView({
     ),
     locale,
   );
-  const { cleanTitle: cleanUnitTitle, isSynthetic } = splitSyntheticTitle(
-    summary.unitTitle,
-  );
+  const cleanUnitTitle = splitSyntheticTitle(summary.unitTitle);
   const activityTheme = ACTIVITY_VISUAL_THEME[summary.status.activityType];
   const formattedScore = formatResultScore(scoreValue);
   const numericScore =
@@ -540,7 +538,7 @@ export function ResultDetailView({
   return (
     <div className="space-y-6">
       <PageHeader
-        title={summary.scenarioTitle}
+        title={splitSyntheticTitle(summary.scenarioTitle)}
         description={
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
             <Link
@@ -1254,27 +1252,16 @@ export function ResultDetailView({
                   </dd>
                 </div>
               </div>
-              <div className="space-y-0.5 border-t border-border pt-2.5">
-                <dt className="text-[11px] text-muted-foreground">
-                  {copy.resultDetail.rubricPinLabel}
-                </dt>
-                <dd className="break-all font-mono text-[11px] text-muted-foreground">
-                  {detail.versions.rubricVersionId}
-                </dd>
-              </div>
-              <div className="space-y-0.5">
-                <dt className="text-[11px] text-muted-foreground">
-                  {copy.resultDetail.aiPinLabel}
-                </dt>
-                <dd className="break-all font-mono text-[11px] text-muted-foreground">
-                  {detail.versions.aiConfigurationVersionId}
-                </dd>
-              </div>
-              {isSynthetic ? (
-                <div className="pt-1">
-                  <Badge variant="outline">
-                    {copy.learning.syntheticBadgeLabel}
-                  </Badge>
+              {detail.provenance ? (
+                <div className="space-y-0.5 border-t border-border pt-2.5">
+                  <dt className="text-[11px] text-muted-foreground">
+                    {copy.resultDetail.provenanceLabel}
+                  </dt>
+                  <dd className="break-words text-[11px] leading-relaxed text-muted-foreground">
+                    {detail.provenance.rubricLabel} (v
+                    {detail.provenance.rubricVersion}, AI v
+                    {detail.provenance.aiConfigurationVersion})
+                  </dd>
                 </div>
               ) : null}
             </dl>

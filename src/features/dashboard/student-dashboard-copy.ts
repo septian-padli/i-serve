@@ -33,7 +33,6 @@ export interface StudentDashboardCopy {
     openUnitAction: string;
     continueUnitAction: string;
     reviewUnitAction: string;
-    syntheticBadgeLabel: string;
     unitCompletedLabel: string;
     unitInProgressLabel: string;
     noPublishedUnits: string;
@@ -133,7 +132,6 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     openUnitAction: 'Open unit',
     continueUnitAction: 'Continue',
     reviewUnitAction: 'Review unit',
-    syntheticBadgeLabel: 'Synthetic',
     unitCompletedLabel: 'Completed',
     unitInProgressLabel: 'In progress',
     noPublishedUnits: 'No units are available right now.',
@@ -258,7 +256,6 @@ const STUDENT_COPY: Record<UiLocale, StudentDashboardCopy['student']> = {
     openUnitAction: 'Buka unit',
     continueUnitAction: 'Lanjutkan',
     reviewUnitAction: 'Tinjau unit',
-    syntheticBadgeLabel: 'Sintetis',
     unitCompletedLabel: 'Selesai',
     unitInProgressLabel: 'Sedang berjalan',
     noPublishedUnits: 'Belum ada unit yang tersedia saat ini.',

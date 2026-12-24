@@ -7,6 +7,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import type { Objective, UnitManagement } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { invalidateTargets } from '@/lib/query/invalidation';
 import {
@@ -130,6 +131,7 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
     parentUnit.draft?.content.title ??
     parentUnit.published?.content.title ??
     parentUnit.slug;
+  const cleanParentTitle = splitSyntheticTitle(parentTitle);
 
   const handleTitleChange = (nextTitle: string) => {
     setTitle(nextTitle);
@@ -270,7 +272,7 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
             href: localeHref('/admin/learning', locale),
           },
           {
-            label: parentTitle,
+            label: cleanParentTitle,
             href: localeHref(`/admin/learning/${parentUnit.slug}`, locale),
           },
           { label: copy.scenarioCreate.title },

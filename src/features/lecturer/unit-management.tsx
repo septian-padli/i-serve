@@ -10,7 +10,10 @@ import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
 import { keys } from '@/lib/query/keys';
-import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
+import {
+  formatUtcTimestamp,
+  splitSyntheticTitle,
+} from '@/features/dashboard/dashboard-shared';
 import { m02Client } from '@/features/learning-content/api-client';
 import {
   DataTable,
@@ -165,7 +168,7 @@ export function UnitManagement() {
                   href={localeHref(`/admin/learning/${unit.slug}`, locale)}
                   className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-0 md:min-w-0"
                 >
-                  {content.title}
+                  {splitSyntheticTitle(content.title)}
                 </Link>
                 <p
                   className="max-w-[32ch] truncate font-mono text-[11px] text-muted-foreground/80"
@@ -269,7 +272,7 @@ export function UnitManagement() {
               href={localeHref(`/admin/learning/${unit.slug}`, locale)}
               className="inline-flex min-h-11 items-center text-base font-semibold leading-tight text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              {content.title}
+              {splitSyntheticTitle(content.title)}
             </Link>
             <p
               className="break-words font-mono text-[11px] text-muted-foreground/80"

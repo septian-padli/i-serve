@@ -14,7 +14,6 @@ export interface LecturerCopy {
     backToResults: string;
   };
   common: {
-    syntheticBadge: string;
     syntheticNoticeTitle: string;
     syntheticNoticeBody: string;
     academicOpenTitle: string;
@@ -579,8 +578,6 @@ export interface LecturerCopy {
     unitVersionLabel: string;
     scenarioVersionLabel: string;
     configVersionLabel: string;
-    rubricVersionLabel: string;
-    aiConfigVersionLabel: string;
     provenanceLabel: string;
     questionsTitle: string;
     questionSlotLabel: (position: number) => string;
@@ -676,7 +673,6 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       backToResults: 'Back to results',
     },
     common: {
-      syntheticBadge: 'Active workspace',
       syntheticNoticeTitle: 'Workspace notices',
       syntheticNoticeBody:
         'Changes to drafts and preview status apply to this session in your browser.',
@@ -732,7 +728,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       no_eligible_vocab:
         'Language Boost requires at least 1 eligible reference item before it can be enabled or published.',
       AI_CONFIGURATION_REQUIRED:
-        'Ask an administrator to bind a sealed AI configuration and matching sealed rubric before publishing this non-synthetic content.',
+        'Ask an administrator to bind an approved AI configuration and matching rubric before publishing this content.',
       AI_CONFIGURATION_INVALID:
         'The bound AI configuration or its rubric is unsealed, mismatched, or incompatible with this activity.',
     },
@@ -1014,7 +1010,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
           CONFIG_MISSING: 'Create the activity configuration first.',
           SUBTYPE_MISSING: 'Save the activity configuration first.',
           AI_CONFIGURATION_REQUIRED:
-            'Ask an administrator to bind a sealed AI configuration and matching sealed rubric before publishing this non-synthetic content.',
+            'Ask an administrator to bind an approved AI configuration and matching rubric before publishing this content.',
           AI_CONFIGURATION_INVALID:
             'The bound AI configuration or its rubric is unsealed, mismatched, or incompatible with this activity.',
         },
@@ -1037,7 +1033,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         generateAllDisabledNotice:
           'Batch audio generation is available only in development. Generate audio for each question individually.',
         generateAllMockNotice:
-          'Development only: generate mock audio for questions without audio. Existing audio is preserved; review is still required.',
+          'Development only: generate placeholder audio for questions without audio. Existing audio is preserved; review is still required.',
         approveAllAudio: 'Approve All Audio',
         generateAudio: 'Generate Audio',
         regenerateAudio: 'Regenerate',
@@ -1370,9 +1366,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       unitVersionLabel: 'Unit version',
       scenarioVersionLabel: 'Scenario version',
       configVersionLabel: 'Configuration version',
-      rubricVersionLabel: 'Rubric version ID',
-      aiConfigVersionLabel: 'AI configuration ID',
-      provenanceLabel: 'Rubric & AI provenance',
+      provenanceLabel: 'Rubric and AI version',
       questionsTitle: 'Activity question evidence',
       questionSlotLabel: (position) => `Slot ${position}`,
       questionTextHidden: 'Question text is not displayed for this attempt',
@@ -1493,7 +1487,6 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       backToResults: 'Kembali ke hasil',
     },
     common: {
-      syntheticBadge: 'Ruang kerja aktif',
       syntheticNoticeTitle: 'Informasi ruang kerja',
       syntheticNoticeBody:
         'Perubahan draf dan status berlaku pada sesi ini di peramban Anda.',
@@ -1549,7 +1542,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       no_eligible_vocab:
         'Language Boost memerlukan minimal 1 item referensi yang memenuhi syarat sebelum dapat diaktifkan atau diterbitkan.',
       AI_CONFIGURATION_REQUIRED:
-        'Minta administrator mengikat konfigurasi AI yang telah disegel dan rubrik yang sesuai sebelum menerbitkan konten non-sintetis ini.',
+        'Minta administrator mengikat konfigurasi AI yang telah disetujui dan rubrik yang sesuai sebelum menerbitkan konten ini.',
       AI_CONFIGURATION_INVALID:
         'Konfigurasi AI atau rubrik yang terikat belum disegel, tidak cocok, atau tidak sesuai dengan aktivitas ini.',
     },
@@ -1831,7 +1824,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
           CONFIG_MISSING: 'Buat konfigurasi aktivitas terlebih dahulu.',
           SUBTYPE_MISSING: 'Simpan konfigurasi aktivitas terlebih dahulu.',
           AI_CONFIGURATION_REQUIRED:
-            'Minta administrator mengikat konfigurasi AI yang telah disegel dan rubrik yang sesuai sebelum menerbitkan konten non-sintetis ini.',
+            'Minta administrator mengikat konfigurasi AI yang telah disetujui dan rubrik yang sesuai sebelum menerbitkan konten ini.',
           AI_CONFIGURATION_INVALID:
             'Konfigurasi AI atau rubrik yang terikat belum disegel, tidak cocok, atau tidak sesuai dengan aktivitas ini.',
         },
@@ -1854,7 +1847,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         generateAllDisabledNotice:
           'Pembuatan audio massal hanya tersedia di development. Buat audio untuk setiap soal satu per satu.',
         generateAllMockNotice:
-          'Khusus development: buat audio mock untuk soal tanpa audio. Audio lama dipertahankan dan tetap perlu ditinjau.',
+          'Khusus development: buat audio sementara untuk soal tanpa audio. Audio lama dipertahankan dan tetap perlu ditinjau.',
         approveAllAudio: 'Setujui Semua Audio',
         generateAudio: 'Buat Audio',
         regenerateAudio: 'Buat Ulang',
@@ -2187,9 +2180,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       unitVersionLabel: 'Versi unit',
       scenarioVersionLabel: 'Versi skenario',
       configVersionLabel: 'Versi konfigurasi',
-      rubricVersionLabel: 'ID versi rubrik',
-      aiConfigVersionLabel: 'ID konfigurasi AI',
-      provenanceLabel: 'Provenance rubrik & AI',
+      provenanceLabel: 'Versi rubrik dan AI',
       questionsTitle: 'Bukti soal Catch the Point',
       questionSlotLabel: (position) => `Slot ${position}`,
       questionTextHidden: 'Teks soal tidak ditampilkan untuk percobaan ini',

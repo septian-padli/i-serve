@@ -55,7 +55,6 @@ import {
   type PracticeVoiceState,
 } from '@/components/patterns';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
 import { Heading, Text } from '@/components/ui/typography';
@@ -443,9 +442,7 @@ export function VocabFocusPractice({
     replayLimit !== null &&
     currentItem.playedCount >= replayLimit + 1;
 
-  const { isSynthetic, cleanTitle: cleanUnitTitle } = splitSyntheticTitle(
-    publicUnit.title,
-  );
+  const cleanUnitTitle = splitSyntheticTitle(publicUnit.title);
   const scenarioSummary =
     publicScenario.context.brief ??
     publicScenario.summary ??
@@ -911,15 +908,6 @@ export function VocabFocusPractice({
                 >
                   {publicScenario.title}
                 </Heading>
-                {isSynthetic ? (
-                  <Badge
-                    variant="outline"
-                    size="sm"
-                    className="hidden shrink-0 sm:inline-flex"
-                  >
-                    {copy.learning.syntheticBadgeLabel}
-                  </Badge>
-                ) : null}
                 <ActivityBadge
                   activityType="vocab_focus"
                   size="sm"
@@ -1146,14 +1134,6 @@ export function VocabFocusPractice({
           className="w-[min(23rem,90vw)]"
         >
           <dl className="space-y-5 text-sm">
-            {isSynthetic ? (
-              <div>
-                <Badge variant="outline">
-                  {copy.learning.syntheticBadgeLabel}
-                </Badge>
-              </div>
-            ) : null}
-
             {scenarioSummary ? (
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -1486,9 +1466,6 @@ export function VocabFocusPractice({
           >
             {publicScenario.title}
           </Heading>
-          {isSynthetic ? (
-            <Badge variant="outline">{copy.learning.syntheticBadgeLabel}</Badge>
-          ) : null}
         </div>
       }
       controls={undefined}

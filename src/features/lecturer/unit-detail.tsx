@@ -30,6 +30,7 @@ import {
   m02Client,
 } from '@/features/learning-content/api-client';
 import { m06Client } from '@/features/results/api-client';
+import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
 import {
   ConfirmDialog,
   DataTable,
@@ -350,7 +351,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
               )}
               className="inline-flex min-h-11 items-center text-base font-semibold leading-tight text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              {content.title}
+              {splitSyntheticTitle(content.title)}
             </Link>
             <p className="break-words text-xs text-muted-foreground">
               {scenario.slug}
@@ -418,7 +419,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
               )}
               className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-0 md:min-w-0"
             >
-              {content.title}
+              {splitSyntheticTitle(content.title)}
             </Link>
             <p className="text-xs text-muted-foreground">{row.scenario.slug}</p>
           </div>
@@ -634,7 +635,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={activeVersion?.content.title ?? unit.slug}
+        title={splitSyntheticTitle(activeVersion?.content.title ?? unit.slug)}
         description={activeVersion?.content.summary ?? undefined}
         backLink={{
           label: copy.nav.backToLearning,
@@ -646,7 +647,11 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
             label: copy.nav.learning,
             href: localeHref('/admin/learning', locale),
           },
-          { label: activeVersion?.content.title ?? unit.slug },
+          {
+            label: splitSyntheticTitle(
+              activeVersion?.content.title ?? unit.slug,
+            ),
+          },
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
         status={<StatusBadge status={unit.status} locale={locale} />}

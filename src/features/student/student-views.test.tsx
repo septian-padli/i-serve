@@ -634,12 +634,17 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(settings).toContain('aria-label="Bahasa Indonesia (ID)"');
       expect(settings).toContain(settingsCopy.audioPrivacyTitle);
       expect(settings).toContain(settingsCopy.audioPrivacyDetail);
+      expect(settings).toContain(
+        locale === 'en'
+          ? 'Research participation consent'
+          : 'Persetujuan partisipasi riset',
+      );
       expect(settings).not.toContain('Better Auth');
       expect(settings).not.toContain('UTC');
     }
   });
 
-  test('student dashboard distinguishes synthetic badges, completed units, and in-progress units', () => {
+  test('student dashboard labels practice series, completed units, and in-progress units', () => {
     for (const locale of ['en', 'id'] as const) {
       const html = renderWithStudentShell(
         <StudentDashboard
@@ -805,8 +810,11 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(html).toContain('sm:grid-cols-2 lg:grid-cols-3');
       expect(html).toContain('/assets/images/meet-the-guest.webp');
 
+      expect(html).not.toContain('Synthetic');
+      expect(html).not.toContain('Sintetis');
+      expect(html).not.toContain('[SYNTHETIC]');
       if (locale === 'en') {
-        expect(html).toContain('Synthetic');
+        expect(html).toContain('Practice series');
         expect(html).toContain('Completed');
         expect(html).toContain('In progress');
         expect(html).toContain('Review unit');
@@ -814,11 +822,10 @@ describe('student routes SSR rendering and boundaries', () => {
         expect(html).toContain('Open unit');
         expect(html).toContain('>Learning</a>');
         expect(html).toContain('aria-label="Overall session summary"');
-        expect(html).toContain('Synthetic series');
         expect(html).toContain('Pending calculation');
         expect(html).not.toContain('>Ready<');
       } else {
-        expect(html).toContain('Sintetis');
+        expect(html).toContain('Seri latihan');
         expect(html).toContain('Selesai');
         expect(html).toContain('Sedang berjalan');
         expect(html).toContain('Tinjau unit');
@@ -826,7 +833,6 @@ describe('student routes SSR rendering and boundaries', () => {
         expect(html).toContain('Buka unit');
         expect(html).toContain('>Pembelajaran</a>');
         expect(html).toContain('aria-label="Ringkasan sesi keseluruhan"');
-        expect(html).toContain('Seri sintetis');
         expect(html).toContain('Menunggu perhitungan');
         expect(html).not.toContain('>Siap<');
       }
@@ -914,7 +920,7 @@ describe('student routes SSR rendering and boundaries', () => {
     }
   });
 
-  test('LearningCatalog separates [SYNTHETIC] prefix into a badge, caps card objectives at two, and omits header illustration', () => {
+  test('LearningCatalog strips the [SYNTHETIC] prefix from titles, caps card objectives at two, and omits header illustration', () => {
     const baseUnit = toUnitPublic(
       PROTOTYPE_FIXTURES.units.filter((u) => u.status === 'published')[0],
       PROTOTYPE_FIXTURES.scenarios,
@@ -943,7 +949,9 @@ describe('student routes SSR rendering and boundaries', () => {
 
       expect(html).not.toContain('[SYNTHETIC] Handling Complaint');
       expect(html).toContain('>Handling Complaint<');
-      expect(html).toContain(copy.learning.syntheticBadgeLabel);
+      expect(html).not.toContain('Synthetic');
+      expect(html).not.toContain('Sintetis');
+      expect(html).not.toContain('[SYNTHETIC]');
       expect(html).toContain(copy.learning.unitIndexLabel(1));
       expect(html).not.toContain('/assets/images/book-mic-illustration.webp');
       expect(html).toContain('Listen attentively to the guest.');
@@ -965,6 +973,101 @@ describe('student routes SSR rendering and boundaries', () => {
     }
   });
 
+  test('result detail preserves withheld, pending, failed, and cancelled notices and hides internal UUID pins in both locales', () => {
+    const zeroResult = findOwnResult(
+      PROTOTYPE_FIXTURES.results,
+      PROTOTYPE_SLUGS.users.student,
+      PROTOTYPE_SLUGS.sessions.zero,
+    )!;
+    const base = toResultDetail(zeroResult);
+    for (const locale of ['en', 'id'] as const) {
+      const copy = getStudentUiCopy(locale).resultDetail;
+      const withProvenance = {
+        ...base,
+        versions: {
+          ...base.versions,
+          rubricVersionId: '11111111-1111-7111-8111-111111111111',
+          aiConfigurationVersionId: '22222222-2222-7222-8222-222222222222',
+        },
+        provenance: {
+          rubricLabel: 'Guest service conversation rubric',
+          rubricVersion: 2,
+          aiConfigurationVersion: 3,
+        },
+      };
+      const completed = renderWithStudentShell(
+        <ResultDetailView
+          sessionSlug={withProvenance.session.status.sessionSlug}
+          initialDetail={withProvenance}
+        />,
+        locale,
+      );
+      expect(completed).toContain('Guest service conversation rubric');
+      expect(completed).toContain(copy.provenanceLabel);
+      expect(completed).not.toContain('11111111-1111-7111-8111-111111111111');
+      expect(completed).not.toContain('22222222-2222-7222-8222-222222222222');
+      expect(completed).not.toContain('[SYNTHETIC]');
+      const cases: Array<{
+        name: string;
+        status: typeof base.session.status;
+        notice: string;
+      }> = [
+        {
+          name: 'withheld',
+          status: {
+            ...base.session.status,
+            interactionStatus: 'finished',
+            assessmentStatus: 'withheld',
+          },
+          notice: copy.withheldNotice,
+        },
+        {
+          name: 'pending',
+          status: {
+            ...base.session.status,
+            interactionStatus: 'finished',
+            assessmentStatus: 'pending',
+          },
+          notice: copy.pendingNotice,
+        },
+        {
+          name: 'failed',
+          status: {
+            ...base.session.status,
+            interactionStatus: 'finished',
+            assessmentStatus: 'failed',
+          },
+          notice: copy.failedNotice,
+        },
+        {
+          name: 'cancelled',
+          status: {
+            ...base.session.status,
+            interactionStatus: 'cancelled',
+            assessmentStatus: null,
+          },
+          notice: copy.cancelledNotice,
+        },
+      ];
+      for (const entry of cases) {
+        const html = renderWithStudentShell(
+          <ResultDetailView
+            sessionSlug={base.session.status.sessionSlug}
+            initialDetail={{
+              ...withProvenance,
+              session: { ...withProvenance.session, status: entry.status },
+              assessment: null,
+            }}
+          />,
+          locale,
+        );
+        expect(html, `${locale} ${entry.name}`).toContain(entry.notice);
+        expect(html, `${locale} ${entry.name}`).not.toContain(
+          copy.zeroScoreNote,
+        );
+      }
+    }
+  });
   test('student components only use storage where session resume is owned and contain no em dashes', () => {
     const forbidden = [
       /localStorage/,

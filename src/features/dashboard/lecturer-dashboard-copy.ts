@@ -53,7 +53,8 @@ export interface LecturerDashboardCopy {
     activityStatsDescription: string;
     scoredRatioLabel: (scored: number, total: number) => string;
     scoreDefinitionsLabel: string;
-    syntheticSeriesLabel: string;
+    practiceSeriesLabel: string;
+    practiceSeriesSuffix: string;
     noComparableScoresLabel: string;
     scoreComparisonTitle: string;
     scoreComparisonDescription: string;
@@ -190,7 +191,8 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
     scoredRatioLabel: (scored, total) =>
       `${scored} of ${total} sessions scored`,
     scoreDefinitionsLabel: 'Comparable score definitions',
-    syntheticSeriesLabel: 'Synthetic series',
+    practiceSeriesLabel: 'Practice series',
+    practiceSeriesSuffix: ' (practice)',
     noComparableScoresLabel: 'No comparable score definitions available',
     scoreComparisonTitle: 'Comparable score series',
     scoreComparisonDescription:
@@ -343,7 +345,8 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
       'Setiap aktivitas berbicara menampilkan catatan yang memenuhi syarat tanpa skor gabungan.',
     scoredRatioLabel: (scored, total) => `${scored} dari ${total} sesi berskor`,
     scoreDefinitionsLabel: 'Definisi skor yang sebanding',
-    syntheticSeriesLabel: 'Seri sintetis',
+    practiceSeriesLabel: 'Seri latihan',
+    practiceSeriesSuffix: ' (latihan)',
     noComparableScoresLabel: 'Belum ada definisi skor yang sebanding',
     scoreComparisonTitle: 'Perbandingan seri skor sebanding',
     scoreComparisonDescription:

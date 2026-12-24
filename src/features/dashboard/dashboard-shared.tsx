@@ -362,7 +362,7 @@ export function ActivityStatsGrid({
                           </span>
                           {series.synthetic === true ? (
                             <Badge variant="neutral" size="sm">
-                              {copy.syntheticSeriesLabel}
+                              {copy.practiceSeriesLabel}
                             </Badge>
                           ) : null}
                         </div>
@@ -516,17 +516,10 @@ export function DashboardStateView({
 }
 
 const SYNTHETIC_TITLE_PATTERN = /^\[SYNTHETIC\]\s*(.+)$/i;
-
-/** Separates `[SYNTHETIC]` fixture prefix so UI views can render it as a discrete badge. */
-export function splitSyntheticTitle(title: string): {
-  isSynthetic: boolean;
-  cleanTitle: string;
-} {
+/** Strips the internal `[SYNTHETIC]` marker from a display title. */
+export function splitSyntheticTitle(title: string): string {
   const match = title.match(SYNTHETIC_TITLE_PATTERN);
-  if (!match) {
-    return { isSynthetic: false, cleanTitle: title };
-  }
-  return { isSynthetic: true, cleanTitle: match[1].trim() };
+  return match ? match[1].trim() : title;
 }
 
 export interface UnitProgressEntryInput {

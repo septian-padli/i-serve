@@ -167,6 +167,50 @@ describe('lecturer ResultDetail SSR rendering', () => {
     expect(html).toContain(copy.resultDetail.versionsTitle);
   });
 
+  test('shows friendly rubric provenance and strips fixture title markers without UUID pins in both locales', () => {
+    const base = toLecturerResultDetail(PROTOTYPE_FIXTURES.results[0]!);
+    const withProvenance = {
+      ...base,
+      result: {
+        ...base.result,
+        versions: {
+          ...base.result.versions,
+          rubricVersionId: '11111111-1111-7111-8111-111111111111',
+          aiConfigurationVersionId: '22222222-2222-7222-8222-222222222222',
+        },
+        provenance: {
+          rubricLabel: 'Guest service conversation rubric',
+          rubricVersion: 2,
+          aiConfigurationVersion: 3,
+        },
+        session: {
+          ...base.result.session,
+          unitTitle: '[SYNTHETIC] Telephone Courtesy',
+          scenarioTitle: '[SYNTHETIC] Taking a Reservation',
+        },
+      },
+    };
+    for (const locale of ['en', 'id'] as const) {
+      const html = renderWithLecturerShell(
+        <ResultDetail
+          sessionSlug={withProvenance.result.session.status.sessionSlug}
+          initialDetail={withProvenance}
+        />,
+        locale,
+      );
+      const copy = getLecturerCopy(locale);
+      expect(html).toContain(copy.resultDetail.provenanceLabel);
+      expect(html).toContain('Guest service conversation rubric');
+      expect(html).toContain('Taking a Reservation');
+      expect(html).not.toContain('[SYNTHETIC]');
+      expect(html).not.toContain('11111111-1111-7111-8111-111111111111');
+      expect(html).not.toContain('22222222-2222-7222-8222-222222222222');
+      expect(html).not.toContain('Active workspace');
+      expect(html).not.toContain('Ruang kerja aktif');
+      expect(html).not.toContain('Synthetic');
+      expect(html).not.toContain('Sintetis');
+    }
+  });
   test('preserves No score recorded, Final score, Finished, and Withheld labels for key E2E states', () => {
     const base = toLecturerResultDetail(PROTOTYPE_FIXTURES.results[0]!);
     const withheldDetail = {

@@ -28,7 +28,6 @@ import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
-import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
 import { usePracticeContent } from './use-practice-content';
 import { useQueryClient } from '@tanstack/react-query';
 import { notifyStudentSessionMutation } from './student-cache';
@@ -1264,7 +1263,6 @@ export function ConversationLiveView({
     activeScenario.objectives.length > 0
       ? activeScenario.objectives
       : activeUnit.objectives;
-  const { isSynthetic } = splitSyntheticTitle(activeUnit.title);
   const metCount = objectives.filter(
     (obj) =>
       objectiveProgress.find((item) => item.key === obj.key)?.status === 'met',
@@ -1350,15 +1348,6 @@ export function ConversationLiveView({
                   {activeScenario.title}
                 </Heading>
 
-                {isSynthetic ? (
-                  <Badge
-                    variant="outline"
-                    size="sm"
-                    className="hidden shrink-0 sm:inline-flex"
-                  >
-                    {copy.learning.syntheticBadgeLabel}
-                  </Badge>
-                ) : null}
                 <ActivityBadge
                   activityType="conversation"
                   size="sm"
@@ -1965,14 +1954,6 @@ export function ConversationLiveView({
         className="w-[min(23rem,90vw)]"
       >
         <dl className="space-y-5 text-sm">
-          {isSynthetic ? (
-            <div>
-              <Badge variant="outline">
-                {copy.learning.syntheticBadgeLabel}
-              </Badge>
-            </div>
-          ) : null}
-
           {contextSummary ? (
             <div>
               <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">

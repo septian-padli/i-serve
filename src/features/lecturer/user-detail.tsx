@@ -27,6 +27,7 @@ import { keys } from '@/lib/query/keys';
 import {
   ActivityTypeBadge,
   formatUtcTimestamp,
+  splitSyntheticTitle,
 } from '@/features/dashboard/dashboard-shared';
 import {
   ApiProblemError,
@@ -297,10 +298,10 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
       cell: (row) => (
         <div className="space-y-0.5">
           <p className="font-medium text-foreground">
-            {row.session.scenarioTitle}
+            {splitSyntheticTitle(row.session.scenarioTitle)}
           </p>
           <p className="text-xs text-muted-foreground">
-            {row.session.unitTitle}
+            {splitSyntheticTitle(row.session.unitTitle)}
           </p>
         </div>
       ),
@@ -369,7 +370,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
               `/admin/results/${row.session.status.sessionSlug}`,
               locale,
             )}
-            label={`${copy.userDetail.inspectResultAction}: ${row.session.scenarioTitle}`}
+            label={`${copy.userDetail.inspectResultAction}: ${splitSyntheticTitle(row.session.scenarioTitle)}`}
             tooltip={copy.userDetail.inspectResultAction}
           />
         </div>
@@ -398,10 +399,10 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
 
         <div className="mt-3 min-w-0 space-y-1">
           <p className="break-words font-semibold text-foreground">
-            {row.session.scenarioTitle}
+            {splitSyntheticTitle(row.session.scenarioTitle)}
           </p>
           <p className="break-words text-xs text-muted-foreground">
-            {row.session.unitTitle}
+            {splitSyntheticTitle(row.session.unitTitle)}
           </p>
           <p className="text-xs text-muted-foreground">
             {formatUtcTimestamp(s.createdAt, locale)}
@@ -414,7 +415,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
               `/admin/results/${row.session.status.sessionSlug}`,
               locale,
             )}
-            aria-label={`${copy.userDetail.inspectResultAction}: ${row.session.scenarioTitle}`}
+            aria-label={`${copy.userDetail.inspectResultAction}: ${splitSyntheticTitle(row.session.scenarioTitle)}`}
           >
             {copy.userDetail.inspectResultAction}
           </Link>

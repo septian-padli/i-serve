@@ -15,6 +15,7 @@ import type { HistoryPage, SessionSummary } from '@/contracts/dto';
 import { getUiCopy } from '@/lib/ui/i18n';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
 import { Skeleton } from '@/components/ui/state-feedback';
 import {
   m03Client,
@@ -388,7 +389,9 @@ export function HistoryList({
     if (unitOptions.length > 1) return unitOptions;
     const seen = new Map<string, string>();
     for (const item of items) {
-      if (!seen.has(item.unitSlug)) seen.set(item.unitSlug, item.unitTitle);
+      if (!seen.has(item.unitSlug)) {
+        seen.set(item.unitSlug, splitSyntheticTitle(item.unitTitle));
+      }
     }
     return [
       { value: 'all', label: copy.history.allOption },
@@ -430,7 +433,7 @@ export function HistoryList({
               href={localeHref(`/app/history/${row.routeSlug}`, locale)}
               className="inline-flex items-center gap-1 rounded-sm underline-offset-4 transition-colors after:absolute after:inset-0 after:rounded-[inherit] hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              {row.summary.scenarioTitle}
+              {splitSyntheticTitle(row.summary.scenarioTitle)}
               <ChevronRight
                 className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0.5 group-hover:opacity-100 motion-reduce:transition-none"
                 aria-hidden="true"
@@ -438,7 +441,7 @@ export function HistoryList({
             </Link>
           </p>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            {row.summary.unitTitle}
+            {splitSyntheticTitle(row.summary.unitTitle)}
           </p>
         </div>
       ),
@@ -582,10 +585,10 @@ export function HistoryList({
         <div className="mt-2.5 flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">
-              {summary.scenarioTitle}
+              {splitSyntheticTitle(summary.scenarioTitle)}
             </h3>
             <p className="mt-0.5 truncate text-xs text-muted-foreground">
-              {summary.unitTitle}
+              {splitSyntheticTitle(summary.unitTitle)}
             </p>
           </div>
           {hasScore ? (

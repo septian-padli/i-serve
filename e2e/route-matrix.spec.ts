@@ -181,7 +181,7 @@ const LECTURER_EN: RouteCase[] = [
   { path: '/admin/learning/create', heading: 'Create Unit' },
   {
     path: '/admin/learning/telephone-courtesy',
-    heading: '[SYNTHETIC] Telephone Courtesy',
+    heading: 'Telephone Courtesy',
   },
   {
     path: '/admin/learning/telephone-courtesy/scenarios/create',
@@ -207,7 +207,7 @@ const LECTURER_ID: RouteCase[] = [
   { path: '/admin/learning/create?locale=id', heading: 'Buat Unit' },
   {
     path: '/admin/learning/telephone-courtesy?locale=id',
-    heading: '[SYNTHETIC] Telephone Courtesy',
+    heading: 'Telephone Courtesy',
   },
   {
     path: '/admin/learning/telephone-courtesy/scenarios/create?locale=id',

@@ -25,6 +25,7 @@ import {
   m02Client,
 } from '@/features/learning-content/api-client';
 import { m06Client } from '@/features/results/api-client';
+import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
 import {
   ConfirmDialog,
   ErrorState,
@@ -736,8 +737,9 @@ export function ScenarioDetail({
     );
   }
 
-  const unitTitle =
-    unit.draft?.content.title ?? unit.published?.content.title ?? unit.slug;
+  const unitTitle = splitSyntheticTitle(
+    unit.draft?.content.title ?? unit.published?.content.title ?? unit.slug,
+  );
   const activeScenario = scenario.draft ?? scenario.published;
   const hasDraft = scenario.draft !== null;
   const isPublished = scenario.status === 'published';
@@ -1080,7 +1082,9 @@ export function ScenarioDetail({
   return (
     <div className="space-y-6">
       <PageHeader
-        title={activeScenario?.content.title ?? scenario.slug}
+        title={splitSyntheticTitle(
+          activeScenario?.content.title ?? scenario.slug,
+        )}
         description={activeScenario?.content.summary ?? undefined}
         backLink={{
           label: unitTitle,
@@ -1096,7 +1100,11 @@ export function ScenarioDetail({
             label: unitTitle,
             href: localeHref(`/admin/learning/${unit.slug}`, locale),
           },
-          { label: activeScenario?.content.title ?? scenario.slug },
+          {
+            label: splitSyntheticTitle(
+              activeScenario?.content.title ?? scenario.slug,
+            ),
+          },
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
       />

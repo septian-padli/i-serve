@@ -21,7 +21,6 @@ import {
   SectionCard,
 } from '@/components/patterns';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SegmentedSwitch } from '@/components/ui/segmented-switch';
@@ -134,9 +133,7 @@ export function ConversationDetailView({
     publicScenario.objectives.length > 0
       ? publicScenario.objectives
       : publicUnit.objectives;
-  const { isSynthetic, cleanTitle: cleanUnitTitle } = splitSyntheticTitle(
-    publicUnit.title,
-  );
+  const cleanUnitTitle = splitSyntheticTitle(publicUnit.title);
 
   const micMessage =
     micStatus === 'checking'
@@ -197,9 +194,6 @@ export function ConversationDetailView({
           >
             {publicScenario.title}
           </Heading>
-          {isSynthetic ? (
-            <Badge variant="outline">{copy.learning.syntheticBadgeLabel}</Badge>
-          ) : null}
         </div>
       }
     >
@@ -316,7 +310,10 @@ export function ConversationDetailView({
               ariaLabel={copy.conversation.replay.modeLabel}
               fullWidthOnMobile
               options={[
-                { value: 'mock', label: 'Mock' },
+                {
+                  value: 'mock',
+                  label: copy.conversation.replay.guidedLabel,
+                },
                 { value: 'replay', label: copy.conversation.replay.label },
               ]}
               value={mode}

@@ -621,12 +621,14 @@ export function ScoreSeriesChart({
   activityStatistics,
   activityLabels,
   scalePrefix,
+  practiceSuffix,
   ariaLabel,
   emptyLabel,
 }: {
   activityStatistics: PilotStatistics;
   activityLabels: Record<ActivityType, string>;
   scalePrefix: string;
+  practiceSuffix: string;
   ariaLabel: string;
   emptyLabel: string;
 }) {
@@ -662,10 +664,10 @@ export function ScoreSeriesChart({
         };
         const parts = series.comparisonKey.split(':');
         const versionTag = parts[1] ?? '';
-        const syntheticTag = series.synthetic === true ? ' (syn)' : '';
+        const practiceTag = series.synthetic === true ? practiceSuffix : '';
         existing.rows.push({
-          key: `${item.activityType}|${series.comparisonKey}|${series.synthetic === true ? 'syn' : 'real'}`,
-          label: `${activityLabels[item.activityType]}${versionTag ? ` · ${versionTag}` : ''}${syntheticTag}`,
+          key: `${item.activityType}|${series.comparisonKey}`,
+          label: `${activityLabels[item.activityType]}${versionTag ? ` · ${versionTag}` : ''}${practiceTag}`,
           average,
           activityType: item.activityType,
           activityLabel: activityLabels[item.activityType],
@@ -679,7 +681,7 @@ export function ScoreSeriesChart({
     }
 
     return [...groups.entries()];
-  }, [activityStatistics, activityLabels, scalePrefix]);
+  }, [activityStatistics, activityLabels, scalePrefix, practiceSuffix]);
 
   if (scaleGroups.length === 0) {
     return (

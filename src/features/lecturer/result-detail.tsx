@@ -271,9 +271,7 @@ export function ResultDetail({
   const feedbackStatus = assessment?.feedbackStatus ?? status.feedbackStatus;
   const finalScore = assessment?.finalScore ?? session.finalScore;
 
-  const { cleanTitle: cleanUnitTitle, isSynthetic } = splitSyntheticTitle(
-    session.unitTitle,
-  );
+  const cleanUnitTitle = splitSyntheticTitle(session.unitTitle);
   const activityTheme = ACTIVITY_VISUAL_THEME[status.activityType];
   const formattedScore = formatResultScore(finalScore);
   const numericScore =
@@ -304,7 +302,7 @@ export function ResultDetail({
   return (
     <div className="space-y-6">
       <PageHeader
-        title={session.scenarioTitle}
+        title={splitSyntheticTitle(session.scenarioTitle)}
         description={
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
             <Link
@@ -1031,24 +1029,6 @@ export function ResultDetail({
                 </div>
               </div>
 
-              <div className="space-y-0.5 border-t border-border pt-2.5">
-                <dt className="text-[11px] text-muted-foreground">
-                  {copy.resultDetail.rubricVersionLabel}
-                </dt>
-                <dd className="break-all font-mono text-[11px] text-muted-foreground">
-                  {versions.rubricVersionId ?? copy.common.notSet}
-                </dd>
-              </div>
-
-              <div className="space-y-0.5">
-                <dt className="text-[11px] text-muted-foreground">
-                  {copy.resultDetail.aiConfigVersionLabel}
-                </dt>
-                <dd className="break-all font-mono text-[11px] text-muted-foreground">
-                  {versions.aiConfigurationVersionId}
-                </dd>
-              </div>
-
               {provenance ? (
                 <div className="space-y-0.5 border-t border-border pt-2.5">
                   <dt className="text-[11px] text-muted-foreground">
@@ -1058,12 +1038,6 @@ export function ResultDetail({
                     {provenance.rubricLabel} (v{provenance.rubricVersion}, AI v
                     {provenance.aiConfigurationVersion})
                   </dd>
-                </div>
-              ) : null}
-
-              {isSynthetic ? (
-                <div className="pt-1">
-                  <Badge variant="outline">{copy.common.syntheticBadge}</Badge>
                 </div>
               ) : null}
             </dl>

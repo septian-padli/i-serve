@@ -204,6 +204,11 @@ export interface AuthCopy {
     errorTitle: string;
     genericError: string;
   };
+  internalQa: {
+    title: string;
+    bodyEn: string;
+    bodyId: string;
+  };
   shell: {
     backToLanding: string;
     footerNote: string;
@@ -489,6 +494,13 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       errorTitle: 'Could not create Lecturer account',
       genericError:
         'Unable to create the account right now. Please check your details and try again.',
+    },
+    internalQa: {
+      title: 'Internal QA workspace · Ruang kerja QA internal',
+      bodyEn:
+        'This workspace contains practice and quality-assurance data for internal review. It is not certified evidence.',
+      bodyId:
+        'Ruang kerja ini berisi data latihan dan jaminan mutu untuk tinjauan internal. Data ini bukan bukti tersertifikasi.',
     },
     shell: {
       backToLanding: 'Back to home',
@@ -782,6 +794,13 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       errorTitle: 'Akun Dosen gagal dibuat',
       genericError:
         'Akun belum dapat dibuat saat ini. Periksa kembali isian Anda lalu coba lagi.',
+    },
+    internalQa: {
+      title: 'Internal QA workspace · Ruang kerja QA internal',
+      bodyEn:
+        'This workspace contains practice and quality-assurance data for internal review. It is not certified evidence.',
+      bodyId:
+        'Ruang kerja ini berisi data latihan dan jaminan mutu untuk tinjauan internal. Data ini bukan bukti tersertifikasi.',
     },
     shell: {
       backToLanding: 'Kembali ke beranda',

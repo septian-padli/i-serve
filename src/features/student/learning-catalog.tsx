@@ -676,9 +676,7 @@ export function LearningCatalog({
                     `/app/learning/${card.slug}`,
                     locale,
                   );
-                  const { isSynthetic, cleanTitle } = splitSyntheticTitle(
-                    card.title,
-                  );
+                  const cleanTitle = splitSyntheticTitle(card.title);
                   const unitNumber = (safePage - 1) * PAGE_SIZE + index + 1;
                   const unitStats = unitSessionStats[card.slug];
                   const unitProgress = unitProgressMap[card.slug];
@@ -719,15 +717,6 @@ export function LearningCatalog({
                             {copy.learning.unitIndexLabel(unitNumber)}
                           </span>
                           <div className="flex flex-wrap items-center gap-1.5">
-                            {isSynthetic ? (
-                              <Badge
-                                variant="neutral"
-                                size="sm"
-                                className="hidden sm:inline-flex"
-                              >
-                                {copy.learning.syntheticBadgeLabel}
-                              </Badge>
-                            ) : null}
                             {isUnitCompleted ? (
                               <Badge variant="success" size="sm">
                                 <CheckCircle2 aria-hidden="true" />

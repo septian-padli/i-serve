@@ -112,9 +112,8 @@ describe('Unit Detail projection state resolution', () => {
     expect(markup).not.toContain(copy.unitDetail.noAttemptsYet);
   });
 
-  test('renders [SYNTHETIC] prefix as a separate badge while keeping clean heading text', () => {
+  test('strips the [SYNTHETIC] prefix from the heading without a fixture badge', () => {
     for (const locale of ['en', 'id'] as const) {
-      const copy = getStudentUiCopy(locale);
       const markup = renderToStaticMarkup(
         <AppRouterContext.Provider value={MOCK_APP_ROUTER}>
           <PathnameContext.Provider value="/app/learning/handling-complaint">
@@ -138,8 +137,10 @@ describe('Unit Detail projection state resolution', () => {
       );
 
       expect(markup).not.toContain('[SYNTHETIC] Handling Complaint');
+      expect(markup).not.toContain('[SYNTHETIC]');
       expect(markup).toContain('>Handling Complaint<');
-      expect(markup).toContain(copy.learning.syntheticBadgeLabel);
+      expect(markup).not.toContain('Synthetic');
+      expect(markup).not.toContain('Sintetis');
     }
   });
 

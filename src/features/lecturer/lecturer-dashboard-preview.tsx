@@ -18,6 +18,7 @@ import { LecturerDashboard } from '@/features/dashboard/lecturer-dashboard';
 import {
   SessionOutcomeDisplay,
   formatUtcTimestamp,
+  splitSyntheticTitle,
 } from '@/features/dashboard/dashboard-shared';
 import type { DashboardState } from '@/features/dashboard/types';
 import { buildPreviewDashboardData } from './lecturer-dashboard-preview-data';
@@ -199,7 +200,9 @@ function PreviewControls({
                   <SelectItem value="persisted">
                     {id ? 'Data tersimpan' : 'Persisted data'}
                   </SelectItem>
-                  <SelectItem value="mock">Mock UI</SelectItem>
+                  <SelectItem value="mock">
+                    {id ? 'Pratinjau UI' : 'UI preview'}
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -246,18 +249,18 @@ function PreviewControls({
           </div>
           {source === 'mock' ? (
             <Badge variant="secondary" size="sm">
-              {id ? 'Mock · Pratinjau UI' : 'Mock · UI preview'}
+              {id ? 'Pratinjau · Data UI' : 'Preview · UI data'}
             </Badge>
           ) : null}
         </div>
         <p className="text-xs text-muted-foreground" role="status">
           {source === 'mock'
             ? id
-              ? 'Data sintetis di memori (contoh: 7–9 Des 2026). Detail baris dibuka di sandbox; bukan penilaian akademik.'
-              : 'Synthetic in-memory UI data (sample: Dec 7–9, 2026). Row details stay in this sandbox; not academic assessments.'
+              ? 'Data pratinjau di memori (contoh: 7–9 Des 2026). Detail baris dibuka di sandbox; bukan penilaian akademik.'
+              : 'In-memory preview data (sample: Dec 7–9, 2026). Row details stay in this sandbox; not academic assessments.'
             : id
-              ? 'Menggunakan API data tersimpan (development dapat berisi seed sintetis).'
-              : 'Using persisted API data (development data may include synthetic seeds).'}
+              ? 'Menggunakan data API tersimpan.'
+              : 'Using persisted API data.'}
         </p>
         {storageBlocked ? (
           <p role="status" className="text-xs text-muted-foreground">
@@ -302,8 +305,8 @@ function PreviewControls({
                 ? 'Periksa tanggal: gunakan tanggal yang valid dan jangan melewati tanggal akhir.'
                 : 'Check the dates: use valid dates and a start that does not follow the end.'
               : id
-                ? 'Simulasi gagal memuat. Coba lagi untuk kembali ke data mock terisi.'
-                : 'Simulated load failure. Retry to return to populated mock data.'
+                ? 'Simulasi gagal memuat. Coba lagi untuk kembali ke data pratinjau terisi.'
+                : 'Simulated load failure. Retry to return to populated preview data.'
             : null
         }
         onRetry={reset}
@@ -312,8 +315,8 @@ function PreviewControls({
         onPreviewDetail={openDetail}
         overallDescription={
           id
-            ? 'Jumlah sesi dan status hasil dari data sintetis di memori; sesi tanpa skor tetap dibedakan dari skor nol.'
-            : 'Session counts and outcome states from in-memory synthetic preview data, keeping non-scored attempts distinct from zero.'
+            ? 'Jumlah sesi dan status hasil dari data pratinjau di memori; sesi tanpa skor tetap dibedakan dari skor nol.'
+            : 'Session counts and outcome states from in-memory preview data, keeping non-scored attempts distinct from zero.'
         }
         periodFilter={{
           fromDate,
@@ -350,23 +353,25 @@ function PreviewControls({
         <div
           ref={detailRef}
           role="region"
-          aria-label={id ? 'Detail pratinjau mock' : 'Mock preview details'}
+          aria-label={id ? 'Detail pratinjau' : 'Preview details'}
           tabIndex={-1}
           className="mt-6 scroll-mt-6 outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <SectionCard
-            title={id ? 'Detail pratinjau mock' : 'Mock preview details'}
+            title={id ? 'Detail pratinjau' : 'Preview details'}
             description={
               id
-                ? 'Hanya data sintetis di memori. Tidak ada perubahan akun atau hasil tersimpan.'
-                : 'Synthetic in-memory data only. No persisted account or result changes.'
+                ? 'Hanya data pratinjau di memori. Tidak ada perubahan akun atau hasil tersimpan.'
+                : 'In-memory preview data only. No persisted account or result changes.'
             }
           >
             <div className="space-y-3">
               <p className="font-medium">
                 {student?.studentLabel ??
-                  unit?.unitTitle ??
-                  result?.session.scenarioTitle}
+                  (unit ? splitSyntheticTitle(unit.unitTitle) : undefined) ??
+                  (result
+                    ? splitSyntheticTitle(result.session.scenarioTitle)
+                    : undefined)}
               </p>
               {student || unit ? (
                 <p className="text-sm">
@@ -388,7 +393,8 @@ function PreviewControls({
               {result ? (
                 <>
                   <p className="text-sm">
-                    {result.studentName} · {result.session.unitTitle}
+                    {result.studentName} ·{' '}
+                    {splitSyntheticTitle(result.session.unitTitle)}
                   </p>
                   <SessionOutcomeDisplay
                     locale={locale}

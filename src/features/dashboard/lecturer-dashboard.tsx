@@ -44,6 +44,7 @@ import {
   SessionOutcomeDisplay,
   formatAttemptTimestamp,
   formatUtcTimestamp,
+  splitSyntheticTitle,
 } from './dashboard-shared';
 import {
   CefrDistributionChart,
@@ -63,6 +64,14 @@ import {
   type LecturerUnitStat,
 } from './types';
 
+function displayComparisonKey(comparisonKey: string): string {
+  const parts = comparisonKey.split(':');
+  const last = parts[parts.length - 1];
+  if (parts.length > 1 && (last === 'synthetic' || last === 'real')) {
+    return parts.slice(0, -1).join(':');
+  }
+  return comparisonKey;
+}
 export type PeriodPreset = 'all' | '7d' | '30d' | 'custom';
 
 export interface LecturerPeriodFilterProps {
@@ -470,10 +479,12 @@ export function LecturerDashboard({
         header: copy.lecturer.columns.unit,
         isRowHeader: true,
         enableSorting: true,
-        sortValue: (row) => row.unitTitle,
+        sortValue: (row) => splitSyntheticTitle(row.unitTitle),
         cell: (row) => (
           <div className="space-y-0.5">
-            <p className="font-medium text-foreground">{row.unitTitle}</p>
+            <p className="font-medium text-foreground">
+              {splitSyntheticTitle(row.unitTitle)}
+            </p>
             <p className="text-xs text-muted-foreground">
               {copy.lecturer.columns.scenarios}:{' '}
               {row.scenarioCount ?? copy.common.unavailableLabel}
@@ -1015,11 +1026,11 @@ export function LecturerDashboard({
                               </div>
                               {series.synthetic === true ? (
                                 <Badge variant="neutral" size="sm">
-                                  {copy.lecturer.syntheticSeriesLabel}
+                                  {copy.lecturer.practiceSeriesLabel}
                                 </Badge>
                               ) : null}
                               <p className="break-words text-muted-foreground">
-                                {series.comparisonKey}
+                                {displayComparisonKey(series.comparisonKey)}
                               </p>
                               <p className="leading-relaxed text-muted-foreground">
                                 {copy.common.scoreScaleLabel}:{' '}
@@ -1054,6 +1065,7 @@ export function LecturerDashboard({
                 activityStatistics={resolvedData.activityStatistics}
                 activityLabels={copy.common.activityLabels}
                 scalePrefix={copy.lecturer.scoreScalePrefix}
+                practiceSuffix={copy.lecturer.practiceSeriesSuffix}
                 ariaLabel={copy.lecturer.scoreComparisonAriaLabel}
                 emptyLabel={copy.lecturer.scoreComparisonEmptyLabel}
               />
@@ -1235,10 +1247,10 @@ export function LecturerDashboard({
                               </time>
                             </div>
                             <p className="text-sm font-semibold text-foreground">
-                              {entry.session.scenarioTitle}
+                              {splitSyntheticTitle(entry.session.scenarioTitle)}
                             </p>
                             <p className="text-xs text-muted-foreground">
-                              {entry.session.unitTitle}
+                              {splitSyntheticTitle(entry.session.unitTitle)}
                             </p>
                           </div>
                         </div>

@@ -137,8 +137,9 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
         }),
       ).toBeVisible();
       await expect(
-        continueSection.getByText('Synthetic', { exact: true }).first(),
-      ).toBeVisible();
+        continueSection.getByText('Synthetic', { exact: true }),
+      ).toHaveCount(0);
+      await expect(continueSection).not.toContainText('[SYNTHETIC]');
       await expect(
         continueSection.getByText('2 / 2 activities completed', {
           exact: true,
@@ -440,12 +441,14 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
     await expect(activitySection).toContainText('Catch the Point');
     await expect(activitySection).toContainText('Language Boost');
     await expect(activitySection).toContainText(
-      'e2e-synthetic-activity-rubric:v1:cefr-weighted-v1:0-100:synthetic',
+      'e2e-synthetic-activity-rubric:v1:cefr-weighted-v1:0-100',
     );
     await expect(activitySection).toContainText(
-      'e2e-synthetic-activity-rubric:v2:cefr-weighted-v1:0-10:synthetic',
+      'e2e-synthetic-activity-rubric:v2:cefr-weighted-v1:0-10',
     );
-    await expect(activitySection).toContainText('Synthetic series');
+    await expect(activitySection).toContainText('Practice series');
+    await expect(activitySection).not.toContainText('Synthetic series');
+    await expect(activitySection).not.toContainText(':synthetic');
 
     const statsRes = await page.request.get('/api/v1/statistics');
     expect(statsRes.ok()).toBe(true);
@@ -525,7 +528,7 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
     ).toHaveCount(0);
     await page.getByRole('button', { name: 'Reset filters' }).first().click();
 
-    await selectFilter(page, 'Unit', '[SYNTHETIC] Telephone Courtesy');
+    await selectFilter(page, 'Unit', 'Telephone Courtesy');
     await selectFilter(page, 'Scenario', 'Taking a Reservation by Phone');
     await selectFilter(page, 'Activity', 'Catch the Point');
     await expect(

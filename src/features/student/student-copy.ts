@@ -33,7 +33,6 @@ export interface StudentUiCopy {
     backToLearning: string;
     backToHistory: string;
     backToUnit: string;
-    syntheticBadge: string;
     simulationBadge: string;
     noScore: string;
     openUnit: string;
@@ -67,7 +66,6 @@ export interface StudentUiCopy {
     allActivitiesOption: string;
     unitsHeading: string;
     unitVersionPrefix: string;
-    syntheticBadgeLabel: string;
     unitIndexLabel: (index: number) => string;
     unitCompletedLabel: string;
     unitInProgressLabel: string;
@@ -217,6 +215,7 @@ export interface StudentUiCopy {
     cancelledResultBody: string;
     replay: {
       modeLabel: string;
+      guidedLabel: string;
       label: string;
       fileLabel: string;
       missingFile: string;
@@ -510,8 +509,7 @@ export interface StudentUiCopy {
     unitVersionLabel: string;
     scenarioVersionLabel: string;
     configVersionLabel: string;
-    rubricPinLabel: string;
-    aiPinLabel: string;
+    provenanceLabel: string;
     assessmentTitle: string;
     scoreLabel: string;
     zeroScoreNote: string;
@@ -629,7 +627,6 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       backToLearning: 'Back to learning catalog',
       backToHistory: 'Back to history',
       backToUnit: 'Back to unit',
-      syntheticBadge: 'Active',
       simulationBadge: 'Practice',
       noScore: 'No score recorded',
       openUnit: 'Open unit',
@@ -711,7 +708,6 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       allActivitiesOption: 'All activities',
       unitsHeading: 'Available units',
       unitVersionPrefix: 'Version',
-      syntheticBadgeLabel: 'Synthetic',
       unitIndexLabel: (index) => `Unit ${String(index).padStart(2, '0')}`,
       unitCompletedLabel: 'Completed',
       unitInProgressLabel: 'In progress',
@@ -903,15 +899,16 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         'This attempt was cancelled before completion. It appears in your history with Not scored status.',
       replay: {
         modeLabel: 'Conversation mode',
-        label: 'AI Replay',
-        fileLabel: 'AI guest clip (WAV)',
-        missingFile: 'Choose a WAV clip to start AI Replay.',
+        guidedLabel: 'Guided practice',
+        label: 'Audio clip',
+        fileLabel: 'Guest audio clip (WAV)',
+        missingFile: 'Choose a WAV clip to start the audio preview.',
         playbackError:
           'This clip could not be played. Choose a valid WAV file.',
-        listening: 'Use Student turn to play the guest clip.',
-        finishedTitle: 'Replay finished',
-        complete: 'Replay runs locally without assessment or history.',
-        cancelDescription: 'Stop this replay and end the preview?',
+        listening: 'Use the Student turn to play the guest clip.',
+        finishedTitle: 'Audio preview finished',
+        complete: 'The clip plays locally without assessment or history.',
+        cancelDescription: 'Stop this playback and end the preview?',
       },
       detail: {
         subtitle: 'Prepare your role and audio before entering the live call.',
@@ -1259,12 +1256,11 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       startedAtLabel: 'Started at',
       endedAtLabel: 'Ended at',
       sessionRefLabel: 'Canonical reference',
-      versionsTitle: 'Technical session info',
+      versionsTitle: 'Session version info',
       unitVersionLabel: 'Unit version',
       scenarioVersionLabel: 'Scenario version',
       configVersionLabel: 'Config version',
-      rubricPinLabel: 'Rubric version ID',
-      aiPinLabel: 'AI config version ID',
+      provenanceLabel: 'Rubric and AI version',
       assessmentTitle: 'Assessment outcome',
       scoreLabel: 'Activity score',
       zeroScoreNote:
@@ -1414,7 +1410,6 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       backToLearning: 'Kembali ke katalog pembelajaran',
       backToHistory: 'Kembali ke riwayat',
       backToUnit: 'Kembali ke unit',
-      syntheticBadge: 'Aktif',
       simulationBadge: 'Latihan',
       noScore: 'Belum ada skor',
       openUnit: 'Buka unit',
@@ -1496,7 +1491,6 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       allActivitiesOption: 'Semua aktivitas',
       unitsHeading: 'Unit tersedia',
       unitVersionPrefix: 'Versi',
-      syntheticBadgeLabel: 'Sintetis',
       unitIndexLabel: (index) => `Unit ${String(index).padStart(2, '0')}`,
       unitCompletedLabel: 'Selesai',
       unitInProgressLabel: 'Sedang berjalan',
@@ -1688,14 +1682,15 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         'Percobaan ini dibatalkan sebelum selesai dan tercatat di riwayat dengan status Tidak dinilai.',
       replay: {
         modeLabel: 'Mode percakapan',
-        label: 'Replay AI',
-        fileLabel: 'Klip suara tamu AI (WAV)',
-        missingFile: 'Pilih klip WAV untuk memulai Replay AI.',
+        guidedLabel: 'Latihan terpandu',
+        label: 'Klip audio',
+        fileLabel: 'Klip suara tamu (WAV)',
+        missingFile: 'Pilih klip WAV untuk memulai pratinjau audio.',
         playbackError:
           'Klip ini tidak bisa diputar. Pilih file WAV yang valid.',
         listening: 'Gunakan Giliran mahasiswa untuk memutar klip suara tamu.',
-        finishedTitle: 'Replay selesai',
-        complete: 'Replay berjalan secara lokal tanpa penilaian atau riwayat.',
+        finishedTitle: 'Pratinjau audio selesai',
+        complete: 'Klip diputar secara lokal tanpa penilaian atau riwayat.',
         cancelDescription: 'Hentikan pemutaran dan akhiri pratinjau ini?',
       },
       detail: {
@@ -2048,12 +2043,11 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       startedAtLabel: 'Waktu mulai',
       endedAtLabel: 'Waktu selesai',
       sessionRefLabel: 'Referensi kanonis',
-      versionsTitle: 'Info teknis sesi',
+      versionsTitle: 'Info versi sesi',
       unitVersionLabel: 'Versi unit',
       scenarioVersionLabel: 'Versi skenario',
       configVersionLabel: 'Versi konfigurasi',
-      rubricPinLabel: 'ID versi rubrik',
-      aiPinLabel: 'ID versi konfigurasi AI',
+      provenanceLabel: 'Versi rubrik dan AI',
       assessmentTitle: 'Hasil penilaian',
       scoreLabel: 'Skor aktivitas',
       zeroScoreNote:

@@ -426,7 +426,7 @@ export function UnitDetailView({
     );
   }
 
-  const { isSynthetic, cleanTitle } = splitSyntheticTitle(publicUnit.title);
+  const cleanTitle = splitSyntheticTitle(publicUnit.title);
   const {
     hasReadyProgress,
     unitTotal,
@@ -437,18 +437,8 @@ export function UnitDetailView({
   } = deriveUnitProgressStatus(unitProgress);
 
   const unitStatusBadges =
-    isSynthetic || isUnitCompleted || isUnitInProgress ? (
-      <div
-        className={cn(
-          'flex flex-wrap items-center gap-1.5',
-          !isUnitCompleted && !isUnitInProgress && 'hidden lg:flex',
-        )}
-      >
-        {isSynthetic ? (
-          <Badge variant="neutral" size="sm" className="hidden lg:inline-flex">
-            {copy.learning.syntheticBadgeLabel}
-          </Badge>
-        ) : null}
+    isUnitCompleted || isUnitInProgress ? (
+      <div className="flex flex-wrap items-center gap-1.5">
         {isUnitCompleted ? (
           <Badge variant="success" size="sm">
             <CheckCircle2 aria-hidden="true" />

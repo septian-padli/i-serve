@@ -31,6 +31,9 @@ export async function assertPageStructure(
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     expectedHeading,
   );
+  await expect(page.locator('body')).not.toContainText(
+    /\[SYNTHETIC\]|Synthetic series|Seri sintetis/,
+  );
 }
 
 export interface NavLink {
