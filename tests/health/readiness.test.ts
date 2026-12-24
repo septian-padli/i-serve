@@ -3,6 +3,7 @@ import net from 'node:net';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { problemSchema } from '../../src/contracts/dto';
 import { closeAuthDatabase } from '../../src/infrastructure/auth/database';
+import { resetMailerForTests } from '../../src/infrastructure/email';
 import {
   closeHealthDatabaseForTests,
   resetHealthCapabilityCacheForTests,
@@ -94,6 +95,7 @@ beforeAll(async () => {
   delete process.env.ENABLE_QUEUE_DISPATCH;
   disableSmtp();
   useTestDatabase();
+  resetMailerForTests();
   resetHealthCapabilityCacheForTests();
   await closeAuthDatabase();
 });
@@ -110,6 +112,7 @@ afterAll(async () => {
   await closeAuthDatabase();
   await closeHealthDatabaseForTests();
   restoreEnvironment();
+  resetMailerForTests();
   resetHealthCapabilityCacheForTests();
 });
 
@@ -166,6 +169,7 @@ describe('readiness', () => {
   test('fails when email is required but SMTP is absent', async () => {
     disableSmtp();
     process.env.ISERVE_REQUIRED_CAPABILITIES = 'email';
+    resetMailerForTests();
     resetHealthCapabilityCacheForTests();
 
     const response = await getReady();
@@ -175,6 +179,7 @@ describe('readiness', () => {
   test('stays ready when SMTP is absent but email is not required', async () => {
     disableSmtp();
     delete process.env.ISERVE_REQUIRED_CAPABILITIES;
+    resetMailerForTests();
     resetHealthCapabilityCacheForTests();
 
     const response = await getReady();
