@@ -154,6 +154,11 @@ export function evaluateStagingResetPlan(input: {
   if (storagePurgeRequested && ownership.profile !== 'live') {
     blockers.push('storage-purge-unverified:live ownership marker required');
   }
+  if (storagePurgeRequested && localRehearsal) {
+    blockers.push(
+      'storage-purge:local-rehearsal-unsupported (purge script refuses loopback targets; reset without purge or use staging)',
+    );
+  }
   return {
     localRehearsal,
     target,
@@ -305,6 +310,7 @@ export async function runStagingReset(
 
 export function createStagingResetStore(
   client: DatabaseClient,
+  options: { localRehearsal?: boolean } = {},
 ): StagingResetStore {
   return {
     async readDatabaseComment() {
@@ -314,7 +320,10 @@ export function createStagingResetStore(
       await clearDatabaseOwnershipMarker(client);
     },
     async resetDatabase(databaseUrl) {
-      return resetDatabase(databaseUrl, 'staging');
+      return resetDatabase(
+        databaseUrl,
+        options.localRehearsal === true ? 'local-rehearsal' : 'staging',
+      );
     },
   };
 }
@@ -411,7 +420,9 @@ if (import.meta.main) {
       assertStagingResetFingerprint(target, options.confirmFingerprint);
     }
     client = createDatabaseClient(env.DATABASE_URL!);
-    const store = createStagingResetStore(client);
+    const store = createStagingResetStore(client, {
+      localRehearsal: options.localRehearsal,
+    });
     const bucket = createAssetStorageMarkerBucket(getAssetStorage());
     if (!options.execute) {
       const databaseComment = await store.readDatabaseComment();

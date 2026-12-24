@@ -440,10 +440,9 @@ describe('local rehearsal reset guards', () => {
     },
   );
 
-  test('executes local rehearsal reset with the same marker, fingerprint, authorization and purge guards', async () => {
-    const env = localResetEnv({ [STAGING_RESET_STORAGE_PURGE_ENV]: '1' });
+  test('executes local rehearsal reset with the same marker, fingerprint and authorization guards', async () => {
+    const env = localResetEnv();
     const world = new FakeResetWorld();
-    world.deleted = 2;
     const target = buildSeedTarget(env);
     const report = await runStagingReset({
       env,
@@ -464,16 +463,41 @@ describe('local rehearsal reset guards', () => {
       storage: 'cleared',
     });
     expect(report.storagePurge).toEqual({
-      requested: true,
-      executed: true,
-      deleted: 2,
+      requested: false,
+      executed: false,
     });
     expect(world.calls).toEqual([
       'clear-database-marker',
       'delete-storage-marker',
-      'purge-storage',
       `reset-database:${env.DATABASE_URL}`,
     ]);
+  });
+
+  test('refuses local rehearsal storage purge before clearing ownership markers', async () => {
+    const env = localResetEnv({ [STAGING_RESET_STORAGE_PURGE_ENV]: '1' });
+    const world = new FakeResetWorld();
+    let caught: unknown;
+    try {
+      await runStagingReset({
+        env,
+        localRehearsal: true,
+        confirmFingerprint: buildSeedTarget(env).fingerprint,
+        deps: {
+          store: world.store,
+          bucket: world.bucket,
+          purgeStorage: world.purgeStorage,
+          resetDatabase: world.resetDatabase,
+        },
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(StagingResetRefusal);
+    expect((caught as Error).message).toMatch(
+      /storage-purge:local-rehearsal-unsupported/,
+    );
+    expect(world.storagePurgeCalls).toBe(0);
+    expect(world.calls).toEqual([]);
   });
 
   test('local rehearsal refuses storage purge when ownership markers mismatch', async () => {

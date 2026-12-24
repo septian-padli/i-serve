@@ -603,6 +603,7 @@ describe('deploy.sh rollout safety', () => {
       );
       expect(preflight).toBeDefined();
       expect(preflightArgText(preflight!)).toContain('--production');
+      expect(preflightArgText(preflight!)).toContain('--require-profile client');
     } finally {
       harness.cleanup();
     }
