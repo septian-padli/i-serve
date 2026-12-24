@@ -10,8 +10,18 @@ import { getSharedEvidenceStore } from '../../src/infrastructure/evidence/local-
 import { getLogger } from '../../src/infrastructure/observability/logger';
 import { startQueueBoss } from '../../src/infrastructure/queue/boss';
 import { createConversationWorker } from '../../src/worker';
+import {
+  DEFAULT_WORKER_HEARTBEAT_FILE,
+  resetWorkerHeartbeat,
+  startWorkerHeartbeat,
+} from '../../src/worker/heartbeat';
 
 const logger = getLogger().child({ component: 'runtime-worker' });
+
+// A restart must not inherit a fresh-looking heartbeat from the previous
+// process: remove it before any startup work, then touch it only after the
+// worker is running and the liveness probe still reaches PostgreSQL.
+resetWorkerHeartbeat(DEFAULT_WORKER_HEARTBEAT_FILE);
 
 async function main() {
   const environment = getServerEnvironment();
@@ -48,8 +58,16 @@ async function main() {
   await worker.start();
   logger.info('Background worker ready');
 
+  const heartbeat = startWorkerHeartbeat({
+    path: DEFAULT_WORKER_HEARTBEAT_FILE,
+    probe: async () => {
+      await getAuthSql()`SELECT 1 AS alive`;
+    },
+  });
+
   let shuttingDown = false;
   const shutdown = async (signal: string) => {
+    heartbeat?.stop();
     if (shuttingDown) return;
     shuttingDown = true;
     logger.info({ signal }, 'Shutting down background worker');

@@ -19,6 +19,8 @@ const DEPLOYED_SCRIPTS = [
   'scripts/database/seed-accounts.ts',
   'scripts/database/seed-banners.ts',
   'scripts/runtime/ai-deployment-preflight.ts',
+  'scripts/storage/backup-object.ts',
+  'scripts/storage/backup-garage-assets.ts',
   'scripts/storage/purge-staging-bucket.ts',
 ] as const;
 
@@ -100,6 +102,9 @@ describe('final-image checker', () => {
     expect(checker).toContain(
       '/app/scripts/runtime/ai-deployment-preflight.ts',
     );
+    expect(checker).toContain('/app/src/worker/heartbeat.ts');
+    expect(checker).toContain('/app/scripts/storage/backup-object.ts');
+    expect(checker).toContain('/app/scripts/storage/backup-garage-assets.ts');
     expect(checker).toContain('.Config.User');
   });
 
