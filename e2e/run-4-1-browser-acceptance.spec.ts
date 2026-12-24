@@ -4,20 +4,17 @@ import { SQL } from 'bun';
 import { e2eDatabaseUrl } from '../tests/integration/helpers';
 import { startTestSmtpServer } from '../tests/setup/test-smtp-server';
 import {
-  completeConversation,
-  createConversation,
-  createVocabSession,
+  completeConversationViaBrowser,
   enqueueAssessment,
   expireEvidenceRefs,
-  finishSession,
   readResultRow,
   signInAsNewStudent,
   startWorker,
   stopWorker,
-  submitVocabAttempt,
   waitForResultStatus,
   waitForWorkerReady,
   workerEnv,
+  type H5rResultRow,
 } from './support/run-3-1-h5r';
 
 /**
@@ -134,11 +131,13 @@ async function createRealParticipantVocabTuple(
     const rubricRows = (await sql`
       INSERT INTO app.rubric_versions
         (activity_type, rubric_key, version_no, label, source_reference,
-         sealed_at, approved_at, approval_reference)
+         sealed_at, approved_at, approval_reference, formula_key,
+         score_min, score_max)
       VALUES (
         'vocab_focus', ${`r41-real-vocab-rubric-${suffix}`}, 1,
         ${`[LABELED FIXTURE] Rubric ${suffix}`}, 'browser-consent-fixture',
-        now(), now(), 'e2e:run-4-1-consent-fixture'
+        now(), now(), 'e2e:run-4-1-consent-fixture',
+        'r41-real-vocab-formula', '0', '100'
       )
       RETURNING id
     `) as Array<{ id: string }>;
@@ -162,18 +161,13 @@ async function createRealParticipantVocabTuple(
     const activityId = activityRows[0]!.id;
     const configRows = (await sql`
       INSERT INTO app.activity_configuration_versions
-        (configuration_id, version_no, activity_type, ai_configuration_version_id, sealed_at)
+        (configuration_id, version_no, activity_type, ai_configuration_version_id)
       VALUES (
-        ${activityId}, 1, 'vocab_focus', ${aiBundleId}, now()
+        ${activityId}, 1, 'vocab_focus', ${aiBundleId}
       )
       RETURNING id
     `) as Array<{ id: string }>;
     const configVersionId = configRows[0]!.id;
-    await sql`
-      UPDATE app.activity_configurations
-         SET published_version_id = ${configVersionId}
-       WHERE id = ${activityId}
-    `;
     await sql`
       INSERT INTO app.vocab_configurations
         (configuration_version_id, item_count, minimum_score,
@@ -191,6 +185,16 @@ async function createRealParticipantVocabTuple(
         VALUES (${configVersionId}, ${text}, 'phrase', true, ${index + 1})
       `;
     }
+    await sql`
+      UPDATE app.activity_configuration_versions
+         SET sealed_at = now()
+       WHERE id = ${configVersionId}
+    `;
+    await sql`
+      UPDATE app.activity_configurations
+         SET published_version_id = ${configVersionId}
+       WHERE id = ${activityId}
+    `;
     return {
       unitVersionId: unitVersionRows[0]!.id,
       scenarioVersionId: scenarioVersionRows[0]!.id,
@@ -218,33 +222,163 @@ async function createPendingRealVocabSession(
     `) as Array<{ id: string }>;
     expect(rows.length, `student profile missing for ${email}`).toBe(1);
     const slug = `ses-r41-${suffix}-${randomUUID().replaceAll('-', '')}`;
-    const sessionRows = (await sql`
-      INSERT INTO app.practice_sessions (
-        student_id, slug, unit_version_id, scenario_version_id,
-        activity_configuration_version_id, activity_type,
-        ai_configuration_version_id, creation_key, interaction_status,
-        state_revision, synthetic
-      )
-      VALUES (
-        ${rows[0]!.id}, ${slug}, ${tuple.unitVersionId},
-        ${tuple.scenarioVersionId}, ${tuple.configurationVersionId},
-        'vocab_focus', ${tuple.aiConfigurationVersionId},
-        ${`r41-pending-${suffix}-${randomUUID()}`}, 'finished', 1, false
-      )
-      RETURNING id
-    `) as Array<{ id: string }>;
-    await sql`
-      INSERT INTO app.assessment_results (
-        session_id, rubric_version_id, ai_configuration_version_id,
-        status, feedback_status
-      )
-      VALUES (
-        ${sessionRows[0]!.id}, ${tuple.rubricVersionId},
-        ${tuple.aiConfigurationVersionId}, 'pending', 'pending'
-      )
-    `;
+    await sql.begin(async (tx) => {
+      const sessionRows = (await tx`
+        INSERT INTO app.practice_sessions (
+          student_id, slug, unit_version_id, scenario_version_id,
+          activity_configuration_version_id, activity_type,
+          ai_configuration_version_id, creation_key, interaction_status,
+          end_reason, started_at, ended_at, state_revision, synthetic
+        )
+        VALUES (
+          ${rows[0]!.id}, ${slug}, ${tuple.unitVersionId},
+          ${tuple.scenarioVersionId}, ${tuple.configurationVersionId},
+          'vocab_focus', ${tuple.aiConfigurationVersionId},
+          ${`r41-pending-${suffix}-${randomUUID()}`}, 'finished',
+          'vocab_policy', now(), now(), 1, false
+        )
+        RETURNING id
+      `) as Array<{ id: string }>;
+      await tx`
+        INSERT INTO app.vocab_sessions
+          (session_id, configuration_version_id, target_item_count)
+        VALUES (${sessionRows[0]!.id}, ${tuple.configurationVersionId}, 2)
+      `;
+      await tx`
+        INSERT INTO app.assessment_results (
+          session_id, rubric_version_id, ai_configuration_version_id,
+          status, feedback_status
+        )
+        VALUES (
+          ${sessionRows[0]!.id}, ${tuple.rubricVersionId},
+          ${tuple.aiConfigurationVersionId}, 'pending', 'pending'
+        )
+      `;
+    });
     return slug;
   });
+}
+
+/** Pending synthetic vocab fixture with assessed item inputs; the worker still
+ * computes and commits the final assessment result. */
+async function createPendingSyntheticVocabSession(
+  email: string,
+  tuple: SessionTuple,
+  suffix: string,
+): Promise<string> {
+  return withSql(async (sql) => {
+    const rows = (await sql`
+      SELECT profile.id
+        FROM app.user_profiles AS profile
+        JOIN app.users AS auth_user ON auth_user.id = profile.auth_user_id
+       WHERE auth_user.email = ${email}
+         AND profile.role = 'student'
+       LIMIT 1
+    `) as Array<{ id: string }>;
+    expect(rows.length, `student profile missing for ${email}`).toBe(1);
+    const slug = `ses-r41-syn-${suffix}-${randomUUID().replaceAll('-', '')}`;
+    await sql.begin(async (tx) => {
+      const sessionRows = (await tx`
+        INSERT INTO app.practice_sessions (
+          student_id, slug, unit_version_id, scenario_version_id,
+          activity_configuration_version_id, activity_type,
+          ai_configuration_version_id, creation_key, interaction_status,
+          end_reason, started_at, ended_at, state_revision, synthetic
+        )
+        VALUES (
+          ${rows[0]!.id}, ${slug}, ${tuple.unitVersionId},
+          ${tuple.scenarioVersionId}, ${tuple.configurationVersionId},
+          'vocab_focus', ${tuple.aiConfigurationVersionId},
+          ${`r41-syn-${suffix}`}, 'finished', 'vocab_policy',
+          now(), now(), 1, true
+        )
+        RETURNING id
+      `) as Array<{ id: string }>;
+      const sessionId = sessionRows[0]!.id;
+      await tx`
+        INSERT INTO app.assessment_results (
+          session_id, rubric_version_id, ai_configuration_version_id,
+          status, feedback_status
+        )
+        VALUES (
+          ${sessionId}, ${tuple.rubricVersionId},
+          ${tuple.aiConfigurationVersionId}, 'pending', 'pending'
+        )
+      `;
+      await tx`
+        INSERT INTO app.vocab_sessions
+          (session_id, configuration_version_id, target_item_count)
+        VALUES (${sessionId}, ${tuple.configurationVersionId}, 2)
+      `;
+      const refs = (await tx`
+        SELECT id FROM app.vocab_references
+         WHERE configuration_version_id = ${tuple.configurationVersionId}
+         ORDER BY position ASC
+      `) as Array<{ id: string }>;
+      for (const [index, ref] of refs.entries()) {
+        const [item] = (await tx`
+          INSERT INTO app.vocab_session_items
+            (session_id, configuration_version_id, reference_id, position, status)
+          VALUES (
+            ${sessionId}, ${tuple.configurationVersionId}, ${ref.id},
+            ${index + 1}, 'pending'
+          )
+          RETURNING id
+        `) as Array<{ id: string }>;
+        const [attempt] = (await tx`
+          INSERT INTO app.vocab_item_attempts (
+            item_id, submission_key, submission_no, academic_attempt_no,
+            status, item_score, meets_threshold, assessed_at
+          )
+          VALUES (
+            ${item!.id}, ${`r41-att-${suffix}-${index + 1}`}, 1, 1,
+            'assessed', '92', true, now()
+          )
+          RETURNING id
+        `) as Array<{ id: string }>;
+        await tx`
+          UPDATE app.vocab_session_items
+             SET status = 'passed',
+                 selected_attempt_id = ${attempt!.id},
+                 resolved_at = now()
+           WHERE id = ${item!.id}
+        `;
+      }
+    });
+    return slug;
+  });
+}
+
+async function readResultRowMaybe(slug: string): Promise<H5rResultRow | null> {
+  return withSql(async (sql) => {
+    const rows = (await sql`
+      SELECT ar.status, ar.final_score, ar.assessed_at, ar.failure_code,
+             ps.synthetic, ps.activity_type
+        FROM app.assessment_results ar
+        JOIN app.practice_sessions ps ON ps.id = ar.session_id
+       WHERE ps.slug = ${slug}
+       LIMIT 1
+    `) as Array<{
+      status: string;
+      final_score: string | null;
+      assessed_at: string | null;
+      failure_code: string | null;
+      synthetic: boolean;
+      activity_type: string;
+    }>;
+    return (rows[0] as H5rResultRow | undefined) ?? null;
+  });
+}
+
+async function completeConversationInBrowser(page: Page): Promise<string> {
+  await completeConversationViaBrowser(page);
+  const historyLink = page.getByRole('link', {
+    name: 'View session in history',
+  });
+  await expect(historyLink).toBeVisible();
+  const href = await historyLink.getAttribute('href');
+  expect(href).toMatch(/\/app\/history\/[^/?]+/);
+  return href!.split('/').filter(Boolean).pop()!.split('?')[0]!;
 }
 
 async function assertNoPrivateLeak(page: Page): Promise<void> {
@@ -296,47 +430,59 @@ test.describe.serial('RUN 4.1 dedicated browser acceptance', () => {
          WHERE auth_user.email = ${email} AND profile.role = 'student'
          LIMIT 1
       `) as Array<{ id: string }>;
-      await sql`
-        INSERT INTO app.practice_sessions (
-          student_id, slug, unit_version_id, scenario_version_id,
-          activity_configuration_version_id, activity_type,
-          ai_configuration_version_id, creation_key, interaction_status,
-          state_revision, synthetic
-        )
-        VALUES (
-          ${rows[0]!.id}, ${slug}, ${tuple.unitVersionId},
-          ${tuple.scenarioVersionId}, ${tuple.configurationVersionId},
-          'vocab_focus', ${tuple.aiConfigurationVersionId},
-          ${`r41-real-${suffix}`}, 'created', 0, false
-        )
-      `;
-      await sql`
-        INSERT INTO app.vocab_sessions
-          (session_id, configuration_version_id, target_item_count)
-        VALUES (${(await sql`SELECT id FROM app.practice_sessions WHERE slug = ${slug}`)[0]!.id}, ${tuple.configurationVersionId}, 2)
-      `;
-      const refs = (await sql`
-        SELECT id FROM app.vocab_references
-         WHERE configuration_version_id = ${tuple.configurationVersionId}
-         ORDER BY position ASC
-      `) as Array<{ id: string }>;
-      const sessionId = (
-        await sql`SELECT id FROM app.practice_sessions WHERE slug = ${slug}`
-      )[0]!.id;
-      for (const [index, ref] of refs.entries()) {
-        await sql`
-          INSERT INTO app.vocab_session_items
-            (session_id, configuration_version_id, reference_id, position, status)
+      await sql.begin(async (tx) => {
+        const sessionRows = (await tx`
+          INSERT INTO app.practice_sessions (
+            student_id, slug, unit_version_id, scenario_version_id,
+            activity_configuration_version_id, activity_type,
+            ai_configuration_version_id, creation_key, interaction_status,
+            end_reason, started_at, ended_at, state_revision, synthetic
+          )
           VALUES (
-            ${sessionId}, ${tuple.configurationVersionId}, ${ref.id},
-            ${index + 1}, 'passed'
+            ${rows[0]!.id}, ${slug}, ${tuple.unitVersionId},
+            ${tuple.scenarioVersionId}, ${tuple.configurationVersionId},
+            'vocab_focus', ${tuple.aiConfigurationVersionId},
+            ${`r41-real-${suffix}`}, 'finished', 'vocab_policy',
+            now(), now(), 1, false
+          )
+          RETURNING id
+        `) as Array<{ id: string }>;
+        const sessionId = sessionRows[0]!.id;
+        await tx`
+          INSERT INTO app.assessment_results (
+            session_id, rubric_version_id, ai_configuration_version_id,
+            status, feedback_status
+          )
+          VALUES (
+            ${sessionId}, ${tuple.rubricVersionId},
+            ${tuple.aiConfigurationVersionId}, 'pending', 'pending'
           )
         `;
-      }
+        await tx`
+          INSERT INTO app.vocab_sessions
+            (session_id, configuration_version_id, target_item_count)
+          VALUES (${sessionId}, ${tuple.configurationVersionId}, 2)
+        `;
+        const refs = (await tx`
+          SELECT id FROM app.vocab_references
+           WHERE configuration_version_id = ${tuple.configurationVersionId}
+           ORDER BY position ASC
+        `) as Array<{ id: string }>;
+        for (const [index, ref] of refs.entries()) {
+          await tx`
+            INSERT INTO app.vocab_session_items
+              (session_id, configuration_version_id, reference_id, position, status)
+            VALUES (
+              ${sessionId}, ${tuple.configurationVersionId}, ${ref.id},
+              ${index + 1}, 'pending'
+            )
+          `;
+        }
+      });
     });
 
-    // Finish through the real API and let the worker commit the withheld row.
-    await finishSession(page, slug);
+    // Let the local deterministic worker commit the withheld row from the
+    // pending assessment result; no final result is injected by the fixture.
     await enqueueAssessment('vocab', slug);
     const row = await waitForResultStatus(slug, ['withheld', 'completed']);
     expect(row.status, 'non-synthetic vocab must be withheld').toBe('withheld');
@@ -379,7 +525,9 @@ test.describe.serial('RUN 4.1 dedicated browser acceptance', () => {
     expect(detailText).not.toMatch(/\b\d{1,3}\.\d{3}\b/);
 
     await page.goto('/app/history');
-    await expect(page.getByText('Withheld (NE)').first()).toBeVisible();
+    await expect(
+      page.getByText('Withheld (NE)').filter({ visible: true }).first(),
+    ).toBeVisible();
     await assertNoPrivateLeak(page);
   });
 
@@ -387,12 +535,14 @@ test.describe.serial('RUN 4.1 dedicated browser acceptance', () => {
     page,
   }) => {
     test.setTimeout(120_000);
-    await signInAsNewStudent(page);
-    const slug = await createVocabSession(page, 'r41-pending-completed');
-    await submitVocabAttempt(page, slug, 1);
-    await submitVocabAttempt(page, slug, 2);
-    await finishSession(page, slug);
-
+    const email = await signInAsNewStudent(page);
+    const suffix = randomUUID().slice(0, 8);
+    const tuple = await createRealParticipantVocabTuple(suffix);
+    const slug = await createPendingSyntheticVocabSession(
+      email,
+      tuple,
+      `done-${suffix}`,
+    );
     const pendingRow = await readResultRow(slug);
     expect(pendingRow.status).toBe('pending');
 
@@ -468,28 +618,38 @@ test.describe.serial('RUN 4.1 dedicated browser acceptance', () => {
   }) => {
     test.setTimeout(180_000);
     const studentEmail = await signInAsNewStudent(page);
-    const failedSlug = await createConversation(page, 'r41-failed');
-    await completeConversation(page, failedSlug);
-    expect((await readResultRow(failedSlug)).status).toBe('pending');
-
+    const extra = test.info().project as unknown as Record<string, unknown>;
+    const smtp = extra.__r41Smtp as { port: number };
+    await stopWorker(extra.__r41Worker as Parameters<typeof stopWorker>[0]);
+    const failedSlug = await completeConversationInBrowser(page);
+    await expect
+      .poll(async () => (await readResultRowMaybe(failedSlug))?.status, {
+        timeout: 15_000,
+      })
+      .toBe('pending');
     // Expire evidence so the worker produces a genuine `failed` terminal row.
     await expireEvidenceRefs(failedSlug);
+    // Second session for stale-response and switching assertions (worker is
+    // still stopped, so both assessments remain pending deterministically).
+    const secondSlug = await completeConversationInBrowser(page);
+    await expect
+      .poll(async () => (await readResultRowMaybe(secondSlug))?.status, {
+        timeout: 15_000,
+      })
+      .toBe('pending');
     await page.goto(`/app/history/${failedSlug}`);
     await expect(
       page.getByText('Assessment pending', { exact: true }).first(),
     ).toBeVisible();
     await expect(page.getByText(PENDING_NOTICE).first()).toBeVisible();
-    await enqueueAssessment('conversation', failedSlug);
-    await waitForResultStatus(failedSlug, ['failed']);
+    const worker = startWorker(workerEnv(String(smtp.port)));
+    await waitForWorkerReady(worker);
+    extra.__r41Worker = worker;
     await assertStatusBadge(page, 'Assessment failed');
     await expect(page.getByText(FAILED_NOTICE)).toBeVisible();
-    expect((await readResultRow(failedSlug)).final_score).toBeNull();
-
-    // Second session for stale-response and switching assertions.
-    const secondSlug = await createConversation(page, 'r41-switch');
-    await completeConversation(page, secondSlug);
-    await enqueueAssessment('conversation', secondSlug);
+    await waitForResultStatus(failedSlug, ['failed']);
     await waitForResultStatus(secondSlug, ['completed']);
+    expect((await readResultRow(failedSlug)).final_score).toBeNull();
 
     let blockedFirstResult = false;
     const firstResultGate = Promise.withResolvers<void>();

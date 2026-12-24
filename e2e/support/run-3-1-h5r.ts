@@ -599,7 +599,8 @@ export async function expireEvidenceRefs(sessionSlug: string): Promise<void> {
   await withSql(async (sql) => {
     await sql`
       UPDATE app.temporary_evidence_refs
-         SET expires_at = now() - interval '1 minute'
+         SET created_at = now() - interval '2 minutes',
+             expires_at = now() - interval '1 minute'
        WHERE session_id = (SELECT id FROM app.practice_sessions WHERE slug = ${sessionSlug})
     `;
   });

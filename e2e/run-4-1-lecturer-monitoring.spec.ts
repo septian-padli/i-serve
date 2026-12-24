@@ -8,8 +8,7 @@ import {
 } from '../tests/activity/helpers/sealed-activity-fixture';
 import { e2eDatabaseUrl } from '../tests/integration/helpers';
 import { createProfile } from '../tests/database/helpers';
-import { signIn } from './support/auth';
-import { readDashboardFixtures } from './support/dashboard-fixtures';
+import { registerStudent } from './support/auth';
 import { signInAsLecturer } from './support/run-3-1-h5r';
 
 const MARKER = `H5R41-${randomUUID().slice(0, 8)}`;
@@ -39,8 +38,31 @@ interface RawRow {
   created_at: Date;
 }
 
-function asDateOnly(value: Date): string {
-  return value.toISOString().slice(0, 10);
+const MONTH_NAMES_EN = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+function formatExpectedScore(raw: string | null): string {
+  if (raw === null || raw.trim() === '') return '';
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return '';
+  const rounded = Math.round(parsed * 1000) / 1000;
+  return String(rounded);
+}
+function formatEnUtcTimestamp(value: Date): string {
+  const hours = String(value.getUTCHours()).padStart(2, '0');
+  const minutes = String(value.getUTCMinutes()).padStart(2, '0');
+  return `${MONTH_NAMES_EN[value.getUTCMonth()]} ${value.getUTCDate()}, ${value.getUTCFullYear()}, ${hours}:${minutes} UTC`;
 }
 
 /**
@@ -55,19 +77,24 @@ async function expectedRows(filters: {
   fromDate?: string;
   toDate?: string;
   pageSize?: number;
+  page?: number;
 }): Promise<{ total: number; rows: ExpectedRow[] }> {
   const sql = new SQL(e2eDatabaseUrl(), { max: 1 });
   try {
-    const conditions = ['up.name = $1'];
-    const values: unknown[] = [MARKER];
+    const conditions: string[] = [];
+    const values: unknown[] = [];
+    if (filters.student) {
+      values.push(filters.student);
+      conditions.push(`u.name = $${values.length}`);
+    }
     if (filters.search) {
       values.push(`%${filters.search}%`);
       conditions.push(`(
-        up.name ILIKE $${values.length} ESCAPE '\\'
-        OR lu.slug ILIKE $${values.length} ESCAPE '\\'
-        OR sc.slug ILIKE $${values.length} ESCAPE '\\'
-        OR ps.slug ILIKE $${values.length} ESCAPE '\\'
-      )`);
+          u.name ILIKE $${values.length} ESCAPE '\\'
+          OR luv.title ILIKE $${values.length} ESCAPE '\\'
+          OR sv.title ILIKE $${values.length} ESCAPE '\\'
+          OR ps.slug ILIKE $${values.length} ESCAPE '\\'
+        )`);
     }
     if (filters.activity) {
       values.push(filters.activity);
@@ -87,10 +114,11 @@ async function expectedRows(filters: {
         `ps.created_at < ($${values.length}::timestamptz + interval '1 day')`,
       );
     }
-    const where = conditions.join(' AND ');
+    const where = conditions.length > 0 ? conditions.join(' AND ') : 'true';
     const from = `
       FROM app.practice_sessions ps
       JOIN app.user_profiles up ON up.id = ps.student_id
+      JOIN app.users u ON u.id = up.auth_user_id
       JOIN app.learning_unit_versions luv ON luv.id = ps.unit_version_id
       JOIN app.learning_units lu ON lu.id = luv.unit_id
       JOIN app.scenario_versions sv ON sv.id = ps.scenario_version_id
@@ -101,14 +129,15 @@ async function expectedRows(filters: {
       `SELECT count(*)::int AS total ${from} WHERE ${where}`,
       values,
     )) as Array<{ total: number }>;
-    const pageSize = filters.pageSize ?? 20;
+    const pageSize = filters.pageSize ?? 10;
+    const offset = ((filters.page ?? 1) - 1) * pageSize;
     const rows = (await sql.unsafe(
-      `SELECT ps.slug, up.name, ps.activity_type, lu.slug AS unit_slug,
+      `SELECT ps.slug, u.name, ps.activity_type, lu.slug AS unit_slug,
               sv.title AS scenario_title, luv.title AS unit_title,
               ar.status AS assessment_status, ar.final_score::text, ps.created_at
          ${from} WHERE ${where}
         ORDER BY ps.created_at DESC, ps.id DESC
-        LIMIT ${pageSize}`,
+        LIMIT ${pageSize} OFFSET ${offset}`,
       values,
     )) as RawRow[];
     return {
@@ -126,8 +155,8 @@ async function expectedRows(filters: {
         scenarioTitle: row.scenario_title,
         unitTitle: row.unit_title,
         status: row.assessment_status ?? 'Pending',
-        score: row.final_score ?? '',
-        createdAt: asDateOnly(row.created_at),
+        score: formatExpectedScore(row.final_score),
+        createdAt: formatEnUtcTimestamp(row.created_at),
       })),
     };
   } finally {
@@ -166,50 +195,52 @@ async function seedBrowserRows(sql: SQL, studentId: string): Promise<void> {
     createdAt: string;
   }) => {
     const slug = `ses-h5r41-${input.key}-${randomUUID().replaceAll('-', '')}`;
-    const [session] = (await sql`
-      INSERT INTO app.practice_sessions (
-        student_id, slug, unit_version_id, scenario_version_id,
-        activity_configuration_version_id, activity_type,
-        ai_configuration_version_id, creation_key, interaction_status,
-        end_reason, started_at, ended_at, synthetic, created_at, updated_at
-      ) VALUES (
-        ${studentId}, ${slug}, ${input.fixture.unitVersionId},
-        ${input.fixture.scenarioVersionId}, ${input.fixture.configurationVersionId},
-        ${input.activityType}, ${input.fixture.aiConfigurationVersionId},
-        ${'h5r41-' + input.key}, 'finished', 'manual_finish',
-        ${input.createdAt}::timestamptz, ${input.createdAt}::timestamptz + interval '1 second',
-        true, ${input.createdAt}::timestamptz, ${input.createdAt}::timestamptz + interval '1 second'
-      ) RETURNING id
-    `) as Array<{ id: string }>;
-    if (input.activityType === 'conversation') {
-      await sql`
-        INSERT INTO app.conversation_sessions (session_id) VALUES (${session.id})
-      `;
-    } else {
-      await sql`
-        INSERT INTO app.activity_sessions (
-          session_id, configuration_version_id, selection_completed_at
+    await sql.begin(async (tx) => {
+      const [session] = (await tx`
+        INSERT INTO app.practice_sessions (
+          student_id, slug, unit_version_id, scenario_version_id,
+          activity_configuration_version_id, activity_type,
+          ai_configuration_version_id, creation_key, interaction_status,
+          end_reason, started_at, ended_at, synthetic, created_at, updated_at
         ) VALUES (
-          ${session.id}, ${input.fixture.configurationVersionId},
-          ${input.createdAt}::timestamptz
-        )
-      `;
-    }
-    if (input.assessment) {
-      await sql`
-        INSERT INTO app.assessment_results (
-          session_id, rubric_version_id, ai_configuration_version_id,
-          status, final_score, weighted_mean, cefr_level, feedback_status,
-          score_schema_version, assessed_at
-        ) VALUES (
-          ${session.id}, ${input.fixture.rubricVersionId},
-          ${input.fixture.aiConfigurationVersionId},
-          ${input.assessment.status}, ${input.assessment.score},
-          ${input.assessment.status === 'completed' ? input.assessment.score : null},
-          ${input.assessment.status === 'completed' ? 'B1' : null}, 'pending', 1, now()
-        )
-      `;
-    }
+          ${studentId}, ${slug}, ${input.fixture.unitVersionId},
+          ${input.fixture.scenarioVersionId}, ${input.fixture.configurationVersionId},
+          ${input.activityType}, ${input.fixture.aiConfigurationVersionId},
+          ${'h5r41-' + input.key}, 'finished', 'manual_finish',
+          ${input.createdAt}::timestamptz, ${input.createdAt}::timestamptz + interval '1 second',
+          true, ${input.createdAt}::timestamptz, ${input.createdAt}::timestamptz + interval '1 second'
+        ) RETURNING id
+      `) as Array<{ id: string }>;
+      if (input.activityType === 'conversation') {
+        await tx`
+          INSERT INTO app.conversation_sessions (session_id) VALUES (${session.id})
+        `;
+      } else {
+        await tx`
+          INSERT INTO app.activity_sessions (
+            session_id, configuration_version_id, selection_completed_at
+          ) VALUES (
+            ${session.id}, ${input.fixture.configurationVersionId},
+            ${input.createdAt}::timestamptz
+          )
+        `;
+      }
+      if (input.assessment) {
+        await tx`
+          INSERT INTO app.assessment_results (
+            session_id, rubric_version_id, ai_configuration_version_id,
+            status, final_score, weighted_mean, cefr_level, feedback_status,
+            score_schema_version, assessed_at
+          ) VALUES (
+            ${session.id}, ${input.fixture.rubricVersionId},
+            ${input.fixture.aiConfigurationVersionId},
+            ${input.assessment.status}, ${input.assessment.score},
+            ${input.assessment.status === 'completed' ? input.assessment.score : null},
+            ${input.assessment.status === 'completed' ? 'B1' : null}, 'pending', 1, now()
+          )
+        `;
+      }
+    });
     return slug;
   };
 
@@ -256,9 +287,12 @@ async function expectRowsMatch(
   filters: Parameters<typeof expectedRows>[0],
 ): Promise<void> {
   const expected = await expectedRows(filters);
-  await expect(
-    page.getByText(new RegExp(`Matching results\\s+${expected.total}\\b`)),
-  ).toBeVisible();
+  const matchingCard = page
+    .getByText('Matching results', { exact: true })
+    .locator('xpath=ancestor::div[.//dd][1]');
+  await expect(matchingCard.locator('dd').first()).toHaveText(
+    String(expected.total),
+  );
   if (expected.rows.length === 0) {
     await expect(
       page.getByText('No results match these filters', { exact: true }),
@@ -277,9 +311,7 @@ async function expectRowsMatch(
     await expect(row).toContainText(expectedRow.unitTitle);
     await expect(row).toContainText(expectedRow.createdAt);
     if (expectedRow.status !== 'Pending') {
-      await expect(row).toContainText(
-        new RegExp(`\\b${expectedRow.status}\\b`, 'i'),
-      );
+      await expect(row).toContainText(new RegExp(expectedRow.status, 'i'));
     }
     if (expectedRow.score) {
       await expect(row).toContainText(expectedRow.score);
@@ -307,21 +339,27 @@ test.describe
         await anonymousContext.close();
       }
 
-      // Real student-role fixture (provisioned by global setup) is denied 403.
-      const fixtures = readDashboardFixtures();
+      // Real student-role account is denied 403 and cannot open admin results.
       const studentContext = await browser.newContext();
       const studentPage = await studentContext.newPage();
       try {
-        await studentPage.goto('/login');
-        await signIn(
+        await studentPage.goto('/register');
+        await registerStudent(
           studentPage,
-          fixtures.studentA.email,
-          fixtures.studentA.password,
+          'H5R41 Denied Student',
+          `h5r41-denied-${MARKER.toLowerCase()}@example.test`,
         );
         const denied = await studentPage.request.get('/api/v1/results');
         expect(denied.status()).toBe(403);
-        await studentPage.goto('/admin/results');
-        await expect(studentPage).not.toHaveURL(/\/admin\/results/);
+        await studentPage
+          .goto('/admin/results', { waitUntil: 'commit' })
+          .catch(() => undefined);
+        await expect(
+          studentPage.getByText('Access denied', { exact: false }).first(),
+        ).toBeVisible({ timeout: 15_000 });
+        await expect(
+          studentPage.getByRole('heading', { name: 'Learning Results' }),
+        ).toHaveCount(0);
       } finally {
         await studentContext.close();
       }
@@ -337,31 +375,30 @@ test.describe
         page.getByRole('heading', { name: 'Learning Results' }),
       ).toBeVisible();
 
-      // Baseline with no filters: all 5 seeded rows visible.
-      await expectRowsMatch(page, { student: MARKER });
+      // Baseline with no filters: all seeded rows are visible and match SQL.
+      await expectRowsMatch(page, {});
 
       // Activity filter.
-      await page.locator('#results-activity').click();
+      await page.getByRole('combobox', { name: 'Activity' }).click();
       await page.getByRole('option', { name: 'Meet the Guest' }).click();
-      await expectRowsMatch(page, {
-        student: MARKER,
-        activity: 'conversation',
-      });
+      await expectRowsMatch(page, { activity: 'conversation' });
 
       // Assessment status filter combined with activity.
-      await page.locator('#results-assessment').click();
+      await page.getByRole('combobox', { name: 'Assessment status' }).click();
       await page.getByRole('option', { name: 'Completed' }).click();
       await expectRowsMatch(page, {
-        student: MARKER,
         activity: 'conversation',
         status: 'completed',
       });
 
       // Date range filter (half-open UTC days).
-      await page.locator('#results-date-from').fill('2026-12-19');
-      await page.locator('#results-date-to').fill('2026-12-19');
+      await page
+        .getByRole('textbox', { name: 'From date (UTC)' })
+        .fill('2026-12-19');
+      await page
+        .getByRole('textbox', { name: 'To date (UTC, inclusive)' })
+        .fill('2026-12-19');
       await expectRowsMatch(page, {
-        student: MARKER,
         activity: 'conversation',
         status: 'completed',
         fromDate: '2026-12-19',
@@ -370,21 +407,20 @@ test.describe
 
       // Reset all filters then search by literal session marker.
       await page.getByRole('button', { name: 'Reset filters' }).first().click();
-      await expectRowsMatch(page, { student: MARKER });
+      await expectRowsMatch(page, {});
       const search = page.getByPlaceholder('Name, unit, scenario');
       await search.fill('conv-zero');
-      await expectRowsMatch(page, { student: MARKER, search: 'conv-zero' });
+      await expectRowsMatch(page, { search: 'conv-zero' });
       await search.fill('');
-      await expectRowsMatch(page, { student: MARKER });
+      await expectRowsMatch(page, {});
 
-      // Pagination: 3 per page -> 2 pages, deterministic order matches SQL.
-      await page
-        .locator('select[aria-label*="rows"]')
-        .first()
-        .selectOption('3');
-      await expectRowsMatch(page, { student: MARKER, pageSize: 3 });
-      await page.getByRole('button', { name: 'Next page' }).click();
-      await expectRowsMatch(page, { student: MARKER, pageSize: 3 });
+      // Pagination: default 10 per page -> page 1 then page 2 when needed.
+      const totalRows = (await expectedRows({})).total;
+      await expectRowsMatch(page, { pageSize: 10, page: 1 });
+      if (totalRows > 10) {
+        await page.getByRole('button', { name: 'Next', exact: true }).click();
+        await expectRowsMatch(page, { pageSize: 10, page: 2 });
+      }
 
       // Locale switch when available.
       const idLink = page

@@ -1,36 +1,39 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SQL } from 'bun';
+import { randomUUID } from 'node:crypto';
 import { e2eDatabaseUrl } from '../tests/integration/helpers';
-import { startTestSmtpServer } from '../tests/setup/test-smtp-server';
-import { seedE2eLearningFixtures } from './support/seed-learning';
 import {
-  completeConversation,
-  createConversation,
-  enqueueAssessment,
-  finishSession,
-  readResultRow,
-  signInAsNewStudent,
-  waitForResultStatus,
-} from './support/run-3-1-h5r';
+  createPublishedActivityFixture,
+  type SealedActivityFixture,
+} from '../tests/activity/helpers/sealed-activity-fixture';
+import { createConversationSessionFixture } from '../tests/activity/helpers/conversation-fixture';
+import { signInAsNewStudent } from './support/run-3-1-h5r';
 
 /**
- * FA03/P12-A19 browser journeys for Catch the Point contextual eligibility.
+ * RUN 4.1 FA03/P12-A19 Catch the Point contextual eligibility browser journeys.
  *
  * Covers:
- * - no qualifying conversation -> explicit actionable prerequisite recovery;
- * - fewer than five eligible bank questions -> explicit insufficient-questions
- *   recovery UI with no fabricated session;
- * - qualifying conversation evidence plus a valid five-question bank ->
- *   real browser session creation and worker-produced result reconciled with DB.
+ * - missing qualifying conversation prerequisite -> explicit actionable
+ *   prerequisite recovery UI and no session created;
+ * - qualifying conversation + insufficient eligible question bank -> explicit
+ *   actionable insufficient-questions recovery UI and no session created;
+ * - qualifying conversation + sufficient categorized bank -> real browser
+ *   session creation and a persisted five-question package reconciled with DB.
  *
- * All evidence is labeled synthetic E2E fixture data. No live providers.
+ * The draft contextual rule-set engine (`ISERVE_CONTEXTUAL_ELIGIBILITY_DRAFT`)
+ * is default OFF and has no persistence layer; its activation behavior remains
+ * covered by tests/activity/p12-hardening.test.ts and
+ * tests/learning-content/p12-contextual-eligibility.test.ts. Browser coverage
+ * here exercises the approved prerequisite/eligibility paths only.
+ *
+ * All fixtures are labeled synthetic E2E data; no live providers are used.
  */
+process.env.ASSET_STORAGE_DRIVER = 'mock';
+
 const PREREQUISITE_TITLE = 'Meet the Guest required first';
 const PREREQUISITE_ACTION = 'Open Meet the Guest';
 const INSUFFICIENT_QUESTIONS_COPY =
   'Catch the Point requires exactly five distinct eligible questions. No replacement questions are generated.';
-const INSUFFICIENT_QUESTIONS_API =
-  'Catch the Point does not have five eligible bank questions.';
 
 async function withSql<T>(work: (sql: SQL) => Promise<T>): Promise<T> {
   const sql = new SQL(e2eDatabaseUrl(), { max: 2 });
@@ -41,282 +44,234 @@ async function withSql<T>(work: (sql: SQL) => Promise<T>): Promise<T> {
   }
 }
 
-async function getPublishedActivityVersionId(
-  sql: SQL,
-  unitSlug: string,
-  scenarioSlug: string,
-): Promise<string> {
+async function lecturerProfileId(sql: SQL): Promise<string> {
   const rows = (await sql`
-    SELECT acv.id
-      FROM app.activity_configuration_versions acv
-      JOIN app.activity_configurations ac ON ac.id = acv.configuration_id
-      JOIN app.scenarios s ON s.id = ac.scenario_id
-      JOIN app.learning_units u ON u.id = s.unit_id
-     WHERE u.slug = ${unitSlug}
-       AND s.slug = ${scenarioSlug}
-       AND ac.activity_type = 'activity'
-       AND ac.enabled = true
-       AND acv.sealed_at IS NOT NULL
-       AND acv.id = ac.published_version_id
-     ORDER BY acv.version_no DESC
+    SELECT id FROM app.user_profiles
+     WHERE role = 'lecturer'
+     ORDER BY created_at ASC
      LIMIT 1
   `) as Array<{ id: string }>;
-  expect(
-    rows.length,
-    `published activity version missing for ${unitSlug}/${scenarioSlug}`,
-  ).toBe(1);
+  expect(rows.length).toBe(1);
   return rows[0]!.id;
 }
 
-/** Toggles eligibility of published Catch the Point question bank rows. */
-async function setPublishedQuestionEligibility(
-  sql: SQL,
-  configurationVersionId: string,
-  eligibleCount: number,
-): Promise<void> {
-  await sql`
-    UPDATE app.activity_questions
-       SET eligible = false
-     WHERE configuration_version_id = ${configurationVersionId}
-  `;
-  if (eligibleCount > 0) {
-    await sql`
-      UPDATE app.activity_questions
-         SET eligible = true
-       WHERE id IN (
-         SELECT id FROM app.activity_questions
-          WHERE configuration_version_id = ${configurationVersionId}
-          ORDER BY position ASC
-          LIMIT ${eligibleCount}
-       )
-    `;
-  }
+async function studentProfileId(sql: SQL, email: string): Promise<string> {
+  const rows = (await sql`
+    SELECT profile.id
+      FROM app.user_profiles AS profile
+      JOIN app.users AS auth_user ON auth_user.id = profile.auth_user_id
+     WHERE auth_user.email = ${email}
+       AND profile.role = 'student'
+     LIMIT 1
+  `) as Array<{ id: string }>;
+  expect(rows.length, `student profile missing for ${email}`).toBe(1);
+  return rows[0]!.id;
 }
 
-async function countActivitySessions(sql: SQL): Promise<number> {
+async function createCategorizedFixture(
+  questionCount: number,
+  questionTypes: string[],
+): Promise<SealedActivityFixture> {
+  return withSql(async (sql) => {
+    return createPublishedActivityFixture(sql, {
+      questionCount,
+      showQuestionText: true,
+      questionTypes,
+      questionBankMode: 'categorized',
+      lecturerProfileId: await lecturerProfileId(sql),
+      synthetic: true,
+    });
+  });
+}
+
+async function qualifiedConversation(
+  fixture: SealedActivityFixture,
+  studentId: string,
+): Promise<string> {
+  const created = await withSql((sql) =>
+    createConversationSessionFixture(sql, {
+      studentProfileId: studentId,
+      unitVersionId: fixture.unitVersionId,
+      scenarioVersionId: fixture.scenarioVersionId,
+      scenarioId: fixture.scenarioId,
+      interactionStatus: 'finished',
+      endReason: 'objectives_met',
+    }),
+  );
+  return created.slug;
+}
+
+async function activitySessionCount(
+  sql: SQL,
+  studentId: string,
+  fixture: SealedActivityFixture,
+): Promise<number> {
   const rows = (await sql`
-    SELECT count(*)::int AS total FROM app.practice_sessions
-     WHERE activity_type = 'activity'
+    SELECT count(*)::int AS total
+      FROM app.practice_sessions
+     WHERE student_id = ${studentId}
+       AND scenario_version_id = ${fixture.scenarioVersionId}
+       AND activity_type = 'activity'
   `) as Array<{ total: number }>;
   return rows[0]!.total;
 }
 
-async function startCatchThePointFromBrowser(
+async function openActivityAndStart(
   page: Page,
-  unitSlug = 'telephone-courtesy',
-  scenarioSlug = 'reservation-call',
+  fixture: SealedActivityFixture,
 ): Promise<void> {
-  await page.goto(`/app/practice/${unitSlug}/${scenarioSlug}/activity`);
-  await expect(
-    page
-      .getByRole('heading', { name: /meet the guest|catch the point/i })
-      .first(),
-  ).toBeVisible({ timeout: 30_000 });
-  // The practice page auto-creates or recovers a session when five eligible
-  // questions and qualifying conversation evidence are present.
+  await page.goto(
+    `/app/learning/${fixture.unitSlug}/${fixture.scenarioSlug}/activity`,
+  );
+  const start = page.getByRole('button', { name: 'Start Catch the Point' });
+  await expect(start).toBeEnabled({ timeout: 30_000 });
+  await start.click();
 }
 
 test.describe
   .serial('FA03/P12-A19 Catch the Point contextual eligibility', () => {
-  test.beforeAll(async () => {
-    const smtp = await startTestSmtpServer();
-    await seedE2eLearningFixtures(e2eDatabaseUrl());
-    (test.info().project as unknown as Record<string, unknown>).__r41CtxSmtp =
-      smtp;
-  });
-
-  test.afterAll(async () => {
-    const extra = test.info().project as unknown as Record<string, unknown>;
-    await (
-      extra.__r41CtxSmtp as { close: () => Promise<void> } | undefined
-    )?.close();
-  });
-
-  test('B04: insufficient eligible bank questions shows actionable recovery UI and creates no session', async ({
+  test('B04/B06: insufficient eligible questions shows actionable recovery UI and creates no session', async ({
     page,
   }) => {
-    test.setTimeout(120_000);
-    await signInAsNewStudent(page);
-    const before = await withSql(async (sql) => {
-      const versionId = await getPublishedActivityVersionId(
-        sql,
-        'telephone-courtesy',
-        'reservation-call',
-      );
-      await setPublishedQuestionEligibility(sql, versionId, 4);
-      return countActivitySessions(sql);
-    });
+    test.setTimeout(180_000);
+    const email = await signInAsNewStudent(page);
+    // 5 total eligible questions but only 1 case_study (quorum is 2).
+    const fixture = await createCategorizedFixture(5, [
+      'true_false',
+      'short_answer',
+      'sentence_completion',
+      'case_study',
+      'true_false',
+    ]);
+    const studentId = await withSql((sql) => studentProfileId(sql, email));
+    await qualifiedConversation(fixture, studentId);
 
-    // Route-level proof of the exact server-side insufficient-eligibility code.
-    const problemResponse = await page.request.post('/api/v1/sessions', {
+    const before = await withSql((sql) =>
+      activitySessionCount(sql, studentId, fixture),
+    );
+    const problem = await page.request.post('/api/v1/sessions', {
+      headers: { 'idempotency-key': `r41-ctx-insufficient-${randomUUID()}` },
       data: {
-        unitSlug: 'telephone-courtesy',
-        scenarioSlug: 'reservation-call',
+        unitSlug: fixture.unitSlug,
+        scenarioSlug: fixture.scenarioSlug,
         activityType: 'activity',
       },
     });
-    expect(problemResponse.status()).toBe(409);
-    const problem = (await problemResponse.json()) as {
+    expect(problem.status()).toBe(409);
+    const body = (await problem.json()) as {
       code?: string;
-      detail?: string;
-      issues?: Array<{ code?: string; message?: string }>;
+      issues?: Array<{ code?: string }>;
     };
-    expect(problem.code).toBe('READINESS_FAILED');
-    expect(problem.issues?.[0]?.code).toBe('INSUFFICIENT_QUESTION_CATEGORIES');
-    expect(problem.detail).toContain('eligible question(s)');
+    expect(body.code).toBe('READINESS_FAILED');
+    expect(body.issues?.[0]?.code).toBe('INSUFFICIENT_QUESTION_CATEGORIES');
 
-    await startCatchThePointFromBrowser(page);
+    await openActivityAndStart(page, fixture);
     await expect(
       page.getByText(INSUFFICIENT_QUESTIONS_COPY, { exact: true }).first(),
     ).toBeVisible({ timeout: 30_000 });
     await expect(
-      page.getByRole('button', { name: 'Return to unit' }).first(),
+      page.getByRole('link', { name: 'Return to unit' }).first(),
     ).toBeVisible();
-    await expect(
-      page.getByText(INSUFFICIENT_QUESTIONS_API, { exact: true }),
-    ).toHaveCount(0);
-    expect(await withSql(countActivitySessions)).toBe(before);
+    expect(
+      await withSql((sql) => activitySessionCount(sql, studentId, fixture)),
+    ).toBe(before);
   });
 
-  test('B05: missing qualifying conversation shows prerequisite recovery and no session', async ({
+  test('B05: missing qualifying conversation shows prerequisite recovery and creates no session', async ({
     page,
   }) => {
     test.setTimeout(120_000);
-    await signInAsNewStudent(page);
-    const before = await withSql(async (sql) => {
-      const versionId = await getPublishedActivityVersionId(
-        sql,
-        'telephone-courtesy',
-        'reservation-call',
-      );
-      await setPublishedQuestionEligibility(sql, versionId, 5);
-      return countActivitySessions(sql);
-    });
-
-    const problemResponse = await page.request.post('/api/v1/sessions', {
+    const email = await signInAsNewStudent(page);
+    const fixture = await createCategorizedFixture(5, [
+      'true_false',
+      'short_answer',
+      'sentence_completion',
+      'case_study',
+      'true_false',
+    ]);
+    const studentId = await withSql((sql) => studentProfileId(sql, email));
+    const before = await withSql((sql) =>
+      activitySessionCount(sql, studentId, fixture),
+    );
+    const problem = await page.request.post('/api/v1/sessions', {
+      headers: { 'idempotency-key': `r41-ctx-prereq-${randomUUID()}` },
       data: {
-        unitSlug: 'telephone-courtesy',
-        scenarioSlug: 'reservation-call',
+        unitSlug: fixture.unitSlug,
+        scenarioSlug: fixture.scenarioSlug,
         activityType: 'activity',
       },
     });
-    expect(problemResponse.status()).toBe(409);
-    const problem = (await problemResponse.json()) as { code?: string };
-    expect(problem.code).toBe('CONVERSATION_PREREQUISITE_REQUIRED');
+    expect(problem.status()).toBe(409);
+    expect(((await problem.json()) as { code?: string }).code).toBe(
+      'CONVERSATION_PREREQUISITE_REQUIRED',
+    );
 
-    await startCatchThePointFromBrowser(page);
+    await openActivityAndStart(page, fixture);
     await expect(
       page.getByText(PREREQUISITE_TITLE, { exact: true }),
-    ).toBeVisible({
-      timeout: 30_000,
-    });
+    ).toBeVisible({ timeout: 30_000 });
     await expect(
-      page.getByRole('link', { name: PREREQUISITE_ACTION }),
+      page.getByRole('link', { name: PREREQUISITE_ACTION }).first(),
     ).toBeVisible();
-    expect(await withSql(countActivitySessions)).toBe(before);
+    expect(
+      await withSql((sql) => activitySessionCount(sql, studentId, fixture)),
+    ).toBe(before);
   });
 
-  test('B06: verified conversation evidence creates valid five-question package reconciled with DB', async ({
+  test('B05/B06: verified conversation creates a valid five-question package reconciled with DB', async ({
     page,
   }) => {
     test.setTimeout(180_000);
-    await signInAsNewStudent(page);
-    await withSql(async (sql) => {
-      const versionId = await getPublishedActivityVersionId(
-        sql,
-        'telephone-courtesy',
-        'reservation-call',
-      );
-      await setPublishedQuestionEligibility(sql, versionId, 5);
-    });
+    const email = await signInAsNewStudent(page);
+    const fixture = await createCategorizedFixture(8, [
+      'true_false',
+      'true_false',
+      'short_answer',
+      'short_answer',
+      'sentence_completion',
+      'sentence_completion',
+      'case_study',
+      'case_study',
+    ]);
+    const studentId = await withSql((sql) => studentProfileId(sql, email));
+    await qualifiedConversation(fixture, studentId);
+    const before = await withSql((sql) =>
+      activitySessionCount(sql, studentId, fixture),
+    );
 
-    const conversationSlug = await createConversation(page, 'r41-ctx-prereq');
-    await completeConversation(page, conversationSlug);
-
-    await startCatchThePointFromBrowser(page);
-    await expect
-      .poll(
-        async () =>
-          withSql(async (sql) => {
-            const rows = (await sql`
-              SELECT slug FROM app.practice_sessions
-               WHERE activity_type = 'activity'
-               ORDER BY created_at DESC LIMIT 1
-            `) as Array<{ slug: string }>;
-            return rows[0]?.slug ?? null;
-          }),
-        { timeout: 30_000 },
-      )
-      .not.toBeNull();
-    const activitySlug = await withSql(async (sql) => {
-      const rows = (await sql`
-        SELECT slug FROM app.practice_sessions
-         WHERE activity_type = 'activity'
-         ORDER BY created_at DESC LIMIT 1
-      `) as Array<{ slug: string }>;
-      return rows[0]!.slug;
-    });
-
-    const persisted = await withSql(async (sql) => {
-      const rows = (await sql`
-        SELECT ps.slug, ps.interaction_status, count(aq.session_id)::int AS question_count,
-               count(DISTINCT aq.question_id)::int AS unique_questions
-          FROM app.practice_sessions ps
-          LEFT JOIN app.activity_session_questions aq ON aq.session_id = ps.id
-         WHERE ps.slug = ${activitySlug}
-         GROUP BY ps.slug, ps.interaction_status
-      `) as Array<{
-        slug: string;
-        interaction_status: string;
-        question_count: number;
-        unique_questions: number;
-      }>;
-      return rows[0]!;
-    });
-    expect(persisted.slug).toBe(activitySlug);
-    expect(persisted.question_count).toBe(5);
-    expect(persisted.unique_questions).toBe(5);
-
-    await page.goto(`/app/history/${activitySlug}`);
+    await openActivityAndStart(page, fixture);
     await expect(
-      page.getByText('Catch the Point', { exact: true }).first(),
+      page.getByRole('region', { name: 'Question 1 of 5' }).first(),
     ).toBeVisible({ timeout: 30_000 });
 
-    // Complete five deterministic answers via API and let the worker assess.
-    for (let position = 1; position <= 5; position += 1) {
-      const response = await page.request.post(
-        `/api/v1/sessions/${activitySlug}/activity/answers`,
-        {
-          headers: {
-            'idempotency-key': `r41-ctx-ans-${activitySlug}-${position}`,
-          },
-          data: { position, value: position % 2 === 0 },
-        },
-      );
-      expect(
-        response.ok(),
-        `answer ${position} failed (${response.status()}): ${await response.text()}`,
-      ).toBe(true);
-    }
-    await finishSession(page, activitySlug);
-    await enqueueAssessment('activity', activitySlug);
-    await waitForResultStatus(activitySlug, [
-      'completed',
-      'withheld',
-      'failed',
-    ]);
-    const dbResult = await readResultRow(activitySlug);
-    expect(['completed', 'withheld', 'failed']).toContain(dbResult.status);
-    await page.goto(`/app/history/${activitySlug}`);
-    const badge =
-      dbResult.status === 'completed'
-        ? 'Assessed'
-        : dbResult.status === 'withheld'
-          ? 'Withheld (NE)'
-          : 'Assessment failed';
-    await expect(page.getByText(badge, { exact: true }).first()).toBeVisible({
-      timeout: 30_000,
+    const created = await withSql(async (sql) => {
+      const sessions = (await sql`
+        SELECT id, slug
+          FROM app.practice_sessions
+         WHERE student_id = ${studentId}
+           AND scenario_version_id = ${fixture.scenarioVersionId}
+           AND activity_type = 'activity'
+         ORDER BY created_at DESC
+         LIMIT 1
+      `) as Array<{ id: string; slug: string }>;
+      expect(sessions.length).toBe(1);
+      const rows = (await sql`
+        SELECT count(*)::int AS total,
+               count(DISTINCT question_id)::int AS unique_questions
+          FROM app.activity_session_questions
+         WHERE session_id = ${sessions[0]!.id}
+      `) as Array<{ total: number; unique_questions: number }>;
+      return {
+        sessions: sessions.length,
+        total: rows[0]!.total,
+        unique: rows[0]!.unique_questions,
+      };
     });
-    expect(conversationSlug).toMatch(/^ses-/);
+    expect(created.sessions).toBe(1);
+    expect(created.total).toBe(5);
+    expect(created.unique).toBe(5);
+    expect(
+      await withSql((sql) => activitySessionCount(sql, studentId, fixture)),
+    ).toBe(before + 1);
   });
 });

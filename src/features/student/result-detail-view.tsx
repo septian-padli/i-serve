@@ -56,6 +56,7 @@ import {
   isSessionInvalidatingFailure,
 } from '@/lib/query/cache-security';
 import { subscribeAssessmentPolling } from '@/lib/query/assessment-polling';
+import { resolveResultRefreshAction } from './result-refresh-policy';
 import { notifyStudentSessionMutation } from './student-cache';
 import {
   clearResultSummary,
@@ -274,20 +275,24 @@ export function ResultDetailView({
 
         // The polling controller stops itself on terminal status and
         // pollAfterMs: null. Only the initial pending detail subscribes.
+        const refreshAction = resolveResultRefreshAction({
+          detail: fetched,
+          loadState: 'ready',
+        });
         const isPending =
+          refreshAction.kind === 'poll' &&
           fetched.session.status.interactionStatus === 'finished' &&
           (fetched.session.status.assessmentStatus === null ||
             fetched.session.status.assessmentStatus === 'pending' ||
             fetched.session.status.assessmentStatus === 'processing' ||
             fetched.session.status.feedbackStatus === 'pending' ||
             fetched.session.status.feedbackStatus === 'processing');
-
-        if (isPending && isCurrent()) {
+        if (isPending && refreshAction.kind === 'poll' && isCurrent()) {
           stopPolling();
           const unsubscribe = subscribeAssessmentPolling({
             scope: { profileSlug: profile.slug, role: 'student' },
             sessionSlug,
-            initialDelayMs: fetched.session.status.pollAfterMs ?? 1200,
+            initialDelayMs: refreshAction.initialDelayMs,
             fetchStatus: (signal) =>
               m03Client.getSessionStatus(sessionSlug, { signal }),
             onTerminal: () => {

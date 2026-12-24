@@ -25,7 +25,7 @@ export const E2E_SPEC_FIXTURE_REQUIREMENTS: Record<
   'e2e/run-3-1-browser.spec.ts': ['browser', 'dashboard'],
   'e2e/run-4-1-browser-acceptance.spec.ts': ['browser'],
   'e2e/run-4-1-contextual-browser.spec.ts': ['browser'],
-  'e2e/run-4-1-lecturer-monitoring.spec.ts': ['browser', 'dashboard'],
+  'e2e/run-4-1-lecturer-monitoring.spec.ts': ['browser'],
   'e2e/zz-run-2-1-worker-result.spec.ts': ['realtime'],
 };
 
