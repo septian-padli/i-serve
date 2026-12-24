@@ -14,7 +14,10 @@ import {
 } from './access-batch';
 import { allRequestedAvailable, fetchAccessSnapshot } from './access-client';
 import type { AccessValidationContext } from './access-batch-context';
-import { validationDependencySignal } from './scoped-queries';
+import {
+  resolveAuthorizedValidationState,
+  validationDependencySignal,
+} from './scoped-queries';
 
 const BANNER_A = '01900000-0000-7000-8000-000000000001';
 const BANNER_B = '01900000-0000-7000-8000-000000000002';
@@ -746,5 +749,56 @@ describe('validation dependency signal', () => {
     expect(validationDependencySignal(['a', 1])).not.toBe(
       validationDependencySignal(['a', 2]),
     );
+  });
+});
+
+describe('authorized validation state resolution', () => {
+  const scopeKey = '["lecturer","dashboard"]\u0000[]';
+
+  test('keeps validated content mounted in background when trigger increments for the same scope', () => {
+    const resolved = resolveAuthorizedValidationState({
+      validation: { state: 'ok', key: scopeKey, trigger: 0 },
+      validationScopeKey: scopeKey,
+      validationTrigger: 1,
+      hasCachedEnvelope: true,
+    });
+    expect(resolved).toEqual({
+      currentValidation: { state: 'ok', key: scopeKey, trigger: 1 },
+      isBackgroundRevalidating: true,
+    });
+  });
+
+  test('hides cached content until validated on scope changes, fresh mounts or prior errors', () => {
+    const onScopeChange = resolveAuthorizedValidationState({
+      validation: { state: 'ok', key: 'previous-scope', trigger: 0 },
+      validationScopeKey: scopeKey,
+      validationTrigger: 0,
+      hasCachedEnvelope: true,
+    });
+    expect(onScopeChange.isBackgroundRevalidating).toBe(false);
+    expect(onScopeChange.currentValidation.state).toBe('pending');
+
+    const afterBfcacheReset = resolveAuthorizedValidationState({
+      validation: { state: 'idle', key: '', trigger: -1 },
+      validationScopeKey: scopeKey,
+      validationTrigger: 1,
+      hasCachedEnvelope: true,
+    });
+    expect(afterBfcacheReset.isBackgroundRevalidating).toBe(false);
+    expect(afterBfcacheReset.currentValidation.state).toBe('pending');
+
+    const afterErrorRetry = resolveAuthorizedValidationState({
+      validation: {
+        state: 'error',
+        key: scopeKey,
+        trigger: 0,
+        error: new Error('offline'),
+      },
+      validationScopeKey: scopeKey,
+      validationTrigger: 1,
+      hasCachedEnvelope: true,
+    });
+    expect(afterErrorRetry.isBackgroundRevalidating).toBe(false);
+    expect(afterErrorRetry.currentValidation.state).toBe('pending');
   });
 });

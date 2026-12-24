@@ -350,7 +350,7 @@ export function FilterBar({
           ) : null}
 
           <div className="border-t border-border/60 pt-3.5">
-            <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {filters.map((filter) => renderFilterControl(filter, 'desktop'))}
               {extraFilters}
             </div>

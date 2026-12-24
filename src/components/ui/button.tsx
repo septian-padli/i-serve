@@ -117,6 +117,13 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     }
 
     const isDisabled = Boolean(disabled || loading);
+    const spinner = (
+      <Loader2
+        data-button-spinner=""
+        className="size-4 animate-spin motion-reduce:animate-none"
+        aria-hidden="true"
+      />
+    );
 
     return (
       <button
@@ -126,17 +133,26 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         aria-busy={loading || undefined}
         className={cn(
           buttonVariants({ variant, size, shape, tone, className }),
+          loading &&
+            !loadingLabel &&
+            '[&>svg:not([data-button-spinner])]:hidden',
         )}
         {...props}
       >
         {loading ? (
-          <>
-            <Loader2
-              className="size-4 animate-spin motion-reduce:animate-none"
-              aria-hidden="true"
-            />
-            <span>{loadingLabel ?? children}</span>
-          </>
+          loadingLabel ? (
+            <>
+              {spinner}
+              <span>{loadingLabel}</span>
+            </>
+          ) : size === 'icon' ? (
+            spinner
+          ) : (
+            <>
+              {spinner}
+              {children}
+            </>
+          )
         ) : (
           children
         )}
