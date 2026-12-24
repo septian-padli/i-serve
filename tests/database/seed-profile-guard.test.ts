@@ -35,6 +35,7 @@ const mockEnv: SeedEnvironment = {
   GARAGE_S3_PORT: '3900',
   S3_BUCKET: 'iserve-dev-assets',
   AI_PROVIDER_MODE: 'mock',
+  LOCAL_SEED_ACCOUNT_PASSWORD: 'Fixture-Local-Rehearsal-42',
 };
 
 const liveEnv: SeedEnvironment = {

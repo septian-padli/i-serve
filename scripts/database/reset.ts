@@ -59,8 +59,9 @@ export function assertResetTarget(
 export async function resetDatabase(
   databaseUrl: string,
   mode: ResetMode = 'development',
+  nodeEnv: string | undefined = process.env.NODE_ENV,
 ): Promise<string[]> {
-  assertResetTarget(databaseUrl, mode);
+  assertResetTarget(databaseUrl, mode, nodeEnv);
 
   const sql = new SQL(databaseUrl, { max: 1 });
   try {

@@ -15,6 +15,8 @@ import {
 import { createSql, databaseUrl } from '../database/helpers';
 
 const originalDatabaseUrl = process.env.DATABASE_URL;
+const originalSeedPassword = process.env.LOCAL_SEED_ACCOUNT_PASSWORD;
+const FIXTURE_PASSWORD = 'Fixture-Local-Rehearsal-42';
 const sql = createSql();
 const testUrl = databaseUrl();
 
@@ -29,11 +31,15 @@ async function resetAccountsDatabase() {
 beforeAll(async () => {
   await resetAccountsDatabase();
   process.env.DATABASE_URL = testUrl;
+  process.env.LOCAL_SEED_ACCOUNT_PASSWORD = FIXTURE_PASSWORD;
 });
 
 afterAll(async () => {
   if (originalDatabaseUrl === undefined) delete process.env.DATABASE_URL;
   else process.env.DATABASE_URL = originalDatabaseUrl;
+  if (originalSeedPassword === undefined)
+    delete process.env.LOCAL_SEED_ACCOUNT_PASSWORD;
+  else process.env.LOCAL_SEED_ACCOUNT_PASSWORD = originalSeedPassword;
   await closeAuth();
   await sql.close();
 });
@@ -78,7 +84,7 @@ test('expanded local seed provisions offline fixture accounts and preserves user
     ['mahasiswa@example.com', 'student'],
   ]) {
     const login = await getAuth().api.signInEmail({
-      body: { email, password: 'password123' },
+      body: { email, password: FIXTURE_PASSWORD },
     });
     const [account] = await db
       .select({ emailVerified: users.emailVerified })
@@ -122,7 +128,7 @@ test('expanded local seed provisions offline fixture accounts and preserves user
   expect(profile.status).toBe('inactive');
   await expect(
     getAuth().api.signInEmail({
-      body: { email: 'mahasiswa@example.com', password: 'password123' },
+      body: { email: 'mahasiswa@example.com', password: FIXTURE_PASSWORD },
     }),
   ).rejects.toThrow();
 }, 30_000);

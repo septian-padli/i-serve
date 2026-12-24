@@ -1,0 +1,440 @@
+import { fileURLToPath } from 'node:url';
+import {
+  createDatabaseClient,
+  type DatabaseClient,
+} from '../../src/infrastructure/database/client';
+import { getAssetStorage } from '../../src/infrastructure/storage';
+import {
+  clearDatabaseOwnershipMarker,
+  readDatabaseOwnershipComment,
+} from './ownership-marker';
+import { resetDatabase } from './reset';
+import { createAssetStorageMarkerBucket } from './seed-profile';
+import {
+  parseDatabaseOwnershipMarker,
+  parseStorageOwnershipMarker,
+  resolveOwnership,
+  type OwnershipResolution,
+  type SeedEnvironment,
+  type SeedProfileBucket,
+  type SeedProfileTarget,
+} from './seed-profile-guard';
+import {
+  assertStagingFingerprint,
+  assertStagingTargetEnvironment,
+} from './staging-target';
+
+/**
+ * Guarded staging reset orchestration.
+ *
+ * The host-side remote script (deploy/scripts/db-reset-staging-remote.sh)
+ * verifies the staging host/Compose identity, prompts for confirmation, stops
+ * writers, takes a fresh encrypted backup, runs `restore-drill.sh --key` and
+ * only then invokes this module with the verified backup object key. This
+ * module re-verifies the exact staging target, live ownership markers,
+ * authorization token and backup verification marker before clearing markers,
+ * optionally purging the asset bucket, and running `reset.ts --staging`.
+ * It never touches global Docker resources, service processes, or passwords;
+ * the remote script restarts and health-checks services afterwards.
+ */
+
+export const STAGING_RESET_AUTHORIZED_ENV = 'STAGING_RESET_AUTHORIZED';
+export const STAGING_RESET_BACKUP_OBJECT_KEY_ENV =
+  'STAGING_RESET_BACKUP_OBJECT_KEY';
+export const STAGING_RESET_BACKUP_VERIFIED_ENV =
+  'STAGING_RESET_BACKUP_VERIFIED';
+export const STAGING_RESET_BACKUP_VERIFIED_TOKEN = 'RESTORE_DRILL_PASS';
+export const STAGING_RESET_STORAGE_PURGE_ENV = 'STAGING_RESET_STORAGE_PURGE';
+const STAGING_BACKUP_KEY_PATTERN =
+  /^db-backups\/staging\/[A-Za-z0-9._-]+\.dump\.enc$/;
+
+export class StagingResetRefusal extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'StagingResetRefusal';
+  }
+}
+
+function refusalMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export interface StagingResetPrerequisites {
+  authorized: boolean;
+  backupObjectKey: string | null;
+  backupVerified: boolean;
+  storagePurgeRequested: boolean;
+}
+
+export interface StagingResetPlan {
+  target: SeedProfileTarget;
+  ownership: OwnershipResolution;
+  prerequisites: StagingResetPrerequisites;
+  blockers: string[];
+  executable: boolean;
+}
+
+export function resolveStagingResetTarget(
+  env: SeedEnvironment = process.env,
+): SeedProfileTarget {
+  try {
+    return assertStagingTargetEnvironment(env);
+  } catch (error) {
+    throw new StagingResetRefusal(refusalMessage(error));
+  }
+}
+
+export function assertStagingResetFingerprint(
+  target: SeedProfileTarget,
+  confirmFingerprint: string | undefined,
+): void {
+  try {
+    assertStagingFingerprint(target, confirmFingerprint, true);
+  } catch (error) {
+    throw new StagingResetRefusal(refusalMessage(error));
+  }
+}
+
+/**
+ * Read-only reset plan. Target, fingerprint (when supplied) and verified live
+ * ownership markers must pass; missing authorization or backup verification
+ * are reported as blockers instead of granting a reset.
+ */
+export function evaluateStagingResetPlan(input: {
+  env: SeedEnvironment;
+  databaseComment: string | null;
+  storageMarker: string | null;
+  confirmFingerprint?: string;
+}): StagingResetPlan {
+  const { env, databaseComment, storageMarker } = input;
+  const target = resolveStagingResetTarget(env);
+  if (input.confirmFingerprint !== undefined) {
+    assertStagingResetFingerprint(target, input.confirmFingerprint);
+  }
+  let ownership: OwnershipResolution;
+  try {
+    ownership = resolveOwnership(databaseComment, storageMarker, 'live');
+  } catch (error) {
+    throw new StagingResetRefusal(refusalMessage(error));
+  }
+  if (ownership.status !== 'owned' || ownership.profile !== 'live') {
+    throw new StagingResetRefusal(
+      'Staging reset requires verified live database and storage ownership markers; refusing unowned or mismatched target',
+    );
+  }
+  const authorized = env[STAGING_RESET_AUTHORIZED_ENV] === '1';
+  const rawBackupKey = env[STAGING_RESET_BACKUP_OBJECT_KEY_ENV]?.trim() ?? '';
+  const backupObjectKey = STAGING_BACKUP_KEY_PATTERN.test(rawBackupKey)
+    ? rawBackupKey
+    : null;
+  const backupVerified =
+    env[STAGING_RESET_BACKUP_VERIFIED_ENV] ===
+    STAGING_RESET_BACKUP_VERIFIED_TOKEN;
+  const storagePurgeRequested = env[STAGING_RESET_STORAGE_PURGE_ENV] === '1';
+  const blockers: string[] = [];
+  if (!authorized) {
+    blockers.push(`authorization-missing:${STAGING_RESET_AUTHORIZED_ENV}=1`);
+  }
+  if (!backupObjectKey) {
+    blockers.push(
+      `backup-missing:${STAGING_RESET_BACKUP_OBJECT_KEY_ENV} must name db-backups/staging/*.dump.enc`,
+    );
+  }
+  if (!backupVerified) {
+    blockers.push(
+      `backup-unverified:${STAGING_RESET_BACKUP_VERIFIED_ENV}=${STAGING_RESET_BACKUP_VERIFIED_TOKEN}`,
+    );
+  }
+  if (storagePurgeRequested && ownership.profile !== 'live') {
+    blockers.push('storage-purge-unverified:live ownership marker required');
+  }
+  return {
+    target,
+    ownership,
+    prerequisites: {
+      authorized,
+      backupObjectKey,
+      backupVerified,
+      storagePurgeRequested,
+    },
+    blockers,
+    executable: blockers.length === 0,
+  };
+}
+
+export interface StagingResetMarkersSnapshot {
+  databaseComment: string | null;
+  storageMarker: string | null;
+}
+
+export interface StagingResetStore {
+  readDatabaseComment(): Promise<string | null>;
+  clearDatabaseMarker(): Promise<void>;
+  resetDatabase(databaseUrl: string): Promise<string[]>;
+}
+
+export interface StagingResetBucket extends SeedProfileBucket {
+  deleteMarker(): Promise<void>;
+}
+
+export interface StagingResetReport {
+  mode: 'execute';
+  status: 'reset';
+  target: SeedProfileTarget;
+  ownership: OwnershipResolution;
+  prerequisites: StagingResetPrerequisites;
+  markers: {
+    database: 'cleared';
+    storage: 'cleared';
+  };
+  storagePurge: {
+    requested: boolean;
+    executed: boolean;
+    deleted?: number;
+  };
+  reset: {
+    schemas: string[];
+  };
+  verification: {
+    markersCleared: boolean;
+  };
+}
+
+export interface RunStagingResetInput {
+  env: SeedEnvironment;
+  confirmFingerprint?: string;
+  deps: {
+    store: StagingResetStore;
+    bucket: StagingResetBucket;
+    purgeStorage?: () => Promise<{ deleted: number }>;
+    resetDatabase?: (databaseUrl: string) => Promise<string[]>;
+  };
+}
+
+export async function runStagingReset(
+  input: RunStagingResetInput,
+): Promise<StagingResetReport> {
+  const { env, deps } = input;
+  const target = resolveStagingResetTarget(env);
+  assertStagingResetFingerprint(target, input.confirmFingerprint);
+  const databaseComment = await deps.store.readDatabaseComment();
+  const storageMarker = await deps.bucket.readMarker();
+  const plan = evaluateStagingResetPlan({
+    env,
+    databaseComment,
+    storageMarker,
+    confirmFingerprint: input.confirmFingerprint,
+  });
+  if (!plan.executable) {
+    throw new StagingResetRefusal(
+      `Staging reset refused: ${plan.blockers.join('; ')}`,
+    );
+  }
+  if (plan.prerequisites.storagePurgeRequested && !deps.purgeStorage) {
+    throw new StagingResetRefusal(
+      'Staging reset storage purge was acknowledged but no purge implementation is available',
+    );
+  }
+  if (plan.prerequisites.storagePurgeRequested) {
+    if (
+      plan.ownership.status !== 'owned' ||
+      plan.ownership.profile !== 'live'
+    ) {
+      throw new StagingResetRefusal(
+        'Staging storage purge requires verified live ownership markers',
+      );
+    }
+  }
+
+  await deps.store.clearDatabaseMarker();
+  await deps.bucket.deleteMarker();
+  let deleted: number | undefined;
+  if (plan.prerequisites.storagePurgeRequested) {
+    const purgeResult = await deps.purgeStorage!();
+    deleted = purgeResult.deleted;
+  }
+  const schemas = await (
+    deps.resetDatabase ??
+    ((databaseUrl: string) =>
+      resetDatabase(databaseUrl, 'staging', env.NODE_ENV))
+  )(env.DATABASE_URL!);
+
+  const [commentAfter, markerAfter] = await Promise.all([
+    deps.store.readDatabaseComment(),
+    deps.bucket.readMarker(),
+  ]);
+  const databaseState = parseDatabaseOwnershipMarker(commentAfter);
+  const storageState = parseStorageOwnershipMarker(markerAfter);
+  if (databaseState.state !== 'none' || storageState.state !== 'none') {
+    throw new StagingResetRefusal(
+      `Staging reset marker verification failed: database=${databaseState.state}, storage=${storageState.state}`,
+    );
+  }
+  return {
+    mode: 'execute',
+    status: 'reset',
+    target,
+    ownership: plan.ownership,
+    prerequisites: plan.prerequisites,
+    markers: { database: 'cleared', storage: 'cleared' },
+    storagePurge: {
+      requested: plan.prerequisites.storagePurgeRequested,
+      executed: plan.prerequisites.storagePurgeRequested,
+      ...(deleted === undefined ? {} : { deleted }),
+    },
+    reset: { schemas },
+    verification: { markersCleared: true },
+  };
+}
+
+export function createStagingResetStore(
+  client: DatabaseClient,
+): StagingResetStore {
+  return {
+    async readDatabaseComment() {
+      return readDatabaseOwnershipComment(client);
+    },
+    async clearDatabaseMarker() {
+      await clearDatabaseOwnershipMarker(client);
+    },
+    async resetDatabase(databaseUrl) {
+      return resetDatabase(databaseUrl, 'staging');
+    },
+  };
+}
+
+export interface StagingResetCliOptions {
+  execute: boolean;
+  confirmFingerprint?: string;
+}
+
+const STAGING_RESET_USAGE =
+  'Usage: bun scripts/database/staging-reset.ts [--plan|--execute] [--confirm-fingerprint <24hex>]';
+
+export function parseStagingResetArgs(
+  argv: readonly string[],
+): StagingResetCliOptions {
+  let execute = false;
+  let plan = false;
+  let confirmFingerprint: string | undefined;
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index]!;
+    if (arg === '--execute') {
+      execute = true;
+    } else if (arg === '--plan') {
+      plan = true;
+    } else if (
+      arg === '--confirm-fingerprint' ||
+      arg.startsWith('--confirm-fingerprint=')
+    ) {
+      const value =
+        arg === '--confirm-fingerprint'
+          ? argv[++index]
+          : arg.slice('--confirm-fingerprint='.length);
+      if (!value) {
+        throw new StagingResetRefusal(
+          `Missing --confirm-fingerprint value\n${STAGING_RESET_USAGE}`,
+        );
+      }
+      confirmFingerprint = value;
+    } else if (arg === '--help' || arg === '-h') {
+      throw new StagingResetRefusal(STAGING_RESET_USAGE);
+    } else {
+      throw new StagingResetRefusal(
+        `Unknown argument: ${arg}\n${STAGING_RESET_USAGE}`,
+      );
+    }
+  }
+  if (execute && plan) {
+    throw new StagingResetRefusal(
+      `Choose either --plan or --execute\n${STAGING_RESET_USAGE}`,
+    );
+  }
+  return { execute, confirmFingerprint };
+}
+
+const PURGE_SCRIPT_PATH = fileURLToPath(
+  new URL('../storage/purge-staging-bucket.ts', import.meta.url),
+);
+
+async function purgeStagingStorageFromEnvironment(): Promise<{
+  deleted: number;
+}> {
+  const result = Bun.spawnSync({
+    cmd: ['bun', PURGE_SCRIPT_PATH],
+    env: { ...process.env, ISERVE_STAGING_STORAGE_PURGE: '1' },
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
+  const stdout = new TextDecoder().decode(result.stdout);
+  const stderr = new TextDecoder().decode(result.stderr);
+  if (result.exitCode !== 0) {
+    throw new StagingResetRefusal(
+      `Staging storage purge refused: ${stderr.trim() || stdout.trim() || 'unknown failure'}`,
+    );
+  }
+  const match = stdout.match(/Purged (\d+) object/);
+  return { deleted: match ? Number(match[1]) : 0 };
+}
+
+if (import.meta.main) {
+  let client: DatabaseClient | null = null;
+  try {
+    const options = parseStagingResetArgs(Bun.argv.slice(2));
+    const env = process.env;
+    const target = resolveStagingResetTarget(env);
+    if (options.execute) {
+      assertStagingResetFingerprint(target, options.confirmFingerprint);
+    } else if (options.confirmFingerprint !== undefined) {
+      assertStagingResetFingerprint(target, options.confirmFingerprint);
+    }
+    client = createDatabaseClient(env.DATABASE_URL!);
+    const store = createStagingResetStore(client);
+    const bucket = createAssetStorageMarkerBucket(getAssetStorage());
+    if (!options.execute) {
+      const databaseComment = await store.readDatabaseComment();
+      const storageMarker = await bucket.readMarker();
+      const plan = evaluateStagingResetPlan({
+        env,
+        databaseComment,
+        storageMarker,
+        ...(options.confirmFingerprint
+          ? { confirmFingerprint: options.confirmFingerprint }
+          : {}),
+      });
+      console.log(
+        JSON.stringify(
+          {
+            mode: 'plan',
+            status: 'planned',
+            target: plan.target,
+            ownership: plan.ownership,
+            prerequisites: plan.prerequisites,
+            blockers: plan.blockers,
+            executable: plan.executable,
+          },
+          null,
+          2,
+        ),
+      );
+    } else {
+      const report = await runStagingReset({
+        env,
+        confirmFingerprint: options.confirmFingerprint,
+        deps: {
+          store,
+          bucket,
+          purgeStorage: purgeStagingStorageFromEnvironment,
+        },
+      });
+      console.log(JSON.stringify(report, null, 2));
+    }
+  } catch (error) {
+    console.error(
+      error instanceof Error ? error.message : 'Staging reset failed',
+    );
+    process.exitCode = 1;
+  } finally {
+    if (client) await client.close();
+  }
+}

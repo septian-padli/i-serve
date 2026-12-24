@@ -4,29 +4,26 @@ import { closeAuth, getAuth, getAuthDb } from '../../src/infrastructure/auth';
 import { createDatabaseClient } from '../../src/infrastructure/database/client';
 import { users } from '../../src/infrastructure/database/schema';
 import { assertStagingTarget } from './guard';
+import { STAGING_QA_ACCOUNTS, resolveStagingQaPasswords } from './qa-accounts';
 import { seedFullLocalAccounts } from './seed-local-accounts';
 import { assertFullLocalSeedEnvironment } from './seed-full-guard';
 import { assertLocalComposeTargets } from './local-compose-guard';
-
-const LOCAL_ACCOUNTS = [
-  { email: 'dosen@example.com', name: 'Dewi Lestari', role: 'lecturer' },
-  {
-    email: 'mahasiswa@example.com',
-    name: 'Alya Putri',
-    role: 'student',
-  },
-] as const;
-const LOCAL_PASSWORD = 'password123';
 
 export interface SeededAccount {
   email: string;
   status: 'created' | 'exists';
 }
 
+/**
+ * Legacy staging account seed. Passwords are never embedded in source; the
+ * caller must inject `STAGING_QA_LECTURER_PASSWORD` and
+ * `STAGING_QA_STUDENT_PASSWORD` at runtime (8-128 nonblank characters).
+ */
 async function seedAccounts(): Promise<SeededAccount[]> {
+  const passwords = resolveStagingQaPasswords(process.env);
   const db = getAuthDb();
   const results: SeededAccount[] = [];
-  for (const account of LOCAL_ACCOUNTS) {
+  for (const account of STAGING_QA_ACCOUNTS) {
     const [existing] = await db
       .select({ id: users.id })
       .from(users)
@@ -45,11 +42,22 @@ async function seedAccounts(): Promise<SeededAccount[]> {
       continue;
     }
 
-    const input = { ...account, password: LOCAL_PASSWORD };
+    const input = {
+      email: account.email,
+      name: account.name,
+      role: account.role,
+      password: passwords[account.key],
+    };
     if (account.role === 'lecturer') {
       await bootstrapFirstLecturer(input);
     } else {
-      const { user } = await getAuth().api.signUpEmail({ body: input });
+      const { user } = await getAuth().api.signUpEmail({
+        body: {
+          email: input.email,
+          name: input.name,
+          password: input.password,
+        },
+      });
       await db
         .update(users)
         .set({ emailVerified: true, updatedAt: new Date() })
@@ -80,8 +88,8 @@ export async function seedLocalAccounts(): Promise<SeededAccount[]> {
 /**
  * Rejects any account seed that is not aimed at the staging Compose database.
  * `nodeEnv` is injectable so tests can assert the policy without mutating the
- * process environment. The shared `password123` credentials can never reach
- * production or another host.
+ * process environment. Runtime-injected staging QA credentials can never reach
+ * production or another host through this guard.
  */
 export function assertStagingAccountTarget(
   databaseUrl: string | undefined,

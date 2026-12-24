@@ -115,6 +115,11 @@ export interface SeedProfileSnapshot {
 export interface SeedProfileStore {
   readSnapshot(input: {
     bootstrapEmail?: string;
+    /**
+     * Runtime-injected local fixture password (`LOCAL_SEED_ACCOUNT_PASSWORD`)
+     * used only to detect edited fixture credentials without rewriting them.
+     */
+    fixturePassword?: string;
   }): Promise<SeedProfileSnapshot>;
   writeDatabaseMarker(marker: string): Promise<void>;
 }

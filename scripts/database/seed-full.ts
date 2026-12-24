@@ -36,6 +36,8 @@ type Db = DatabaseClient['db'];
 
 export interface SeedFullLocalOptions {
   storage?: AssetStoragePort;
+  /** Runtime-injected fixture password; defaults to LOCAL_SEED_ACCOUNT_PASSWORD. */
+  accountPassword?: string;
   preflight?: {
     byteSize: number;
     sha256: string;
@@ -135,7 +137,12 @@ export async function seedFullLocalDatabase(
   const storage = options.storage ?? getAssetStorage();
   const anchorAt = await resolveSeedDatasetAnchor(db);
   const createdAt = new Date(anchorAt.getTime() - 91 * 86_400_000);
-  const accounts = await seedFullLocalAccounts(db, { anchorAt });
+  const accounts = await seedFullLocalAccounts(db, {
+    anchorAt,
+    ...(options.accountPassword === undefined
+      ? {}
+      : { password: options.accountPassword }),
+  });
   if (accounts.conflicts.length && !options.tolerateExistingAccountDrift) {
     throw new Error(
       `Local fixture account conflicts: ${accounts.conflicts.join(', ')}`,

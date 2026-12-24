@@ -19,6 +19,10 @@ import type { AssetStoragePort } from '../../src/infrastructure/storage/asset-st
 import { LOCAL_FIXTURE_ACCOUNTS } from './fixtures/accounts';
 import { SEED_FIXTURE_KEY_PREFIX } from './fixtures/practice-sessions';
 import { assertLocalComposeTargets } from './local-compose-guard';
+import {
+  LOCAL_SEED_ACCOUNT_PASSWORD_ENV,
+  resolveSeedAccountPassword,
+} from './qa-accounts';
 import { preflightFullLocalSeed } from './preflight-full-seed';
 import { SEED_BANNERS } from './seed-banners';
 import { seedFullLocalDatabase } from './seed-full';
@@ -153,9 +157,10 @@ export function createSeedProfileStore(
         const profile = profileByUser.get(row.id);
         const passwordMatches =
           credential !== null &&
+          input.fixturePassword !== undefined &&
           (await verifyPassword({
             hash: credential,
-            password: 'password123',
+            password: input.fixturePassword,
           }).catch(() => false));
         if (
           row.name !== fixture.name ||
@@ -305,7 +310,7 @@ export function createSeedProfileStore(
 
 export function createAssetStorageMarkerBucket(
   storage: AssetStoragePort,
-): SeedProfileBucket {
+): SeedProfileBucket & { deleteMarker(): Promise<void> } {
   return {
     async readMarker() {
       const object = await storage.getStoredObject(SEED_OWNER_OBJECT_KEY);
@@ -319,6 +324,9 @@ export function createAssetStorageMarkerBucket(
         contentType: 'application/json',
       });
     },
+    async deleteMarker() {
+      await storage.deleteObject(SEED_OWNER_OBJECT_KEY);
+    },
   };
 }
 
@@ -329,6 +337,8 @@ export interface MockSeedExecutionInput {
   preflight: SeedProfilePreflight;
   env: SeedEnvironment;
   plan: SeedProfilePlan;
+  /** Runtime-injected fixture password resolved from LOCAL_SEED_ACCOUNT_PASSWORD. */
+  fixturePassword: string;
 }
 
 export interface LiveSeedExecutionInput {
@@ -423,6 +433,7 @@ async function executeMockSeedDefault(
   if (!db) throw new Error('Database client is required for mock seeding');
   return seedFullLocalDatabase(db, {
     storage: input.storage,
+    accountPassword: input.fixturePassword,
     tolerateExistingAccountDrift: true,
   });
 }
@@ -451,6 +462,19 @@ export async function runSeedProfile(
     profile === 'live'
       ? resolveBootstrapLecturerInput(env, Boolean(input.bootstrapLecturer))
       : null;
+  let fixturePassword: string | undefined;
+  if (profile === 'mock') {
+    try {
+      fixturePassword = resolveSeedAccountPassword(
+        env,
+        LOCAL_SEED_ACCOUNT_PASSWORD_ENV,
+      );
+    } catch (error) {
+      throw new SeedProfileRefusal(
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+  }
   let preflight: SeedProfilePreflight;
   if (profile === 'mock') {
     if (input.deps.verifyMockLocalTargets) {
@@ -474,6 +498,7 @@ export async function runSeedProfile(
   }
   const snapshot = await store.readSnapshot({
     bootstrapEmail: bootstrap?.email,
+    ...(fixturePassword ? { fixturePassword } : {}),
   });
   const bucketMarker = await input.deps.bucket.readMarker();
   const inspection = inspectSeedProfile({
@@ -510,6 +535,11 @@ export async function runSeedProfile(
   const db = client?.db ?? null;
   let execution: Record<string, unknown>;
   if (profile === 'mock') {
+    if (!fixturePassword) {
+      throw new SeedProfileRefusal(
+        `${LOCAL_SEED_ACCOUNT_PASSWORD_ENV} is required for mock seeding`,
+      );
+    }
     if (input.deps.executeMockSeed) {
       execution = await input.deps.executeMockSeed({
         client,
@@ -518,6 +548,7 @@ export async function runSeedProfile(
         preflight,
         env,
         plan: inspection.plan,
+        fixturePassword,
       });
     } else {
       execution = await executeMockSeedDefault({
@@ -527,6 +558,7 @@ export async function runSeedProfile(
         preflight,
         env,
         plan: inspection.plan,
+        fixturePassword,
       });
     }
   } else if (input.deps.executeLiveSeed) {

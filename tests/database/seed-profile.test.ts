@@ -48,6 +48,7 @@ const LIVE_BOOTSTRAP = {
   password: 'Strong-Bootstrap-Pass-42',
   name: 'Bootstrap Lecturer',
 };
+const FIXTURE_PASSWORD = 'Fixture-Local-Rehearsal-42';
 
 beforeAll(async () => {
   sql = createSql();
@@ -91,6 +92,7 @@ function testEnv(
     S3_BUCKET: 'iserve-test-assets',
     S3_ACCESS_KEY_ID: 'test-access-key',
     S3_SECRET_ACCESS_KEY: 'test-secret-key',
+    LOCAL_SEED_ACCOUNT_PASSWORD: FIXTURE_PASSWORD,
     ...extra,
   };
 }
@@ -115,6 +117,7 @@ async function runMock(execute: boolean) {
           storage: input.storage,
           preflight: input.preflight,
           assertEnvironment: () => {},
+          accountPassword: input.fixturePassword,
           tolerateExistingAccountDrift: true,
         });
       },
@@ -409,7 +412,7 @@ describe('seed profile mock', () => {
     expect(
       await verifyPassword({
         hash: credential!.password,
-        password: 'password123',
+        password: FIXTURE_PASSWORD,
       }),
     ).toBe(false);
   }, 120_000);
@@ -465,7 +468,7 @@ describe('seed profile live', () => {
     const [credential] = await sql<{ password: string }[]>`
       SELECT password FROM app.accounts WHERE "providerId" = 'credential'
     `;
-    expect(credential?.password).not.toBe('password123');
+    expect(credential?.password).not.toBe(FIXTURE_PASSWORD);
     expect(
       await verifyPassword({
         hash: credential!.password,
@@ -475,7 +478,7 @@ describe('seed profile live', () => {
     expect(
       await verifyPassword({
         hash: credential!.password,
-        password: 'password123',
+        password: FIXTURE_PASSWORD,
       }),
     ).toBe(false);
     const legalOwners = await sql<{ updated_by: string }[]>`
