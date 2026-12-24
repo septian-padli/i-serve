@@ -308,8 +308,12 @@ describe('M05 Vocab Focus REST lifecycle', () => {
   test('fails closed for real-participant Vocab sessions even with privacy, rubric approval, and thresholds', async () => {
     const previousPrivacy = process.env.ISERVE_PRIVACY_APPROVED;
     const previousConsentPolicy = process.env.RESEARCH_CONSENT_POLICY_VERSION;
+    const previousConsentPolicyEn = process.env.RESEARCH_CONSENT_POLICY_TEXT_EN;
+    const previousConsentPolicyId = process.env.RESEARCH_CONSENT_POLICY_TEXT_ID;
     process.env.ISERVE_PRIVACY_APPROVED = 'true';
     process.env.RESEARCH_CONSENT_POLICY_VERSION = 'test-consent-v1';
+    process.env.RESEARCH_CONSENT_POLICY_TEXT_EN = 'Approved EN test policy';
+    process.env.RESEARCH_CONSENT_POLICY_TEXT_ID = 'Kebijakan ID uji';
     const requestRealSession = () =>
       sessionsRoute.POST(
         new Request(`${BASE_URL}/api/v1/sessions`, {
@@ -363,6 +367,16 @@ describe('M05 Vocab Focus REST lifecycle', () => {
         delete process.env.RESEARCH_CONSENT_POLICY_VERSION;
       } else {
         process.env.RESEARCH_CONSENT_POLICY_VERSION = previousConsentPolicy;
+      }
+      if (previousConsentPolicyEn === undefined) {
+        delete process.env.RESEARCH_CONSENT_POLICY_TEXT_EN;
+      } else {
+        process.env.RESEARCH_CONSENT_POLICY_TEXT_EN = previousConsentPolicyEn;
+      }
+      if (previousConsentPolicyId === undefined) {
+        delete process.env.RESEARCH_CONSENT_POLICY_TEXT_ID;
+      } else {
+        process.env.RESEARCH_CONSENT_POLICY_TEXT_ID = previousConsentPolicyId;
       }
     }
   });

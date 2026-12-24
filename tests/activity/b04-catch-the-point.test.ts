@@ -727,8 +727,12 @@ describe('B04 Catch the Point categorized flow', () => {
   test('completes the five-slot session and withholds the unapproved final formula while keeping separated evidence', async () => {
     const previousPrivacy = process.env.ISERVE_PRIVACY_APPROVED;
     const previousConsentPolicy = process.env.RESEARCH_CONSENT_POLICY_VERSION;
+    const previousConsentPolicyEn = process.env.RESEARCH_CONSENT_POLICY_TEXT_EN;
+    const previousConsentPolicyId = process.env.RESEARCH_CONSENT_POLICY_TEXT_ID;
     process.env.ISERVE_PRIVACY_APPROVED = 'true';
     process.env.RESEARCH_CONSENT_POLICY_VERSION = 'test-consent-v1';
+    process.env.RESEARCH_CONSENT_POLICY_TEXT_EN = 'Approved EN test policy';
+    process.env.RESEARCH_CONSENT_POLICY_TEXT_ID = 'Kebijakan ID uji';
     try {
       await sql`
         INSERT INTO app.research_consents (
@@ -854,6 +858,16 @@ describe('B04 Catch the Point categorized flow', () => {
         delete process.env.RESEARCH_CONSENT_POLICY_VERSION;
       } else {
         process.env.RESEARCH_CONSENT_POLICY_VERSION = previousConsentPolicy;
+      }
+      if (previousConsentPolicyEn === undefined) {
+        delete process.env.RESEARCH_CONSENT_POLICY_TEXT_EN;
+      } else {
+        process.env.RESEARCH_CONSENT_POLICY_TEXT_EN = previousConsentPolicyEn;
+      }
+      if (previousConsentPolicyId === undefined) {
+        delete process.env.RESEARCH_CONSENT_POLICY_TEXT_ID;
+      } else {
+        process.env.RESEARCH_CONSENT_POLICY_TEXT_ID = previousConsentPolicyId;
       }
     }
   });

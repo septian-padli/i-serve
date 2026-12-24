@@ -933,8 +933,12 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
     });
     const previousPrivacy = process.env.ISERVE_PRIVACY_APPROVED;
     const previousConsentPolicy = process.env.RESEARCH_CONSENT_POLICY_VERSION;
+    const previousConsentPolicyEn = process.env.RESEARCH_CONSENT_POLICY_TEXT_EN;
+    const previousConsentPolicyId = process.env.RESEARCH_CONSENT_POLICY_TEXT_ID;
     process.env.ISERVE_PRIVACY_APPROVED = 'true';
     process.env.RESEARCH_CONSENT_POLICY_VERSION = 'test-consent-v1';
+    process.env.RESEARCH_CONSENT_POLICY_TEXT_EN = 'Approved EN test policy';
+    process.env.RESEARCH_CONSENT_POLICY_TEXT_ID = 'Kebijakan ID uji';
     let sessionE: { id: string; slug: string };
     try {
       await sql`
@@ -957,6 +961,14 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
       if (previousConsentPolicy === undefined)
         delete process.env.RESEARCH_CONSENT_POLICY_VERSION;
       else process.env.RESEARCH_CONSENT_POLICY_VERSION = previousConsentPolicy;
+      if (previousConsentPolicyEn === undefined)
+        delete process.env.RESEARCH_CONSENT_POLICY_TEXT_EN;
+      else
+        process.env.RESEARCH_CONSENT_POLICY_TEXT_EN = previousConsentPolicyEn;
+      if (previousConsentPolicyId === undefined)
+        delete process.env.RESEARCH_CONSENT_POLICY_TEXT_ID;
+      else
+        process.env.RESEARCH_CONSENT_POLICY_TEXT_ID = previousConsentPolicyId;
     }
     const sessionF = await createSession(fixtureF, studentCookie, {
       assessmentStatus: 'completed',

@@ -108,12 +108,12 @@ function normalizedText(value: unknown, maxLength: number): string | null {
   return trimmed;
 }
 
-/** Reads the configured current consent policy version; absent means fail closed. */
+/**
+ * Reads the configured current consent policy version; absent or incomplete
+ * policy configuration means fail closed.
+ */
 export function currentResearchConsentPolicyVersion(): string | null {
-  return normalizedText(
-    process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV],
-    MAX_VERSION_LENGTH,
-  );
+  return readResearchConsentPolicyConfig().version;
 }
 
 /**

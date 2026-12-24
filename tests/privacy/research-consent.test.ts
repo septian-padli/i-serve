@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import {
+  RESEARCH_CONSENT_POLICY_TEXT_EN_ENV,
+  RESEARCH_CONSENT_POLICY_TEXT_ID_ENV,
   RESEARCH_CONSENT_POLICY_VERSION_ENV,
   PROTECTED_PROCESSING_CONSENT_SCOPE,
   currentResearchConsentPolicyVersion,
@@ -23,13 +25,20 @@ function record(
   };
 }
 
-const originalPolicyVersion = process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV];
+const originalEnv = {
+  version: process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV],
+  en: process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV],
+  id: process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV],
+};
 
 afterEach(() => {
-  if (originalPolicyVersion === undefined) {
-    delete process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV];
-  } else {
-    process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV] = originalPolicyVersion;
+  for (const [key, value] of [
+    [RESEARCH_CONSENT_POLICY_VERSION_ENV, originalEnv.version],
+    [RESEARCH_CONSENT_POLICY_TEXT_EN_ENV, originalEnv.en],
+    [RESEARCH_CONSENT_POLICY_TEXT_ID_ENV, originalEnv.id],
+  ] as const) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
   }
 });
 
@@ -192,9 +201,21 @@ describe('P10 research consent evaluation', () => {
 
   test('reads the configured policy version fail-closed', () => {
     delete process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV];
+    delete process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV];
+    delete process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV];
     expect(currentResearchConsentPolicyVersion()).toBeNull();
     process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV] = '  v-current  ';
+    expect(currentResearchConsentPolicyVersion()).toBeNull();
+    process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV] = 'Approved EN text';
+    expect(currentResearchConsentPolicyVersion()).toBeNull();
+    process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV] = 'Approved ID text';
     expect(currentResearchConsentPolicyVersion()).toBe('v-current');
+    delete process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV];
+    expect(currentResearchConsentPolicyVersion()).toBeNull();
+    process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV] = 'Approved EN text';
+    delete process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV];
+    expect(currentResearchConsentPolicyVersion()).toBeNull();
+    process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV] = 'Approved ID text';
     process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV] = '   ';
     expect(currentResearchConsentPolicyVersion()).toBeNull();
     process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV] = 'x'.repeat(121);

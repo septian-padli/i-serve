@@ -6,6 +6,8 @@ import { createDatabaseClient } from '../../src/infrastructure/database/client';
 import { createConversationSession } from '../../src/features/conversation/session-lifecycle';
 import {
   PROTECTED_PROCESSING_CONSENT_SCOPE,
+  RESEARCH_CONSENT_POLICY_TEXT_EN_ENV,
+  RESEARCH_CONSENT_POLICY_TEXT_ID_ENV,
   RESEARCH_CONSENT_POLICY_VERSION_ENV,
   readResearchConsentRecords,
   recordResearchConsent,
@@ -17,6 +19,8 @@ import { createProfile } from '../database/helpers';
 const originalDevUrl = process.env.DATABASE_URL;
 const originalPrivacyFlag = process.env.ISERVE_PRIVACY_APPROVED;
 const originalPolicyVersion = process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV];
+const originalPolicyTextEn = process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV];
+const originalPolicyTextId = process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV];
 const testUrl = process.env.TEST_DATABASE_URL;
 if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
 if (!originalDevUrl) throw new Error('DATABASE_URL is required');
@@ -43,6 +47,16 @@ afterAll(async () => {
   } else {
     process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV] = originalPolicyVersion;
   }
+  if (originalPolicyTextEn === undefined) {
+    delete process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV];
+  } else {
+    process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV] = originalPolicyTextEn;
+  }
+  if (originalPolicyTextId === undefined) {
+    delete process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV];
+  } else {
+    process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV] = originalPolicyTextId;
+  }
   if (originalDevUrl) process.env.DATABASE_URL = originalDevUrl;
   if (sql) await sql.close();
 }, 30_000);
@@ -64,6 +78,8 @@ describe('P10 research consent lifecycle (migration + enforcement)', () => {
       const policyVersion = '2026-12-01-v1';
 
       delete process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV];
+      delete process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV];
+      delete process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV];
       const unconfigured = await requireActiveResearchConsent(dbClient.db, {
         subjectProfileId: student.profileId,
       });
@@ -74,6 +90,8 @@ describe('P10 research consent lifecycle (migration + enforcement)', () => {
       });
 
       process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV] = policyVersion;
+      process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV] = 'Approved EN policy';
+      process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV] = 'Kebijakan ID';
       const missing = await requireActiveResearchConsent(dbClient.db, {
         subjectProfileId: student.profileId,
       });
@@ -127,6 +145,45 @@ describe('P10 research consent lifecycle (migration + enforcement)', () => {
         subjectProfileId: student.profileId,
       });
       expect(active.ok).toBe(true);
+
+      delete process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV];
+      delete process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV];
+      const versionOnly = await requireActiveResearchConsent(dbClient.db, {
+        subjectProfileId: student.profileId,
+      });
+      expect(versionOnly.ok).toBe(false);
+      expect(failureOf(versionOnly)).toMatchObject({
+        status: 403,
+        code: 'PRIVACY_APPROVAL_REQUIRED',
+      });
+
+      process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV] = 'Approved EN policy';
+      const missingIdText = await requireActiveResearchConsent(dbClient.db, {
+        subjectProfileId: student.profileId,
+      });
+      expect(missingIdText.ok).toBe(false);
+      expect(failureOf(missingIdText)).toMatchObject({
+        status: 403,
+        code: 'PRIVACY_APPROVAL_REQUIRED',
+      });
+
+      delete process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV];
+      process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV] = 'Kebijakan ID';
+      const missingEnText = await requireActiveResearchConsent(dbClient.db, {
+        subjectProfileId: student.profileId,
+      });
+      expect(missingEnText.ok).toBe(false);
+      expect(failureOf(missingEnText)).toMatchObject({
+        status: 403,
+        code: 'PRIVACY_APPROVAL_REQUIRED',
+      });
+
+      process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV] = 'Approved EN policy';
+      const activeWithFullPolicy = await requireActiveResearchConsent(
+        dbClient.db,
+        { subjectProfileId: student.profileId },
+      );
+      expect(activeWithFullPolicy.ok).toBe(true);
 
       const withdrawn = await recordResearchConsent(dbClient.db, {
         subjectProfileId: student.profileId,
@@ -187,6 +244,8 @@ describe('P10 research consent lifecycle (migration + enforcement)', () => {
     const policyVersion = '2026-12-01-v1';
     process.env.ISERVE_PRIVACY_APPROVED = 'true';
     process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV] = policyVersion;
+    process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV] = 'Approved EN policy';
+    process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV] = 'Kebijakan ID';
     try {
       const student = await createProfile(sql, 'student');
       const fixture = await createPublishedConversationFixture(sql, {
