@@ -161,7 +161,7 @@ export function LecturerShell({
                 variant="outline"
                 size={collapsed ? 'icon' : 'default'}
                 loading={signOutLoading}
-                onClick={onSignOut}
+                onClick={() => setSignOutConfirmOpen(true)}
                 aria-label={collapsed ? copy.actions.signOut : undefined}
                 className={collapsed ? 'mx-auto flex' : 'w-full'}
               >

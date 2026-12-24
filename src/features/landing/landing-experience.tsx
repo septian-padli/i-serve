@@ -71,7 +71,7 @@ export function LandingExperience({
         </div>
       </main>
 
-      <LandingFooter copy={copy} />
+      <LandingFooter copy={copy} locale={locale} />
     </div>
   );
 }

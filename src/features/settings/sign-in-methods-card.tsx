@@ -302,7 +302,13 @@ export function SignInMethodsCard({
                 </Badge>
               </div>
 
-              <div className="flex flex-wrap items-start justify-between gap-3 border-t border-border pt-4">
+              <div
+                className={
+                  googleConnected
+                    ? 'flex flex-wrap items-start justify-between gap-3 border-t border-border pt-4'
+                    : 'flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between'
+                }
+              >
                 <div className="min-w-0 space-y-0.5">
                   <Heading as="h3" role="card">
                     {copy.googleMethodTitle}
@@ -328,8 +334,8 @@ export function SignInMethodsCard({
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
-                    className="shrink-0 bg-card text-foreground hover:bg-muted/60"
+                    size="default"
+                    className="w-full shrink-0 bg-card text-foreground hover:bg-muted/60 sm:w-auto"
                     loading={pending === 'link'}
                     disabled={isPending && pending !== 'link'}
                     onClick={() => void handleConnectGoogle()}

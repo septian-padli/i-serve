@@ -1,7 +1,15 @@
 import Image from 'next/image';
+import Link from 'next/link';
+import type { UiLocale } from '@/lib/ui/types';
 import type { LandingCopy } from '../landing-copy';
 
-export function LandingFooter({ copy }: { copy: LandingCopy }) {
+export function LandingFooter({
+  copy,
+  locale = 'en',
+}: {
+  copy: LandingCopy;
+  locale?: UiLocale;
+}) {
   const year = new Date().getFullYear();
   const { footer } = copy;
 
@@ -34,9 +42,25 @@ export function LandingFooter({ copy }: { copy: LandingCopy }) {
         </nav>
       </div>
       <div className="landing-wrap landing-footer__legal">
-        <p className="landing-footer__legal-copy">
-          © {year} i-serve · {footer.rights}
-        </p>
+        <div className="landing-footer__legal-group">
+          <p className="landing-footer__legal-copy">
+            © {year} i-serve · {footer.rights}
+          </p>
+          <nav
+            aria-label={footer.legalNavLabel}
+            className="landing-footer__legal-links"
+          >
+            {footer.legalLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={`${link.href}?locale=${locale}`}
+                className="landing-footer__legal-link inline-flex min-h-11 items-center sm:min-h-8"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
         <a
           href="#hero"
           className="landing-footer__top inline-flex min-h-11 items-center"

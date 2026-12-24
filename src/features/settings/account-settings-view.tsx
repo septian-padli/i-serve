@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { KeyRound, Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import { toast } from 'sonner';
 import type { SignInMethods } from '@/contracts/dto/sign-in-methods';
 import { getUiCopy } from '@/lib/ui/i18n';
@@ -516,39 +516,27 @@ export function AccountSettingsView({
 
           <div className="pt-5">
             {googleOnlyWithoutInlineSet ? (
-              <div className="flex items-start gap-2">
-                <KeyRound
-                  className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <div className="min-w-0 space-y-0.5">
-                  <h3 className="text-sm font-semibold text-foreground">
-                    {sharedCopy.changePasswordUnavailableTitle}
-                  </h3>
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    {sharedCopy.changePasswordUnavailableBody}
-                  </p>
-                </div>
+              <div className="min-w-0 space-y-0.5">
+                <h3 className="text-sm font-semibold text-foreground">
+                  {sharedCopy.changePasswordUnavailableTitle}
+                </h3>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {sharedCopy.changePasswordUnavailableBody}
+                </p>
               </div>
             ) : (
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex min-w-0 items-start gap-2">
-                  <KeyRound
-                    className="mt-0.5 size-4 shrink-0 text-primary"
-                    aria-hidden="true"
-                  />
-                  <div className="min-w-0 space-y-0.5">
-                    <h3 className="text-sm font-semibold text-foreground">
-                      {passwordMode === 'set'
-                        ? sharedCopy.setPasswordTitle
-                        : copy.changePasswordTitle}
-                    </h3>
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      {passwordMode === 'set'
-                        ? sharedCopy.setPasswordDescription
-                        : copy.changePasswordDescription}
-                    </p>
-                  </div>
+                <div className="min-w-0 space-y-0.5">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    {passwordMode === 'set'
+                      ? sharedCopy.setPasswordTitle
+                      : copy.changePasswordTitle}
+                  </h3>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {passwordMode === 'set'
+                      ? sharedCopy.setPasswordDescription
+                      : copy.changePasswordDescription}
+                  </p>
                 </div>
                 <Button
                   type="button"

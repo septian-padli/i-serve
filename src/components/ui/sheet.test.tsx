@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Sheet, clampSheetSwipeOffset, shouldDismissSheetSwipe } from './sheet';
 
@@ -73,5 +75,29 @@ describe('Sheet touch slide-to-close', () => {
     );
     expect(topHtml).toContain('data-side="top"');
     expect(topHtml).not.toContain('touch-pan-y');
+  });
+
+  test('defines symmetric slide-in and slide-out CSS animations for all sides and backdrop', () => {
+    const globalsCss = readFileSync(
+      join(process.cwd(), 'src', 'app', 'globals.css'),
+      'utf8',
+    );
+
+    for (const side of ['top', 'left', 'right'] as const) {
+      expect(globalsCss).toContain(`@keyframes sheet-${side}-in`);
+      expect(globalsCss).toContain(`@keyframes sheet-${side}-out`);
+      expect(globalsCss).toContain(
+        `dialog[data-slot='sheet'][data-side='${side}'][open][data-state='closing']`,
+      );
+    }
+
+    expect(globalsCss).toContain('@keyframes sheet-backdrop-in');
+    expect(globalsCss).toContain('@keyframes sheet-backdrop-out');
+    expect(globalsCss).toContain(
+      "dialog[data-slot='sheet'][open][data-state='closing']::backdrop",
+    );
+    expect(globalsCss).toContain(
+      "dialog[data-slot='sheet'][open][data-state='closing-swipe']::backdrop",
+    );
   });
 });

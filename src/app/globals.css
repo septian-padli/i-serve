@@ -866,6 +866,48 @@ body:has([data-appearance='dark']) ::selection {
   }
 }
 
+@keyframes sheet-top-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes sheet-left-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes sheet-right-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+@keyframes sheet-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 dialog[data-slot='sheet'][data-side='top'][open] {
   animation: sheet-top-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -880,6 +922,28 @@ dialog[data-slot='sheet'][data-side='right'][open] {
 
 dialog[data-slot='sheet'][open]::backdrop {
   animation: sheet-backdrop-in 200ms ease-out;
+}
+
+dialog[data-slot='sheet'][open][data-state='closing'],
+dialog[data-slot='sheet'][open][data-state='closing-swipe'] {
+  pointer-events: none;
+}
+
+dialog[data-slot='sheet'][data-side='top'][open][data-state='closing'] {
+  animation: sheet-top-out 200ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+}
+
+dialog[data-slot='sheet'][data-side='left'][open][data-state='closing'] {
+  animation: sheet-left-out 200ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+}
+
+dialog[data-slot='sheet'][data-side='right'][open][data-state='closing'] {
+  animation: sheet-right-out 200ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+}
+
+dialog[data-slot='sheet'][open][data-state='closing']::backdrop,
+dialog[data-slot='sheet'][open][data-state='closing-swipe']::backdrop {
+  animation: sheet-backdrop-out 200ms ease-in forwards;
 }
 
 /*

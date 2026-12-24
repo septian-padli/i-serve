@@ -40,6 +40,11 @@ export interface UiDictionary {
     moduleName: string;
     academicNote: string;
   };
+  legal: {
+    navLabel: string;
+    privacyPolicy: string;
+    termsOfService: string;
+  };
   locale: {
     label: string;
     english: string;
@@ -260,6 +265,11 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       codename: 'i-serve',
       moduleName: 'Beyond the Menu',
       academicNote: 'English for Hospitality learning application.',
+    },
+    legal: {
+      navLabel: 'Legal documents',
+      privacyPolicy: 'Privacy Policy',
+      termsOfService: 'Terms of Service',
     },
     locale: {
       label: 'Interface language',
@@ -516,6 +526,11 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       codename: 'i-serve',
       moduleName: 'Beyond the Menu',
       academicNote: 'Aplikasi pembelajaran English for Hospitality.',
+    },
+    legal: {
+      navLabel: 'Dokumen legal',
+      privacyPolicy: 'Kebijakan Privasi',
+      termsOfService: 'Ketentuan Layanan',
     },
     locale: {
       label: 'Bahasa antarmuka',

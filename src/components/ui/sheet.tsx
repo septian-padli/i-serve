@@ -36,6 +36,14 @@ const SWIPE_CLOSE_RATIO = 0.3;
 const SWIPE_FLICK_MIN_PX = 24;
 const SWIPE_FLICK_VELOCITY_PX_PER_MS = 0.45;
 const SWIPE_ANIMATION_MS = 180;
+const SHEET_CLOSE_ANIMATION_MS = 200;
+
+function prefersReducedMotionNow(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
 
 export function clampSheetSwipeOffset(
   side: SheetSide,
@@ -113,6 +121,7 @@ export function Sheet({
   const dialogRef = React.useRef<HTMLDialogElement>(null);
   const bodyRef = React.useRef<HTMLDivElement>(null);
   const pressedOutsideRef = React.useRef(false);
+  const closingRef = React.useRef(false);
   const closeAnimTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
@@ -126,6 +135,14 @@ export function Sheet({
     }
   }, []);
 
+  const clearClosingState = React.useCallback(() => {
+    closingRef.current = false;
+    const dialog = dialogRef.current;
+    if (dialog) {
+      delete dialog.dataset.state;
+    }
+  }, []);
+
   const resetDialogTransform = React.useCallback(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -133,22 +150,62 @@ export function Sheet({
     dialog.style.transform = '';
   }, []);
 
+  const requestClose = React.useCallback(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || !dialog.open || closingRef.current) {
+      return;
+    }
+
+    clearCloseTimer();
+
+    if (prefersReducedMotionNow()) {
+      clearClosingState();
+      resetDialogTransform();
+      dialog.close();
+      return;
+    }
+
+    closingRef.current = true;
+    resetDialogTransform();
+    dialog.dataset.state = 'closing';
+    closeAnimTimerRef.current = setTimeout(() => {
+      closeAnimTimerRef.current = null;
+      clearClosingState();
+      resetDialogTransform();
+      if (dialog.open) {
+        dialog.close();
+      }
+    }, SHEET_CLOSE_ANIMATION_MS);
+  }, [clearCloseTimer, clearClosingState, resetDialogTransform]);
+
   React.useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) {
       return;
     }
 
-    if (open && !dialog.open) {
-      clearCloseTimer();
-      resetDialogTransform();
-      dialog.showModal();
-    } else if (!open && dialog.open) {
-      clearCloseTimer();
-      resetDialogTransform();
-      dialog.close();
+    if (open) {
+      if (closingRef.current) {
+        clearCloseTimer();
+        clearClosingState();
+        resetDialogTransform();
+      }
+      if (!dialog.open) {
+        clearCloseTimer();
+        clearClosingState();
+        resetDialogTransform();
+        dialog.showModal();
+      }
+    } else if (dialog.open && !closingRef.current) {
+      requestClose();
     }
-  }, [clearCloseTimer, open, resetDialogTransform]);
+  }, [
+    clearCloseTimer,
+    clearClosingState,
+    open,
+    requestClose,
+    resetDialogTransform,
+  ]);
 
   React.useEffect(() => {
     return () => {
@@ -180,7 +237,7 @@ export function Sheet({
     };
 
     const handleTouchStart = (event: TouchEvent) => {
-      if (event.touches.length !== 1) {
+      if (closingRef.current || event.touches.length !== 1) {
         status = 'ignored';
         return;
       }
@@ -292,21 +349,23 @@ export function Sheet({
       status = 'idle';
       activeTouchId = null;
 
-      const prefersReducedMotion =
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const prefersReducedMotion = prefersReducedMotionNow();
 
       if (dismiss) {
         if (prefersReducedMotion) {
+          clearClosingState();
           resetDialogTransform();
           if (dialog.open) dialog.close();
           return;
         }
+        closingRef.current = true;
+        dialog.dataset.state = 'closing-swipe';
         dialog.style.transition = `transform ${SWIPE_ANIMATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
         dialog.style.transform = formatDismissTargetTransform(side);
         clearCloseTimer();
         closeAnimTimerRef.current = setTimeout(() => {
           closeAnimTimerRef.current = null;
+          clearClosingState();
           resetDialogTransform();
           if (dialog.open) dialog.close();
         }, SWIPE_ANIMATION_MS);
@@ -345,12 +404,18 @@ export function Sheet({
       dialog.removeEventListener('touchend', handleTouchEnd);
       dialog.removeEventListener('touchcancel', handleTouchCancel);
     };
-  }, [clearCloseTimer, open, resetDialogTransform, side]);
+  }, [clearCloseTimer, clearClosingState, open, resetDialogTransform, side]);
 
   const handleClose = () => {
     clearCloseTimer();
+    clearClosingState();
     resetDialogTransform();
     onOpenChange(false);
+  };
+
+  const handleCancel = (event: React.SyntheticEvent<HTMLDialogElement>) => {
+    event.preventDefault();
+    requestClose();
   };
 
   const isPointerOutside = (
@@ -368,7 +433,7 @@ export function Sheet({
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDialogElement>) => {
     const dialog = dialogRef.current;
-    if (!dialog) {
+    if (!dialog || closingRef.current) {
       pressedOutsideRef.current = false;
       return;
     }
@@ -381,7 +446,7 @@ export function Sheet({
       return;
     }
     if (pressedOutsideRef.current && isPointerOutside(event, dialog)) {
-      dialog.close();
+      requestClose();
     }
     pressedOutsideRef.current = false;
   };
@@ -394,7 +459,7 @@ export function Sheet({
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onClose={handleClose}
-      onCancel={handleClose}
+      onCancel={handleCancel}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       className={cn(
@@ -440,7 +505,7 @@ export function Sheet({
           variant="ghost"
           size="icon"
           aria-label={closeLabel ?? getUiCopy(locale).actions.dismissDialog}
-          onClick={() => dialogRef.current?.close()}
+          onClick={requestClose}
           autoFocus
         >
           <X className="size-5" aria-hidden="true" />

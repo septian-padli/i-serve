@@ -60,6 +60,8 @@ export interface LandingCopy {
   footer: {
     tagline: string;
     links: readonly { href: string; label: string }[];
+    legalNavLabel: string;
+    legalLinks: readonly { href: '/privacy' | '/terms'; label: string }[];
     rights: string;
     backToTop: string;
   };
@@ -163,6 +165,11 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
         { href: '#activities', label: 'Activities' },
         { href: '#start', label: 'Get started' },
       ],
+      legalNavLabel: 'Legal documents',
+      legalLinks: [
+        { href: '/privacy', label: 'Privacy Policy' },
+        { href: '/terms', label: 'Terms of Service' },
+      ],
       rights: 'English for hospitality · Speaking practice',
       backToTop: 'Back to top',
     },
@@ -264,6 +271,11 @@ const LANDING_COPY: Record<UiLocale, LandingCopy> = {
       links: [
         { href: '#activities', label: 'Aktivitas' },
         { href: '#start', label: 'Memulai' },
+      ],
+      legalNavLabel: 'Dokumen legal',
+      legalLinks: [
+        { href: '/privacy', label: 'Kebijakan Privasi' },
+        { href: '/terms', label: 'Ketentuan Layanan' },
       ],
       rights: 'Bahasa Inggris perhotelan · Latihan berbicara',
       backToTop: 'Kembali ke atas',

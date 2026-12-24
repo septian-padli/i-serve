@@ -178,6 +178,10 @@ describe('landing copy and localization invariants', () => {
       expect(copy.footer.links.map((link) => link.href)).toEqual(
         expect.arrayContaining(['#activities', '#start']),
       );
+      expect(copy.footer.legalLinks.map((link) => link.href)).toEqual([
+        '/privacy',
+        '/terms',
+      ]);
     }
   });
 
@@ -242,7 +246,17 @@ describe('landing server-rendered information architecture', () => {
     expect(markup).toContain('lang="id"');
     expect(markup).toContain('href="/register?locale=id"');
     expect(markup).toContain('href="/login?locale=id"');
+    expect(markup).toContain('href="/privacy?locale=id"');
+    expect(markup).toContain('href="/terms?locale=id"');
     expect(markup).toContain('id="main-content"');
+    // Activity cards use the supplied WebP illustrations instead of Lucide glyphs.
+    for (const asset of [
+      '/assets/images/meet-the-guest.webp',
+      '/assets/images/catch-the-point.webp',
+      '/assets/images/language-boost.webp',
+    ]) {
+      expect(markup).toContain(encodeURIComponent(asset));
+    }
   });
 
   test('prefers the dashboard destination over the auth calls to action', () => {

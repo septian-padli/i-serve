@@ -1,8 +1,6 @@
 import type { CSSProperties } from 'react';
-import {
-  ACTIVITY_ICON,
-  ActivityBadge,
-} from '@/components/patterns/activity-badge';
+import Image from 'next/image';
+import { ActivityBadge } from '@/components/patterns/activity-badge';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import { Text } from '@/components/ui/typography';
 import type { LandingCopy } from '../landing-copy';
@@ -16,6 +14,27 @@ const ACTIVITY_TINT: Record<ActivityItem['id'], string> = {
   vocab_focus: 'var(--activity-peach)',
 };
 
+const ACTIVITY_ILLUSTRATION: Record<
+  ActivityItem['id'],
+  { src: string; width: number; height: number }
+> = {
+  conversation: {
+    src: '/assets/images/meet-the-guest.webp',
+    width: 640,
+    height: 640,
+  },
+  activity: {
+    src: '/assets/images/catch-the-point.webp',
+    width: 640,
+    height: 640,
+  },
+  vocab_focus: {
+    src: '/assets/images/language-boost.webp',
+    width: 640,
+    height: 640,
+  },
+};
+
 function ActivityCard({
   item,
   ordinal,
@@ -23,7 +42,7 @@ function ActivityCard({
   item: ActivityItem;
   ordinal: number;
 }) {
-  const Icon = ACTIVITY_ICON[item.id];
+  const illustration = ACTIVITY_ILLUSTRATION[item.id];
 
   return (
     <Card
@@ -37,7 +56,17 @@ function ActivityCard({
       </span>
       <div className="landing-activity-card__head">
         <span aria-hidden="true" className="landing-activity-card__icon">
-          <Icon className="landing-activity-card__glyph" aria-hidden="true" />
+          <Image
+            src={illustration.src}
+            alt=""
+            width={illustration.width}
+            height={illustration.height}
+            sizes="56px"
+            loading="lazy"
+            draggable={false}
+            aria-hidden="true"
+            className="landing-activity-card__glyph"
+          />
         </span>
         <ActivityBadge
           activityType={item.id}
