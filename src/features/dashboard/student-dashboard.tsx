@@ -1113,6 +1113,7 @@ export function StudentDashboard({
                 title={copy.student.learningErrorTitle}
                 description={copy.student.learningErrorDescription}
                 onRetry={retry}
+                locale={locale}
               />
             ) : learningState === 'loading' ? (
               <Skeleton className="h-56 w-full rounded-[var(--radius-panel)]" />
@@ -1167,6 +1168,7 @@ export function StudentDashboard({
                     title={copy.student.statisticsErrorTitle}
                     description={copy.student.statisticsErrorDescription}
                     onRetry={retry}
+                    locale={locale}
                   />
                 ) : null}
                 <ActivityStatsGrid
@@ -1183,6 +1185,7 @@ export function StudentDashboard({
                   title={copy.student.historyErrorTitle}
                   description={copy.student.historyErrorDescription}
                   onRetry={retry}
+                  locale={locale}
                 />
               ) : historyState === 'loading' ? (
                 <Skeleton className="h-16 w-full" />
@@ -1229,6 +1232,7 @@ export function StudentDashboard({
                 title={copy.student.historyErrorTitle}
                 description={copy.student.historyErrorDescription}
                 onRetry={retry}
+                locale={locale}
               />
             ) : historyState === 'loading' ? (
               <Skeleton className="h-32 w-full" />

@@ -399,6 +399,7 @@ export function InvitationManagement() {
               title={copy.invitations.errorTitle}
               description={loadError ?? copy.invitations.errorDescription}
               onRetry={() => invitationsQuery.refetch()}
+              locale={locale}
             />
           }
           emptyState={

@@ -507,6 +507,7 @@ export function UserManagement() {
                 title={copy.users.errorTitle}
                 description={copy.users.errorDescription}
                 onRetry={() => void usersQuery.refetch()}
+                locale={locale}
               />
             }
             emptyState={

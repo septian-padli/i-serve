@@ -567,6 +567,7 @@ export function ActivityPractice({
           title={copy.learning.errorTitle}
           description={copy.learning.errorDescription}
           onRetry={retry}
+          locale={locale}
         />
       </PracticeFrame>
     );

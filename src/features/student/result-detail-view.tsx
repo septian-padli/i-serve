@@ -409,6 +409,7 @@ export function ResultDetailView({
           title={copy.learning.errorTitle}
           description={copy.learning.errorDescription}
           onRetry={() => setReloadNonce((n) => n + 1)}
+          locale={locale}
         />
       </div>
     );
