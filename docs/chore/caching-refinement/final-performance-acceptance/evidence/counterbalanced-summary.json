@@ -1,0 +1,126 @@
+{
+  "catalog": {
+    "rows": 480,
+    "failed": 0,
+    "before": {
+      "n_rows": 240,
+      "n_reps": 48,
+      "step_p50": 82.94,
+      "step_p95": 147.53,
+      "journey_p50": 422.3,
+      "journey_p95": 1230.9199999999998,
+      "requests_mean": 2.0,
+      "sql_mean": 7.8,
+      "access_mean": 1,
+      "data_mean": 0,
+      "blocks": {
+        "round1-block1-before": {
+          "journey_p50": 412.11,
+          "step_p50": 83.52
+        },
+        "round1-block4-before": {
+          "journey_p50": 422.3,
+          "step_p50": 81.89
+        },
+        "round2-block2-before": {
+          "journey_p50": 421.7699999999999,
+          "step_p50": 82.97
+        },
+        "round2-block3-before": {
+          "journey_p50": 419.68999999999994,
+          "step_p50": 82.17
+        }
+      }
+    },
+    "after": {
+      "n_rows": 240,
+      "n_reps": 48,
+      "step_p50": 86.48,
+      "step_p95": 388.71,
+      "journey_p50": 455.26,
+      "journey_p95": 1284.7600000000002,
+      "requests_mean": 2.0,
+      "sql_mean": 7.8,
+      "access_mean": 1,
+      "data_mean": 0,
+      "blocks": {
+        "round1-block2-after": {
+          "journey_p50": 462.51,
+          "step_p50": 88.96
+        },
+        "round1-block3-after": {
+          "journey_p50": 426.0,
+          "step_p50": 82.59
+        },
+        "round2-block1-after": {
+          "journey_p50": 484.94,
+          "step_p50": 85.33
+        },
+        "round2-block4-after": {
+          "journey_p50": 495.91,
+          "step_p50": 88.22
+        }
+      }
+    },
+    "delta_pct": {
+      "step_p50": 4.27,
+      "step_p95": 163.48,
+      "journey_p50": 7.8,
+      "journey_p95": 4.37
+    }
+  },
+  "practice": {
+    "rows": 160,
+    "failed": 0,
+    "before": {
+      "n_rows": 80,
+      "n_reps": 16,
+      "step_p50": 85.02,
+      "step_p95": 846.87,
+      "journey_p50": 475.75,
+      "journey_p95": 1199.29,
+      "requests_mean": 2.0,
+      "sql_mean": 8.6,
+      "access_mean": 1,
+      "data_mean": 0.2,
+      "blocks": {
+        "round1-block1-before": {
+          "journey_p50": 475.75,
+          "step_p50": 86.84
+        },
+        "round1-block4-before": {
+          "journey_p50": 442.41999999999996,
+          "step_p50": 78.81
+        }
+      }
+    },
+    "after": {
+      "n_rows": 80,
+      "n_reps": 16,
+      "step_p50": 83.56,
+      "step_p95": 416.08,
+      "journey_p50": 398.84999999999997,
+      "journey_p95": 1507.18,
+      "requests_mean": 2.0,
+      "sql_mean": 8.6,
+      "access_mean": 1,
+      "data_mean": 0.2,
+      "blocks": {
+        "round1-block2-after": {
+          "journey_p50": 404.81,
+          "step_p50": 87.91
+        },
+        "round1-block3-after": {
+          "journey_p50": 393.1700000000001,
+          "step_p50": 81.27
+        }
+      }
+    },
+    "delta_pct": {
+      "step_p50": -1.72,
+      "step_p95": -50.87,
+      "journey_p50": -16.16,
+      "journey_p95": 25.67
+    }
+  }
+}

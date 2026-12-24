@@ -1,0 +1,501 @@
+{
+  "rows": [
+    {
+      "scale": 6,
+      "flow": "lecturer_dashboard",
+      "beforeCalls": 19,
+      "afterCalls": 17,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 6,
+      "flow": "lecturer_result_detail",
+      "beforeCalls": 9,
+      "afterCalls": 9,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 6,
+      "flow": "lecturer_results_deep",
+      "beforeCalls": 5,
+      "afterCalls": 5,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 6,
+      "flow": "lecturer_results_empty_deep",
+      "beforeCalls": 5,
+      "afterCalls": 5,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 6,
+      "flow": "lecturer_results_export",
+      "beforeCalls": 4,
+      "afterCalls": 4,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": false
+    },
+    {
+      "scale": 6,
+      "flow": "lecturer_results_filtered",
+      "beforeCalls": 5,
+      "afterCalls": 4,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 6,
+      "flow": "lecturer_results_page",
+      "beforeCalls": 5,
+      "afterCalls": 4,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 6,
+      "flow": "lecturer_unit_management",
+      "beforeCalls": 8,
+      "afterCalls": 8,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 6,
+      "flow": "lecturer_unit_statistics",
+      "beforeCalls": 5,
+      "afterCalls": 5,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 6,
+      "flow": "student_dashboard",
+      "beforeCalls": 13,
+      "afterCalls": 13,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 6,
+      "flow": "student_history",
+      "beforeCalls": 5,
+      "afterCalls": 5,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 6,
+      "flow": "student_statistics",
+      "beforeCalls": 4,
+      "afterCalls": 4,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 100,
+      "flow": "lecturer_dashboard",
+      "beforeCalls": 19,
+      "afterCalls": 17,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 100,
+      "flow": "lecturer_result_detail",
+      "beforeCalls": 9,
+      "afterCalls": 9,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 100,
+      "flow": "lecturer_results_deep",
+      "beforeCalls": 5,
+      "afterCalls": 4,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 100,
+      "flow": "lecturer_results_empty_deep",
+      "beforeCalls": 5,
+      "afterCalls": 5,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 100,
+      "flow": "lecturer_results_export",
+      "beforeCalls": 4,
+      "afterCalls": 4,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": false
+    },
+    {
+      "scale": 100,
+      "flow": "lecturer_results_filtered",
+      "beforeCalls": 5,
+      "afterCalls": 4,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 100,
+      "flow": "lecturer_results_page",
+      "beforeCalls": 5,
+      "afterCalls": 4,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 100,
+      "flow": "lecturer_unit_management",
+      "beforeCalls": 8,
+      "afterCalls": 8,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": false
+    },
+    {
+      "scale": 100,
+      "flow": "lecturer_unit_statistics",
+      "beforeCalls": 5,
+      "afterCalls": 5,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 100,
+      "flow": "student_dashboard",
+      "beforeCalls": 13,
+      "afterCalls": 13,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 100,
+      "flow": "student_history",
+      "beforeCalls": 5,
+      "afterCalls": 5,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 100,
+      "flow": "student_statistics",
+      "beforeCalls": 4,
+      "afterCalls": 4,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 1000,
+      "flow": "lecturer_dashboard",
+      "beforeCalls": 19,
+      "afterCalls": 17,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 1000,
+      "flow": "lecturer_result_detail",
+      "beforeCalls": 9,
+      "afterCalls": 9,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 1000,
+      "flow": "lecturer_results_deep",
+      "beforeCalls": 5,
+      "afterCalls": 4,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 1000,
+      "flow": "lecturer_results_empty_deep",
+      "beforeCalls": 5,
+      "afterCalls": 5,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 1000,
+      "flow": "lecturer_results_export",
+      "beforeCalls": 4,
+      "afterCalls": 4,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": false
+    },
+    {
+      "scale": 1000,
+      "flow": "lecturer_results_filtered",
+      "beforeCalls": 5,
+      "afterCalls": 4,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 1000,
+      "flow": "lecturer_results_page",
+      "beforeCalls": 5,
+      "afterCalls": 4,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 1000,
+      "flow": "lecturer_unit_management",
+      "beforeCalls": 8,
+      "afterCalls": 8,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": false
+    },
+    {
+      "scale": 1000,
+      "flow": "lecturer_unit_statistics",
+      "beforeCalls": 5,
+      "afterCalls": 5,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 1000,
+      "flow": "student_dashboard",
+      "beforeCalls": 13,
+      "afterCalls": 13,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 1000,
+      "flow": "student_history",
+      "beforeCalls": 5,
+      "afterCalls": 5,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    },
+    {
+      "scale": 1000,
+      "flow": "student_statistics",
+      "beforeCalls": 4,
+      "afterCalls": 4,
+      "beforeStatus": 200,
+      "afterStatus": 200,
+      "beforeFails": 0,
+      "afterFails": 0,
+      "checksumEqual": true
+    }
+  ],
+  "beforeSemantic": {
+    "student_statistics": {
+      "rows": 2,
+      "digest": "f22740b175874fcd0e29498261e2f084"
+    },
+    "student_unit_statistics": {
+      "rows": 5,
+      "digest": "d5669ee2da03ac513ed6a51cbc81065a"
+    },
+    "student_activity_statistics": {
+      "rows": 5,
+      "digest": "7ee61a6bfab75fa214f4026495960413"
+    },
+    "unit_statistics": {
+      "rows": 4,
+      "digest": "ebe663425f95b49ddf713607bb2a7e62"
+    },
+    "scenario_statistics": {
+      "rows": 4,
+      "digest": "40bdc7b98026679d001bceb41e093946"
+    },
+    "activity_statistics": {
+      "rows": 3,
+      "digest": "9ef9ce045fa6bf241dbf0a1b7c81c08e"
+    }
+  },
+  "afterSemantic": {
+    "student_statistics": {
+      "rows": 2,
+      "digest": "f22740b175874fcd0e29498261e2f084"
+    },
+    "student_unit_statistics": {
+      "rows": 5,
+      "digest": "d5669ee2da03ac513ed6a51cbc81065a"
+    },
+    "student_activity_statistics": {
+      "rows": 5,
+      "digest": "7ee61a6bfab75fa214f4026495960413"
+    },
+    "unit_statistics": {
+      "rows": 4,
+      "digest": "ebe663425f95b49ddf713607bb2a7e62"
+    },
+    "scenario_statistics": {
+      "rows": 4,
+      "digest": "40bdc7b98026679d001bceb41e093946"
+    },
+    "activity_statistics": {
+      "rows": 3,
+      "digest": "9ef9ce045fa6bf241dbf0a1b7c81c08e"
+    }
+  },
+  "recomputeBefore": {
+    "calls": 13,
+    "execMs": 7.235,
+    "rows": 2397,
+    "sharedBlocks": 8321.4,
+    "sharedDirtied": 0,
+    "sharedWritten": 0,
+    "tempBlocks": 0
+  },
+  "recomputeAfter": {
+    "calls": 3,
+    "execMs": 5.194,
+    "rows": 290,
+    "sharedBlocks": 323,
+    "sharedDirtied": 0,
+    "sharedWritten": 0,
+    "tempBlocks": 0
+  },
+  "recomputeMeanMs": [
+    15.941,
+    9.182
+  ],
+  "workload": {
+    "scale_6": {
+      "students": 3,
+      "sessions": 16,
+      "fixtureA": 0
+    },
+    "scale_100": {
+      "students": 102,
+      "sessions": 300,
+      "fixtureA": 50,
+      "fixture_checksum": "e6d82f37c20de07de3dcdc839253ca54d48c418757495b6fed6a4cbe40e38bf8",
+      "row_counts": {
+        "practice_sessions": 316,
+        "assessment_results": 313
+      }
+    },
+    "scale_1000": {
+      "students": 1002,
+      "sessions": 3000,
+      "fixtureA": 500,
+      "fixture_checksum": "c546282093ac8ffeab76444c3ac1fb67d0ecee53b6e4e4d6c7ff5242fafb5c6e",
+      "row_counts": {
+        "practice_sessions": 3016,
+        "assessment_results": 3013
+      }
+    }
+  }
+}

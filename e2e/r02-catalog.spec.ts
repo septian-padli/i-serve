@@ -439,6 +439,174 @@ test.describe('R02 catalog projection and security states', () => {
     expect(log.detail).toHaveLength(1);
     await page.unroute('**/api/v1/me/access*');
   });
+
+  test('cached unit detail remount validates access before display', async ({
+    page,
+  }) => {
+    await signInStudent(page);
+    await gotoCatalog(page);
+    const log = track(page);
+    const unitHeading = page.getByRole('heading', {
+      level: 1,
+      name: EXTRA_UNIT_TITLE,
+    });
+
+    await page.locator(`a[href^="/app/learning/${EXTRA_UNIT_SLUG}"]`).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/app/learning/${EXTRA_UNIT_SLUG}(\\?|$)`),
+    );
+    await expect(unitHeading).toBeVisible();
+    expect(log.detail).toHaveLength(1);
+
+    await page
+      .locator('nav[aria-label="Breadcrumb"] a[href^="/app/learning"]')
+      .first()
+      .click();
+    await expectSixCards(page);
+
+    const lateAccess = Promise.withResolvers<void>();
+    const releaseLate = Promise.withResolvers<void>();
+    let holdAccess = false;
+    let held = false;
+    await page.route('**/api/v1/me/access*', async (route) => {
+      if (holdAccess) {
+        if (!held) {
+          held = true;
+          lateAccess.resolve();
+        }
+        await releaseLate.promise;
+      }
+      await route.continue().catch(() => undefined);
+    });
+    try {
+      holdAccess = true;
+      await page.locator(`a[href^="/app/learning/${EXTRA_UNIT_SLUG}"]`).click();
+      await expect(page).toHaveURL(
+        new RegExp(`/app/learning/${EXTRA_UNIT_SLUG}(\\?|$)`),
+      );
+      await lateAccess.promise;
+      await expect(unitHeading).toHaveCount(0);
+      expect(log.detail, 'cached remount issues no new data GET').toHaveLength(
+        1,
+      );
+      releaseLate.resolve();
+      await expect(unitHeading).toBeVisible();
+      expect(log.detail).toHaveLength(1);
+    } finally {
+      releaseLate.resolve();
+      await page.unroute('**/api/v1/me/access*');
+    }
+  });
+
+  test('each warm remount runs a fresh access validation without a data GET', async ({
+    page,
+  }) => {
+    await signInStudent(page);
+    await gotoCatalog(page);
+    const log = track(page);
+
+    for (let cycle = 1; cycle <= 2; cycle += 1) {
+      await navTo(page, '/app');
+      await expect(
+        page.getByRole('heading', { level: 1 }).first(),
+      ).toBeVisible();
+      log.clear();
+
+      await navTo(page, '/app/learning');
+      await expectSixCards(page);
+      expect(
+        log.access.length,
+        `access revalidated on remount ${cycle}`,
+      ).toBeGreaterThan(0);
+      expect(log.card, `no card data GET on warm remount ${cycle}`).toEqual([]);
+      expect(
+        log.detail,
+        `no unit detail data GET on warm remount ${cycle}`,
+      ).toEqual([]);
+    }
+  });
+
+  test('focus revalidation hides warm catalog content until access resolves', async ({
+    page,
+  }) => {
+    await signInStudent(page);
+    await gotoCatalog(page);
+    const log = track(page);
+
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let armed = true;
+    await page.route('**/api/v1/me/access*', async (route) => {
+      const url = new URL(route.request().url());
+      if (armed && url.searchParams.has('catalog')) {
+        armed = false;
+        started.resolve();
+        await release.promise;
+      }
+      await route.continue().catch(() => undefined);
+    });
+
+    try {
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await started.promise;
+      await expect(cardLinks(page)).toHaveCount(0);
+      expect(log.data).toEqual([]);
+
+      release.resolve();
+      await expectSixCards(page);
+    } finally {
+      release.resolve();
+      await page.unroute('**/api/v1/me/access*');
+    }
+  });
+
+  test('leaving during pending validation surfaces no catalog error and remount revalidates', async ({
+    page,
+  }) => {
+    await signInStudent(page);
+    await gotoCatalog(page);
+    const log = track(page);
+
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let armed = true;
+    await page.route('**/api/v1/me/access*', async (route) => {
+      const url = new URL(route.request().url());
+      if (armed && url.searchParams.has('catalog')) {
+        armed = false;
+        started.resolve();
+        await release.promise;
+      }
+      await route.continue().catch(() => undefined);
+    });
+
+    try {
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await started.promise;
+
+      await navTo(page, '/app');
+      await expect(
+        page.getByRole('heading', { level: 1 }).first(),
+      ).toBeVisible();
+      await expect(
+        page.getByText('Unable to load learning catalog'),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole('button', { name: /try again|coba lagi/i }),
+      ).toHaveCount(0);
+
+      release.resolve();
+      await page.unroute('**/api/v1/me/access*');
+      const accessBefore = log.access.length;
+      await navTo(page, '/app/learning');
+      await expectSixCards(page);
+      expect(log.access.length).toBeGreaterThan(accessBefore);
+    } finally {
+      release.resolve();
+      await page.unroute('**/api/v1/me/access*');
+    }
+  });
+
   test('card and access endpoints keep their authorization boundaries', async ({
     page,
     request,
