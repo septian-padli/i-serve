@@ -1,0 +1,17 @@
+# Offline Runtime Verification (RV-10)
+**Campaign:** `final-residual-verification-20261223` · **Application runtime:** fully offline
+## Application-level configuration verified
+| Mechanism | Evidence |
+|---|---|
+| Mock AI modes | `.env` and `.env.local` set `AI_PROVIDER_MODE=mock`, `AI_LIVE_MODE=mock`, `AI_EVALUATOR_MODE=mock`, `AI_SPEECH_MODE=mock`, `AI_TTS_MODE=mock`; `tests/setup/offline-ai.ts` pins all modes to `mock` and deletes provider keys (`GEMINI_API_KEY`, `GEMINI_*`, `AZURE_SPEECH_*`, `ISE_MOCK_LIVE_SCRIPT_JSON`) |
+| Mock storage / disabled queue | R04/R05 `lib.ts` `serverEnvironment` sets `ASSET_STORAGE_DRIVER=mock`, `ENABLE_QUEUE_DISPATCH=false`, mock provider block |
+| No real email | `SMTP_HOST=127.0.0.1`, `SMTP_PORT=1` (loopback refused / test stub only); `.env` has empty SMTP host |
+| Loopback services | R04/R05 Postgres dedicated containers on `127.0.0.1:5548`/`5550`; app servers on `127.0.0.1`; R05 isolation guards assert loopback + e2e-owned database names; test-env ephemeral DBs on loopback |
+| Synthetic data | R04/R05 fixture parity `identical:true`, 21 tables; synthetic accounts (`@example.test`), R05 scale-100/1000 deterministic synthetic students/sessions; no real participant data, voice recordings, or transcripts |
+| External request telemetry | Balanced raw measurement manifests `externalRequests: []`; R04/R05 fixture/server environment mock; R05 `serverEnvironment` mock providers and loopback URL |
+## Process-scoped egress restriction (strengthened offline guarantee)
+- A temporary `sandbox-exec` profile was used per command: `(version 1)(allow default)(deny network-outbound)(allow network-outbound (remote ip "localhost:*"))(allow network-outbound (remote unix-socket (path-literal "/Users/septianpadli/.docker/run/docker.sock")))(allow network-outbound (remote unix-socket (path-literal "/var/run/docker.sock")))`.
+- Verified behavior: loopback TCP connection reached local Postgres (connection accepted); external `https://example.com` failed (`ConnectionRefused` / DNS blocked); Docker CLI worked through allowed unix socket.
+- Used for: `bun install --frozen-lockfile` in R04/R05 worktrees (success proved local cache/offline resolution); R05/R04 `ensure-postgres`, `build-snapshot`; R05/R04 fixture init/seed; R05 `seed-scale`/`seed-workload`; R05 `db-flow-bench`, `recompute-bench`, `capture-plans`; static checks `typecheck`, `lint`, `format:check`, `contracts:verify`.
+- **Limitation:** `sandbox-exec` blocks `ps` (`execvp() of 'ps' failed: Operation not permitted`) and thus components that spawn `ps` could not run under the sandbox: `test:auto` E2E, `contracts:test` (SMTP ownership helper), and R04 browser `measure.ts` (system CPU telemetry). Those ran without process-scoped sandbox, relying on the application-level mock configuration, offline preload, loopback endpoints, and `externalRequests` telemetry above. No OS firewall or machine-wide network isolation was enabled; OMP/Orca control plane was not restricted. This limitation is recorded honestly; no network-level isolation is claimed for excluded commands.
+- No production, staging, external AI provider, hosted inference, remote package install, remote browser install, or deployment was contacted. `bun install --frozen-lockfile` under sandbox succeeded from local cache; lockfile unchanged (`bun.lock` SHA-256 `2640af9116199d29e823642530d97f2899ba0df4605b79004735a63fbdc942ae`).

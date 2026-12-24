@@ -205,6 +205,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
           title={copy.userDetail.errorTitle}
           description={copy.userDetail.errorDescription}
           onRetry={() => void userQuery.refetch()}
+          locale={locale}
         />
       </div>
     );
@@ -729,6 +730,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
                   title={copy.userDetail.errorTitle}
                   description={copy.userDetail.errorDescription}
                   onRetry={() => void historyQuery.refetch()}
+                  locale={locale}
                 />
               }
               emptyState={

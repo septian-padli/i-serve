@@ -1,11 +1,13 @@
 import { eq } from 'drizzle-orm';
 import { resolveOrEnsureSyntheticAiConfig } from '../../src/features/learning-content/synthetic-ai-config';
+import { registerSyntheticProvenance } from '../../src/features/conversation/synthetic-provenance';
 import {
   createDatabaseClient,
   type DatabaseClient,
 } from '../../src/infrastructure/database/client';
 import {
   activityConfigurations,
+  aiConfigurationVersions,
   activityConfigurationVersions,
   activityQuestions,
   conversationConfigurations,
@@ -262,7 +264,29 @@ async function seedActivity(
     .returning({ id: activityConfigurations.id });
 
   const { aiConfigurationVersionId } = await resolveAiConfig(tx);
-
+  const [bundle] = await tx
+    .select({ rubricVersionId: aiConfigurationVersions.rubricVersionId })
+    .from(aiConfigurationVersions)
+    .where(eq(aiConfigurationVersions.id, aiConfigurationVersionId))
+    .limit(1);
+  const [parent] = await tx
+    .select({
+      unitVersionId: learningUnits.publishedVersionId,
+      scenarioVersionId: scenarios.publishedVersionId,
+    })
+    .from(scenarios)
+    .innerJoin(learningUnits, eq(learningUnits.id, scenarios.unitId))
+    .where(eq(scenarios.id, scenarioId))
+    .limit(1);
+  if (
+    !bundle?.rubricVersionId ||
+    !parent?.unitVersionId ||
+    !parent.scenarioVersionId
+  ) {
+    throw new Error(
+      'Synthetic seed requires a sealed AI bundle and unit parent',
+    );
+  }
   const [version] = await tx
     .insert(activityConfigurationVersions)
     .values({
@@ -274,7 +298,6 @@ async function seedActivity(
       trainingParameters: {},
     })
     .returning({ id: activityConfigurationVersions.id });
-
   // Children are written while the version is still mutable, then the version
   // is sealed (immutability guards) and, when playable, published.
   await seedSubtype(tx, version.id);
@@ -293,7 +316,15 @@ async function seedActivity(
     .update(activityConfigurations)
     .set({ enabled: true, publishedVersionId: version.id })
     .where(eq(activityConfigurations.id, configuration.id));
-
+  await registerSyntheticProvenance(tx, {
+    activityType,
+    unitVersionId: parent.unitVersionId,
+    scenarioVersionId: parent.scenarioVersionId,
+    configurationVersionId: version.id,
+    aiConfigurationVersionId,
+    rubricVersionId: bundle.rubricVersionId,
+    registeredBy: 'server:seed',
+  });
   report.publishedActivities += 1;
 }
 
@@ -317,8 +348,6 @@ async function seedUnit(
       versionNo: 1,
       createdAt,
       sealedAt,
-      // The `[SYNTHETIC]` marker is required by the development session gate
-      // (`assertConversationCreationAllowed`) until O-03/O-07 are approved.
       title: `[SYNTHETIC] ${spec.title}`,
       summary: spec.summary,
       objectives: spec.objectives,

@@ -1,0 +1,19 @@
+# Campaign Manifest — FINAL-PERFORMANCE-ACCEPTANCE
+- Campaign ID: final-performance-acceptance-20261223
+- Started: 2026-12-23 (Asia/Jakarta)
+- Repository: /Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement
+- Remote: https://github.com/septian-padli/i-serve.git
+- Branch: caching-refinement
+- Frozen candidate HEAD: 25a04e08e19caf2107d82adc80998a05d089406be026f64031bc0b56c5810178
+- Candidate tree: 6e0c203200cc701e1ce9739a36f348d6d224f9ca1baa795cb794a3ece036ce47
+- Baseline B: bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f
+- Historical measured candidate C: cae39adfc1a6eca7d9244408184b78059edeea11c63f231e922db66bc68cc39d
+- Previous measured F: 13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7
+- Local HEAD matches external preparation reference 25a04e08e19c...
+- Dirty state at CP0: clean (no tracked/untracked changes)
+- Toolchain: Bun 1.3.14, Node v26.13.0, Next 16.5.1, Playwright 1.65.2, Chromium 159.0.8154.6
+- OS: macOS 26.6.2 arm64 (Darwin 25.6.0)
+- Offline: AI modes mock (env + .env.local); tests preload tests/setup/offline-ai.ts; loopback-only DB/S3/SMTP stubs; no production services.
+- Private evidence: $HOME/i-serve-evidence/final-performance-acceptance-20261223/
+- Tracked reports: docs/chore/caching-refinement/final-performance-acceptance/
+- Requested routes: H0=9router/fr/deepseek/deepseek-v4.1-flash; H1/H2=9router/opg/deepseek-v4.1-flash; S1-S6=9router/opg/subq-savant-1.4-free

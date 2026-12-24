@@ -346,6 +346,18 @@ describe('catalog search settling', () => {
     clock.runAll();
     expect(settled).toEqual([{ search: 'ab', page: 1 }]);
   });
+  test('does not schedule an empty-search timer that can reset pagination', () => {
+    const clock = fakeTimers();
+    const settled: Array<{ search: string; page: number }> = [];
+    const cancel = scheduleCatalogSearch(
+      '',
+      (next) => settled.push(next),
+      clock.timers,
+    );
+    expect(clock.pending.size).toBe(0);
+    cancel();
+    expect(settled).toEqual([]);
+  });
 
   test('clearing the input clears the settled query immediately', () => {
     expect(catalogSearchInputChange('')).toEqual({

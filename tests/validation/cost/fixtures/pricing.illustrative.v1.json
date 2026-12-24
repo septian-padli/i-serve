@@ -1,0 +1,70 @@
+{
+  "fixtureId": "illustrative-synthetic-rates-v1",
+  "version": 1,
+  "label": "ILLUSTRATIVE SYNTHETIC RATES ONLY - NOT ACTUAL PROVIDER PRICING - DO NOT USE FOR INVOICES OR BUDGET APPROVAL",
+  "actualPricingStatus": "UNCONFIGURED",
+  "currency": "USD",
+  "precision": {
+    "microUnitsPerCurrencyUnit": 1000000,
+    "rounding": "HALF_UP"
+  },
+  "rates": [
+    {
+      "provider": "google",
+      "capability": "live",
+      "model": "synthetic-live-v1",
+      "units": {
+        "liveInputAudioMs": { "numerator": "1", "denominator": "60000" },
+        "liveOutputAudioMs": { "numerator": "2", "denominator": "60000" },
+        "inputTokens": { "numerator": "5", "denominator": "1000000" },
+        "outputTokens": { "numerator": "15", "denominator": "1000000" },
+        "requests": { "numerator": "1", "denominator": "1000" }
+      }
+    },
+    {
+      "provider": "google",
+      "capability": "evaluator",
+      "model": "synthetic-evaluator-v1",
+      "units": {
+        "inputTokens": { "numerator": "2", "denominator": "1000000" },
+        "outputTokens": { "numerator": "10", "denominator": "1000000" },
+        "requests": { "numerator": "1", "denominator": "1000" }
+      }
+    },
+    {
+      "provider": "google",
+      "capability": "vocab_feedback",
+      "model": "synthetic-evaluator-v1",
+      "units": {
+        "inputTokens": { "numerator": "2", "denominator": "1000000" },
+        "outputTokens": { "numerator": "10", "denominator": "1000000" }
+      }
+    },
+    {
+      "provider": "google",
+      "capability": "tts",
+      "model": "synthetic-tts-v1",
+      "units": {
+        "ttsCharacters": { "numerator": "4", "denominator": "1000000" },
+        "requests": { "numerator": "1", "denominator": "1000" }
+      }
+    },
+    {
+      "provider": "azure",
+      "capability": "speech_assessment",
+      "model": "synthetic-speech-v1",
+      "units": {
+        "audioDurationMs": { "numerator": "1", "denominator": "15000" },
+        "requests": { "numerator": "1", "denominator": "1000" }
+      }
+    },
+    {
+      "provider": "mock-tts",
+      "capability": "tts",
+      "model": "synthetic-mock-tts-v1",
+      "units": {
+        "ttsCharacters": { "numerator": "4", "denominator": "1000000" }
+      }
+    }
+  ]
+}

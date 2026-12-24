@@ -65,20 +65,41 @@ export async function requestMicrophoneCheck(): Promise<MicReadinessResult> {
     return { status: 'ready' };
   } catch (err) {
     const errorName = err instanceof Error ? err.name : '';
-    const reason =
+    const rawReason =
       err instanceof Error && err.message
         ? err.message
         : 'Microphone permission was denied or unavailable.';
     if (
       errorName === 'NotAllowedError' ||
-      errorName === 'PermissionDeniedError'
+      errorName === 'PermissionDeniedError' ||
+      errorName === 'SecurityError'
     ) {
-      return { status: 'denied', reason };
+      return {
+        status: 'denied',
+        reason: `${rawReason} Enable microphone permission in browser settings, then retry.`,
+      };
     }
-    if (errorName === 'NotFoundError' || errorName === 'NotSupportedError') {
-      return { status: 'unsupported', reason };
+    if (
+      errorName === 'NotFoundError' ||
+      errorName === 'DevicesNotFoundError' ||
+      errorName === 'NotSupportedError' ||
+      errorName === 'OverconstrainedError'
+    ) {
+      return {
+        status: 'unsupported',
+        reason: `${rawReason} Connect an input device, then retry.`,
+      };
     }
-    return { status: 'denied', reason };
+    if (errorName === 'NotReadableError' || errorName === 'TrackStartError') {
+      return {
+        status: 'denied',
+        reason: `${rawReason} Close other applications using the microphone, then retry.`,
+      };
+    }
+    return {
+      status: 'denied',
+      reason: `${rawReason} Check microphone permission and device availability, then retry.`,
+    };
   } finally {
     if (stream) {
       for (const track of stream.getTracks()) {

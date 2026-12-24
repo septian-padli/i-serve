@@ -214,6 +214,7 @@ export function ActivityPractice({
   const [prerequisiteRequired, setPrerequisiteRequired] = React.useState(false);
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [inlineError, setInlineError] = React.useState<string | null>(null);
+  const [eligibilityBlocked, setEligibilityBlocked] = React.useState(false);
   const [playbackError, setPlaybackError] = React.useState<string | null>(null);
   const [playbackErrorMode, setPlaybackErrorMode] = React.useState<
     'autoplay' | 'media' | null
@@ -566,6 +567,7 @@ export function ActivityPractice({
           title={copy.learning.errorTitle}
           description={copy.learning.errorDescription}
           onRetry={retry}
+          locale={locale}
         />
       </PracticeFrame>
     );
@@ -597,7 +599,18 @@ export function ActivityPractice({
       />
     );
   }
-
+  if (eligibilityBlocked) {
+    return (
+      <PracticeUnavailableState
+        title={publicScenario.title}
+        unitSlug={unitSlug}
+        hasPublishedUnit
+        reason={copy.practice.insufficientQuestions}
+        locale={locale}
+        activityType="activity"
+      />
+    );
+  }
   const slots: QuestionSlot[] = sessionData?.progress.questions ?? [];
   const acceptedCount = sessionData?.progress.acceptedCount ?? 0;
   const activeSlotObj = slots.find((s) => s.position === activeSlot) ?? null;
@@ -795,6 +808,7 @@ export function ActivityPractice({
     setActionError(null);
     setInlineError(null);
     setPrerequisiteRequired(false);
+    setEligibilityBlocked(false);
     setAudioGrant(null);
     setPlaybackError(null);
     setIsBusy(true);
@@ -829,6 +843,19 @@ export function ActivityPractice({
         setPrerequisiteRequired(true);
         setActionError(null);
         toast.error(copy.activity.prerequisiteBody);
+      } else if (
+        err instanceof ApiProblemError &&
+        err.code === 'READINESS_FAILED' &&
+        err.issues.some((issue) =>
+          [
+            'INSUFFICIENT_QUESTION_CATEGORIES',
+            'INSUFFICIENT_QUESTIONS',
+            'CONTEXTUAL_ELIGIBILITY_INSUFFICIENT_CANDIDATES',
+          ].includes(issue.code),
+        )
+      ) {
+        setEligibilityBlocked(true);
+        setActionError(null);
       } else {
         const message =
           err instanceof Error ? err.message : copy.practice.stateErrorTitle;

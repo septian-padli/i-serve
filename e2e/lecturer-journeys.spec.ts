@@ -6,6 +6,7 @@ import {
 } from './support/accounts';
 import { signIn } from './support/auth';
 import { readBrowserFixtures } from './support/browser-fixtures';
+import { bindDraftE2eAiBundle, withE2eDatabase } from './support/seed-practice';
 
 interface StoredCookie {
   name: string;
@@ -186,7 +187,12 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
         page.getByText(new RegExp(`#${index} \\(pos ${index}\\)`)).first(),
       ).toBeVisible();
     }
-
+    await withE2eDatabase((db) =>
+      bindDraftE2eAiBundle(db, 'telephone-courtesy', slug, 'activity'),
+    );
+    await page.reload();
+    await page.getByRole('tab', { name: /Catch the Point/ }).click();
+    await expect(page.getByText(/#1 \(pos 1\)/).first()).toBeVisible();
     const generateAll = page.getByRole('button', {
       name: 'Generate All TTS',
     });
@@ -241,6 +247,12 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
     await expect(
       page.getByText('Language Boost settings saved.', { exact: true }),
     ).toBeVisible();
+    await withE2eDatabase((db) =>
+      bindDraftE2eAiBundle(db, 'telephone-courtesy', slug, 'vocab_focus'),
+    );
+    await page.reload();
+    await page.getByRole('tab', { name: /Language Boost/ }).click();
+    await expect(page.locator('#vocab-settings-item-count')).toHaveValue('1');
     const vocabRow = vocabReferenceRow(page, 'complimentary appetizer');
     await vocabRow.getByRole('button', { name: 'Generate TTS' }).click();
     await expect(
@@ -282,10 +294,26 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
       .getByRole('textbox', { name: 'Value' })
       .fill('The Horizon Dining Room');
     await page.getByRole('button', { name: 'Add fact' }).click();
+    const conversationSaved = page.waitForResponse(
+      (response) =>
+        response
+          .url()
+          .includes(
+            `/api/v1/units/telephone-courtesy/scenarios/${slug}/activities/conversation`,
+          ) &&
+        response.request().method() === 'PUT' &&
+        response.ok(),
+    );
     await page
       .getByRole('tabpanel')
       .getByRole('button', { name: 'Save draft' })
       .click();
+    await conversationSaved;
+    await withE2eDatabase((db) =>
+      bindDraftE2eAiBundle(db, 'telephone-courtesy', slug, 'conversation'),
+    );
+    await page.reload();
+    await page.getByRole('tab', { name: /Meet the Guest/ }).click();
     const convPublish = page
       .getByRole('tabpanel')
       .getByRole('button', { name: 'Publish' });

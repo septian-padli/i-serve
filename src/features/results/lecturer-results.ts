@@ -46,6 +46,28 @@ const SORT_FIELDS = new Set([
 ]);
 const DIRECTIONS = new Set(['asc', 'desc']);
 const MAX_CSV_ROWS = 5000;
+export const SYNTHETIC_EXPORT_COLUMNS = [
+  'record_id',
+  'participant_ref',
+  'unit_slug',
+  'unit_version',
+  'scenario_slug',
+  'scenario_version',
+  'configuration_version',
+  'activity_type',
+  'interaction_status',
+  'end_reason',
+  'assessment_status',
+  'final_score',
+  'rubric_key',
+  'rubric_version',
+  'formula_key',
+  'score_min',
+  'score_max',
+  'synthetic',
+  'created_at',
+  'assessed_at',
+] as const;
 
 export interface ParsedResultFilters {
   page: number;
@@ -582,7 +604,7 @@ export async function exportLecturerResultsCsv(
   db: AppDb,
   searchParams: URLSearchParams,
 ): Promise<
-  | { ok: true; csv: string; filename: string }
+  | { ok: true; csv: string; filename: string; rowCount: number }
   | { ok: false; failure: DomainFailure }
 > {
   if (process.env.ENABLE_SYNTHETIC_CSV_EXPORT !== 'true') {
@@ -605,60 +627,73 @@ export async function exportLecturerResultsCsv(
     ? and(syntheticOnly, filterWhere)
     : syntheticOnly;
 
-  const rows = await db
-    .select({
-      sessionId: practiceSessions.id,
-      studentId: practiceSessions.studentId,
-      unitSlug: learningUnits.slug,
-      unitVersion: learningUnitVersions.versionNo,
-      scenarioSlug: scenarios.slug,
-      scenarioVersion: scenarioVersions.versionNo,
-      configurationVersion: activityConfigurationVersions.versionNo,
-      activityType: practiceSessions.activityType,
-      interactionStatus: practiceSessions.interactionStatus,
-      endReason: practiceSessions.endReason,
-      assessmentStatus: assessmentResults.status,
-      finalScore: assessmentResults.finalScore,
-      rubricKey: rubricVersions.rubricKey,
-      rubricVersion: rubricVersions.versionNo,
-      formulaKey: rubricVersions.formulaKey,
-      scoreMin: rubricVersions.scoreMin,
-      scoreMax: rubricVersions.scoreMax,
-      synthetic: practiceSessions.synthetic,
-      createdAt: practiceSessions.createdAt,
-      assessedAt: assessmentResults.assessedAt,
-    })
-    .from(practiceSessions)
-    .innerJoin(userProfiles, eq(userProfiles.id, practiceSessions.studentId))
-    .innerJoin(users, eq(users.id, userProfiles.authUserId))
-    .innerJoin(
-      learningUnitVersions,
-      eq(learningUnitVersions.id, practiceSessions.unitVersionId),
-    )
-    .innerJoin(learningUnits, eq(learningUnits.id, learningUnitVersions.unitId))
-    .innerJoin(
-      scenarioVersions,
-      eq(scenarioVersions.id, practiceSessions.scenarioVersionId),
-    )
-    .innerJoin(scenarios, eq(scenarios.id, scenarioVersions.scenarioId))
-    .innerJoin(
-      activityConfigurationVersions,
-      eq(
-        activityConfigurationVersions.id,
-        practiceSessions.activityConfigurationVersionId,
-      ),
-    )
-    .leftJoin(
-      assessmentResults,
-      eq(assessmentResults.sessionId, practiceSessions.id),
-    )
-    .leftJoin(
-      rubricVersions,
-      eq(rubricVersions.id, assessmentResults.rubricVersionId),
-    )
-    .where(whereClause)
-    .orderBy(desc(practiceSessions.createdAt), desc(practiceSessions.id))
-    .limit(MAX_CSV_ROWS + 1);
+  // One REPEATABLE READ transaction gives the allowlist projection and the
+  // 5000-row cap a single consistent snapshot, so concurrent inserts or
+  // assessment updates cannot tear rows, mix excluded rows or bypass the cap.
+  const rows = await db.transaction(
+    (tx) =>
+      tx
+        .select({
+          sessionId: practiceSessions.id,
+          studentId: practiceSessions.studentId,
+          unitSlug: learningUnits.slug,
+          unitVersion: learningUnitVersions.versionNo,
+          scenarioSlug: scenarios.slug,
+          scenarioVersion: scenarioVersions.versionNo,
+          configurationVersion: activityConfigurationVersions.versionNo,
+          activityType: practiceSessions.activityType,
+          interactionStatus: practiceSessions.interactionStatus,
+          endReason: practiceSessions.endReason,
+          assessmentStatus: assessmentResults.status,
+          finalScore: assessmentResults.finalScore,
+          rubricKey: rubricVersions.rubricKey,
+          rubricVersion: rubricVersions.versionNo,
+          formulaKey: rubricVersions.formulaKey,
+          scoreMin: rubricVersions.scoreMin,
+          scoreMax: rubricVersions.scoreMax,
+          synthetic: practiceSessions.synthetic,
+          createdAt: practiceSessions.createdAt,
+          assessedAt: assessmentResults.assessedAt,
+        })
+        .from(practiceSessions)
+        .innerJoin(
+          userProfiles,
+          eq(userProfiles.id, practiceSessions.studentId),
+        )
+        .innerJoin(users, eq(users.id, userProfiles.authUserId))
+        .innerJoin(
+          learningUnitVersions,
+          eq(learningUnitVersions.id, practiceSessions.unitVersionId),
+        )
+        .innerJoin(
+          learningUnits,
+          eq(learningUnits.id, learningUnitVersions.unitId),
+        )
+        .innerJoin(
+          scenarioVersions,
+          eq(scenarioVersions.id, practiceSessions.scenarioVersionId),
+        )
+        .innerJoin(scenarios, eq(scenarios.id, scenarioVersions.scenarioId))
+        .innerJoin(
+          activityConfigurationVersions,
+          eq(
+            activityConfigurationVersions.id,
+            practiceSessions.activityConfigurationVersionId,
+          ),
+        )
+        .leftJoin(
+          assessmentResults,
+          eq(assessmentResults.sessionId, practiceSessions.id),
+        )
+        .leftJoin(
+          rubricVersions,
+          eq(rubricVersions.id, assessmentResults.rubricVersionId),
+        )
+        .where(whereClause)
+        .orderBy(desc(practiceSessions.createdAt), desc(practiceSessions.id))
+        .limit(MAX_CSV_ROWS + 1),
+    { isolationLevel: 'repeatable read' },
+  );
 
   if (rows.length > MAX_CSV_ROWS) {
     return {
@@ -672,30 +707,7 @@ export async function exportLecturerResultsCsv(
   }
 
   const pseudonymizer = createExportPseudonymizer();
-  const header = [
-    'record_id',
-    'participant_ref',
-    'unit_slug',
-    'unit_version',
-    'scenario_slug',
-    'scenario_version',
-    'configuration_version',
-    'activity_type',
-    'interaction_status',
-    'end_reason',
-    'assessment_status',
-    'final_score',
-    'rubric_key',
-    'rubric_version',
-    'formula_key',
-    'score_min',
-    'score_max',
-    'synthetic',
-    'created_at',
-    'assessed_at',
-  ]
-    .map(escapeCsvCell)
-    .join(',');
+  const header = SYNTHETIC_EXPORT_COLUMNS.map(escapeCsvCell).join(',');
 
   const lines = rows.map((row) =>
     [
@@ -728,5 +740,6 @@ export async function exportLecturerResultsCsv(
     ok: true,
     csv: [header, ...lines].join('\r\n'),
     filename: 'i-serve-synthetic-results.csv',
+    rowCount: rows.length,
   };
 }

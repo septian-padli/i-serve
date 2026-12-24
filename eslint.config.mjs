@@ -13,6 +13,8 @@ export default defineConfig([
     'coverage/**',
     'playwright-report/**',
     'test-results/**',
+    // Git-ignored local scratch artifacts are not repository source.
+    '.tmp/**',
     'next-env.d.ts',
     'src/contracts/generated/**',
     // Vendored third-party skills; their scripts are not first-party code.

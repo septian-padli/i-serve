@@ -11,6 +11,12 @@ import {
   computeConversationScore,
   type RubricCriterionSpec,
 } from '../../features/conversation/scoring';
+import { resolveSyntheticProvenance } from '../../features/conversation/synthetic-provenance';
+import {
+  evaluateMixedAnswerAssessment,
+  type ComprehensionSlotInput,
+  type MixedAnswerResult,
+} from '../../features/activity/mixed-answer-assessment';
 import type { ConversationEvaluatorAdapter } from '../../infrastructure/ai/evaluator/types';
 import type { SpeechAssessmentAdapter } from '../../infrastructure/ai/speech/types';
 import {
@@ -25,7 +31,9 @@ import {
   aiUsageRecords,
   assessmentDimensionResults,
   assessmentResults,
+  learningUnitVersions,
   rubricCriteria,
+  rubricVersions,
   scenarioVersions,
   speechAssessments,
   temporaryEvidenceRefs,
@@ -38,7 +46,12 @@ import type {
 } from '../../infrastructure/evidence/types';
 import { getLogger } from '../../infrastructure/observability/logger';
 import { enqueueRecomputeStatistics } from '../../infrastructure/queue/boss';
+import {
+  STATISTICS_ORDERING_LOCK_KEY,
+  terminalAssessmentStatisticsRevision,
+} from '../../features/statistics/statistics-service';
 import { purgeSessionEvidence } from './cleanup-evidence';
+import { DEFAULT_ASSESSMENT_STALE_CLAIM_MS } from './assess-conversation';
 
 type AppDb = DatabaseClient['db'];
 
@@ -56,6 +69,16 @@ export interface AssessActivityDependencies {
   evaluatorAdapter: ConversationEvaluatorAdapter;
   boss?: PgBoss;
   maxEvaluatorRetries?: number;
+  /** Processing claims older than this are eligible for reconciliation. */
+  staleClaimMs?: number;
+  /** pg-boss job abort signal; an aborted job must not write late results. */
+  signal?: AbortSignal;
+}
+
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+  }
 }
 
 export type AssessActivityOutcome =
@@ -66,9 +89,15 @@ export type AssessActivityOutcome =
 
 interface ClaimedActivitySlot {
   position: number;
+  questionId: string;
   questionText: string;
-  acceptedAnswerId: string;
-  answerType: string;
+  questionType: string | null;
+  configurationVersionId: string;
+  referenceAnswer: string | null;
+  acceptedAnswerId: string | null;
+  answerType: string | null;
+  answerStatus: string | null;
+  booleanValue: boolean | null;
 }
 
 interface ClaimedActivityContext {
@@ -77,9 +106,17 @@ interface ClaimedActivityContext {
   processingRevision: number;
   rubricVersionId: string;
   aiConfigurationVersionId: string;
+  unitVersionId: string;
+  scenarioVersionId: string;
+  configurationVersionId: string;
   scenarioTitle: string;
   scenarioContext: Record<string, unknown>;
-  hasBooleanAnswers: boolean;
+  unitTitle: string;
+  rubricApprovedAt: Date | null;
+  synthetic: boolean;
+  interactionStatus: string;
+  endReason: string | null;
+  speechEvidenceCount: number;
   slots: ClaimedActivitySlot[];
   criteria: RubricCriterionSpec[];
   hasDeletingRef: boolean;
@@ -89,6 +126,7 @@ interface ClaimedActivityContext {
 async function claimActivityAssessmentJob(
   db: AppDb,
   sessionId: string,
+  staleClaimMs: number = DEFAULT_ASSESSMENT_STALE_CLAIM_MS,
 ): Promise<
   | { kind: 'claimed'; context: ClaimedActivityContext }
   | {
@@ -103,23 +141,35 @@ async function claimActivityAssessmentJob(
       activity_type: string;
       interaction_status: string;
       scenario_version_id: string;
+      unit_version_id: string;
+      activity_configuration_version_id: string;
       ai_configuration_version_id: string;
+      end_reason: string | null;
+      synthetic: boolean;
       result_id: string;
       rubric_version_id: string;
       assessment_status: string;
       assessed_at: Date | null;
       processing_revision: number | string;
+      updated_at: Date;
+      claim_stale: boolean;
     }>(sql`
       SELECT ps.id AS session_id,
              ps.activity_type,
              ps.interaction_status,
+             ps.end_reason,
+             ps.synthetic,
+             ps.unit_version_id,
              ps.scenario_version_id,
+             ps.activity_configuration_version_id,
              ps.ai_configuration_version_id,
              ar.id AS result_id,
              ar.rubric_version_id,
              ar.status AS assessment_status,
              ar.assessed_at,
-             ar.processing_revision
+             ar.processing_revision,
+             ar.updated_at,
+             (ar.updated_at <= now() - (${staleClaimMs}::double precision * interval '1 millisecond')) AS claim_stale
         FROM app.practice_sessions ps
         JOIN app.assessment_results ar ON ar.session_id = ps.id
        WHERE ps.id = ${sessionId}
@@ -141,6 +191,15 @@ async function claimActivityAssessmentJob(
       };
     }
     if (row.interaction_status !== 'finished') {
+      return {
+        kind: 'skip',
+        outcome: 'not_ready',
+        status: row.assessment_status,
+      };
+    }
+    if (row.assessment_status === 'processing' && !row.claim_stale) {
+      // Another worker still owns a fresh claim; duplicate delivery must not
+      // invalidate it. Stale claims are reclaimed after `staleClaimMs`.
       return {
         kind: 'skip',
         outcome: 'not_ready',
@@ -172,19 +231,48 @@ async function claimActivityAssessmentJob(
       .where(eq(scenarioVersions.id, row.scenario_version_id))
       .limit(1);
 
+    const [unitVersion] = await tx
+      .select({ title: learningUnitVersions.title })
+      .from(learningUnitVersions)
+      .where(eq(learningUnitVersions.id, row.unit_version_id))
+      .limit(1);
+
+    const [rubricVersion] = await tx
+      .select({
+        approvedAt: rubricVersions.approvedAt,
+      })
+      .from(rubricVersions)
+      .where(eq(rubricVersions.id, row.rubric_version_id))
+      .limit(1);
+
+    // Every selected question slot must belong to this session's pinned
+    // published configuration version; accepted answers are the only ones
+    // that count, missing/unanswered slots stay missing.
     const slotRows = await tx
       .select({
         position: activitySessionQuestions.position,
+        questionId: activityQuestions.id,
+        configurationVersionId: activitySessionQuestions.configurationVersionId,
         questionText: activityQuestions.questionText,
+        questionType: activityQuestions.questionType,
+        referenceAnswer: activityQuestions.referenceAnswer,
         acceptedAnswerId: activityAnswers.id,
         answerType: activityAnswers.answerType,
+        answerStatus: activityAnswers.status,
+        booleanValue: activityAnswers.booleanValue,
       })
       .from(activitySessionQuestions)
       .innerJoin(
         activityQuestions,
-        eq(activityQuestions.id, activitySessionQuestions.questionId),
+        and(
+          eq(activityQuestions.id, activitySessionQuestions.questionId),
+          eq(
+            activityQuestions.configurationVersionId,
+            activitySessionQuestions.configurationVersionId,
+          ),
+        ),
       )
-      .innerJoin(
+      .leftJoin(
         activityAnswers,
         and(
           eq(activityAnswers.sessionQuestionId, activitySessionQuestions.id),
@@ -226,18 +314,24 @@ async function claimActivityAssessmentJob(
       kind: 'claimed',
       context: {
         resultId: row.result_id,
-        hasBooleanAnswers: slotRows.some(
-          (slot) => slot.answerType === 'boolean',
-        ),
         sessionId: row.session_id,
         processingRevision: nextRevision,
         rubricVersionId: row.rubric_version_id,
         aiConfigurationVersionId: row.ai_configuration_version_id,
+        unitVersionId: row.unit_version_id,
+        scenarioVersionId: row.scenario_version_id,
+        configurationVersionId: row.activity_configuration_version_id,
         scenarioTitle: scenarioVersion?.title ?? '',
         scenarioContext: (scenarioVersion?.context ?? {}) as Record<
           string,
           unknown
         >,
+        unitTitle: unitVersion?.title ?? '',
+        rubricApprovedAt: rubricVersion?.approvedAt ?? null,
+        synthetic: row.synthetic,
+        interactionStatus: row.interaction_status,
+        endReason: row.end_reason,
+        speechEvidenceCount: 0,
         slots: slotRows,
         criteria: criteriaRows.map((c) => ({
           id: c.id,
@@ -256,16 +350,21 @@ async function claimActivityAssessmentJob(
 }
 
 /**
- * A Boolean answer carries no speech evidence, so the audio-only CEFR
- * assessment cannot score the session. Keep an explicit withheld outcome
- * instead of failing or fabricating a score; B06 owns mixed-modality scoring.
+ * Commits a terminal withheld outcome without inventing a final score.
+ * `scoreDetails` keeps separated comprehension and speaking evidence.
  */
 async function markActivityAssessmentWithheld(
   db: AppDb,
   claimed: ClaimedActivityContext,
-  reason: string,
+  result: MixedAnswerResult,
 ): Promise<boolean> {
+  if (result.kind !== 'withheld') {
+    throw new Error('Expected withheld mixed-answer result');
+  }
   return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
+    );
     const locked = await tx.execute<{
       assessed_at: Date | null;
       processing_revision: number | string;
@@ -296,9 +395,10 @@ async function markActivityAssessmentWithheld(
         feedback: null,
         feedbackLanguage: null,
         assessedAt: now,
+        ...terminalAssessmentStatisticsRevision,
         feedbackAt: now,
         failureCode: null,
-        scoreDetails: { kind: 'activity', withheldReason: reason },
+        scoreDetails: result.scoreDetails,
       })
       .where(eq(assessmentResults.id, claimed.resultId));
 
@@ -312,6 +412,9 @@ async function markActivityAssessmentFailed(
   failureCode: string,
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
+    );
     const locked = await tx.execute<{
       assessed_at: Date | null;
       processing_revision: number | string;
@@ -329,7 +432,6 @@ async function markActivityAssessmentFailed(
     ) {
       return false;
     }
-
     const now = new Date();
     await tx
       .update(assessmentResults)
@@ -342,6 +444,7 @@ async function markActivityAssessmentFailed(
         feedback: null,
         feedbackLanguage: null,
         assessedAt: now,
+        ...terminalAssessmentStatisticsRevision,
         feedbackAt: now,
         failureCode,
       })
@@ -373,8 +476,12 @@ async function assessActivityAnswers(
   const segmentByPos = new Map(
     evidence.segments.map((seg) => [seg.segmentNo, seg]),
   );
+  let validSpeechEvidenceCount = 0;
 
   for (const slot of claimed.slots) {
+    throwIfAborted(deps.signal);
+    // Boolean answers never carry audio or pronunciation evidence.
+    if (slot.answerType !== 'audio' || slot.acceptedAnswerId === null) continue;
     const segment = segmentByPos.get(slot.position);
     if (!segment) continue;
 
@@ -389,6 +496,7 @@ async function assessActivityAnswers(
         ),
       )
       .limit(1);
+    throwIfAborted(deps.signal);
 
     const expectedSource = {
       kind: 'activity_answer' as const,
@@ -396,6 +504,7 @@ async function assessActivityAnswers(
     };
 
     if (existingValid) {
+      validSpeechEvidenceCount += 1;
       results.push({
         sessionId: claimed.sessionId,
         aiConfigurationVersionId: existingValid.aiConfigurationVersionId,
@@ -429,6 +538,7 @@ async function assessActivityAnswers(
     const startedAt = new Date();
     const pcmBytes = concatUint8Arrays(segment.pcmChunks, segment.byteSize);
 
+    throwIfAborted(deps.signal);
     try {
       const callResult = await deps.speechAdapter.assessSegment({
         sessionId: claimed.sessionId,
@@ -440,7 +550,9 @@ async function assessActivityAnswers(
         sampleRateHz: segment.sampleRateHz,
         channels: segment.channels,
         pcmBytes,
+        signal: deps.signal,
       });
+      throwIfAborted(deps.signal);
       const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
 
       const validation = validateSpeechEvidence(callResult.evidence, {
@@ -553,9 +665,12 @@ async function assessActivityAnswers(
             : null,
         })
         .onConflictDoNothing({ target: aiUsageRecords.operationKey });
-
+      if (ev.status === 'valid') {
+        validSpeechEvidenceCount += 1;
+      }
       results.push(ev);
     } catch {
+      throwIfAborted(deps.signal);
       const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
       await deps.db
         .insert(speechAssessments)
@@ -593,6 +708,7 @@ async function assessActivityAnswers(
     }
   }
 
+  claimed.speechEvidenceCount = validSpeechEvidenceCount;
   return results;
 }
 
@@ -603,7 +719,10 @@ async function runBoundedActivityEvaluation(
 ): Promise<
   { ok: true; judgment: ProviderJudgment } | { ok: false; failureCode: string }
 > {
-  const syntheticTimeline: TimelineEntry[] = claimed.slots.flatMap((slot) => [
+  const speakingSlots = claimed.slots.filter(
+    (slot) => slot.answerType === 'audio' && slot.acceptedAnswerId !== null,
+  );
+  const syntheticTimeline: TimelineEntry[] = speakingSlots.flatMap((slot) => [
     {
       turnNo: slot.position * 2 - 1,
       speaker: 'guest' as const,
@@ -624,6 +743,7 @@ async function runBoundedActivityEvaluation(
   let lastFailureCode = 'EVALUATION_FAILED';
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    throwIfAborted(deps.signal);
     const operationKey = `eval:${claimed.sessionId}:rev:${claimed.processingRevision}:attempt:${attempt}`;
     const startedAt = new Date();
 
@@ -642,6 +762,7 @@ async function runBoundedActivityEvaluation(
         speechEvidence,
         criteria: claimed.criteria,
       });
+      throwIfAborted(deps.signal);
       const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
 
       const validation = validateProviderJudgment(callResult.rawJudgment, {
@@ -693,6 +814,7 @@ async function runBoundedActivityEvaluation(
 
       return { ok: true, judgment: validation.judgment };
     } catch {
+      throwIfAborted(deps.signal);
       const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
       lastFailureCode = 'EVALUATOR_PROVIDER_ERROR';
       await deps.db
@@ -724,15 +846,46 @@ export async function processAssessActivityJob(
     sessionId: payload.sessionId,
   });
 
-  const claim = await claimActivityAssessmentJob(deps.db, payload.sessionId);
+  throwIfAborted(deps.signal);
+  const staleClaimMs = deps.staleClaimMs ?? DEFAULT_ASSESSMENT_STALE_CLAIM_MS;
+  const claim = await claimActivityAssessmentJob(
+    deps.db,
+    payload.sessionId,
+    staleClaimMs,
+  );
   if (claim.kind === 'skip') {
     return { outcome: claim.outcome, status: claim.status };
   }
 
   const claimed = claim.context;
   let shouldPurgeEvidence = false;
+  const claimHeartbeatMs = Math.max(1000, Math.floor(staleClaimMs / 3));
+  const claimHeartbeat = setInterval(() => {
+    void deps.db
+      .execute(
+        sql`
+        UPDATE app.assessment_results
+           SET updated_at = now()
+         WHERE id = ${claimed.resultId}
+           AND processing_revision = ${claimed.processingRevision}
+           AND status = 'processing'
+           AND assessed_at IS NULL
+      `,
+      )
+      .catch((error: unknown) => {
+        logger.warn(
+          {
+            sessionId: claimed.sessionId,
+            err: error instanceof Error ? error.message : String(error),
+          },
+          'Activity claim heartbeat failed',
+        );
+      });
+  }, claimHeartbeatMs);
+  claimHeartbeat.unref?.();
 
   try {
+    throwIfAborted(deps.signal);
     if (claimed.criteria.length === 0) {
       shouldPurgeEvidence = true;
       await markActivityAssessmentFailed(
@@ -747,23 +900,153 @@ export async function processAssessActivityJob(
       };
     }
 
-    if (claimed.hasBooleanAnswers) {
-      shouldPurgeEvidence = false;
-      await markActivityAssessmentWithheld(
-        deps.db,
-        claimed,
-        'mixed_modality_pending_b06',
+    const spokenSlots = claimed.slots.filter(
+      (slot) => slot.answerType === 'audio' && slot.acceptedAnswerId !== null,
+    );
+    const hasBooleanAnswer = claimed.slots.some(
+      (slot) =>
+        slot.answerType === 'boolean' && slot.answerStatus === 'accepted',
+    );
+
+    if (hasBooleanAnswer) {
+      // Mixed answers are processed independently: Boolean slots carry
+      // comprehension evidence only, never speech evidence.
+      const slotInputs: ComprehensionSlotInput[] = claimed.slots.map(
+        (slot) => ({
+          position: slot.position,
+          questionId: slot.questionId,
+          questionType: slot.questionType,
+          configurationVersionId: slot.configurationVersionId,
+          referenceAnswer: slot.referenceAnswer,
+          answerType: slot.answerType ?? 'audio',
+          status: slot.answerStatus ?? 'pending',
+          booleanValue: slot.booleanValue,
+        }),
       );
+      // Collect speaking evidence for accepted audio slots before the policy
+      // evaluation so the speaking/comprehension separation reflects real
+      // evidence. Boolean slots are never passed to the speech adapter.
+      if (spokenSlots.length > 0) {
+        const evidence = await deps.evidenceStore.loadSessionEvidence(
+          claimed.sessionId,
+        );
+        throwIfAborted(deps.signal);
+        const nowMs = Date.now();
+        const evidenceMissingOrExpired =
+          claimed.hasDeletingRef ||
+          claimed.allRefsExpired ||
+          evidence === null ||
+          evidence.expiresAt.getTime() <= nowMs ||
+          evidence.segments.length < spokenSlots.length;
+        if (!evidenceMissingOrExpired && evidence) {
+          await assessActivityAnswers(deps, claimed, evidence);
+          throwIfAborted(deps.signal);
+        }
+      }
+      const provenance = await resolveSyntheticProvenance(deps.db, {
+        activityType: 'activity',
+        unitVersionId: claimed.unitVersionId,
+        scenarioVersionId: claimed.scenarioVersionId,
+        configurationVersionId: claimed.configurationVersionId,
+        aiConfigurationVersionId: claimed.aiConfigurationVersionId,
+        rubricVersionId: claimed.rubricVersionId,
+      });
+      throwIfAborted(deps.signal);
+      const finalResult = evaluateMixedAnswerAssessment({
+        synthetic: claimed.synthetic,
+        policyCheck: { provenance, rubricApprovedAt: claimed.rubricApprovedAt },
+        interactionStatus: claimed.interactionStatus,
+        endReason: claimed.endReason,
+        slots: slotInputs,
+        speechEvidenceCount: claimed.speechEvidenceCount,
+      });
+      if (finalResult.kind === 'withheld') {
+        throwIfAborted(deps.signal);
+        shouldPurgeEvidence = false;
+        const marked = await markActivityAssessmentWithheld(
+          deps.db,
+          claimed,
+          finalResult,
+        );
+        if (!marked) {
+          return { outcome: 'already_terminal', status: null };
+        }
+        logger.info(
+          { reason: finalResult.reason },
+          'Mixed-answer activity assessment withheld',
+        );
+        return { outcome: 'withheld', resultId: claimed.resultId };
+      }
+
+      throwIfAborted(deps.signal);
+      const committed = await deps.db.transaction(async (tx) => {
+        throwIfAborted(deps.signal);
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
+        );
+        const locked = await tx.execute<{
+          assessed_at: Date | null;
+          processing_revision: number | string;
+        }>(sql`
+          SELECT assessed_at, processing_revision
+            FROM app.assessment_results
+           WHERE id = ${claimed.resultId}
+           FOR UPDATE
+        `);
+        const current = locked[0];
+        if (
+          !current ||
+          current.assessed_at !== null ||
+          Number(current.processing_revision) !== claimed.processingRevision
+        ) {
+          return false;
+        }
+        throwIfAborted(deps.signal);
+        const now = new Date();
+        await tx
+          .update(assessmentResults)
+          .set({
+            status: 'completed',
+            finalScore: finalResult.finalScore,
+            weightedMean: finalResult.weightedMean,
+            cefrLevel: null,
+            feedbackStatus: 'not_applicable',
+            feedback: null,
+            feedbackLanguage: null,
+            assessedAt: now,
+            ...terminalAssessmentStatisticsRevision,
+            feedbackAt: now,
+            scoreDetails: finalResult.scoreDetails,
+            failureCode: null,
+          })
+          .where(eq(assessmentResults.id, claimed.resultId));
+        return true;
+      });
+
+      if (!committed) {
+        return { outcome: 'already_terminal', status: null };
+      }
+      shouldPurgeEvidence = true;
+      if (deps.boss) {
+        await enqueueRecomputeStatistics(deps.boss, {
+          sessionId: claimed.sessionId,
+        });
+      }
       logger.info(
-        { reason: 'mixed_modality_pending_b06' },
-        'Activity assessment withheld for mixed-modality evidence',
+        { policyId: finalResult.scoreDetails.policyId },
+        'Synthetic-only provisional mixed-answer assessment committed',
       );
-      return { outcome: 'withheld', resultId: claimed.resultId };
+      return {
+        outcome: 'completed',
+        resultId: claimed.resultId,
+        cefrLevel: '',
+      };
     }
 
     const evidence = await deps.evidenceStore.loadSessionEvidence(
       claimed.sessionId,
     );
+    throwIfAborted(deps.signal);
     const nowMs = Date.now();
     const evidenceMissingOrExpired =
       claimed.hasDeletingRef ||
@@ -773,6 +1056,7 @@ export async function processAssessActivityJob(
       evidence.segments.length < 5;
 
     if (evidenceMissingOrExpired || !evidence) {
+      throwIfAborted(deps.signal);
       shouldPurgeEvidence = true;
       await markActivityAssessmentFailed(deps.db, claimed, 'EVIDENCE_EXPIRED');
       logger.warn({ reason: 'EVIDENCE_EXPIRED' }, 'Activity assessment failed');
@@ -784,13 +1068,16 @@ export async function processAssessActivityJob(
     }
 
     const speechEvidence = await assessActivityAnswers(deps, claimed, evidence);
+    throwIfAborted(deps.signal);
     const evaluation = await runBoundedActivityEvaluation(
       deps,
       claimed,
       speechEvidence,
     );
+    throwIfAborted(deps.signal);
 
     if (!evaluation.ok) {
+      throwIfAborted(deps.signal);
       shouldPurgeEvidence = true;
       await markActivityAssessmentFailed(
         deps.db,
@@ -818,7 +1105,12 @@ export async function processAssessActivityJob(
         ? evaluation.judgment.feedback
         : null;
 
+    throwIfAborted(deps.signal);
     const committed = await deps.db.transaction(async (tx) => {
+      throwIfAborted(deps.signal);
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
+      );
       const locked = await tx.execute<{
         assessed_at: Date | null;
         processing_revision: number | string;
@@ -837,6 +1129,7 @@ export async function processAssessActivityJob(
         return false;
       }
 
+      throwIfAborted(deps.signal);
       await tx.insert(assessmentDimensionResults).values(
         scoreOutcome.dimensionScores.map((dim) => ({
           resultId: claimed.resultId,
@@ -863,6 +1156,7 @@ export async function processAssessActivityJob(
           feedback: feedbackText,
           feedbackLanguage: feedbackText !== null ? 'en' : null,
           assessedAt: now,
+          ...terminalAssessmentStatisticsRevision,
           feedbackAt: now,
           scoreDetails: {
             formulaKey: 'cefr-weighted-v1',
@@ -903,7 +1197,36 @@ export async function processAssessActivityJob(
       resultId: claimed.resultId,
       cefrLevel: scoreOutcome.cefrLevel,
     };
+  } catch (error) {
+    clearInterval(claimHeartbeat);
+    try {
+      await deps.db
+        .update(assessmentResults)
+        .set({ status: 'pending', feedbackStatus: 'pending' })
+        .where(
+          and(
+            eq(assessmentResults.id, claimed.resultId),
+            eq(
+              assessmentResults.processingRevision,
+              claimed.processingRevision,
+            ),
+            isNull(assessmentResults.assessedAt),
+          ),
+        );
+    } catch (releaseError) {
+      logger.warn(
+        {
+          err:
+            releaseError instanceof Error
+              ? releaseError.message
+              : String(releaseError),
+        },
+        'Failed to release activity assessment claim after worker error',
+      );
+    }
+    throw error;
   } finally {
+    clearInterval(claimHeartbeat);
     if (shouldPurgeEvidence) {
       await purgeSessionEvidence(
         deps.db,

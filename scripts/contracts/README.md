@@ -52,7 +52,7 @@ semantically but may reformat YAML. Drift gates compare semantics, matching the 
 ## Counts asserted
 
 The check script fails if the current contract differs from the reviewed baseline:
-168 canonical schemas, 97 HTTP paths, 118 operations, 77 fixtures (38 valid, 39 invalid),
+170 canonical schemas, 98 HTTP paths, 120 operations, 77 fixtures (38 valid, 39 invalid),
 and 57 requirement IDs. It also verifies internal references,
 operation structure, realtime event/schema binding and bidirectional requirement traceability.
 

@@ -368,6 +368,12 @@ describe('B10 synthetic-only export policy', () => {
     const response = await exportCsv();
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('text/csv');
+    expect(response.headers.get('content-disposition')).toBe(
+      'attachment; filename="i-serve-synthetic-results.csv"',
+    );
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(response.headers.get('x-request-id')).toBeTruthy();
     const body = await response.text();
     const rows = parseCsv(body);
     const header = rows[0];
@@ -463,35 +469,68 @@ describe('B10 synthetic-only export policy', () => {
     expect(parseCsv(await unrelatedActivity.text())).toHaveLength(1);
   });
 
-  test('rejects an export above the row cap instead of truncating silently', async () => {
+  test('returns a header-only CSV for an empty filtered dataset', async () => {
+    process.env.ENABLE_SYNTHETIC_CSV_EXPORT = 'true';
+    const response = await exportCsv('?unitSlug=no-matching-unit');
+    expect(response.status).toBe(200);
+    const rows = parseCsv(await response.text());
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveLength(20);
+
+    const single = await exportCsv(
+      '?from=2026-12-10T11:30:00.000Z&to=2026-12-10T12:30:00.000Z',
+    );
+    expect(single.status).toBe(200);
+    const singleRows = parseCsv(await single.text());
+    expect(singleRows).toHaveLength(2);
+    const record = Object.fromEntries(
+      singleRows[0]!.map((key, index) => [key, singleRows[1]![index]]),
+    );
+    expect(record.assessment_status).toBe('');
+    expect(record.final_score).toBe('');
+    expect(record.record_id).toMatch(/^rec_[0-9a-f]{24}$/);
+  });
+
+  test('allows exactly 5000 rows and rejects 5001 without silent truncation', async () => {
     process.env.ENABLE_SYNTHETIC_CSV_EXPORT = 'true';
     const fixture = await getFixture();
-    await sql.begin(async (tx) => {
-      await tx`
-        INSERT INTO app.practice_sessions (
-          student_id, slug, unit_version_id, scenario_version_id,
-          activity_configuration_version_id, activity_type,
-          ai_configuration_version_id, creation_key, interaction_status,
-          synthetic, created_at, updated_at
-        )
-        SELECT
-          ${studentProfileId},
-          'ses-bulk-' || lpad(i::text, 6, '0') || '-' || md5(i::text || random()::text),
-          ${fixture.unitVersionId}, ${fixture.scenarioVersionId},
-          ${fixture.configurationVersionId}, 'conversation',
-          ${fixture.aiConfigurationVersionId}, 'bulk-' || i,
-          'created', true, now(), now()
-        FROM generate_series(1, 5000) AS series(i)
-      `;
-      await tx`
-        INSERT INTO app.conversation_sessions (session_id)
-        SELECT id FROM app.practice_sessions
-         WHERE creation_key LIKE 'bulk-%'
-      `;
-    });
-    const response = await exportCsv();
-    expect(response.status).toBe(413);
-    const problem = problemSchema.parse(await response.json());
+    const insertBulk = async (count: number, start: number) => {
+      await sql.begin(async (tx) => {
+        await tx`
+          INSERT INTO app.practice_sessions (
+            student_id, slug, unit_version_id, scenario_version_id,
+            activity_configuration_version_id, activity_type,
+            ai_configuration_version_id, creation_key, interaction_status,
+            synthetic, created_at, updated_at
+          )
+          SELECT
+            ${studentProfileId},
+            'ses-bulk-' || lpad(i::text, 6, '0') || '-' || md5(i::text || random()::text),
+            ${fixture.unitVersionId}, ${fixture.scenarioVersionId},
+            ${fixture.configurationVersionId}, 'conversation',
+            ${fixture.aiConfigurationVersionId}, 'bulk-' || i,
+            'created', true, now(), now()
+          FROM generate_series(${start}, ${start + count - 1}) AS series(i)
+        `;
+        await tx`
+          INSERT INTO app.conversation_sessions (session_id)
+          SELECT id FROM app.practice_sessions
+           WHERE creation_key LIKE 'bulk-%'
+          ON CONFLICT DO NOTHING
+        `;
+      });
+    };
+    // Two synthetic sessions exist from beforeAll: fill to exactly the cap.
+    await insertBulk(4998, 1);
+    const atCap = await exportCsv();
+    expect(atCap.status).toBe(200);
+    const rowsAtCap = parseCsv(await atCap.text());
+    expect(rowsAtCap).toHaveLength(5001);
+
+    await insertBulk(1, 4999);
+    const overCap = await exportCsv();
+    expect(overCap.status).toBe(413);
+    const problem = problemSchema.parse(await overCap.json());
     expect(problem.code).toBe('PAYLOAD_TOO_LARGE');
-  }, 30_000);
+  }, 60_000);
 });

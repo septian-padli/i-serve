@@ -1,0 +1,73 @@
+{
+  "base": "6504afe4b84e409d4717eaf049de96d67f21d6324ae1de2f98455567de3f7b0c",
+  "patch_sha256_tracked_modifications": "05f451795e0be6bc495b33f4517358c077fee07e041ef2ec345b4a912457541d",
+  "files_changed": [
+    {
+      "path": "e2e/r02-catalog.spec.ts",
+      "change": "+168 lines, 4 deterministic Playwright tests (RV-06)"
+    },
+    {
+      "path": "scripts/benchmark/r06/media-reuse-bench.ts",
+      "change": "-2 lines dead unused variable (RV-08)"
+    }
+  ],
+  "runtime_source_unchanged": true,
+  "r04_r05_scripts_unchanged": true,
+  "static_checks": {
+    "typecheck": {
+      "exit": 0
+    },
+    "lint": {
+      "exit": 0,
+      "errors": 0,
+      "warnings": 1,
+      "remaining": "src/features/student/activity-practice.tsx:454 react-hooks/exhaustive-deps (pre-existing, retained residual)"
+    },
+    "format_check": {
+      "exit": 0
+    },
+    "contracts_verify": {
+      "exit": 0,
+      "redocly_warnings": 10
+    },
+    "contracts_test": {
+      "exit": 0,
+      "pass": 478,
+      "fail": 0
+    }
+  },
+  "e2e_r02_catalog": {
+    "command": "ISE_TEST_ENV=t1 bun run test:auto -- e2e/r02-catalog.spec.ts",
+    "spec_tests": 21,
+    "history": [
+      {
+        "run": 1,
+        "result": "failed",
+        "detail": "new tests A (timeout) and B (dashboard projection GET asserted as data GET) failed; existing 17 passed"
+      },
+      {
+        "run": 2,
+        "result": "failed",
+        "detail": "after fixing B and arming access gate, test A still timed out (late-commit path); test B/C/D passed"
+      },
+      {
+        "run": "isolated",
+        "command": "ISE_TEST_ENV=t1 bun scripts/test/run-suite.ts e2e e2e/r02-catalog.spec.ts --grep \"fast typing debounces\"",
+        "result": "1 passed",
+        "detail": "existing test passed in isolation after transient failure in full run"
+      },
+      {
+        "run": 3,
+        "result": "failed",
+        "detail": "test A replaced with deterministic cached-remount validation test; existing search test failed transiently (Previous disabled)"
+      },
+      {
+        "run": 4,
+        "result": "passed",
+        "detail": "full r02-catalog spec passed (test:auto exit 0) after isolated pass diagnosis"
+      }
+    ],
+    "final_result": "passed"
+  },
+  "targeted_verification_limits": "No app runtime source change; full unit/integration/E2E/build gates from previous campaign remain bound to runtime-identical source (25a04e08/6504afe); targeted spec + static checks executed for test-only delta."
+}

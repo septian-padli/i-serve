@@ -991,6 +991,7 @@ export function ResultMonitoring({
                   void resultsQuery.refetch();
                   void statsQuery.refetch();
                 }}
+                locale={locale}
               />
             }
             emptyState={

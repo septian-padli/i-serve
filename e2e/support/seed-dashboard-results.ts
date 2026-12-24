@@ -12,6 +12,7 @@ import {
 } from './fixture-auth';
 import { createDatabaseClient } from '../../src/infrastructure/database/client';
 import { recomputeStatisticsForSession } from '../../src/features/statistics/statistics-service';
+import { registerPublishedE2eProvenance } from './seed-practice';
 
 const PASSWORD = 'QaDashboard!Passw0rd-2026';
 
@@ -474,7 +475,11 @@ export async function seedDashboardResultsFixtures(
     // Publish a newer content version only after the historical session is
     // pinned to version 1, preserving the same logical Unit and Scenario.
     await bumpTelephoneCourtesyUnitVersion(sql);
-
+    await registerPublishedE2eProvenance(
+      sql,
+      'telephone-courtesy',
+      'reservation-call',
+    );
     const conversationSlugLatestPending = await createSession(
       baseUrl,
       cookieA,

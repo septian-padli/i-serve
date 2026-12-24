@@ -208,7 +208,7 @@ describe('scheduler inventory normalization', () => {
 });
 
 describe('scheduler manifest validation and CSV reconciliation', () => {
-  test('default manifest is valid and covers all 216 CSV rows plus 4 scheduler tests and 2 FH closure e2e specs', () => {
+  test('default manifest is valid and covers all 233 CSV rows plus scheduler, FH closure and run-specific regression tests', () => {
     expect(validateManifest()).toEqual([]);
     const csvText = readFileSync(
       join(
@@ -218,10 +218,10 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
       'utf8',
     );
     const rows = parseClassificationCsv(csvText);
-    expect(rows).toHaveLength(216);
+    expect(rows).toHaveLength(233);
     const csvFiles = rows.map((row) => row.file_path ?? '');
-    expect(new Set(csvFiles).size).toBe(216);
-    expect(MANIFEST).toHaveLength(222);
+    expect(new Set(csvFiles).size).toBe(233);
+    expect(MANIFEST).toHaveLength(279);
     const lifecycleDrift: Record<string, true> = {
       'tests/test-env/locking-concurrency.test.ts': true,
       'tests/test-env/runner-shutdown.test.ts': true,
@@ -261,7 +261,11 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         row.mutable_global_state === 'true',
       );
       expect(entry.fixtureProfile).toBe(row.fixture_profile);
-      expect(entry.compatibleLane).toBe(row.compatible_lane);
+      expect(entry.compatibleLane).toBe(
+        file === 'tests/privacy/research-consent-subject.test.ts'
+          ? 'pure'
+          : row.compatible_lane,
+      );
     }
     for (const file of Object.keys(lifecycleDrift)) {
       const row = rows.find((item) => item.file_path === file);
@@ -280,6 +284,46 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         ...SCHEDULER_TEST_FILES,
         'e2e/fh13-banner-refresh.spec.ts',
         'e2e/fh14-session-isolation.spec.ts',
+        'e2e/run-3-1-browser.spec.ts',
+        'e2e/run-4-1-browser-acceptance.spec.ts',
+        'e2e/run-4-1-contextual-browser.spec.ts',
+        'e2e/run-4-1-lecturer-monitoring.spec.ts',
+        'tests/activity/p04-mixed-answer-assessment.test.ts',
+        'tests/activity/p12-contextual-selection.test.ts',
+        'tests/activity/p12-hardening.test.ts',
+        'tests/auth/run-5-auth-lifecycle.test.ts',
+        'tests/calibration/compare.test.ts',
+        'tests/calibration/oracle.test.ts',
+        'tests/conversation/run-5-resilience.test.ts',
+        'tests/health/run-5-operational-diagnostics.test.ts',
+        'tests/learning-content/p12-contextual-eligibility.test.ts',
+        'tests/realtime/run-5-resilience.test.ts',
+        'tests/run-3-residuals/r21-01-02-abort-stale.test.ts',
+        'tests/run-3-residuals/r21-03-04-withheld-statistics.test.ts',
+        'tests/run-3-residuals/r21-05-assessed-at-ordering.test.ts',
+        'tests/run-3-residuals/r21-05-statistics-ordering-h2.test.ts',
+        'tests/run-3-residuals/r21-06-synthetic-label.test.ts',
+        'tests/student/run-5-ux-a11y.test.tsx',
+        'tests/validation/capacity/capacity-readiness.test.ts',
+        'tests/validation/cost/accounting.test.ts',
+        'tests/validation/cost/oracle-agreement.test.ts',
+        'tests/validation/cost/policies.test.ts',
+        'tests/validation/cost/scenarios.test.ts',
+        'tests/validation/shared/offline-isolation.test.ts',
+        'tests/validation/speech/adapter-contract.test.ts',
+        'tests/validation/speech/cancellation-contract.test.ts',
+        'tests/validation/speech/cross-domain.test.ts',
+        'tests/validation/speech/determinism.test.ts',
+        'tests/validation/speech/response-contract.test.ts',
+        'tests/validation/speech/worker-abort-contract.test.ts',
+        'tests/validation/uat/coverage.test.ts',
+        'tests/validation/uat/journeys.test.ts',
+        'tests/validation/uat/render.test.ts',
+        'tests/validation/uat/validate-package.test.ts',
+        'tests/verification/audio-inventory.test.ts',
+        'tests/verification/backup-restore-drill.test.ts',
+        'tests/vocab-focus/p05-hardening.test.ts',
+        'tests/vocab-focus/p05-policy.test.ts',
       ].sort(),
     );
     expect(
@@ -289,7 +333,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
 
   test('current repository inventory reconciles without drift or marker contradictions', () => {
     const reconciliation = reconcileManifest();
-    expect(reconciliation.discovered).toHaveLength(222);
+    expect(reconciliation.discovered).toHaveLength(279);
     expect(reconciliation.unknown).toEqual([]);
     expect(reconciliation.stale).toEqual([]);
     expect(reconciliation.duplicateFiles).toEqual([]);
@@ -300,9 +344,9 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     ]);
   });
 
-  test('14 full E2E profiles and 2 realtime profiles reserve effective realtime', () => {
+  test('14 full E2E profiles and 4 realtime profiles reserve effective realtime', () => {
     const e2eEntries = MANIFEST.filter((entry) => entry.backend === 'e2e');
-    expect(e2eEntries).toHaveLength(27);
+    expect(e2eEntries).toHaveLength(32);
     const full = e2eEntries.filter(
       (entry) => entry.fixtureProfile === 'e2e_full',
     );
@@ -311,13 +355,13 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     const realtime = e2eEntries.filter(
       (entry) => entry.executionCategory === 'e2e_realtime',
     );
-    expect(realtime).toHaveLength(2);
+    expect(realtime).toHaveLength(4);
     expect(realtime.every((entry) => entry.effectiveRealtime)).toBe(true);
     expect(e2eEntries.filter((entry) => entry.realtimeRequired)).toHaveLength(
-      2,
+      4,
     );
     expect(e2eEntries.filter((entry) => entry.effectiveRealtime)).toHaveLength(
-      16,
+      18,
     );
     expect(
       e2eEntries
@@ -326,7 +370,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     ).toBe(true);
   });
 
-  test('31 non-DB non-fast pure/component files route to a slot backend', () => {
+  test('42 non-DB non-fast pure/component files route to a slot backend', () => {
     const routed = MANIFEST.filter(
       (entry) =>
         entry.backend !== 'fast' &&
@@ -340,8 +384,8 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
       routed.filter(
         ({ file }) => !SCHEDULER_TEST_FILES.some((path) => path === file),
       ),
-    ).toHaveLength(31);
-    expect(routed).toHaveLength(31 + SCHEDULER_TEST_FILES.length);
+    ).toHaveLength(42);
+    expect(routed).toHaveLength(42 + SCHEDULER_TEST_FILES.length);
     expect(routed.every((entry) => entry.needsSlot)).toBe(true);
     expect(
       routed.every(

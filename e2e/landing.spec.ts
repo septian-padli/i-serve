@@ -143,6 +143,13 @@ async function waitForHeaderTone(
   header: Locator,
   tone: 'light' | 'night',
 ): Promise<void> {
+  await header.evaluate(async (node) => {
+    await Promise.all(
+      node
+        .getAnimations()
+        .map((animation) => animation.finished.catch(() => undefined)),
+    );
+  });
   const backgroundLuminance = () =>
     header.evaluate((node) => {
       const canvas = document.createElement('canvas');

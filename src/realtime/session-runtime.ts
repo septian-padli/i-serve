@@ -6,7 +6,10 @@ import type {
   ServerEvent,
   SessionStatus,
 } from '../contracts/dto';
-import { ConversationObjectiveEvaluator } from '../features/conversation/objective-evaluator';
+import {
+  ConversationObjectiveEvaluator,
+  type ObjectiveEvaluationResult,
+} from '../features/conversation/objective-evaluator';
 import { assembleConversationPrompt } from '../features/conversation/prompt-assembler';
 import { sessionEtag } from '../features/conversation/session-etag';
 import {
@@ -15,14 +18,22 @@ import {
   finishOwnSession,
   cancelOwnSession,
   interruptConversationSession,
+  loadConversationObjectiveState,
+  persistConversationObjectiveState,
   updateConversationRuntime,
   type ActivatedConversationContext,
   type ConversationEndReason,
 } from '../features/conversation/session-lifecycle';
+import type {
+  ObjectiveSignal,
+  SimulationEventReport,
+} from '../infrastructure/ai/live/objective-tool';
+import { containsNonSilentPcm } from '../infrastructure/ai/live/pcm';
 import type { TicketStore } from '../features/conversation/ticket-service';
 import type {
   LiveAdapter,
   LiveSessionHandle,
+  ProviderMessageMeta,
 } from '../infrastructure/ai/live/types';
 import { requireRole } from '../infrastructure/auth/guard';
 import type { DatabaseClient } from '../infrastructure/database/client';
@@ -63,6 +74,9 @@ const SUPPORTED_OUTPUT_FORMAT: AudioFormat = {
   frameDurationMs: 100,
 };
 
+const DEFAULT_OBJECTIVE_COMPLETION_DEADLINE_MS = 8_000;
+const DEFAULT_PLAYBACK_COMPLETION_TIMEOUT_MS = 3_000;
+
 export interface ConversationRuntimeOptions {
   db: AppDb;
   ticketStore: TicketStore;
@@ -74,6 +88,9 @@ export interface ConversationRuntimeOptions {
   authRecheckIntervalMs: number;
   evidenceTtlMs: number;
   enableTranscriptDelta: boolean;
+  objectiveCompletionDeadlineMs?: number;
+  playbackCompletionTimeoutMs?: number;
+  beforeActivate?: () => Promise<void>;
   onSessionReady: (
     sessionId: string,
     runtime: ConversationSessionRuntime,
@@ -112,6 +129,31 @@ export class ConversationSessionRuntime {
   private liveHandle: LiveSessionHandle | null = null;
   private context: ActivatedConversationContext | null = null;
   private objectiveEvaluator: ConversationObjectiveEvaluator | null = null;
+  private objectiveQueue: Promise<void> = Promise.resolve();
+  private lastPersistedObjectiveState: unknown = null;
+  private guestTurnActive = false;
+  private completedGuestTurnCount = 0;
+  private activeTurnLastAudioSequence = 0n;
+  private completedTurnPlayback: {
+    generation: string;
+    lastSequence: bigint;
+    durationMs: number;
+  } | null = null;
+  private objectiveCompletionPending = false;
+  private objectiveCompletionSignalTurn = 0;
+  private objectiveCompletionFinishing = false;
+  private objectiveSignalsInFlight = 0;
+  private objectiveDeadlineExpired = false;
+  private objectiveDeadlineTimer: ReturnType<typeof setTimeout> | null = null;
+  private activeTurnOutputDurationMs = 0;
+  private simulationInteractionObserved = false;
+  private playbackWait: {
+    generation: string;
+    targetSequence: bigint;
+    durationMs: number;
+    resolve: () => void;
+    timer: ReturnType<typeof setTimeout>;
+  } | null = null;
 
   private timeline: TimelineEntry[] = [];
   private currentAudioSegmentNo = 1;
@@ -130,6 +172,7 @@ export class ConversationSessionRuntime {
   private activeGuestTurnIndex: number | null = null;
   private activeGuestGeneration: bigint = 0n;
   private closePromise: Promise<void> | null = null;
+  private readonly closeComplete = Promise.withResolvers<void>();
   private messageQueue: Promise<void> = Promise.resolve();
 
   constructor(
@@ -194,8 +237,22 @@ export class ConversationSessionRuntime {
   }
 
   async supersede(): Promise<void> {
-    if (this.phase === 'closed' || this.phase === 'closing') return;
+    if (this.superseded) return;
+    if (this.phase === 'closed' || this.phase === 'closing') {
+      await this.closeComplete.promise;
+      return;
+    }
     this.superseded = true;
+    this.cancelObjectiveCompletion();
+    await this.objectiveQueue.catch(() => {});
+    try {
+      await this.persistEvidenceRefs();
+    } catch (err) {
+      this.logger.warn(
+        { err: err instanceof Error ? err.message : 'unknown' },
+        'Failed to flush evidence before supersede',
+      );
+    }
     this.sendError(
       'INVALID_TRANSITION',
       'Superseded by a newer connection epoch',
@@ -343,6 +400,7 @@ export class ConversationSessionRuntime {
       return;
     }
 
+    await this.options.beforeActivate?.();
     const activated = await activateConversationSession(this.options.db, {
       sessionId: this.upgrade.sessionId,
       studentId: this.upgrade.studentId,
@@ -361,7 +419,9 @@ export class ConversationSessionRuntime {
     this.objectiveEvaluator = new ConversationObjectiveEvaluator(
       activated.context.config,
       activated.context.objectiveOutcomes,
+      activated.context.objectiveSchemaVersion,
     );
+    this.lastPersistedObjectiveState = activated.context.objectiveOutcomes;
 
     // Load prior timeline & server-side resumption handle if resuming
     if (activated.context.resumed) {
@@ -419,13 +479,12 @@ export class ConversationSessionRuntime {
             this.handleLiveInputTranscript(text, final),
           onOutputTranscript: (text, final) =>
             this.handleLiveOutputTranscript(text, final),
-          onObjectiveSignal: (signal) =>
-            void this.handleLiveObjectiveSignal(signal).catch((err) => {
-              this.logger.warn(
-                { err: err instanceof Error ? err.message : 'unknown' },
-                'Objective signal persistence failed',
-              );
-            }),
+          onSimulationEvent: (event, meta) =>
+            this.enqueueLiveSimulationEvent(event, meta),
+          onObjectiveSignal: (signal, meta) => {
+            const arrivalTurn = this.completedGuestTurnCount;
+            return this.enqueueLiveObjectiveSignal(signal, arrivalTurn, meta);
+          },
           onResumptionUpdate: (update) => {
             if (update.resumable && update.newHandle && this.context) {
               void this.options.evidenceStore
@@ -491,6 +550,10 @@ export class ConversationSessionRuntime {
       !activated.context.resumed
     ) {
       await this.liveHandle.triggerAiGreeting();
+    }
+
+    if (this.objectivesComplete()) {
+      this.requestObjectiveCompletion(this.completedGuestTurnCount);
     }
   }
 
@@ -574,6 +637,10 @@ export class ConversationSessionRuntime {
       },
     );
 
+    // Exact digital silence is not learner speech; quiet nonzero audio counts.
+    if (containsNonSilentPcm(frame.payload)) {
+      this.simulationInteractionObserved = true;
+    }
     await this.liveHandle.sendAudio(frame.payload);
 
     this.sendEvent({
@@ -634,6 +701,13 @@ export class ConversationSessionRuntime {
             entry.deliveredUpToAudioSeq = seq.toString();
           }
         }
+        if (
+          this.playbackWait &&
+          this.playbackWait.generation === gen.toString() &&
+          seq >= this.playbackWait.targetSequence
+        ) {
+          this.resolvePlaybackWait();
+        }
         return;
       }
 
@@ -671,6 +745,11 @@ export class ConversationSessionRuntime {
 
   private handleLiveTurnStart(): void {
     if (this.phase !== 'active') return;
+    this.guestTurnActive = true;
+    this.activeTurnLastAudioSequence = 0n;
+    this.activeTurnOutputDurationMs = 0;
+    this.completedTurnPlayback = null;
+    this.resolvePlaybackWait();
     const genStr = this.bargeIn.startGeneration();
     this.activeGuestGeneration = BigInt(genStr);
     const nowOffset = Date.now() - this.sessionOpenedAtMs;
@@ -705,9 +784,16 @@ export class ConversationSessionRuntime {
         ? pcmOutput.subarray(0, maxOutputChunk)
         : pcmOutput;
     if (slice.byteLength === 0) return;
-
+    const audioSequence = this.bargeIn.nextOutputAudioSequence();
+    this.activeTurnLastAudioSequence = audioSequence;
+    this.activeTurnOutputDurationMs +=
+      (slice.byteLength /
+        (SUPPORTED_OUTPUT_FORMAT.sampleRateHz *
+          SUPPORTED_OUTPUT_FORMAT.channels *
+          2)) *
+      1000;
     const frame = encodeBinaryAudioFrame({
-      audioSequence: this.bargeIn.nextOutputAudioSequence(),
+      audioSequence,
       playbackGeneration: this.activeGuestGeneration,
       captureOffsetMs: BigInt(Math.max(0, Date.now() - this.sessionOpenedAtMs)),
       payload: slice,
@@ -724,13 +810,32 @@ export class ConversationSessionRuntime {
         entry.endedAtMs = Date.now() - this.sessionOpenedAtMs;
       }
     }
+    this.guestTurnActive = false;
+    this.completedGuestTurnCount += 1;
+    this.completedTurnPlayback =
+      this.activeGuestGeneration > 0n
+        ? {
+            generation: this.activeGuestGeneration.toString(),
+            lastSequence: this.activeTurnLastAudioSequence,
+            durationMs: this.activeTurnOutputDurationMs,
+          }
+        : null;
     this.bargeIn.completeGeneration(this.activeGuestGeneration);
+    this.maybeCompleteObjectives();
   }
 
   private handleLiveInterrupted(): void {
     if (this.phase !== 'active') return;
     const interruptedGen = this.bargeIn.interruptActive();
     if (!interruptedGen) return;
+    this.guestTurnActive = false;
+    this.completedGuestTurnCount += 1;
+    this.completedTurnPlayback = null;
+    if (this.objectiveCompletionPending) {
+      this.cancelObjectiveCompletion();
+    } else {
+      this.resolvePlaybackWait();
+    }
     this.markGuestTurnInterrupted();
     this.sendEvent({
       type: 'playback_stop',
@@ -751,6 +856,7 @@ export class ConversationSessionRuntime {
         );
       });
     }
+    this.maybeCompleteObjectives();
   }
 
   private markGuestTurnInterrupted(): void {
@@ -816,30 +922,320 @@ export class ConversationSessionRuntime {
     }
   }
 
-  private async handleLiveObjectiveSignal(signal: {
-    objectiveKey: string;
-    status: 'met' | 'unknown';
-  }): Promise<void> {
-    if (!this.context || !this.objectiveEvaluator || this.phase !== 'active') {
-      return;
-    }
-    const evaluation = this.objectiveEvaluator.applyObjectiveSignal(signal);
-    if (!evaluation.accepted || !evaluation.changed) {
-      return;
-    }
+  private enqueueObjectiveWork(run: () => Promise<void>): Promise<void> {
+    this.objectiveSignalsInFlight += 1;
+    const next = this.objectiveQueue
+      .catch(() => {})
+      .then(async () => {
+        try {
+          await run();
+        } finally {
+          this.objectiveSignalsInFlight -= 1;
+          if (this.objectiveSignalsInFlight === 0 && this.isActiveRuntime()) {
+            if (
+              this.objectiveDeadlineExpired &&
+              this.objectiveCompletionPending
+            ) {
+              this.objectiveDeadlineExpired = false;
+              void this.forceObjectiveCompletion();
+            } else {
+              this.maybeCompleteObjectives();
+            }
+          }
+        }
+      });
+    this.objectiveQueue = next.catch((err) => {
+      this.logger.warn(
+        { err: err instanceof Error ? err.message : 'unknown' },
+        'Objective state persistence failed',
+      );
+    });
+    return this.objectiveQueue;
+  }
 
-    await updateConversationRuntime(this.options.db, {
+  private enqueueLiveSimulationEvent(
+    event: SimulationEventReport,
+    meta?: ProviderMessageMeta,
+  ): Promise<void> {
+    return this.enqueueObjectiveWork(() =>
+      this.handleLiveSimulationEvent(event, meta),
+    );
+  }
+
+  private enqueueLiveObjectiveSignal(
+    signal: ObjectiveSignal,
+    arrivalTurn: number,
+    meta?: ProviderMessageMeta,
+  ): Promise<void> {
+    return this.enqueueObjectiveWork(() =>
+      this.handleLiveObjectiveSignal(signal, arrivalTurn, meta),
+    );
+  }
+
+  private isActiveRuntime(): boolean {
+    return (
+      this.phase === 'active' &&
+      this.socket.readyState === this.socket.OPEN &&
+      !this.superseded &&
+      !this.terminalized &&
+      this.context !== null
+    );
+  }
+
+  private async commitObjectiveCandidate(
+    candidate: ConversationObjectiveEvaluator,
+    evaluation: ObjectiveEvaluationResult,
+  ): Promise<'updated' | 'reloaded' | 'failed'> {
+    if (!this.isActiveRuntime() || !this.context) return 'failed';
+    const persisted = await persistConversationObjectiveState(this.options.db, {
       sessionId: this.context.sessionId,
-      objectiveOutcomes: evaluation.persistedOutcomes,
+      expected: this.lastPersistedObjectiveState,
+      next: evaluation.persistedOutcomes as unknown as Record<string, unknown>,
     });
+    if (persisted === 'updated') {
+      if (!this.isActiveRuntime()) return 'failed';
+      this.objectiveEvaluator = candidate;
+      this.lastPersistedObjectiveState = evaluation.persistedOutcomes;
+      return 'updated';
+    }
+    if (persisted === 'conflict') {
+      const loaded = await loadConversationObjectiveState(
+        this.options.db,
+        this.context.sessionId,
+      );
+      if (
+        loaded &&
+        loaded.interactionStatus === 'active' &&
+        this.isActiveRuntime() &&
+        this.context
+      ) {
+        this.objectiveEvaluator = new ConversationObjectiveEvaluator(
+          this.context.config,
+          loaded.objectiveOutcomes,
+          loaded.objectiveSchemaVersion,
+        );
+        this.lastPersistedObjectiveState = loaded.objectiveOutcomes;
+        this.logger.warn('Objective state conflict; reloaded durable state');
+        return 'reloaded';
+      }
+    }
+    this.logger.warn(
+      { result: persisted },
+      'Objective state persistence skipped due to stale or inactive session',
+    );
+    return 'failed';
+  }
 
-    this.sendEvent({
-      type: 'objective_progress',
-      sequence: this.nextServerSeq(),
-      payload: {
-        objectives: evaluation.objectives,
+  private async handleLiveSimulationEvent(
+    event: SimulationEventReport,
+    meta?: ProviderMessageMeta,
+  ): Promise<void> {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      if (!this.objectiveEvaluator || !this.isActiveRuntime()) return;
+      const candidate = this.objectiveEvaluator.clone();
+      const evaluation = candidate.recordSimulationEvent(
+        event.eventKey,
+        event.outcomeKey,
+        {
+          observedLearnerInteraction: this.simulationInteractionObserved,
+          ...(meta ? { providerMessageId: meta.providerMessageId } : {}),
+        },
+      );
+      if (!evaluation.accepted || !evaluation.changed) return;
+      const result = await this.commitObjectiveCandidate(candidate, evaluation);
+      if (result === 'reloaded') continue;
+      if (result !== 'updated') return;
+      this.simulationInteractionObserved = false;
+      if (evaluation.statusChanged) {
+        this.sendEvent({
+          type: 'objective_progress',
+          sequence: this.nextServerSeq(),
+          payload: { objectives: evaluation.objectives },
+        });
+      }
+      if (
+        (!evaluation.allRequiredMet || !evaluation.closingMet) &&
+        this.objectiveCompletionPending
+      ) {
+        this.cancelObjectiveCompletion();
+      }
+      return;
+    }
+  }
+
+  private async handleLiveObjectiveSignal(
+    signal: ObjectiveSignal,
+    arrivalTurn: number,
+    meta?: ProviderMessageMeta,
+  ): Promise<void> {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      if (!this.objectiveEvaluator || !this.isActiveRuntime()) return;
+      const candidate = this.objectiveEvaluator.clone();
+      const evaluation = candidate.applyObjectiveSignal(signal, {
+        ...(meta ? { providerMessageId: meta.providerMessageId } : {}),
+      });
+      if (!evaluation.accepted) return;
+      if (evaluation.changed) {
+        const result = await this.commitObjectiveCandidate(
+          candidate,
+          evaluation,
+        );
+        if (result === 'reloaded') continue;
+        if (result !== 'updated') return;
+        if (evaluation.statusChanged) {
+          this.sendEvent({
+            type: 'objective_progress',
+            sequence: this.nextServerSeq(),
+            payload: { objectives: evaluation.objectives },
+          });
+        }
+      }
+      if (evaluation.allRequiredMet && evaluation.closingMet) {
+        this.requestObjectiveCompletion(arrivalTurn);
+      } else if (this.objectiveCompletionPending) {
+        this.cancelObjectiveCompletion();
+      }
+      return;
+    }
+  }
+
+  private objectivesComplete(): boolean {
+    const snapshot = this.objectiveEvaluator?.snapshot(false, false);
+    return Boolean(snapshot?.allRequiredMet && snapshot.closingMet);
+  }
+
+  private requestObjectiveCompletion(arrivalTurn: number): void {
+    if (!this.isActiveRuntime() || this.objectiveCompletionPending) return;
+    if (!this.objectivesComplete()) {
+      return;
+    }
+    this.objectiveCompletionPending = true;
+    this.objectiveCompletionSignalTurn = arrivalTurn;
+    const deadlineMs =
+      this.options.objectiveCompletionDeadlineMs ??
+      DEFAULT_OBJECTIVE_COMPLETION_DEADLINE_MS;
+    this.objectiveDeadlineTimer = setTimeout(
+      () => {
+        this.objectiveDeadlineTimer = null;
+        if (this.objectiveSignalsInFlight > 0) {
+          this.objectiveDeadlineExpired = true;
+          return;
+        }
+        void this.forceObjectiveCompletion();
       },
-    });
+      Math.max(1, deadlineMs),
+    );
+    this.maybeCompleteObjectives();
+  }
+  private clearObjectiveDeadlineTimer(): void {
+    if (this.objectiveDeadlineTimer !== null) {
+      clearTimeout(this.objectiveDeadlineTimer);
+      this.objectiveDeadlineTimer = null;
+    }
+  }
+  private cancelObjectiveCompletion(): void {
+    this.objectiveCompletionPending = false;
+    this.objectiveDeadlineExpired = false;
+    this.clearObjectiveDeadlineTimer();
+    this.resolvePlaybackWait();
+  }
+  private maybeCompleteObjectives(): void {
+    if (
+      this.objectiveSignalsInFlight > 0 ||
+      !this.objectiveCompletionPending ||
+      !this.isActiveRuntime() ||
+      !this.objectivesComplete()
+    ) {
+      return;
+    }
+    if (this.guestTurnActive) return;
+    if (this.completedGuestTurnCount > this.objectiveCompletionSignalTurn) {
+      void this.finishAfterPlaybackQuiescence();
+    }
+  }
+  private async forceObjectiveCompletion(): Promise<void> {
+    if (this.objectiveSignalsInFlight > 0) {
+      this.objectiveDeadlineExpired = true;
+      return;
+    }
+    if (
+      !this.objectiveCompletionPending ||
+      !this.isActiveRuntime() ||
+      !this.objectivesComplete()
+    ) {
+      return;
+    }
+    // Never cut off a provider response that is still being generated.
+    if (this.guestTurnActive) return;
+    await this.finishAfterPlaybackQuiescence();
+  }
+
+  private waitForPlaybackIdle(): Promise<void> {
+    const playback = this.completedTurnPlayback;
+    if (!playback || playback.lastSequence === 0n) {
+      return Promise.resolve();
+    }
+    const acked = BigInt(
+      this.bargeIn.getLastAckedSequence(playback.generation) ?? '0',
+    );
+    if (acked >= playback.lastSequence) {
+      return Promise.resolve();
+    }
+    if (this.playbackWait) {
+      this.resolvePlaybackWait();
+    }
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const baseTimeoutMs =
+      this.options.playbackCompletionTimeoutMs ??
+      DEFAULT_PLAYBACK_COMPLETION_TIMEOUT_MS;
+    // The browser acknowledges only after queued playback drains, so allow at
+    // least the known audio duration plus a bounded margin before recovering.
+    const timeoutMs = Math.max(
+      baseTimeoutMs,
+      Math.ceil(
+        playback.durationMs + Math.max(600, Math.min(baseTimeoutMs, 1500)),
+      ),
+    );
+    const timer = setTimeout(
+      () => this.resolvePlaybackWait(),
+      Math.max(1, timeoutMs),
+    );
+    this.playbackWait = {
+      generation: playback.generation,
+      targetSequence: playback.lastSequence,
+      durationMs: playback.durationMs,
+      resolve,
+      timer,
+    };
+    return promise;
+  }
+
+  private resolvePlaybackWait(): void {
+    const wait = this.playbackWait;
+    if (!wait) return;
+    clearTimeout(wait.timer);
+    this.playbackWait = null;
+    wait.resolve();
+  }
+
+  private async finishAfterPlaybackQuiescence(): Promise<void> {
+    if (this.objectiveCompletionFinishing) return;
+    this.objectiveCompletionFinishing = true;
+    try {
+      await this.waitForPlaybackIdle();
+      if (!this.isActiveRuntime()) return;
+      if (!this.objectiveCompletionPending) return;
+      if (this.objectiveSignalsInFlight > 0) return;
+      if (this.guestTurnActive) return;
+      if (!this.objectivesComplete()) {
+        this.cancelObjectiveCompletion();
+        return;
+      }
+      this.cancelObjectiveCompletion();
+      await this.performTerminalFinish('objectives_met');
+    } finally {
+      this.objectiveCompletionFinishing = false;
+    }
   }
 
   private async persistEvidenceRefs(): Promise<void> {
@@ -877,7 +1273,9 @@ export class ConversationSessionRuntime {
   ): Promise<void> {
     if (!this.context || this.terminalized) return;
     this.terminalized = true;
+    this.phase = 'closing';
     this.timers.clearAll();
+    this.cancelObjectiveCompletion();
 
     const activeGen = this.bargeIn.interruptActive();
     if (activeGen) {
@@ -920,7 +1318,9 @@ export class ConversationSessionRuntime {
   private async performTerminalCancel(): Promise<void> {
     if (!this.context || this.terminalized) return;
     this.terminalized = true;
+    this.phase = 'closing';
     this.timers.clearAll();
+    this.cancelObjectiveCompletion();
 
     const activeGen = this.bargeIn.interruptActive();
     if (activeGen) {
@@ -941,9 +1341,8 @@ export class ConversationSessionRuntime {
       ticketStore: this.options.ticketStore,
     });
 
-    await this.options.evidenceStore.deleteSession(this.context.sessionId);
-
     if (result.ok) {
+      await this.options.evidenceStore.deleteSession(this.context.sessionId);
       this.stateRevision = Number(result.status.stateRevision);
       this.sendEvent({
         type: 'terminal',
@@ -964,7 +1363,9 @@ export class ConversationSessionRuntime {
       return;
     }
     this.terminalized = true;
+    this.phase = 'closing';
     this.timers.clearAll();
+    this.cancelObjectiveCompletion();
 
     const activeGen = this.bargeIn.interruptActive();
     if (activeGen) {
@@ -997,6 +1398,8 @@ export class ConversationSessionRuntime {
 
   private async cleanupResources(): Promise<void> {
     this.timers.clearAll();
+    this.cancelObjectiveCompletion();
+    this.guestTurnActive = false;
     if (this.liveHandle) {
       await this.liveHandle.close();
       this.liveHandle = null;
@@ -1006,24 +1409,29 @@ export class ConversationSessionRuntime {
   private async handleClose(): Promise<void> {
     if (this.phase === 'closed') return;
     this.phase = 'closed';
-    await this.cleanupResources();
+    try {
+      await this.cleanupResources();
 
-    if (this.context) {
-      this.options.onSessionClosed(this.context.sessionId, this);
-      if (!this.terminalized && !this.superseded) {
+      if (this.context) {
         try {
-          await this.persistEvidenceRefs();
-          await interruptConversationSession(this.options.db, {
-            sessionId: this.context.sessionId,
-          });
+          if (!this.terminalized && !this.superseded) {
+            await this.persistEvidenceRefs();
+            await interruptConversationSession(this.options.db, {
+              sessionId: this.context.sessionId,
+            });
+          }
         } catch (err) {
           const code =
             err && typeof err === 'object' && 'code' in err
               ? String((err as { code?: unknown }).code)
               : 'UNKNOWN';
           this.logger.warn({ code }, 'Session close persistence failed');
+        } finally {
+          this.options.onSessionClosed(this.context.sessionId, this);
         }
       }
+    } finally {
+      this.closeComplete.resolve();
     }
   }
 }

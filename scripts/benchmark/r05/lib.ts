@@ -8,6 +8,7 @@ import {
 } from '../../../scripts/database/guard';
 
 export const R05_REF_BEFORE =
+  process.env.R05_BASELINE_REF ??
   'f4e7c914537e99bfbfc3c5985b0355cc3fd7217c6ae3d4301a0d2004340945f8';
 export const R05_HISTORICAL_REF =
   'e7d369672228b01effb0ab9bf6c100268a305f1c37c2424412b5cd30d254088b';
@@ -24,13 +25,25 @@ export const R05_WORKTREE_ROOT = path.join(
   'r05-worktrees',
 );
 export const R05_TEMP_ROOT = path.join(R05_MAIN_ROOT, '.tmp', 'r05-temp');
-export const R05_EVIDENCE_DEFAULT = path.join(
+const R05_HISTORICAL_EVIDENCE_DIR = path.join(
   R05_MAIN_ROOT,
   'docs',
   'chore',
   'caching-refinement',
   'r05-evidence',
 );
+export const R05_EVIDENCE_DEFAULT = (() => {
+  const override = process.env.R05_EVIDENCE_DIR;
+  if (!override) return R05_HISTORICAL_EVIDENCE_DIR;
+  const resolved = path.resolve(R05_MAIN_ROOT, override);
+  const prefix = `${R05_HISTORICAL_EVIDENCE_DIR}${path.sep}`;
+  if (resolved === R05_HISTORICAL_EVIDENCE_DIR || resolved.startsWith(prefix)) {
+    throw new Error(
+      'R05_EVIDENCE_DIR must not point inside the preserved historical r05-evidence directory',
+    );
+  }
+  return resolved;
+})();
 export const R05_DB_PORT = 5550;
 export const R05_DB_USER = 'iserve';
 export const R05_BASE_PORT = 3280;

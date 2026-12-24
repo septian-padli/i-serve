@@ -40,6 +40,15 @@ bun scripts/benchmark/r05/run-snapshot.ts after --mode targeted
 bun scripts/benchmark/r05/verify-integrity.ts
 ```
 
+For replacement measurements without touching historical R05 evidence, set
+`R05_EVIDENCE_DIR` to a new directory outside `docs/chore/caching-refinement/r05-evidence/`,
+`R05_BASELINE_REF` when a different baseline SHA is required, and
+`R05_CANDIDATE_REF` to the frozen candidate SHA. `R05_REPS`, `R05_EXTRA_COLD`
+and `R05_TARGETED_REPS` are forwarded to the snapshot runner, falling back to
+the historical 20/30/5 defaults when unset. The default baseline is
+`f4e7c91` unless `R05_BASELINE_REF` overrides it. Setting `R05_EVIDENCE_DIR`
+inside `docs/chore/caching-refinement/r05-evidence/` is rejected.
+
 `json_access` counts every `/api/v1/me/access` attempt (successful, failed,
 aborted) separately from `json_data`; `r05HardGates` evaluates cold catalog
 data GET ≤2, cold catalog SQL mean reduction ≥50%, warm fresh 0 data GET and

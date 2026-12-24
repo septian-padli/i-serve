@@ -387,6 +387,7 @@ export function UnitDetailView({
           title={copy.learning.errorTitle}
           description={copy.learning.errorDescription}
           onRetry={() => void unitQuery.refetch()}
+          locale={locale}
         />
       </div>
     );

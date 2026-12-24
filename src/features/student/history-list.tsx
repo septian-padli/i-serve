@@ -813,6 +813,7 @@ export function HistoryList({
             title={copy.learning.errorTitle}
             description={copy.learning.errorDescription}
             onRetry={retryHistory}
+            locale={locale}
           />
         }
         emptyState={

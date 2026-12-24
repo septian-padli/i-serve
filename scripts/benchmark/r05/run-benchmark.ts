@@ -389,8 +389,9 @@ try {
         cwd: R05_MAIN_ROOT,
         env: {
           ...process.env,
-          R05_REPS: '20',
-          R05_TARGETED_REPS: '5',
+          R05_REPS: process.env.R05_REPS ?? '20',
+          R05_EXTRA_COLD: process.env.R05_EXTRA_COLD ?? '30',
+          R05_TARGETED_REPS: process.env.R05_TARGETED_REPS ?? '5',
           R05_BASE_URL: baseUrlFor(),
         },
         stdio: 'inherit',

@@ -1,19 +1,28 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import {
   assertConversationCreationAllowed,
-  isSyntheticFixture,
+  type SyntheticProvenanceState,
 } from '../../src/features/conversation/policy-gate';
 
-const SYNTHETIC_INPUT = {
-  unitTitle: '[SYNTHETIC] Menu Talk and Order Taking',
-  rubricSourceReference: 'synthetic:dev-fixture',
-  rubricApprovedAt: null,
-};
+function input(
+  provenance: SyntheticProvenanceState,
+  rubricApprovedAt: Date | null = null,
+) {
+  return { provenance, rubricApprovedAt };
+}
 
-const REAL_INPUT = {
-  unitTitle: 'Menu Talk and Order Taking',
-  rubricSourceReference: 'researcher-rubric-v1',
-  rubricApprovedAt: new Date('2026-12-01T00:00:00.000Z'),
+const AUTHORIZED: SyntheticProvenanceState = {
+  status: 'authorized',
+  synthetic: true,
+  rowId: 'provenance-row-1',
+};
+const UNKNOWN: SyntheticProvenanceState = {
+  status: 'unknown',
+  synthetic: false,
+};
+const CONTRADICTORY: SyntheticProvenanceState = {
+  status: 'contradictory',
+  synthetic: false,
 };
 
 let originalPrivacyFlag: string | undefined;
@@ -31,32 +40,40 @@ afterEach(() => {
   }
 });
 
-describe('isSyntheticFixture', () => {
-  test('requires both the synthetic title marker and a synthetic rubric source', () => {
-    expect(isSyntheticFixture(SYNTHETIC_INPUT)).toBe(true);
-    expect(
-      isSyntheticFixture({ ...SYNTHETIC_INPUT, unitTitle: 'Menu Talk' }),
-    ).toBe(false);
-    expect(
-      isSyntheticFixture({
-        ...SYNTHETIC_INPUT,
-        rubricSourceReference: 'researcher-rubric-v1',
-      }),
-    ).toBe(false);
-    expect(
-      isSyntheticFixture({ ...SYNTHETIC_INPUT, rubricSourceReference: null }),
-    ).toBe(false);
-  });
-});
-
 describe('assertConversationCreationAllowed', () => {
-  test('allows explicitly labeled synthetic fixtures without privacy approval', () => {
-    const result = assertConversationCreationAllowed(SYNTHETIC_INPUT);
-    expect(result).toEqual({ ok: true, synthetic: true });
+  test('allows sessions only with authorized server-owned synthetic provenance', () => {
+    expect(assertConversationCreationAllowed(input(AUTHORIZED))).toEqual({
+      ok: true,
+      synthetic: true,
+      provenanceStatus: 'authorized',
+    });
+  });
+
+  test('unknown provenance withholds real sessions and never grants synthetic status', () => {
+    process.env.ISERVE_PRIVACY_APPROVED = 'true';
+    const result = assertConversationCreationAllowed(
+      input(UNKNOWN, new Date('2026-12-01T00:00:00.000Z')),
+    );
+    expect(result).toEqual({
+      ok: true,
+      synthetic: false,
+      provenanceStatus: 'unknown',
+    });
+  });
+
+  test('contradictory provenance fails closed before privacy or rubric checks', () => {
+    process.env.ISERVE_PRIVACY_APPROVED = 'true';
+    const result = assertConversationCreationAllowed(
+      input(CONTRADICTORY, new Date('2026-12-01T00:00:00.000Z')),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('expected failure');
+    expect(result.provenanceStatus).toBe('contradictory');
+    expect(result.failure.code).toBe('READINESS_FAILED');
   });
 
   test('blocks real-participant sessions until privacy approval is ratified', () => {
-    const result = assertConversationCreationAllowed(REAL_INPUT);
+    const result = assertConversationCreationAllowed(input(UNKNOWN));
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
     expect(result.failure.status).toBe(403);
@@ -65,10 +82,7 @@ describe('assertConversationCreationAllowed', () => {
 
   test('blocks real sessions without an approved rubric even when privacy is approved', () => {
     process.env.ISERVE_PRIVACY_APPROVED = 'true';
-    const result = assertConversationCreationAllowed({
-      ...REAL_INPUT,
-      rubricApprovedAt: null,
-    });
+    const result = assertConversationCreationAllowed(input(UNKNOWN));
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
     expect(result.failure.status).toBe(409);
@@ -77,16 +91,20 @@ describe('assertConversationCreationAllowed', () => {
 
   test('allows real sessions only with privacy approval and an approved rubric', () => {
     process.env.ISERVE_PRIVACY_APPROVED = 'true';
-    const result = assertConversationCreationAllowed(REAL_INPUT);
-    expect(result).toEqual({ ok: true, synthetic: false });
+    expect(
+      assertConversationCreationAllowed(
+        input(UNKNOWN, new Date('2026-12-01T00:00:00.000Z')),
+      ),
+    ).toEqual({
+      ok: true,
+      synthetic: false,
+      provenanceStatus: 'unknown',
+    });
   });
 
   test('does not treat a privacy flag alone as synthetic approval', () => {
     process.env.ISERVE_PRIVACY_APPROVED = 'true';
-    const result = assertConversationCreationAllowed({
-      ...SYNTHETIC_INPUT,
-      unitTitle: 'Menu Talk and Order Taking',
-    });
+    const result = assertConversationCreationAllowed(input(UNKNOWN));
     expect(result.ok).toBe(false);
     if (result.ok) throw new Error('expected failure');
     expect(result.failure.code).toBe('ACADEMIC_POLICY_REQUIRED');

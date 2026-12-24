@@ -4,6 +4,12 @@ import type {
   SpeechSegmentInput,
 } from './types';
 
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+  }
+}
+
 export type MockAzureSpeechMode =
   'valid' | 'insufficient' | 'technical_failed' | 'throw';
 
@@ -47,6 +53,7 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
   async assessSegment(
     input: SpeechSegmentInput,
   ): Promise<SpeechAssessmentCallResult> {
+    throwIfAborted(input.signal);
     this.recordedCalls.push({
       sessionId: input.sessionId,
       segmentNo: input.segmentNo,

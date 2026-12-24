@@ -22,6 +22,10 @@ import {
   validateMetricPointer,
 } from './measurement-pointers';
 import {
+  evaluateSupplementaryHardGates,
+  type SupplementaryPerformanceResult,
+} from './supplementary';
+import {
   deriveR04CohortIdentity,
   validateR04CohortMetadata,
 } from '../r04/cohort';
@@ -258,6 +262,7 @@ export interface EvaluationResult {
     checks: EvidenceCheck[];
     issues: EvidenceIssue[];
   };
+  supplementaryPerformance: SupplementaryPerformanceResult;
   currentCandidateApplicability: {
     status: 'APPLICABLE' | 'REVALIDATION_REQUIRED';
     sha: string | null;
@@ -2347,6 +2352,49 @@ export function evaluateManifest(
   );
   const contractStatus: Verdict =
     contractValidation.length === 0 ? 'PASS' : 'FAIL';
+  const supplementaryPaths = [
+    ...new Set(
+      manifest.regressions
+        .map((check) => check.candidate.evidencePath)
+        .filter((evidencePath) => evidencePath !== ''),
+    ),
+  ];
+  const supplementaryChecks: SupplementaryPerformanceResult['checks'] = [];
+  const supplementaryIssues: string[] = [];
+  let supplementaryApplicable = false;
+  let supplementaryUnreadable = false;
+  for (const evidencePath of supplementaryPaths) {
+    const loaded = loader.readJson(evidencePath);
+    if (!loaded.ok) {
+      supplementaryUnreadable = true;
+      supplementaryIssues.push(`${evidencePath}: ${loaded.detail}`);
+      continue;
+    }
+    const result = evaluateSupplementaryHardGates(loaded.value);
+    if (result.status === 'NOT_APPLICABLE') continue;
+    supplementaryApplicable = true;
+    supplementaryChecks.push(...result.checks);
+    supplementaryIssues.push(
+      ...result.issues.map((issue) => `${evidencePath}: ${issue}`),
+    );
+  }
+  const supplementaryPerformance: SupplementaryPerformanceResult =
+    supplementaryUnreadable || supplementaryApplicable
+      ? {
+          status:
+            !supplementaryUnreadable &&
+            supplementaryChecks.length > 0 &&
+            supplementaryChecks.every((check) => check.status === 'PASS')
+              ? 'PASS'
+              : 'FAIL',
+          checks: supplementaryChecks,
+          issues: supplementaryIssues,
+        }
+      : { status: 'NOT_APPLICABLE', checks: [], issues: [] };
+  const supplementaryStatus: Verdict =
+    supplementaryPerformance.status === 'NOT_APPLICABLE'
+      ? 'PASS'
+      : supplementaryPerformance.status;
   const currentCandidateApplicability = evaluateCurrentCandidate(
     manifest.currentCandidate,
     worktreeHead,
@@ -2364,13 +2412,15 @@ export function evaluateManifest(
     historicalOptimization.status === 'FAIL' ||
     performanceRegression.status === 'FAIL' ||
     evidenceIntegrity.status === 'FAIL' ||
-    contractStatus === 'FAIL';
+    contractStatus === 'FAIL' ||
+    supplementaryStatus === 'FAIL';
   const allPass =
     mandatoryCheckCount > 0 &&
     contractStatus === 'PASS' &&
     historicalOptimization.status === 'PASS' &&
     performanceRegression.status === 'PASS' &&
     evidenceIntegrity.status === 'PASS' &&
+    supplementaryStatus === 'PASS' &&
     currentCandidateApplicability.status === 'APPLICABLE';
   const strictVerdict: Verdict = hasFail
     ? 'FAIL'
@@ -2407,6 +2457,7 @@ export function evaluateManifest(
       checks: evidenceIntegrity.checks,
       issues: evidenceIntegrity.issues,
     },
+    supplementaryPerformance,
     currentCandidateApplicability,
     strictVerdict,
     strictPass: strictVerdict === 'PASS',
@@ -2421,6 +2472,12 @@ export function formatHuman(result: EvaluationResult): string {
   const lines: string[] = [];
   lines.push(
     `caching-closure semantic gate: ${result.strictVerdict} (strict=${result.strictPass})`,
+  );
+  lines.push(
+    `supplementaryPerformance: ${result.supplementaryPerformance.status} (${result.supplementaryPerformance.checks.map((check) => `${check.id}=${check.status}`).join(', ') || 'none'})`,
+  );
+  lines.push(
+    `supplementaryPerformance: ${result.supplementaryPerformance.status} (${result.supplementaryPerformance.checks.map((check) => `${check.id}=${check.status}`).join(', ') || 'none'})`,
   );
   lines.push(
     `historicalOptimization: ${result.historicalOptimization.status} (requiredTotal=${result.historicalOptimization.counts.requiredTotal}, requiredPass=${result.historicalOptimization.counts.requiredPass}, requiredFail=${result.historicalOptimization.counts.requiredFail}, requiredUnresolved=${result.historicalOptimization.counts.requiredUnresolved}, historicalFail=${result.historicalOptimization.counts.historicalFail}, pass=${result.historicalOptimization.counts.pass}, fail=${result.historicalOptimization.counts.fail}, unresolved=${result.historicalOptimization.counts.unresolved})`,

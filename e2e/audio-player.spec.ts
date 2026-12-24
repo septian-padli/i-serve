@@ -194,6 +194,13 @@ async function assertNoHorizontalOverflow(page: Page, contextLabel: string) {
     `${contextLabel} should not overflow horizontally`,
   ).toBeLessThanOrEqual(overflow.clientWidth + 1);
 }
+async function waitForMediaChromeReady(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    ['media-controller', 'media-play-button'].every(
+      (tag) => customElements.get(tag) !== undefined,
+    ),
+  );
+}
 async function releasePageAudio(page: Page) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([
@@ -226,6 +233,7 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
     const rangeRequests: string[] = [];
     await attachAudioRoutes(page.context(), rangeRequests);
     await page.goto(HARNESS_URL);
+    await waitForMediaChromeReady(page);
 
     // Wait for Media Chrome web components to upgrade.
     await expect(
@@ -328,6 +336,21 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
         { timeout: 10_000 },
       )
       .toBe('playing');
+    // Wait for actual decoded playback, not just the optimistic play event,
+    // before injecting a seek tamper into the active media element.
+    await expect
+      .poll(() =>
+        restrictedSection.locator('audio').evaluate((el) => {
+          const audio = el as HTMLAudioElement;
+          return (
+            !audio.paused &&
+            audio.readyState >= 3 &&
+            audio.currentTime > 0.02 &&
+            audio.currentTime < 0.18
+          );
+        }),
+      )
+      .toBe(true);
     // Attempt programmatic seek and playbackRate tamper; hook must snap both back.
     await restrictedSection.locator('audio').evaluate((el) => {
       const audio = el as HTMLAudioElement;
@@ -566,6 +589,7 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
         await page.goto(standaloneHarnessUrl, {
           waitUntil: 'domcontentloaded',
         });
+        await waitForMediaChromeReady(page);
         await expect(
           page.locator('[data-audio-player-type="compact"]:visible').first(),
         ).toBeVisible();
@@ -668,6 +692,7 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
     await firstQuestionExpand.click();
     const compactPlayers = page.locator('[data-audio-player-type="compact"]');
     await expect(compactPlayers.first()).toBeVisible();
+    await waitForMediaChromeReady(page);
     await expect(page.locator('audio[controls]')).toHaveCount(0);
     await assertNoHorizontalOverflow(page, 'lecturer-question-bank');
     await compactPlayers.first().scrollIntoViewIfNeeded();
@@ -686,6 +711,7 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
       const vocabPlayers = page.locator('[data-audio-player-type="compact"]');
       if ((await vocabPlayers.count()) > 0) {
         await expect(vocabPlayers.first()).toBeVisible();
+        await waitForMediaChromeReady(page);
         await assertNoHorizontalOverflow(page, 'lecturer-vocab-bank');
         await captureScreenshot(page, 'feature-lecturer-vocab-bank.png');
       }
@@ -702,6 +728,7 @@ test.describe('Shared AudioPlayer verification & cross-browser matrix', () => {
     await expect(
       page.getByText('Question 1 of 5', { exact: true }),
     ).toBeVisible();
+    await waitForMediaChromeReady(page);
     await page.getByRole('button', { name: 'Play question audio' }).click();
     await expect(
       page.locator('main [data-audio-player-type="standard"]').first(),

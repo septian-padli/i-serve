@@ -24,6 +24,7 @@ type DbReader = Pick<DatabaseClient['db'], 'select'>;
 export interface QuestionPoolRow {
   id: string;
   questionKey: string;
+  sourceKey: string | null;
   questionType: string | null;
   questionText: string;
   position: number;
@@ -72,6 +73,7 @@ export async function loadQuestionPool(
     .select({
       id: activityQuestions.id,
       questionKey: activityQuestions.questionKey,
+      sourceKey: activityQuestions.sourceKey,
       questionType: activityQuestions.questionType,
       questionText: activityQuestions.questionText,
       position: activityQuestions.position,
