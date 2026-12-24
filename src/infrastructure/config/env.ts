@@ -126,6 +126,15 @@ const serverEnvironmentSchema = z.object({
     .enum(['local', 'ci', 'demo', 'client'])
     .default('local'),
   /**
+   * Internal QA disclosure for seeded demo/staging environments. Shows a
+   * bilingual notice at sign-in/entry when true; ordinary screens never carry
+   * per-record technical fixture labels.
+   */
+  ISERVE_INTERNAL_QA_DISCLOSURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /**
    * AI provider selection. `mock` is the deterministic synthetic implementation
    * used by tests, CI and the staging demo; `real` requires the matching
    * provider credentials and model IDs. Per-capability overrides

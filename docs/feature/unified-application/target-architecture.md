@@ -14,15 +14,18 @@ Status: proposed implementation of the [approved direction](README.md). Names be
 
 ## Independent decisions
 
-| Question | Trusted evidence | Never infer from |
-|---|---|---|
-| Who created the record? | Seed manifest, authenticated operation or verified import | Display name or email pattern |
-| Was the session an exercise or participant activity? | Authorized server-side context, identity and consent where required | Provider mode, client flag or content alone |
-| What generated the evidence? | Effective capability and attempt metadata | Current global environment value |
-| Can a score be released? | Approved policy version, evidence completeness and ownership | Successful provider response alone |
-| Can the row enter research output? | Authorized purpose, approved query scope, valid policy and eligible evidence | Dashboard visibility or presence of a numeric score |
+| Decision | Trusted evidence | Never infer from | Policy output |
+|---|---|---|---|
+| Who created the record? | Seed manifest, authenticated operation or verified import | Display name or email pattern | `origin` (`synthetic_qa`, `participant`, `legacy_unknown`, `contradictory`) |
+| Was the session an exercise or participant activity? | Authorized server-side context, identity and consent where required | Provider mode, client flag or content alone | `origin` + `practice` decision |
+| Which content/configuration version applies? | Sealed six-part tuple (`activity_type`, unit/scenario/configuration/AI/rubric version IDs) | Mutable titles, display labels or current environment | Pinned version columns and `synthetic_provenance` row |
+| Which provider generated each piece of evidence? | Effective capability and per-attempt `ai_usage_records.provider`/`actual_model` with adapter `providerKind` | Current global environment value or model-name guesses | `providerEvidence` (`none`, `all_mock`, `all_real`, `mixed`, `unknown`) |
+| Is protected processing allowed? | Active consent for exact scope and current policy version, privacy approval, approved rubric, authorized provenance | Client flag, lesson identity or prior grant | `processing` decision (withhold reason) |
+| Can a score be released? | Approved policy version, evidence completeness, ownership and still-active processing policy | Successful provider response alone | `result.scoreReleasable` |
+| Can the row appear in ordinary reporting? | Role, server-derived origin/eligibility, active consent for participant rows, approved rubric | Dashboard filter or visibility | `reporting.scope` (`internal_qa`, `participant`, `excluded`) + review flag |
+| Can the row enter research/export output? | Approved purpose, approved query scope, valid policy, eligible evidence and no mixed/unknown provider evidence | Presence of numeric score or QA export switch | `export.qaPreviewEligible` / `export.researchEligible` |
 
-Prefer existing identifiers. Resolve provenance consistently through a shared policy function returning separate decisions for practice, processing, result visibility and export. Keep authorization at every relevant boundary. A single Boolean cannot represent all four decisions.
+Prefer existing identifiers. Resolve provenance consistently through the shared `evaluateEvidencePolicy` function (`src/features/policy/evidence-policy.ts`) returning separate decisions for practice, processing, result release, reporting and export. Keep authorization at every relevant boundary. A single Boolean cannot represent all five decisions.
 
 ## Worked cases
 
@@ -34,6 +37,7 @@ Prefer existing identifiers. Resolve provenance consistently through a shared po
 | A provider times out or is misconfigured | Show retryable or terminal failure as appropriate. Never fabricate feedback or fall back silently. |
 | Consent changes while a job is queued | Recheck before protected processing and release. Apply the approved withdrawal rule. Withhold disputed output. |
 | A legacy record lacks reliable provenance | Preserve the record, restrict research use and flag it for operator review. |
+| A queued job is delivered twice or retried after a stale claim | Recheck policy and terminal state under claim revision; one terminal result; late write rejected; each provider attempt keeps its own usage row. |
 
 ## User experience and data boundaries
 
