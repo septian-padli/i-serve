@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn, signOut } from './support/auth';
 import { readDashboardFixtures } from './support/dashboard-fixtures';
+import { simulateVisibleResume } from './support/visibility';
 
 /**
  * FH-14: one account's session, cache and rendered content must never survive
@@ -127,8 +128,8 @@ test.describe.serial('FH-14 session isolation', () => {
       await route.fulfill({ response: captured }).catch(() => undefined);
     });
     try {
-      // Focus triggers fresh access validation without leaving the page.
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      // An in-place visible resume triggers fresh access validation.
+      await simulateVisibleResume(page);
       await expect.poll(() => capturedStatus, { timeout: 10_000 }).toBe(200);
       await signOut(page);
       await signInStudent(page, 'studentB');
@@ -206,7 +207,7 @@ test.describe.serial('FH-14 session isolation', () => {
       route.abort('internetdisconnected'),
     );
     try {
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await simulateVisibleResume(page);
       await expect(
         page.getByRole('button', { name: /try again|coba lagi/i }).first(),
       ).toBeVisible({ timeout: 15_000 });

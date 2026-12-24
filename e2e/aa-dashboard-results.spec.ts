@@ -65,11 +65,22 @@ async function ensureLecturer(page: Page): Promise<void> {
   lecturerCookies = (await page.context().storageState()).cookies;
 }
 
+const LOOKUP_FILTER: Record<string, true> = {
+  Student: true,
+  Unit: true,
+  Scenario: true,
+};
+
 async function selectFilter(
   page: Page,
   label: string,
   optionName: string,
 ): Promise<void> {
+  if (LOOKUP_FILTER[label]) {
+    await page.getByRole('button', { name: label, exact: true }).click();
+    await page.getByRole('menuitem', { name: optionName }).click();
+    return;
+  }
   const trigger = page.getByRole('combobox', { name: label });
   await trigger.click();
   await page.getByRole('option', { name: optionName }).click();

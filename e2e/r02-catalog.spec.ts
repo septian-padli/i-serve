@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { signIn, signOut } from './support/auth';
 import { readDashboardFixtures } from './support/dashboard-fixtures';
+import { simulateVisibleResume } from './support/visibility';
 import { e2eBaseUrl, lecturerCookie } from './support/banners';
 import { setStudentStatus } from './support/db';
 import {
@@ -526,7 +527,7 @@ test.describe('R02 catalog projection and security states', () => {
     }
   });
 
-  test('focus revalidation hides warm catalog content until access resolves', async ({
+  test('resume revalidation keeps warm catalog content while access resolves', async ({
     page,
   }) => {
     await signInStudent(page);
@@ -547,9 +548,9 @@ test.describe('R02 catalog projection and security states', () => {
     });
 
     try {
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await simulateVisibleResume(page);
       await started.promise;
-      await expect(cardLinks(page)).toHaveCount(0);
+      await expectSixCards(page);
       expect(log.data).toEqual([]);
 
       release.resolve();
@@ -581,7 +582,7 @@ test.describe('R02 catalog projection and security states', () => {
     });
 
     try {
-      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await simulateVisibleResume(page);
       await started.promise;
 
       await navTo(page, '/app');
