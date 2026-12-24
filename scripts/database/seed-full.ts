@@ -28,10 +28,22 @@ import {
   userProfiles,
 } from '../../src/infrastructure/database/schema';
 import { getAssetStorage } from '../../src/infrastructure/storage';
+import type { AssetStoragePort } from '../../src/infrastructure/storage/asset-storage';
 import { SEED_UNITS } from './seed-content';
 import { resolveSeedDatasetAnchor } from './seed-anchor';
 
 type Db = DatabaseClient['db'];
+
+export interface SeedFullLocalOptions {
+  storage?: AssetStoragePort;
+  preflight?: {
+    byteSize: number;
+    sha256: string;
+    durationMs: number;
+  };
+  assertEnvironment?: () => void;
+  tolerateExistingAccountDrift?: boolean;
+}
 
 async function fixtureLecturerId(db: Db): Promise<string> {
   const [lecturer] = await db
@@ -111,17 +123,20 @@ async function assertPrimaryContent(db: Db): Promise<void> {
 /** Runs every local seed stage without resetting or deleting existing data. */
 export async function seedFullLocalDatabase(
   db: Db,
+  options: SeedFullLocalOptions = {},
 ): Promise<Record<string, unknown>> {
-  assertFullLocalSeedEnvironment();
-  const preflight = await preflightFullLocalSeed({
-    checkPracticeCompatibility: true,
-    checkGarageWrite: true,
-  });
-  const storage = getAssetStorage();
+  (options.assertEnvironment ?? assertFullLocalSeedEnvironment)();
+  const preflight =
+    options.preflight ??
+    (await preflightFullLocalSeed({
+      checkPracticeCompatibility: true,
+      checkGarageWrite: true,
+    }));
+  const storage = options.storage ?? getAssetStorage();
   const anchorAt = await resolveSeedDatasetAnchor(db);
   const createdAt = new Date(anchorAt.getTime() - 91 * 86_400_000);
   const accounts = await seedFullLocalAccounts(db, { anchorAt });
-  if (accounts.conflicts.length) {
+  if (accounts.conflicts.length && !options.tolerateExistingAccountDrift) {
     throw new Error(
       `Local fixture account conflicts: ${accounts.conflicts.join(', ')}`,
     );

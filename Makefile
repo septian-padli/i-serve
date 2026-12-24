@@ -8,13 +8,14 @@ SHELL := /bin/sh
 .DEFAULT_GOAL := help
 
 LOCAL_MOCK_ENV := AI_PROVIDER_MODE=mock AI_LIVE_MODE=mock AI_EVALUATOR_MODE=mock AI_SPEECH_MODE=mock AI_TTS_MODE=mock
+SEED_ARGS ?=
 
 TAILSCALE_BIN ?= $(shell command -v tailscale 2>/dev/null || echo /Applications/Tailscale.app/Contents/MacOS/Tailscale)
 
 # Recursive (=) on purpose: resolved only when a Tailscale target uses it.
 TS_HOST ?= $(shell "$(TAILSCALE_BIN)" status --json 2>/dev/null | bun -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>{try{const j=JSON.parse(s);process.stdout.write((j.Self?.DNSName||"").replace(/\.$$/,""))}catch{}})')
 
-.PHONY: help dev dev\:net db-reset db-reset\:staging db-migrate db-seed db-seed-full db-seed-accounts db-seed-account db-seed-config db-seed-content db-seed-audio db-seed-banners db-seed-legal db-seed-practice db-seed-assessments db-seed-statistics db-seed-operations db-seed-verify db-seed-summary garage-up garage-verify
+.PHONY: help dev dev\:net db-reset db-reset\:staging db-migrate db-seed db-seed-full db-seed-accounts db-seed-account db-seed-config db-seed-content db-seed-audio db-seed-banners db-seed-legal db-seed-practice db-seed-assessments db-seed-statistics db-seed-operations db-seed-verify db-seed-summary seed-mock seed-mock-execute seed-live seed-live-execute garage-up garage-verify
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_\\:-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -115,6 +116,14 @@ db-seed-verify: ## Read-only validation of full seed database and Garage assets
 
 db-seed-summary: ## Print dataset and dynamically discovered table coverage counts
 	bun run db:seed:summary
+seed-mock: ## Preview the mock seed profile without writing DB or bucket
+	$(LOCAL_MOCK_ENV) bun run seed:mock
+seed-mock-execute: ## Execute the mock seed profile on local loopback Compose targets
+	$(LOCAL_MOCK_ENV) bun run seed:mock:execute
+seed-live: ## Preview the live seed profile without writing DB or bucket (SEED_ARGS)
+	bun run seed:live $(SEED_ARGS)
+seed-live-execute: ## Execute the live seed profile (SEED_ARGS="--bootstrap-lecturer" when needed)
+	bun run seed:live:execute $(SEED_ARGS)
 
 garage-up: ## Start local Garage; native flags create layout, key and bucket
 	docker compose up -d --wait garage-dev
