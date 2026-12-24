@@ -7,7 +7,8 @@
 | Date, timezone and operator | 2026-12-24–25 WIB; OMP main orchestrator on local `septian-padli/i-serve` checkout |
 | Repository, branch and starting SHA | `septian-padli/i-serve`, `unified-application`, aligned HEAD `74b901ab4a3477eb607599bcb0be30a0cde1890bd31faf1cd3a9091b2a859174` (already includes the `dev` docs cleanup commit) |
 | Baseline reconciliation refs | B0 `08bb44b5f64bc88374aa3fe6f111695a02845943079a86793c52a4a91a037137`; B1 `8bf9cec14c26adc6ba9294d77cbe78c7b05be06d9d926a57688ac3cd705d842f` |
-| Validated code SHA | `9a9232f7fc9a2ae4500b04ca3e6b7e4d31d17e334d96af35e7f2e8507d891c27` (test-only fixture commits `77f56cfa20` and `9a9232f7fc` follow the last source change; validated tree matches this SHA) |
+| Validated code SHA | `9a9232f7fc9a2ae4500b04ca3e6b7e4d31d17e334d96af35e7f2e8507d891c27` (last source change; test-only fixture commits `77f56cf`, `9a9232f` follow it) |
+| Validated regression tree SHA | `91343b1535` (adds the final monitoring expectation env fallback and documentation updates; source code identical to the validated code SHA) |
 | Final documentation SHA | Recorded as the branch tip after this record and plan updates are committed (documentation-only follow-up) |
 | Included UA IDs, changed modules and commits | UA-00–UA-09 complete; UA-10 offline preparation complete. Work covered shared policy/eligibility, provider identity and deployment preflight, seed profiles/guard, trusted session/worker policy, scoring parity and withheld outcomes, reporting/export filtering, statistics refresh/reconciliation, bilingual UI label cleanup and internal QA disclosure. Shipped `feat(unified): implement unified application offline scope` (`9551982`), lead merges (`fe4b7bd`, `389893b`, `a4e7113`, `46c0b3b`, `e1e83ae`, `5e198f3`), helper fixups (`1389df0`, `32712ca`, `a471546`), and corrections (`e1169c5`, `091cd28`, `09cb7dc`, `77f56cf`, `9a9232f`) |
 | Decision records, contract changes and compatibility | ADR-112 (evidence policy, provider identity, result DTO narrowing); ADR-113 (offline enforcement clarifications). Additive migration `0021_ai_usage_provider_identity.sql` only widens the `ai_usage_records.provider` check allowlist; no eligibility schema migration was needed. `ResultProvenance` removed provider/model diagnostics; API spec, canonical schemas, generated api-types and parity cases reconciled |
@@ -38,7 +39,7 @@ Counts are from commands run on the final validated code SHA after the last sour
 | `bun run test:fast` | PASS | 1614 pass, 0 fail, 0 skip across 133 files |
 | `bun run test:unit` | PASS | 2735 pass, 4 skip, 0 fail across 264 files (2739 tests, 254.62s) |
 | `bun run test:integration` | PASS | 57 pass, 2 skip, 0 fail across 7 files (59 tests, 6.96s) |
-| Offline E2E (`run-suite.ts e2e`) | PASS after fixes | See final E2E result below; prior full-run failures were fixed and re-run |
+| Offline E2E (`run-suite.ts e2e`) | PASS | 179 pass, 0 fail, 0 skip (10.2m) on validated regression tree `91343b1535`; prior full-run failures were fixed and re-run |
 | Conditional skips | 4 + 2 skip observations | Unit: `tests/database/full-seed-integrity.test.ts` describe skipped by environment guard (4 tests). Integration: `tests/integration/catalog-api.test.ts` statement-instrumentation tests skipped by probe (2 tests). No unexplained skips |
 
 ### First failures and retest trail
@@ -87,6 +88,6 @@ No unresolved high/medium finding remains from the offline review. All remaining
 - Local test slots are released after verification; no service, browser, Docker slot or temporary database from this run remains owned.
 
 ### Indonesian handover
-Ruang lingkup offline UA-00 sampai UA-09 sudah diimplementasikan dan diregresi penuh di branch `unified-application` pada SHA kode teruji `9a9232f7fc`. Seluruh suite offline utama lulus (unit, integration, E2E offline, build/artifacts, contracts, typecheck, lint, fast). Temuan reviewer independen sudah diperbaiki dan diuji ulang. Yang tersisa hanya keputusan dan eksekusi eksternal: persetujuan akademik, privasi/ekspor riset, staging, provider live berbayar, UAT, dan rilis produksi (V20–V22 belum dijalankan). Tidak ada push, deploy, panggilan AI live, atau merge ke `dev` yang dilakukan.
+Ruang lingkup offline UA-00 sampai UA-09 sudah diimplementasikan dan diregresi penuh di branch `unified-application` pada SHA kode teruji `9a9232f7fc` (tree regresi `91343b1535`). Seluruh suite offline utama lulus: unit 2735 pass/4 skip/0 fail, integration 57 pass/2 skip/0 fail, E2E offline 179 pass/0 fail/0 skip, build+8 artifact checks, contracts, typecheck, lint, dan fast 1614 pass/0 fail. Temuan reviewer independen sudah diperbaiki dan diuji ulang. Yang tersisa hanya keputusan dan eksekusi eksternal: persetujuan akademik, privasi/ekspor riset, staging, provider live berbayar, UAT, dan rilis produksi (V20–V22 belum dijalankan). Tidak ada push, deploy, panggilan AI live, atau merge ke `dev` yang dilakukan.
 
-**Final branch:** `unified-application` · **Validated code SHA:** `9a9232f7fc9a2ae4500b04ca3e6b7e4d31d17e334d96af35e7f2e8507d891c27` · **Next authorized action:** commit documentation updates, then obtain staging/live approvals before V20–V22.
+**Final branch:** `unified-application` · **Validated code SHA:** `9a9232f7fc9a2ae4500b04ca3e6b7e4d31d17e334d96af35e7f2e8507d891c27` · **Validated regression tree:** `91343b1535` · **Next authorized action:** obtain staging/live approvals before V20–V22.
