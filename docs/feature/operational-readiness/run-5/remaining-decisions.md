@@ -19,6 +19,8 @@
 - P21: live killed-worker probe/backlog metric not implemented; production monitoring not configured.
 - P22: `ErrorState`/`Dialog`/`Sheet` locale adoption is partial (many in-tree call sites still default `en`); no comprehensive keyboard/screen-reader audit.
 
+## Current-state clarification (Run 7 / Run 7.1)
+This file is the historical Run 5 snapshot. Later integration (Run 7 `3fda39f` / merge `023e1ee`) localized retry actions across 19 error-state call sites and added EN/ID Dashboard SSR coverage. Run 5's partial-adoption statements above remain accurate for the Run 5 point in time and are not rewritten; see `docs/feature/release-validation/run-7-1/` for the current P22 disposition.
 ## Residual review nits accepted/documented
 
 - Drill target database name remains explicit `iserve_r5_h4_restore_test` (fails closed); port is derived from source URL unless `DRILL_ALLOWED_PORT` is set, so port check proves source/target agreement rather than hard-coding 5601.

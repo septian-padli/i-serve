@@ -44,6 +44,8 @@ Result: **20 pass, 0 fail, 2163 expect() calls** (8 tests in `tests/student/run-
 - Replaced source-text-only C09/accessibility claims with rendered-markup assertions; kept live-header class checks explicitly as a static supplement.
 - Recorded C09 as presentation-only in `docs/DECISIONS.md` (ADR-109); no academic rule/approval claimed.
 
+## Current-state clarification (Run 7 / Run 7.1)
+This is the historical Run 5 snapshot. Run 7 (`3fda39f` / merge `023e1ee`) localized retry actions across 19 error-state call sites with EN/ID Dashboard SSR coverage; Run 5's partial-adoption status remains the point-in-time record. Current P22 status is recorded in `docs/feature/release-validation/run-7-1/`.
 ## Limitations
 
 - No formal WCAG certification, Lighthouse/axe run, screen-reader run or real device keyboard traversal.
