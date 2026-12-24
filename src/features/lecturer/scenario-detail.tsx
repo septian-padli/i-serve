@@ -707,6 +707,7 @@ export function ScenarioDetail({
           title={copy.learning.errorTitle}
           description={copy.learning.errorDescription}
           onRetry={() => void refreshAll()}
+          locale={locale}
         />
       </div>
     );

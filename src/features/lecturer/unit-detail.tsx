@@ -600,6 +600,7 @@ export function UnitDetail({ unitSlug }: { unitSlug: string }) {
             setLoadState('loading');
             void refreshAll();
           }}
+          locale={locale}
         />
       </div>
     );

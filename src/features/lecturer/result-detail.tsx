@@ -240,6 +240,7 @@ export function ResultDetail({
           title={copy.common.errorPrefix}
           description={copy.resultDetail.notFoundDescription}
           onRetry={retry}
+          locale={locale}
         />
       </div>
     );

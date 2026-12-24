@@ -38,6 +38,7 @@ import {
   UnitDetailView,
   VocabFocusPractice,
 } from './index';
+import { getUiCopy } from '@/lib/ui/i18n';
 import { getStudentUiCopy } from './student-copy';
 import {
   findOwnResult,
@@ -1007,6 +1008,35 @@ describe('student routes SSR rendering and boundaries', () => {
         ).toBe(false);
       }
       expect(source.includes('\u2014')).toBe(false);
+    }
+  });
+});
+describe('student error state retry localization', () => {
+  test('StudentDashboard error sections render the active locale retry label', () => {
+    for (const locale of ['en', 'id'] as const) {
+      const data = buildStudentDashboardData({
+        locale,
+        units: null,
+        sessions: null,
+        activityStatistics: [],
+        states: {
+          learning: 'error',
+          history: 'error',
+          statistics: 'error',
+        },
+      });
+      const markup = renderWithStudentShell(
+        <StudentDashboard
+          profile={SYNTHETIC_PROFILE}
+          locale={locale}
+          data={data}
+        />,
+        locale,
+      );
+      const expected = getUiCopy(locale).actions.retry;
+      const other = getUiCopy(locale === 'en' ? 'id' : 'en').actions.retry;
+      expect(markup).toContain(`>${expected}</button>`);
+      expect(markup).not.toContain(`>${other}</button>`);
     }
   });
 });

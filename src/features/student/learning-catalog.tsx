@@ -619,6 +619,7 @@ export function LearningCatalog({
           title={copy.learning.errorTitle}
           description={copy.learning.errorDescription}
           onRetry={() => void catalogQuery.refetch()}
+          locale={locale}
         />
       ) : totalItems === 0 && !search.trim() && isAllActivities ? (
         <EmptyState
