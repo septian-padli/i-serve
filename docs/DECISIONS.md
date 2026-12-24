@@ -1414,7 +1414,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
   4. Strict deployment preflight rejects missing real provider credentials, parses quoted `.env` values with trailing comments, rejects blank profiles and logs only allowlisted profile names.
   5. SQL reporting eligibility mirrors evidence-origin classification: synthetic provenance rows on a participant-marked session are contradictory.
 - **Rationale / alternatives:** Reusing the existing ledger, persisted aggregate tables, worker claim guards and deployment preflight avoids new tables or services. Read-time aggregation would add query cost and cross-surface duplication.
-- **Consequences:** Consent POST may synchronously recompute affected statistics; policy changes via deployment environment still require operator recomputation during staging preparation. No live provider or research export approval is granted.
+- **Consequences:** Consent POST may synchronously recompute affected statistics; changes to deployment privacy/consent policy environment or rubric approval still require operator recomputation of affected terminal sessions before staging reporting serves data (see docs/DEPLOYMENT.md). No live provider or research export approval is granted.
 - **References:** docs/feature/unified-application/post-execution.md, src/worker/handlers/assess-activity.ts, src/worker/handlers/assess-conversation.ts, src/features/policy/reporting-eligibility.ts, scripts/runtime/ai-deployment-preflight.ts.
 - **Supersedes / superseded by:** Supplements ADR-112; preserves ADR-108 export boundary and open privacy/academic gates.
 ## 4. Future Decision Entry Template

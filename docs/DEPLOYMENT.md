@@ -139,6 +139,8 @@ FORCE=1 make db-reset:staging  # no prompt
 BACKUP=1 make db-reset:staging # optional encrypted pre-reset dump
 ```
 
+### Staging privacy-policy changes
+Stored statistics are snapshots, not read-time projections. Consent POST decisions refresh that student's terminal sessions, but changing deployment environment (`ISERVE_PRIVACY_APPROVED`, `RESEARCH_CONSENT_POLICY_VERSION` or the policy text pair) or approving/changing a rubric that eligibility depends on does not automatically rewrite existing aggregates. Before exposing reporting after such a change, the operator must recompute statistics for affected terminal sessions through the existing recomputation path (`recomputeStatisticsForSession` / `recompute-statistics` worker jobs) and verify the updated revisions and visibility. No automatic backfill runs on deploy. Do not treat this note as privacy or research approval.
 ### Garage bootstrap, credential mismatch and rotation
 
 `docker compose up -d --wait` is the whole startup for local development and staging (`COMPOSE_PROFILES=full` on staging). The Garage service self-provisions: `server --single-node --default-bucket` creates or verifies layout version 1, the access key and the bucket, and re-applies read/write/owner on every start. No manual bootstrap command is part of normal startup, restart or container recreation.
