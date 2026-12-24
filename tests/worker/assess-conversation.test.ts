@@ -442,6 +442,13 @@ describe('Phase 3 pg-boss assessment worker & E2E pipeline', () => {
       initiator: 'student',
     });
 
+    let retryClockMs = Date.now();
+    const retryTiming = {
+      now: () => retryClockMs,
+      sleep: async (ms: number) => {
+        retryClockMs += ms;
+      },
+    };
     // 1) Recover on 2nd attempt after 1 malformed response
     const store1 = new MemoryEvidenceStore();
     const s1 = await createSessionAndFinishViaWs({
@@ -462,6 +469,7 @@ describe('Phase 3 pg-boss assessment worker & E2E pipeline', () => {
         speechAdapter: new MockAzureSpeechAdapter(),
         evaluatorAdapter: retryingEvaluator,
         maxEvaluatorRetries: 2,
+        ...retryTiming,
       },
       { sessionId: s1.sessionId },
     );
@@ -494,6 +502,7 @@ describe('Phase 3 pg-boss assessment worker & E2E pipeline', () => {
         speechAdapter: new MockAzureSpeechAdapter(),
         evaluatorAdapter: alwaysBadEvaluator,
         maxEvaluatorRetries: 1,
+        ...retryTiming,
       },
       { sessionId: s2.sessionId },
     );
