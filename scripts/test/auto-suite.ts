@@ -326,12 +326,15 @@ const DB_EXCLUSIVE_FILES = [
   'tests/worker/assess-conversation.test.ts',
   'tests/worker/assess-recovery.test.ts',
   'tests/realtime/gateway.test.ts',
+  'tests/auth/run-5-auth-lifecycle.test.ts',
+  'tests/realtime/run-5-resilience.test.ts',
 ] as const;
 
 const DB_CONSERVATIVE_FILES = [
   'tests/database/fk-indexes.test.ts',
   'tests/health/capabilities.test.ts',
   'tests/health/readiness.test.ts',
+  'tests/health/run-5-operational-diagnostics.test.ts',
   'tests/integration/health.test.ts',
   'tests/learning-content/audio-generation-pipeline.test.ts',
   'tests/learning-content/gemini-tts-integration.test.ts',
@@ -362,6 +365,9 @@ const PURE_CONSERVATIVE_FILES = [
   'tests/storage/backup-object.test.ts',
   'tests/storage/purge-staging-guard.test.ts',
   'tests/vocab-focus/p05-policy.test.ts',
+  'tests/student/run-5-ux-a11y.test.tsx',
+  'tests/verification/audio-inventory.test.ts',
+  'tests/verification/backup-restore-drill.test.ts',
 ] as const;
 
 const PURE_ENV_OVERRIDE_FILES = [
@@ -380,6 +386,7 @@ const PURE_PROCESS_GLOBAL_FILES = [
   'tests/auth/password-recovery-guard.test.ts',
   'tests/infrastructure/auth-client-ip.test.ts',
   'tests/infrastructure/auth-rate-limit.test.ts',
+  'tests/conversation/run-5-resilience.test.ts',
 ] as const;
 
 const PURE_TEST_ENV_FILES = [
@@ -429,7 +436,9 @@ function baseSuiteEntry(
 
 function dbExclusiveEntries(): ManifestEntry[] {
   return DB_EXCLUSIVE_FILES.map((file): ManifestEntry => {
-    const gateway = file === 'tests/realtime/gateway.test.ts';
+    const gateway =
+      file === 'tests/realtime/gateway.test.ts' ||
+      file === 'tests/realtime/run-5-resilience.test.ts';
     const subprocess =
       file === 'tests/database/database.test.ts' ||
       file === 'tests/integration/pg-boss-concurrency.test.ts';

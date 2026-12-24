@@ -1287,6 +1287,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Supersedes / superseded by:** Extends ADR-102; ADR-102's provider-reported occurrence limitation remains materially open for semantic triggers.
 
 ### ADR-104 — P01.2 model-dependent semantic boundary, alternative-resolution fallback and offline closure (`INTERNAL`)
+
 - **Date / owner:** 2026-12-23; owner decisions 1A, 2A and 3A recorded by project owner Padli.
 - **Context:** P01/P01.1 hardened the server-authoritative Conversation objective lifecycle but left two product decisions open: whether to accept model-dependent semantic interpretation of free-speaking learner intent (P01-R01), and how to treat legitimate alternative academic resolutions without researcher ratification (P01-R06 / O-04). The approved free-speaking experience prohibits adding mandatory per-operation learner buttons, keyword matching or a second paid evaluator; formal researcher approval and real-provider validation remain separate obligations.
 - **Decision:**
@@ -1308,7 +1309,9 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** No production runtime change; R05 evidence remains reusable; any future acceptance should add pre-registered counterbalanced diagnostic evidence and host-quiescence controls (owner approval required). Formal final acceptance was not executed or claimed.
 - **References:** [00-status.md](chore/caching-refinement/f1-investigation/00-status.md), [04-root-cause.md](chore/caching-refinement/f1-investigation/04-root-cause.md), [08-final-acceptance-readiness.md](chore/caching-refinement/f1-investigation/08-final-acceptance-readiness.md), `scripts/benchmark/r04/balanced-diagnostic.ts`.
 - **Supersedes / superseded by:** Extends ADR-101 closure context; does not change ADR-097–ADR-101 decisions.
+
 ### ADR-106 — RUN 2 offline configuration binding, speech evidence and worker recovery (`INTERNAL`)
+
 - **Date / owner:** 2026-12-23; executed under owner-approved RUN 2 decisions 1A–6A and Section 10 shared-file ownership.
 - **Context:** RUN 2 (P07, P08, P02, P14) required publish-time AI configuration binding, source-faithful academic content, Conversation assessment end-to-end behavior, and recovery of missed dispatch, stale claims and post-commit statistics work. The application remains deliberately offline (`AI_*_MODE=mock`); no real provider or credential validation is approved.
 - **Decision:**
@@ -1322,6 +1325,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Supersedes / superseded by:** Refines ADR-068 synthesis context and ADR-104 offline boundary; does not approve real providers or supersede ADR-043/ADR-085 academic rules.
 
 ### ADR-107 — RUN 3 offline mixed-answer assessment, vocabulary policy, calibration and draft contextual eligibility (`INTERNAL`)
+
 - **Date / owner:** 2026-12-23; executed under owner-approved RUN 3 decisions 1A–6A (P04/P05/P06/P12/residuals) with strict offline boundary.
 - **Context:** RUN 3 required technically correct mixed-answer Catch the Point assessment, a configurable synthetic vocabulary assessment policy, deterministic calibration tooling, draft server-side contextual question eligibility from P01 conversation evidence, and closure of Run 2.1 residual gaps without inventing academic policy or activating real providers.
 - **Decision:**
@@ -1345,6 +1349,23 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** One additive migration/table and trigger; no API/OpenAPI contract changes; real sessions now require a server-recorded consent in addition to existing gates. Database catalog tests, scheduler inventory counts and real-session fixture tests were updated (classification CSV 225 rows, manifest 245 entries). Pipeline tests that previously enabled only `ISERVE_PRIVACY_APPROVED` now record explicit synthetic test consent. Open academic/privacy decisions remain documented in [run-4/academic-and-privacy-decisions.md](feature/conversation/run-4/academic-and-privacy-decisions.md).
 - **References:** [run-4/README.md](feature/conversation/run-4/README.md), [run-4/report.md](feature/conversation/run-4/report.md), [run-4/data-inventory.md](feature/conversation/run-4/data-inventory.md), [run-4/migration-rollback.md](feature/conversation/run-4/migration-rollback.md), [src/features/privacy/research-consent.ts](../src/features/privacy/research-consent.ts), [src/infrastructure/database/schema/consent.ts](../src/infrastructure/database/schema/consent.ts), [drizzle/0019_research_consents.sql](../drizzle/0019_research_consents.sql).
 - **Supersedes / superseded by:** Refines ADR-106/ADR-107 offline boundaries and O-07 privacy gating; does not approve real providers, real participant processing, transcripts or real-data export.
+
+### ADR-109 — RUN 5 offline operational readiness and C09 presentation-only progress note (`INTERNAL`)
+
+- **Date / owner:** 2026-12-24; executed under owner-authorized Run 5 brief (M0 orchestration, strict offline boundary, no remote Git mutation, no deployment or real provider activation).
+- **Integration note (Run 7):** renumbered from Run 5's original ADR-108 to preserve ADR-108 for Run 4; historical Run 5 reports retain the original identifier.
+- **Context:** Run 5 verifies operational readiness across P09 audio, P13 conversation resilience, P18 authentication lifecycle, P19 browser/device compatibility, P20 backup/restore, P21 operational diagnostics and P22 UX/accessibility without activating real providers, real email/OAuth, physical devices, production databases or deployment. Historical P01-C09 remains `OPEN`: the public objective counter excludes the internal server-authoritative closing requirement.
+- **Decision:**
+  1. **Offline engineering evidence only:** Run 5 implements and verifies local, disposable, mock-provider test tooling and regression coverage. Real TTS/STT/evaluator/live providers, real SMTP delivery, real OAuth, physical device validation, production backups/monitoring and deployment remain external pending validations and are not approved by this ADR.
+  2. **P13 client hardening:** generation-scoped playback gating (started vs interrupted generations, idle-timer re-arm), bounded two-attempt microphone restart recovery and cancellation of in-flight `getUserMedia` resolves are server-contract preserving client reliability fixes; P01 objective authority, closing rules and P14 worker protections are unchanged.
+  3. **P19 browser matrix:** the emulated browser matrix explicitly launches and asserts each browser engine (Chromium, Firefox, WebKit) and documents emulation vs physical hardware; physical iPhone/Android validation remains `NOT_RUN`.
+  4. **P20/P21 recovery tooling:** the disposable backup/restore drill and diagnostics operate only on loopback test-named databases, an explicit target, owned temp paths and safe dry-run asset checks; no production RPO/RTO, external monitoring or automatic orphan deletion is introduced.
+  5. **P22 C09 presentation-only:** when all listed public objectives are met during an active live stage, the UI shows an always-mounted polite live-region note that session completion is still pending while the closing interaction remains required. The closing requirement stays unlisted, server-authoritative and unchanged; no hidden criterion is exposed and no academic rule is altered. Dedicated product/academic review of C09 wording and disclosure remains recommended before real learner rollout.
+  6. **Shared scheduler manifest:** the eight new Run 5 test/spec files are classified in `scripts/test/auto-suite.ts` and expected counts in `tests/test-env/scheduler-inventory.test.ts` are reconciled; the historical R08.0 CSV remains unchanged. Concurrent Run 4 changes to the same manifest/CSV require integration reconciliation.
+- **Rationale / alternatives:** Showing the internal closing objective was rejected because it risks exposing hidden assessment criteria. Hiding the objective count entirely was rejected because it removes useful public progress. A neutral pending-closing note preserves the public count while avoiding a misleading completion signal. Introducing real monitoring/providers or production backup targets was rejected as outside the authorized offline scope. An alternative client-side-only speed fix was rejected in favor of small invariant-level checks with deterministic regression tests.
+- **Consequences:** No database migration or public API contract change. New tests and docs are additive under `docs/feature/operational-readiness/run-5/`. Real-provider, physical-device, production backup/monitoring and future Run 4 integration validation remain explicit external dependencies; concurrent Run 4 shared manifest/decision-file edits require conflict reconciliation during future integration.
+- **References:** [Run 5 evidence](feature/operational-readiness/run-5/report.md), [offline isolation](feature/operational-readiness/run-5/offline-isolation.md), [C09 presentation](feature/operational-readiness/run-5/ux-accessibility.md), [Run 4 compatibility](feature/operational-readiness/run-5/run-4-compatibility.md), [src/features/student/conversation-objectives-status.tsx](../src/features/student/conversation-objectives-status.tsx), [src/features/conversation/realtime-client.ts](../src/features/conversation/realtime-client.ts).
+- **Supersedes / superseded by:** Does not supersede ADR-103/104/107; records Run 5 engineering policy and leaves P01-C09 product/academic wording approval open.
 
 ## 4. Future Decision Entry Template
 

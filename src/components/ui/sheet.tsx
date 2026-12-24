@@ -3,6 +3,8 @@
 import * as React from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
+import { getUiCopy } from '@/lib/ui/i18n';
+import type { UiLocale } from '@/lib/ui/types';
 import { Button } from './button';
 
 export type SheetSide = 'left' | 'right' | 'top';
@@ -14,6 +16,7 @@ export interface SheetProps {
   description?: string;
   headerSlot?: React.ReactNode;
   closeLabel?: string;
+  locale?: UiLocale;
   side?: SheetSide;
   className?: string;
   children: React.ReactNode;
@@ -101,7 +104,8 @@ export function Sheet({
   title,
   description,
   headerSlot,
-  closeLabel = 'Close',
+  closeLabel,
+  locale = 'en',
   side = 'left',
   className,
   children,
@@ -435,7 +439,7 @@ export function Sheet({
           type="button"
           variant="ghost"
           size="icon"
-          aria-label={closeLabel}
+          aria-label={closeLabel ?? getUiCopy(locale).actions.dismissDialog}
           onClick={() => dialogRef.current?.close()}
           autoFocus
         >

@@ -570,6 +570,7 @@ export function AccountSettingsView({
 
       <Dialog
         open={passwordDialogOpen}
+        locale={locale}
         onOpenChange={(open) => {
           if (open) {
             setPasswordDialogOpen(true);
