@@ -221,7 +221,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     expect(rows).toHaveLength(233);
     const csvFiles = rows.map((row) => row.file_path ?? '');
     expect(new Set(csvFiles).size).toBe(233);
-    expect(MANIFEST).toHaveLength(289);
+    expect(MANIFEST).toHaveLength(297);
     const lifecycleDrift: Record<string, true> = {
       'tests/test-env/locking-concurrency.test.ts': true,
       'tests/test-env/runner-shutdown.test.ts': true,
@@ -304,6 +304,14 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         'tests/infrastructure/ai/evaluator/gemini-evaluator-adapter-retry.test.ts',
         'tests/infrastructure/deploy-ai-preflight.test.ts',
         'tests/infrastructure/provider-identity.test.ts',
+        'src/lib/query/keys.test.ts',
+        'tests/assessment/scoring-parity.test.ts',
+        'tests/assessment/withheld-outcomes.test.ts',
+        'tests/database/seed-profile-guard.test.ts',
+        'tests/database/seed-profile.test.ts',
+        'tests/policy/legacy-policy.test.ts',
+        'tests/privacy/worker-consent-policy.test.ts',
+        'tests/results/reporting-eligibility.test.ts',
         'tests/learning-content/p12-contextual-eligibility.test.ts',
         'tests/legal/legal-documents-api.test.ts',
         'tests/policy/evidence-policy.test.ts',
@@ -343,7 +351,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
 
   test('current repository inventory reconciles without drift or marker contradictions', () => {
     const reconciliation = reconcileManifest();
-    expect(reconciliation.discovered).toHaveLength(289);
+    expect(reconciliation.discovered).toHaveLength(297);
     expect(reconciliation.unknown).toEqual([]);
     expect(reconciliation.stale).toEqual([]);
     expect(reconciliation.duplicateFiles).toEqual([]);
