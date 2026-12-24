@@ -1,6 +1,6 @@
 # Project Context
 
-> Version: 1.2 | Baseline: 2026-12-09 | Status: Application foundation implemented locally; academic validation and deployment deferred
+> Original baseline: 2026-12-09 | See §11 for engineering status and outstanding approvals.
 > Audience: Developers and coding agents | Project codename: i-serve | Product name: TBD
 
 ## 1. Purpose
@@ -126,7 +126,9 @@ No production deployment before required acceptance and handover conditions. Sch
 
 ## 11. Current State and Material Dependencies
 
-The proposal is approved and coordination established; academic inputs remain incomplete. The local foundation includes the pinned Bun/Next.js toolchain, shared UI primitives, the 45-table PostgreSQL/Drizzle schema with reviewed migrations, synthetic draft seed, contract tooling, database-backed Student registration and shared login, restricted first-Lecturer provisioning, invitation-based Lecturer onboarding with a hash-only continuation context (ADR-050), role-protected dashboards, health/readiness endpoints and a role-protected prototype covering all 26 sitemap route types over explicitly synthetic state. Learning data is synthetic and not persisted as research results. This is not production deployment or academic validation.
+The application includes database-backed registration and login, restricted first-Lecturer provisioning, invitation-based Lecturer onboarding (ADR-050), role-protected dashboards, versioned learning content, conversation sessions, background assessment and persisted results. The [Run 7.1 report](docs/feature/release-validation/run-7-1/README.md) records offline integration. Check the [handoff](docs/feature/release-validation/run-7-1/remaining-dependencies.md) against the intended release.
+
+Treat the schedule above as a planning baseline. Confirm dates, academic rules, participation and deployment separately before making commitments.
 
 | Dependency | Owner | Status / next action |
 |---|---|---|

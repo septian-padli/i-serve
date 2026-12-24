@@ -1,8 +1,12 @@
 # Database Design — i-serve
 
 > Version: 1.0 | Baseline: 2026-12-09 | Project codename: i-serve | Product name: TBD
-> Status: physical schema implemented for the local application foundation; academic rules, production operation and unimplemented service workflows remain OPEN/BLOCKED.
+> Status: Schema and migrations support persisted sessions, assessments and consent records. Check the target migration history before relying on any table described here.
 > Design origin: `main` at `a72b8d84533319394bb8cb9fae3cc0a7bc59c2bc4afee17ca1a0110c746515d1`. Executable schema and reviewed migrations now live in `src/infrastructure/database/schema` and `drizzle`.
+
+**Interpreting practice records.** Review [session creation](../src/features/conversation/session-lifecycle.ts) and [fixture provenance](../src/features/conversation/synthetic-provenance.ts) together. The registered content and configuration versions matter. Current provider settings cannot establish the origin of a historical result.
+
+For non-synthetic sessions, inspect policy and active consent checks. Preserve the append-only consent history. Session creation, scoring eligibility and export authorization are distinct checks (ADR-107 and ADR-108).
 
 ## 1. Purpose, authority and source discovery
 

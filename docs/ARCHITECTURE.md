@@ -1,7 +1,9 @@
 # System Architecture
 
 > Version: 1.0 | Baseline: 2026-12-08 | Codename: i-serve | Product name: TBD
-> Status: Confirmed internal architecture baseline with explicit open decisions and compatibility gates. The current UI prototype implements the sitemap routes against synthetic in-memory state; it does not establish AI/provider runtime compatibility, academic validity or deployment provisioning.
+> Status: The web application, realtime gateway and worker support persisted practice and assessment workflows. Browser cache state is disposable. Verify live provider compatibility, deployed services and academic validity separately.
+
+For a missing result, trace the session, worker outcome and authorized result query before investigating the client cache. A dashboard refresh can only display results available to the current account and role.
 
 ## 1. Purpose and Authority
 

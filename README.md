@@ -194,6 +194,8 @@ Do not commit confidential agreements, research datasets, credentials or raw cli
 
 ## 9. Current Status and Limitations
 
-The application foundation and a role-protected prototype are implemented locally: all 26 sitemap route types render in both languages, with 20 protected Student/Lecturer routes behind server-side role and account-status guards. Learning data is explicitly synthetic and in-memory; learning and assessment results are not persisted as research data. AI provider integration, audio transport, production deployment and academic validation are not claimed. CI green on the exact pull-request head and base, along with UAT, remains required.
+Students can practice conversations and retrieve saved results. Lecturers can inspect authorized results. The web app, realtime gateway and assessment worker support a PostgreSQL-backed workflow.
+
+[Run 7.1 regression evidence](docs/feature/release-validation/run-7-1/regression-evidence.md) records 178 offline browser tests across 33 profiles for the earlier candidate. Check CI on the exact pull-request head and base. Review [remaining dependencies](docs/feature/release-validation/run-7-1/remaining-dependencies.md) before live tests, participant UAT or deployment. Later changes need their own verification.
 
 Current decisions and blockers live in [Project Context](PROJECT_CONTEXT.md), [Requirements](docs/REQUIREMENTS.md), [Decisions](docs/DECISIONS.md) and the project issue board. This README is an entry point, not a substitute for those specifications.

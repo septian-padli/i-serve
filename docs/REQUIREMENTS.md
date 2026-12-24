@@ -173,6 +173,8 @@ Student: register/sign in → select published unit/scenario → select availabl
 
 Required result data: Student association, unit/scenario, activity type, timestamp, attempt history, score, feedback and assessment detail. Internal traceability adds content/rubric/prompt/model versions and failed/cancelled status. Retention follows the research period specified by the client; exact duration, deletion, consent, transcript handling, provider policies and CSV fields require confirmation. Raw voice is temporary only; external recording evidence in the book is not an in-app archive requirement. Use synthetic data for development until real data processing is authorized.
 
+Verify access separately for each use. A Student can retrieve an eligible saved result. A Lecturer can inspect results within the authorized scope. Research export requires its own approval and eligibility checks. The synthetic CSV path in ADR-108 cannot demonstrate participant export readiness.
+
 ## 9. Delivery and Acceptance
 
 Initial release covers all six software modules and the two agreed units/scenarios. Week 4 functional prototype supports client/promoter evaluation; week 8 final acceptance requires functional testing, agreed academic validation, regression, UAT, deployment readiness, documentation and handover. The client receives authorized source code, configuration/access, database/data and relevant documents/assets after agreed handover conditions. Support in-scope bugs through pilot, at most one month after handover. Detailed tests map to FR/BR/NFR IDs in [TEST_STRATEGY.md](TEST_STRATEGY.md); AI benchmarks and academic calibration belong in [AI_EVALUATION.md](AI_EVALUATION.md).

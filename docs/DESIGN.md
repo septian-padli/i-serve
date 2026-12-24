@@ -515,7 +515,7 @@ Show validation/readiness clearly. Catch the Point needs at least five distinct 
 
 ## 14. AI practice experience
 
-All practice screens use a focused light layout, 2D artwork and accessible CSS/SVG voice visuals. Do not import Three.js, R3F or GSAP/ScrollTrigger into practice; the former landing-only runtimes are removed (ADR-059). Live provider behaviour is a future integration. Use deterministic synthetic interactions in clearly labelled prototypes only: no microphone access, recording, provider calls or fabricated academic outcomes.
+All practice screens use a focused light layout, 2D artwork and accessible CSS/SVG voice visuals. Keep Three.js, R3F and GSAP/ScrollTrigger out of practice (ADR-059). In simulated prototypes, label the simulation and keep the microphone and external providers off. In interactive practice, show microphone permission, connection and recovery states explicitly.
 
 **Simulation disclosure (required, implementation pending).** Every focused practice route must render a persistent, visible notice before and during interaction stating that the session is a simulation, no microphone audio is captured or recorded, and no live AI provider or academic result is active. The notice must be rendered in the practice UI, adjacent to the session status; an inaccessible tooltip or a copy string that is never displayed does not satisfy this rule. Add the notice without changing existing controls, state flow, permissions or assessment boundaries. Localize it in EN/ID with the same meaning.
 
@@ -604,7 +604,7 @@ Raw voice is intended for temporary processing only; no permanent archive/transc
 | Destructive / exit confirmation | Explain consequence, clear cancel and confirm.                                                                                       |
 | Reduced motion / fallback       | Equivalent content and actions; no blank canvas or hidden story.                                                                     |
 
-The prototype's learning mutations remain synthetic and reset after reload/logout. Real auth remains separate. Do not design interactions that depend on unapproved backend capability without marking them unavailable.
+After reload or sign-in, restore authorized session and result state from the server. Clear account-specific UI state on logout. Keep pending, failed and withheld results distinct from a score of zero. Prototype-only interactions may reset locally.
 
 ## 19. Accessibility and responsive quality
 
