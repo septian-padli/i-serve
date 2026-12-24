@@ -6,7 +6,7 @@
 
 - Starting local and remote `dev`: `1432e37b84eaf5a3d4b77f33b83bde30620bcbb273b256d9878346dacbdd1dd3`.
 - Full-regression code commit: `d8fc820eb9ca36dba9687f6a90f6fa14e2f0a50cdee6ddd500c86c311c2953db` (parent `c0e69ecfe415e142953c9adae75e7dd2cd7f325a7c4e5d4e9ba544a2b1c92981`).
-- Final code commit after independent-review corrections: `503089dbd1700267a99e37f00988f81ed11bbd5fd8863ce3d7a035f61f1d6aea` (deploy profile guard unconditionally client, local-rehearsal purge early refusal, reset store mode, package script args). Final unit/fast/build reruns ran on this commit; E2E/integration ran on `d8fc820` with no app-runtime code changed by the correction commit.
+- Final code commit after independent-review corrections and password-policy hygiene: `e96406c0701969d0326631b2c26b6f5678402fd47457a270a459010f48c40c9a` (parent documentation commit `01514f5b556bf8c9cd29181f5c552188415934ee0a66a3584546ff372db65847`; review code fixes in `503089dbd1700267a99e37f00988f81ed11bbd5fd8863ce3d7a035f61f1d6aea`). Final unit/fast/build reruns ran on `503089d`; the final `e96406c` change only reuses the existing weak-password policy (no new credential literals) and was verified by targeted tests, fast suite, typecheck, lint and formatting. E2E/integration ran on `d8fc820` with no app-runtime code changed by these script/test refinements.
 - Remote `staging` observed at `0acd8991082fc74cd92292ab615e59917ed85b6076e8a5316674a0220616dd1f`; never fetched/mutated beyond read-only ref inspection and non-mutating local merge simulation.
 - Run 8.0 Git finding remains: staging-only history is merge-only, no unique staging files; simulated merge remains conflict-free. Push to `dev` alone does not trigger deployment; pushing `staging` triggers build/deploy and migrations.
 - Full working tree stayed free of unrelated owner edits; all Run 8.1 changes are recorded under the commits above and the final documentation commit.
@@ -74,7 +74,7 @@ All runtime tests ran offline with deterministic adapters; no external app netwo
 | Contract verify | `bun run contracts:verify` | PASS (10 existing Redocly warnings) |
 | Build + artifacts | `bun run build`; `bun run test:artifacts` (final code rerun) | PASS; 8 artifact checks |
 | Fast | `bun run test:fast` (final code) | 1717 pass, 0 fail, 138 files; two pre-existing unclassified files outside fast were reported by warning only |
-| Unit | `ISE_TEST_ENV=t1 bun run test:unit` (final code) | 2888 pass, 4 skip, 0 fail; 272 files |
+| Unit | `ISE_TEST_ENV=t1 bun run test:unit` (`503089d`; final `e96406c` weak-policy refactor rechecked by fast/targeted 69 pass + typecheck/lint/format) | 2888 pass, 4 skip, 0 fail; 272 files |
 | Integration | `ISE_TEST_ENV=t1 bun run test:integration` (`d8fc820`) | 57 pass, 2 skip, 0 fail; 7 files |
 | E2E | `ISE_TEST_ENV=t1 bun run test:e2e` (`d8fc820`; app runtime unchanged by final script fixes) | 179 pass, 0 fail, 0 skip; 10.4m; slot lease released |
 | Targeted DB suites | `bun run test:auto tests/database/staging-content.test.ts tests/database/seed-profile.test.ts tests/auth/seed-accounts.test.ts tests/database/seed.test.ts` | 4/4 passed |
@@ -124,4 +124,5 @@ Reviewers: `Run81ReviewDeploy`, `Run81ReviewContent`, `Run81ReviewRuntime` (read
 | Residual | — | Two-phase ownership markers (storage then DB) can leave incomplete markers if the second write fails; `resolveOwnership` refuses auto-recovery. | Documented; operator can inspect/clear markers with guarded reset/repair; not auto-recovered. |
 | Residual | — | Direct staging-reset CLI trusts static `RESTORE_DRILL_PASS` token; remote wrapper enforces backup + restore drill against the key. | Operators should use remote wrapper; direct CLI remains guarded by fingerprint/authorization/markers. |
 | Residual | — | E2E/browser local rehearsal used offline mock providers and loopback DB/S3; live provider credentials, off-host backup activation, physical devices and approvals remain external. | Explicit external gates in §7; no live-provider readiness claimed. |
+| R-07 | S3 (self-check) | Run 8.1 added a duplicate weak-password literal list in staging init and tests, contrary to D04's no-new-hardcoded-credential rule | Fixed in `e96406c`: reuse exported `isKnownWeakPassword`/`KNOWN_WEAK_PASSWORDS` policy from `seed-profile-guard.ts`; test selects from the existing policy instead of adding a credential literal. Targeted 69 pass; `test:fast` 1717 pass; typecheck/format/lint pass. |
 | Recheck summary | — | `bun test tests/database/staging-reset.test.ts tests/database/staging-init.test.ts tests/database/reset.test.ts` 74 pass; `deploy-scripts.test.ts` 26 pass; `test:fast` 1717 pass; `test:unit` 2888 pass/4 skip; build+artifacts pass. | Complete offline regression and affected rechecks passed. |
