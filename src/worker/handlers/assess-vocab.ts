@@ -28,6 +28,11 @@ import {
   effectiveCapabilityProvider,
   recordedProvider,
 } from '../../infrastructure/ai/provider-identity';
+import {
+  checkProcessingPolicy,
+  markAssessmentWithheldByPolicy,
+} from './assessment-policy';
+import { resolveSessionEvidencePolicy } from '../../features/policy/evidence-policy';
 
 type AppDb = DatabaseClient['db'];
 
@@ -313,6 +318,23 @@ export async function processAssessVocabJob(
   }
 
   const claimed = claim.context;
+  const enqueueStatistics = async (): Promise<void> => {
+    if (!deps.boss) return;
+    try {
+      await enqueueRecomputeStatistics(deps.boss, {
+        sessionId: claimed.sessionId,
+      });
+    } catch (error) {
+      // The terminal assessment is durable. Reconciliation re-enqueues a
+      // statistics recomputation when the stored aggregate lags behind it.
+      logger.warn(
+        {
+          err: error instanceof Error ? error.message : String(error),
+        },
+        'Statistics recompute enqueue failed; reconciliation will retry',
+      );
+    }
+  };
   const claimHeartbeatMs = Math.max(1000, Math.floor(staleClaimMs / 3));
   const claimHeartbeat = setInterval(() => {
     void deps.db
@@ -340,6 +362,37 @@ export async function processAssessVocabJob(
 
   try {
     throwIfAborted(deps.signal);
+    const processingPolicy = await checkProcessingPolicy(
+      deps.db,
+      claimed.sessionId,
+    );
+    if (!processingPolicy.allowed) {
+      const marked = await markAssessmentWithheldByPolicy(
+        deps.db,
+        claimed,
+        processingPolicy.withholdReason,
+      );
+      if (!marked) {
+        logger.warn(
+          {
+            reason: 'STALE_CLAIM',
+            withholdReason: processingPolicy.withholdReason,
+          },
+          'Stale worker did not own the assessment outcome',
+        );
+        return { outcome: 'already_terminal', status: null };
+      }
+      await enqueueStatistics();
+      logger.info(
+        {
+          withholdReason: processingPolicy.withholdReason,
+          withheldPolicy: 'evidence-policy-v1',
+        },
+        'Language Boost assessment withheld by policy before processing',
+      );
+      return { outcome: 'withheld', resultId: claimed.resultId };
+    }
+
     // Existing synthetic sessions without an explicit policy retain the
     // provisional average aggregation; real sessions never aggregate.
     const effectivePolicy: VocabAssessmentPolicy | null = claimed.synthetic
@@ -502,7 +555,7 @@ export async function processAssessVocabJob(
 
     throwIfAborted(deps.signal);
     const now = new Date();
-    const committed = await deps.db.transaction(async (tx) => {
+    const commitOutcome = await deps.db.transaction(async (tx) => {
       await tx.execute(
         sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
       );
@@ -522,7 +575,37 @@ export async function processAssessVocabJob(
         current.assessed_at !== null ||
         Number(current.processing_revision) !== claimed.processingRevision
       ) {
-        return false;
+        return { kind: 'stale' as const };
+      }
+
+      throwIfAborted(deps.signal);
+      const policy = await resolveSessionEvidencePolicy(tx, claimed.sessionId);
+      const withholdReason = policy?.decision.processing.allowed
+        ? null
+        : (policy?.decision.processing.withholdReason ??
+          'provenance_unverified');
+      if (withholdReason) {
+        await tx
+          .update(assessmentResults)
+          .set({
+            status: 'withheld',
+            finalScore: null,
+            weightedMean: null,
+            cefrLevel: null,
+            feedbackStatus: 'not_applicable',
+            feedback: null,
+            feedbackLanguage: null,
+            scoreDetails: {
+              withheldReason: withholdReason,
+              withheldPolicy: 'evidence-policy-v1',
+            },
+            assessedAt: now,
+            ...terminalAssessmentStatisticsRevision,
+            feedbackAt: now,
+            failureCode: null,
+          })
+          .where(eq(assessmentResults.id, claimed.resultId));
+        return { kind: 'withheld' as const, reason: withholdReason };
       }
 
       await tx
@@ -555,23 +638,33 @@ export async function processAssessVocabJob(
         })
         .where(eq(assessmentResults.id, claimed.resultId));
 
-      return true;
+      return { kind: 'committed' as const };
     });
 
-    if (committed) {
-      if (deps.boss) {
-        await enqueueRecomputeStatistics(deps.boss, {
-          sessionId: claimed.sessionId,
-        });
-      }
+    if (commitOutcome.kind === 'stale') {
+      return { outcome: 'already_terminal', status: null };
+    }
+
+    await enqueueStatistics();
+
+    if (commitOutcome.kind === 'withheld') {
       logger.info(
         {
-          status: finalScore !== null ? 'completed' : 'withheld',
-          finalScore,
+          withholdReason: commitOutcome.reason,
+          withheldPolicy: 'evidence-policy-v1',
         },
-        'Language Boost assessment committed',
+        'Language Boost assessment withheld by policy at commit',
       );
+      return { outcome: 'withheld', resultId: claimed.resultId };
     }
+
+    logger.info(
+      {
+        status: finalScore !== null ? 'completed' : 'withheld',
+        finalScore,
+      },
+      'Language Boost assessment committed',
+    );
 
     if (finalScore === null) {
       return { outcome: 'withheld', resultId: claimed.resultId };

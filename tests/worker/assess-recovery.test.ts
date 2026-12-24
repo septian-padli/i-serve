@@ -163,7 +163,8 @@ async function createPendingActivityAssessment(
         student_id, slug, unit_version_id, scenario_version_id,
         activity_configuration_version_id, activity_type,
         ai_configuration_version_id, creation_key, interaction_status,
-        end_reason, started_at, ended_at, last_activity_at, created_at, updated_at
+        end_reason, started_at, ended_at, last_activity_at, created_at, updated_at,
+        synthetic
       )
       VALUES (
         ${student.profileId}, ${slug}, ${activityFixture.unitVersionId},
@@ -171,7 +172,7 @@ async function createPendingActivityAssessment(
         ${activityFixture.configurationVersionId}, 'activity',
         ${activityFixture.aiConfigurationVersionId},
         ${`act-session-${crypto.randomUUID()}`}, 'finished', 'manual_finish',
-        ${createdAt}, ${endedAt}, ${endedAt}, ${createdAt}, ${createdAt}
+        ${createdAt}, ${endedAt}, ${endedAt}, ${createdAt}, ${createdAt}, true
       )
       RETURNING id
     `) as Array<{ id: string }>;
