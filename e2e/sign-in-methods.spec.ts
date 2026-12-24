@@ -57,10 +57,6 @@ test.describe('Google authentication surfaces', () => {
   test('login and registration offer Google with localized OAuth notices', async ({
     page,
   }) => {
-    test.skip(
-      !process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET,
-      'Google OAuth credentials are not configured for this environment',
-    );
     await page.goto('/login');
     const google = page.getByRole('button', { name: /continue with google/i });
     await expect(google).toBeVisible();

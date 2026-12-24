@@ -252,15 +252,11 @@ export function ConversationLiveView({
     });
   }
   const retainedForCurrent =
-    retainedContent?.key === contentKey ? retainedContent : null;
-  const activeUnit =
-    publicUnit ??
-    (loadState === 'loading' ? retainedForCurrent?.unit : null) ??
-    null;
-  const activeScenario =
-    publicScenario ??
-    (loadState === 'loading' ? retainedForCurrent?.scenario : null) ??
-    null;
+    retainedContent?.key === contentKey && loadState !== 'not_found'
+      ? retainedContent
+      : null;
+  const activeUnit = publicUnit ?? retainedForCurrent?.unit ?? null;
+  const activeScenario = publicScenario ?? retainedForCurrent?.scenario ?? null;
 
   const [phase, setPhase] = React.useState<ConversationPhase>('ready');
   const [initiator, setInitiator] = React.useState<'student' | 'ai'>('student');
@@ -651,10 +647,7 @@ export function ConversationLiveView({
   // Access revalidation can report loading while cached content is still
   // present. Treat that as ready so a foreground return does not unmount the
   // live view and replace the active session.
-  const contentReady =
-    Boolean(activeUnit && activeScenario) &&
-    loadState !== 'error' &&
-    loadState !== 'not_found';
+  const contentReady = Boolean(activeUnit && activeScenario);
 
   const startLiveSessionRef = React.useRef(startLiveSession);
   const playReplayRef = React.useRef(playReplay);
@@ -901,7 +894,7 @@ export function ConversationLiveView({
     );
   }
 
-  if (loadState === 'error') {
+  if (loadState === 'error' && !contentReady) {
     return (
       <div className="application-surface relative flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
         <SkipLink label={uiCopy.actions.skipToContent} />

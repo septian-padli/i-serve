@@ -74,6 +74,11 @@ const serverEnv = {
   AZURE_SPEECH_KEY: '',
   AZURE_SPEECH_REGION: '',
   AZURE_SPEECH_ENDPOINT: '',
+  // Synthetic Google OAuth pair so the offline auth-surface and guided-link
+  // browser journeys render and exercise local mocked routes. The managed
+  // runner scrubs ambient GOOGLE_* values; no provider call is made.
+  GOOGLE_CLIENT_ID: 'e2e-synthetic-google-client-id',
+  GOOGLE_CLIENT_SECRET: 'e2e-synthetic-google-client-secret',
   // Deterministic synthetic provider script for P01.1 browser checks. The
   // manual E2E journeys stop before turn 7; the automatic journey runs through
   // invalidation, re-confirmation, closing and real runtime completion.
