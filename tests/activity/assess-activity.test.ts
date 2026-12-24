@@ -26,7 +26,6 @@ const testUrl = process.env.TEST_DATABASE_URL;
 if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
 if (!originalDevUrl) throw new Error('DATABASE_URL is required');
 assertIsolatedTestDatabase(testUrl, originalDevUrl);
-process.env.DATABASE_URL = testUrl;
 
 let sql: SQL;
 let tempEvidenceDir: string;
@@ -50,6 +49,9 @@ function cookieHeader(response: Response): string {
 }
 
 beforeAll(async () => {
+  // Mutate only at run time: sibling test files share module evaluation and
+  // compare DATABASE_URL against TEST_DATABASE_URL for isolation.
+  process.env.DATABASE_URL = testUrl;
   sql = new SQL(testUrl, { max: 2 });
   await sql`DROP SCHEMA IF EXISTS app CASCADE`;
   await sql`DROP SCHEMA IF EXISTS drizzle CASCADE`;

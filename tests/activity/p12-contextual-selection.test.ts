@@ -24,7 +24,6 @@ const devUrl = process.env.DATABASE_URL;
 if (!testUrl || !devUrl)
   throw new Error('TEST_DATABASE_URL and DATABASE_URL are required');
 assertIsolatedTestDatabase(testUrl, devUrl);
-process.env.DATABASE_URL = testUrl;
 const previousFlag = process.env[CONTEXTUAL_ELIGIBILITY_ACTIVATION_FLAG];
 
 let sql: SQL;
@@ -34,6 +33,9 @@ let lecturerId: string;
 let fixture: SealedActivityFixture;
 
 beforeAll(async () => {
+  // Mutate only at run time: sibling test files share module evaluation and
+  // compare DATABASE_URL against TEST_DATABASE_URL for isolation.
+  process.env.DATABASE_URL = testUrl;
   sql = new Bun.SQL(testUrl);
   await runMigrations(testUrl);
   client = createDatabaseClient(testUrl);
@@ -58,6 +60,7 @@ afterAll(async () => {
   if (previousFlag === undefined)
     delete process.env[CONTEXTUAL_ELIGIBILITY_ACTIVATION_FLAG];
   else process.env[CONTEXTUAL_ELIGIBILITY_ACTIVATION_FLAG] = previousFlag;
+  process.env.DATABASE_URL = devUrl;
   client?.close();
   await sql?.close();
 });

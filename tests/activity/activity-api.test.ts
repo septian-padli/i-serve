@@ -29,7 +29,6 @@ let tempEvidenceDir: string | null = null;
 if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
 if (!originalDevUrl) throw new Error('DATABASE_URL is required');
 assertIsolatedTestDatabase(testUrl, originalDevUrl);
-process.env.DATABASE_URL = testUrl;
 
 let sql: SQL;
 let auth: typeof import('../../src/infrastructure/auth');
@@ -112,6 +111,9 @@ function makeAudioFile(size = 640, type = 'audio/wav') {
 }
 
 beforeAll(async () => {
+  // Mutate only at run time: sibling test files share module evaluation and
+  // compare DATABASE_URL against TEST_DATABASE_URL for isolation.
+  process.env.DATABASE_URL = testUrl;
   tempEvidenceDir = mkdtempSync(join(tmpdir(), 'iserve-m04-api-'));
   process.env.TEMPORARY_EVIDENCE_DIR = tempEvidenceDir;
   sql = new SQL(testUrl, { max: 2 });
