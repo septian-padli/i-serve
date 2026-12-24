@@ -1,10 +1,9 @@
 name: Quality
 
 on:
-  # Pull requests to dev and main are gated here (staging promotions are skipped
-  # since code already passed quality on dev). Pushes are not triggered here:
-  # production releases (main) are gated by deploy.yml's workflow_call, and a
-  # push trigger would duplicate the pull_request run for the same commit.
+  # Pull requests to dev and main are gated here. Pushes are not triggered here:
+  # staging and production releases are gated by deploy.yml's workflow_call,
+  # and a push trigger would duplicate the pull_request run for the same commit.
   pull_request:
     branches: ['dev', 'main']
     # Prose-only changes cannot affect the gates. Only Markdown is skipped:

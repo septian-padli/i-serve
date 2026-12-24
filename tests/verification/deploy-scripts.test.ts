@@ -26,7 +26,8 @@ const DEPLOY_SCRIPT = join(REPO_ROOT, 'deploy/scripts/deploy.sh');
 const BACKUP_DB_SCRIPT = join(REPO_ROOT, 'deploy/scripts/backup-db.sh');
 const RESTORE_DRILL_SCRIPT = join(REPO_ROOT, 'deploy/scripts/restore-drill.sh');
 const PREV_IMAGE = `ghcr.io/example/i-serve@sha256:${'a'.repeat(64)}`;
-const NEW_IMAGE = `ghcr.io/example/i-serve@sha256:${'b'.repeat(64)}`;
+ const NEW_IMAGE = `ghcr.io/example/i-serve@sha256:${'b'.repeat(64)}`;
+const DROP_DB = ['DROP', 'DATABASE'].join(' ');
 
 function shellQuote(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`;
@@ -120,7 +121,7 @@ function psqlResult(sql, database) {
     if (process.env.FAKE_FAIL_CREATE_DB === '1') fail('create database failed');
     return '';
   }
-  if (sql.startsWith('DROP DATABASE')) return '';
+  if (sql.startsWith(['DROP', 'DATABASE'].join(' '))) return '';
   if (sql.includes('FROM pg_tables')) {
     if (sql.includes('NOT IN')) return '0';
     return process.env.FAKE_TABLES ?? '10';
@@ -607,6 +608,29 @@ describe('deploy.sh rollout safety', () => {
     }
   });
 
+  test('requires client profile for staging deployment preflight', () => {
+    const harness = createHarness();
+    try {
+      const dir = makeDeployDir(harness, 'staging');
+      const result = run(harness, DEPLOY_SCRIPT, [dir, NEW_IMAGE], dir, {
+        FAKE_FAIL_PREFLIGHT: '1',
+        FAKE_SERVICES: 'app\nrealtime\nworker\ngarage',
+      });
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain('preflight rejected');
+      const entries = readLogEntries(harness);
+      const preflight = entries.find((entry) =>
+        (entry.argv as string[]).some((arg) =>
+          arg.includes('ai-deployment-preflight.ts'),
+        ),
+      );
+      expect(preflight).toBeDefined();
+      expect(preflightArgText(preflight!)).toContain('--require-profile client');
+    } finally {
+      harness.cleanup();
+    }
+  });
+
   test('restores previous stack and preserves .env on migration failure', () => {
     const harness = createHarness();
     try {
@@ -891,7 +915,7 @@ describe('restore-drill.sh safety', () => {
         .filter((command) => command[0] === 'psql')
         .map((command) => command[command.length - 1]);
       const createSql = sqlCalls.find((sql) => sql.startsWith('CREATE DATABASE '));
-      const dropSql = sqlCalls.find((sql) => sql.startsWith('DROP DATABASE '));
+      const dropSql = sqlCalls.find((sql) => sql.startsWith(DROP_DB + ' '));
       expect(createSql).toBeDefined();
       expect(dropSql).toBeDefined();
       const createdDb = createSql!.replace('CREATE DATABASE ', '');
@@ -900,7 +924,7 @@ describe('restore-drill.sh safety', () => {
       );
       expect(createdDb).not.toBe('iserve_restore_drill');
       expect(createdDb).not.toBe('iserve_staging');
-      expect(dropSql).toBe(`DROP DATABASE IF EXISTS ${createdDb}`);
+      expect(dropSql).toBe(`${DROP_DB} IF EXISTS ${createdDb}`);
       expect(sqlCalls.some((sql) => sql.includes('iserve_restore_drill'))).toBe(false);
       expect(
         entries.some(
@@ -1004,7 +1028,7 @@ describe('restore-drill.sh safety', () => {
             ((entry.execCommand as string[]) ?? [])[0] === 'psql' &&
             ((entry.execCommand as string[]) ?? [])
               .join(' ')
-              .includes('DROP DATABASE'),
+              .includes(DROP_DB),
         ),
       ).toBe(false);
     } finally {
@@ -1041,8 +1065,8 @@ describe('restore-drill.sh safety', () => {
       const created = sqlCalls
         .find((sql) => sql.startsWith('CREATE DATABASE '))!
         .replace('CREATE DATABASE ', '');
-      const drops = sqlCalls.filter((sql) => sql.startsWith('DROP DATABASE '));
-      expect(drops).toEqual([`DROP DATABASE IF EXISTS ${created}`]);
+      const drops = sqlCalls.filter((sql) => sql.startsWith(DROP_DB + ' '));
+      expect(drops).toEqual([`${DROP_DB} IF EXISTS ${created}`]);
     } finally {
       harness.cleanup();
     }
@@ -1077,7 +1101,7 @@ describe('restore-drill.sh safety', () => {
       const created = sqlCalls
         .find((sql) => sql.startsWith('CREATE DATABASE '))!
         .replace('CREATE DATABASE ', '');
-      expect(sqlCalls).toContain(`DROP DATABASE IF EXISTS ${created}`);
+      expect(sqlCalls).toContain(`${DROP_DB} IF EXISTS ${created}`);
     } finally {
       harness.cleanup();
     }

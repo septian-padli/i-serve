@@ -154,10 +154,12 @@ if [[ "$pull_ok" -ne 1 ]]; then
 fi
 
 echo "Checking deployment AI configuration in $ENV_FILE..."
-preflight_args=()
-if [[ "$(basename "$ENV_DIR")" == "production" ]]; then
-  preflight_args+=(--production)
-fi
+ preflight_args=()
+ if [[ "$(basename "$ENV_DIR")" == "staging" ]]; then
+   preflight_args+=(--require-profile client)
+ elif [[ "$(basename "$ENV_DIR")" == "production" ]]; then
+   preflight_args+=(--production --require-profile client)
+ fi
 if ! compose run --rm --no-deps -T app bun \
   scripts/runtime/ai-deployment-preflight.ts --stdin \
   ${preflight_args[@]+"${preflight_args[@]}"} < "$ENV_FILE"; then

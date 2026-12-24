@@ -308,6 +308,7 @@ const DB_EXCLUSIVE_FILES = [
   'tests/database/seed-legal-documents.test.ts',
   'tests/database/seed-profile.test.ts',
   'tests/database/seed.test.ts',
+  'tests/database/staging-content.test.ts',
   'tests/infrastructure/queue-boss.test.ts',
   'tests/integration/access-api.test.ts',
   'tests/integration/catalog-api.test.ts',
@@ -376,12 +377,14 @@ const PURE_CONSERVATIVE_FILES = [
   'tests/results/lecturer-results-search.test.ts',
   'tests/results/student-result-refresh-policy.test.ts',
   'tests/run-3-residuals/r21-01-02-abort-stale.test.ts',
+  'tests/storage/backup-garage-assets.test.ts',
   'tests/storage/backup-object.test.ts',
   'tests/storage/purge-staging-guard.test.ts',
   'tests/vocab-focus/p05-policy.test.ts',
   'tests/student/run-5-ux-a11y.test.tsx',
   'tests/verification/audio-inventory.test.ts',
   'tests/verification/backup-restore-drill.test.ts',
+  'tests/verification/deploy-scripts.test.ts',
 ] as const;
 
 const PURE_ENV_OVERRIDE_FILES = [

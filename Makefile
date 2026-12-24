@@ -15,7 +15,7 @@ TAILSCALE_BIN ?= $(shell command -v tailscale 2>/dev/null || echo /Applications/
 # Recursive (=) on purpose: resolved only when a Tailscale target uses it.
 TS_HOST ?= $(shell "$(TAILSCALE_BIN)" status --json 2>/dev/null | bun -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>{try{const j=JSON.parse(s);process.stdout.write((j.Self?.DNSName||"").replace(/\.$$/,""))}catch{}})')
 
-.PHONY: help dev dev\:net db-reset db-reset\:staging db-migrate db-seed db-seed-full db-seed-accounts db-seed-account db-seed-config db-seed-content db-seed-audio db-seed-banners db-seed-legal db-seed-practice db-seed-assessments db-seed-statistics db-seed-operations db-seed-verify db-seed-summary seed-mock seed-mock-execute seed-live seed-live-execute garage-up garage-verify
+.PHONY: help dev dev\:net db-reset db-reset\:staging db-migrate db-seed db-seed-full db-seed-accounts db-seed-account db-seed-config db-seed-content db-seed-audio db-seed-banners db-seed-legal db-seed-practice db-seed-assessments db-seed-statistics db-seed-operations db-seed-verify db-seed-summary seed-mock seed-mock-execute seed-live seed-live-execute staging-init-plan staging-init staging-reset-plan staging-reset statistics-recompute garage-up garage-verify
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_\\:-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -69,7 +69,7 @@ db-reset: ## Reset, migrate, fully seed and verify the local dataset (destructiv
 	$(MAKE) db-seed-summary
 	@echo 'Done: local database reset, fully seeded and verified.'
 
-db-reset\:staging: ## Reset the public staging demo database over SSH (destructive; FORCE=1, BACKUP=1 optional)
+db-reset\:staging: ## Guarded staging reset over SSH (destructive; STAGING_RESET_AUTHORIZED=1, backup+drill required)
 	@deploy/scripts/db-reset-staging.sh
 
 db-migrate: ## Apply committed Drizzle migrations
@@ -124,6 +124,18 @@ seed-live: ## Preview the live seed profile without writing DB or bucket (SEED_A
 	bun run seed:live $(SEED_ARGS)
 seed-live-execute: ## Execute the live seed profile (SEED_ARGS="--bootstrap-lecturer" when needed)
 	bun run seed:live:execute $(SEED_ARGS)
+staging-init-plan: ## Preview guarded staging live initialization (read-only)
+	bun scripts/database/staging-init.ts --plan
+staging-init: ## Execute guarded staging initialization (FINGERPRINT=<24hex from plan>)
+	@if [ -z "$(FINGERPRINT)" ]; then echo 'FINGERPRINT=<24hex from staging-init-plan> is required' >&2; exit 1; fi
+	bun scripts/database/staging-init.ts --execute --confirm-fingerprint "$(FINGERPRINT)"
+staging-reset-plan: ## Preview guarded destructive staging reset (read-only; requires reset env prerequisites)
+	bun scripts/database/staging-reset.ts --plan
+staging-reset: ## Execute guarded destructive staging reset (FINGERPRINT=<24hex from plan>)
+	@if [ -z "$(FINGERPRINT)" ]; then echo 'FINGERPRINT=<24hex from staging-reset-plan> is required' >&2; exit 1; fi
+	bun scripts/database/staging-reset.ts --execute --confirm-fingerprint "$(FINGERPRINT)"
+statistics-recompute: ## Recompute persisted student statistics (STATS_ARGS="--all-terminal --staging --dry-run")
+	bun scripts/database/recompute-statistics.ts $(STATS_ARGS)
 
 garage-up: ## Start local Garage; native flags create layout, key and bucket
 	docker compose up -d --wait garage-dev

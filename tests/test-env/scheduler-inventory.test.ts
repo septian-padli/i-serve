@@ -221,7 +221,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     expect(rows).toHaveLength(233);
     const csvFiles = rows.map((row) => row.file_path ?? '');
     expect(new Set(csvFiles).size).toBe(233);
-    expect(MANIFEST).toHaveLength(298);
+    expect(MANIFEST).toHaveLength(306);
     const lifecycleDrift: Record<string, true> = {
       'tests/test-env/locking-concurrency.test.ts': true,
       'tests/test-env/runner-shutdown.test.ts': true,
@@ -299,7 +299,11 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         'tests/calibration/compare.test.ts',
         'tests/calibration/oracle.test.ts',
         'tests/conversation/run-5-resilience.test.ts',
+        'tests/database/recompute-statistics.test.ts',
         'tests/database/seed-legal-documents.test.ts',
+        'tests/database/staging-content.test.ts',
+        'tests/database/staging-init.test.ts',
+        'tests/database/staging-reset.test.ts',
         'tests/health/run-5-operational-diagnostics.test.ts',
         'tests/infrastructure/ai/evaluator/evaluator-retry-policy.test.ts',
         'tests/infrastructure/ai/evaluator/gemini-evaluator-adapter-retry.test.ts',
@@ -310,6 +314,8 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         'tests/assessment/withheld-outcomes.test.ts',
         'tests/database/seed-profile-guard.test.ts',
         'tests/database/seed-profile.test.ts',
+        'tests/policy/ai-access-policy.test.ts',
+        'tests/policy/ai-qa-provenance.test.ts',
         'tests/policy/legacy-policy.test.ts',
         'tests/privacy/worker-consent-policy.test.ts',
         'tests/results/reporting-eligibility.test.ts',
@@ -322,6 +328,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         'tests/run-3-residuals/r21-05-assessed-at-ordering.test.ts',
         'tests/run-3-residuals/r21-05-statistics-ordering-h2.test.ts',
         'tests/run-3-residuals/r21-06-synthetic-label.test.ts',
+        'tests/storage/backup-garage-assets.test.ts',
         'tests/student/run-5-ux-a11y.test.tsx',
         'tests/validation/capacity/capacity-readiness.test.ts',
         'tests/validation/cost/accounting.test.ts',
@@ -341,6 +348,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         'tests/validation/uat/validate-package.test.ts',
         'tests/verification/audio-inventory.test.ts',
         'tests/verification/backup-restore-drill.test.ts',
+        'tests/verification/deploy-scripts.test.ts',
         'tests/vocab-focus/p05-hardening.test.ts',
         'tests/vocab-focus/p05-policy.test.ts',
       ].sort(),
@@ -352,7 +360,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
 
   test('current repository inventory reconciles without drift or marker contradictions', () => {
     const reconciliation = reconcileManifest();
-    expect(reconciliation.discovered).toHaveLength(298);
+    expect(reconciliation.discovered).toHaveLength(306);
     expect(reconciliation.unknown).toEqual([]);
     expect(reconciliation.stale).toEqual([]);
     expect(reconciliation.duplicateFiles).toEqual([]);
@@ -389,7 +397,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     ).toBe(true);
   });
 
-  test('44 non-DB non-fast pure/component files route to a slot backend', () => {
+  test('46 non-DB non-fast pure/component files route to a slot backend', () => {
     const routed = MANIFEST.filter(
       (entry) =>
         entry.backend !== 'fast' &&
@@ -403,8 +411,8 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
       routed.filter(
         ({ file }) => !SCHEDULER_TEST_FILES.some((path) => path === file),
       ),
-    ).toHaveLength(44);
-    expect(routed).toHaveLength(44 + SCHEDULER_TEST_FILES.length);
+    ).toHaveLength(46);
+    expect(routed).toHaveLength(46 + SCHEDULER_TEST_FILES.length);
     expect(routed.every((entry) => entry.needsSlot)).toBe(true);
     expect(
       routed.every(
