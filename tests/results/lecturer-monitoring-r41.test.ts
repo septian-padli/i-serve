@@ -22,6 +22,17 @@ if (!originalDevUrl) throw new Error('DATABASE_URL is required');
 assertIsolatedTestDatabase(testUrl, originalDevUrl);
 process.env.DATABASE_URL = testUrl;
 
+const originalPrivacyFlag = process.env.ISERVE_PRIVACY_APPROVED;
+const originalConsentVersion = process.env.RESEARCH_CONSENT_POLICY_VERSION;
+const originalConsentTextEn = process.env.RESEARCH_CONSENT_POLICY_TEXT_EN;
+const originalConsentTextId = process.env.RESEARCH_CONSENT_POLICY_TEXT_ID;
+const TEST_CONSENT_POLICY = 'test-consent-v1';
+
+function restoreEnv(key: string, value: string | undefined) {
+  if (value === undefined) delete process.env[key];
+  else process.env[key] = value;
+}
+
 let sql: SQL;
 let dbClient: DatabaseClient;
 let studentAId = '';
@@ -270,6 +281,10 @@ async function expectPage(params: string) {
   return outcome.page;
 }
 beforeAll(async () => {
+  process.env.ISERVE_PRIVACY_APPROVED = 'true';
+  process.env.RESEARCH_CONSENT_POLICY_VERSION = TEST_CONSENT_POLICY;
+  process.env.RESEARCH_CONSENT_POLICY_TEXT_EN = 'Approved EN test policy';
+  process.env.RESEARCH_CONSENT_POLICY_TEXT_ID = 'Kebijakan ID uji';
   sql = new SQL(testUrl, { max: 2 });
   await sql`DROP SCHEMA IF EXISTS app CASCADE`;
   await sql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
@@ -297,8 +312,19 @@ beforeAll(async () => {
     UPDATE app.users SET name = ${'H5 Student Beta'} WHERE id = ${studentB.authUserId}
   `;
 
+  await sql`
+    INSERT INTO app.research_consents (
+      subject_profile_id, policy_version, scope, decision, recorded_by
+    )
+    VALUES (
+      ${studentBId}, ${TEST_CONSENT_POLICY}, 'protected_processing',
+      'granted', 'test:integration'
+    )
+  `;
   const conv = await createPublishedConversationFixture(sql, {
     synthetic: true,
+    approvedAt: new Date().toISOString(),
+    approvalReference: 'test:integration',
   });
   const activity = await createPublishedActivityFixture(sql, {
     questionCount: 5,
@@ -397,7 +423,8 @@ beforeAll(async () => {
     searchMarker: 'H5 Student Beta',
   });
 
-  // Non-synthetic session: visible to monitoring but excluded from synthetic export.
+  // Eligible non-synthetic participant (approved rubric + active consent):
+  // visible to monitoring but excluded from synthetic export.
   const s9 = await insertSession({
     key: 'b-real',
     studentId: studentBId,
@@ -471,6 +498,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   delete process.env.ENABLE_SYNTHETIC_CSV_EXPORT;
+  restoreEnv('ISERVE_PRIVACY_APPROVED', originalPrivacyFlag);
+  restoreEnv('RESEARCH_CONSENT_POLICY_VERSION', originalConsentVersion);
+  restoreEnv('RESEARCH_CONSENT_POLICY_TEXT_EN', originalConsentTextEn);
+  restoreEnv('RESEARCH_CONSENT_POLICY_TEXT_ID', originalConsentTextId);
   if (dbClient) await dbClient.close();
   if (sql) await sql.close();
   if (originalDevUrl) process.env.DATABASE_URL = originalDevUrl;

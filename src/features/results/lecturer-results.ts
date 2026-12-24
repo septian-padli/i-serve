@@ -9,6 +9,7 @@ import {
   or,
   sql,
   activityConfigurationVersions,
+  aiConfigurationVersions,
   assessmentResults,
   learningUnitVersions,
   learningUnits,
@@ -34,6 +35,7 @@ import {
 import type { DomainFailure } from '../conversation/policy-gate';
 import { getOwnResult } from '../conversation/result-projection';
 import { buildSessionStatus } from '../conversation/session-read';
+import { reportingEligibilitySql } from '../policy/reporting-eligibility';
 import { createExportPseudonymizer } from './export-pseudonym';
 
 type AppDb = DatabaseClient['db'];
@@ -419,7 +421,9 @@ export async function listLecturerResults(
   const parsed = parseResultFilters(searchParams);
   if (!parsed.ok) return parsed;
   const { filters } = parsed;
-  const whereClause = buildFilterConditions(filters);
+  const filterWhere = buildFilterConditions(filters);
+  const eligibility = reportingEligibilitySql();
+  const whereClause = filterWhere ? and(eligibility, filterWhere) : eligibility;
   const sortCol = (() => {
     switch (filters.sort) {
       case 'updatedAt':
@@ -559,7 +563,12 @@ export async function getLecturerResultDetail(
     .from(practiceSessions)
     .innerJoin(userProfiles, eq(userProfiles.id, practiceSessions.studentId))
     .innerJoin(users, eq(users.id, userProfiles.authUserId))
-    .where(eq(practiceSessions.slug, params.sessionSlug))
+    .where(
+      and(
+        eq(practiceSessions.slug, params.sessionSlug),
+        reportingEligibilitySql(),
+      ),
+    )
     .limit(1);
 
   if (!owner) {
@@ -622,7 +631,14 @@ export async function exportLecturerResultsCsv(
   const parsed = parseResultFilters(searchParams);
   if (!parsed.ok) return parsed;
   const filterWhere = buildFilterConditions(parsed.filters);
-  const syntheticOnly = eq(practiceSessions.synthetic, true);
+  // The QA preview CSV remains synthetic-only: participant rows can never
+  // enter even with permissive filters. Synthetic rows satisfy the eligibility
+  // predicate through its synthetic branch, which is exempt from participant
+  // consent, while contradictory provenance tuples are still excluded.
+  const syntheticOnly = and(
+    eq(practiceSessions.synthetic, true),
+    reportingEligibilitySql(),
+  );
   const whereClause = filterWhere
     ? and(syntheticOnly, filterWhere)
     : syntheticOnly;
@@ -686,8 +702,15 @@ export async function exportLecturerResultsCsv(
           eq(assessmentResults.sessionId, practiceSessions.id),
         )
         .leftJoin(
+          aiConfigurationVersions,
+          eq(
+            aiConfigurationVersions.id,
+            practiceSessions.aiConfigurationVersionId,
+          ),
+        )
+        .leftJoin(
           rubricVersions,
-          eq(rubricVersions.id, assessmentResults.rubricVersionId),
+          eq(rubricVersions.id, aiConfigurationVersions.rubricVersionId),
         )
         .where(whereClause)
         .orderBy(desc(practiceSessions.createdAt), desc(practiceSessions.id))
