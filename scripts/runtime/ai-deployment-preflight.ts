@@ -20,6 +20,12 @@ export interface DeploymentAiPreflightOptions {
    * carry synthetic AI into production.
    */
   productionTarget?: boolean;
+  /**
+   * Exact deployment profile the target environment must declare. Client
+   * staging passes `client`, so a missing, `local`, `demo` or `ci` profile
+   * cannot silently bypass client enforcement.
+   */
+  requiredProfile?: DeploymentProfile;
 }
 
 export interface DeploymentAiPreflightResult {
@@ -50,6 +56,8 @@ const REQUIRED_REAL_CREDENTIAL_VARIABLES = [
   'AZURE_SPEECH_KEY',
   'AZURE_SPEECH_REGION',
 ] as const;
+const AI_ACCESS_POLICY_VALUES = ['open', 'internal_qa_only'] as const;
+const PROFILE_SLUG_PATTERN = /^usr-[A-Za-z0-9_-]{22,}$/;
 
 function readValue(
   source: Readonly<Record<string, string | undefined>>,
@@ -70,6 +78,7 @@ export function evaluateDeploymentAiPreflight(
   const rawProfile = source.ISERVE_DEPLOYMENT_PROFILE;
   const profile = rawProfile === undefined ? 'local' : rawProfile.trim();
   const productionTarget = options.productionTarget === true;
+  const requiredProfile = options.requiredProfile ?? null;
   const issues: string[] = [];
   const profileIssue = !(DEPLOYMENT_PROFILES as readonly string[]).includes(
     profile,
@@ -78,8 +87,13 @@ export function evaluateDeploymentAiPreflight(
     issues.push(
       `ISERVE_DEPLOYMENT_PROFILE must be one of ${DEPLOYMENT_PROFILES.join('|')}`,
     );
+  } else if (requiredProfile !== null && profile !== requiredProfile) {
+    issues.push(
+      `ISERVE_DEPLOYMENT_PROFILE must be ${requiredProfile} for --require-profile ${requiredProfile}`,
+    );
   }
-  const strict = productionTarget || profile === 'client';
+  const strict =
+    productionTarget || profile === 'client' || requiredProfile === 'client';
   if (strict) {
     let modesValid = true;
     const syntheticOptIn = readValue(
@@ -116,6 +130,30 @@ export function evaluateDeploymentAiPreflight(
           );
         }
       }
+    }
+  }
+
+  const policy = readValue(source, 'ISERVE_AI_ACCESS_POLICY');
+  if (policy === '') {
+    if (strict) {
+      issues.push(
+        'ISERVE_AI_ACCESS_POLICY must be open or internal_qa_only for client/production deployments',
+      );
+    }
+  } else if (!(AI_ACCESS_POLICY_VALUES as readonly string[]).includes(policy)) {
+    issues.push('ISERVE_AI_ACCESS_POLICY must be open or internal_qa_only');
+  }
+
+  const slugList = readValue(source, 'ISERVE_INTERNAL_QA_PROFILE_SLUGS');
+  if (slugList !== '') {
+    const slugs = slugList
+      .split(',')
+      .map((slug) => slug.trim())
+      .filter((slug) => slug.length > 0);
+    if (!slugs.every((slug) => PROFILE_SLUG_PATTERN.test(slug))) {
+      issues.push(
+        'ISERVE_INTERNAL_QA_PROFILE_SLUGS must contain comma-separated usr-... profile slugs',
+      );
     }
   }
 
@@ -182,6 +220,16 @@ interface CliArguments {
   envFile: string | null;
   stdin: boolean;
   productionTarget: boolean;
+  requiredProfile: DeploymentProfile | null;
+}
+
+function parseRequiredProfile(value: string): DeploymentProfile {
+  if (!(DEPLOYMENT_PROFILES as readonly string[]).includes(value)) {
+    throw new Error(
+      `--require-profile must be one of ${DEPLOYMENT_PROFILES.join('|')}`,
+    );
+  }
+  return value as DeploymentProfile;
 }
 
 export function parseDeploymentPreflightArgs(
@@ -190,6 +238,7 @@ export function parseDeploymentPreflightArgs(
   let envFile: string | null = null;
   let stdin = false;
   let productionTarget = false;
+  let requiredProfile: DeploymentProfile | null = null;
   const queue = [...args];
   while (queue.length > 0) {
     const arg = queue.shift()!;
@@ -199,6 +248,18 @@ export function parseDeploymentPreflightArgs(
     }
     if (arg === '--production') {
       productionTarget = true;
+      continue;
+    }
+    if (arg === '--require-profile') {
+      const value = queue.shift();
+      if (!value) throw new Error('--require-profile requires a profile');
+      requiredProfile = parseRequiredProfile(value);
+      continue;
+    }
+    if (arg.startsWith('--require-profile=')) {
+      const value = arg.slice('--require-profile='.length);
+      if (!value) throw new Error('--require-profile requires a profile');
+      requiredProfile = parseRequiredProfile(value);
       continue;
     }
     if (arg === '--env-file') {
@@ -222,7 +283,7 @@ export function parseDeploymentPreflightArgs(
   if (stdin && envFile !== null) {
     throw new Error('--stdin and an env file path are mutually exclusive');
   }
-  return { envFile, stdin, productionTarget };
+  return { envFile, stdin, productionTarget, requiredProfile };
 }
 
 async function readSource(
@@ -255,6 +316,7 @@ export async function main(args: readonly string[]): Promise<number> {
   }
   const result = evaluateDeploymentAiPreflight(source, {
     productionTarget: cli.productionTarget,
+    requiredProfile: cli.requiredProfile ?? undefined,
   });
   const profileLabel = (DEPLOYMENT_PROFILES as readonly string[]).includes(
     result.profile,
