@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { DatabaseClient } from '../../infrastructure/database/client';
 import {
   activityConfigurationVersions,
