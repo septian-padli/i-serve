@@ -33,7 +33,7 @@ All delivered engineering changes are offline-verified: unit 2356 pass / 4 pre-e
 4. **P18:** `tests/auth/run-5-auth-lifecycle.test.ts` 16 offline lifecycle tests; deterministic OAuth availability test; accumulated stderr/stdout/console log hygiene; evidence matrix aligned to allowed statuses.
 5. **P20:** `scripts/verification/backup-restore-drill.ts` + tests: loopback/test-named DB guard, exact empty target, plain SQL identifier validation, owned temp cleanup, sanitized short-secret redaction, stdin EPIPE handling, sanitized CLI failures, env port/container overrides; drill passes 2134 ms.
 6. **P21:** `tests/health/run-5-operational-diagnostics.test.ts` (minimal health, capability redaction, isolated queue schema, logger redaction) + operator runbook; no bespoke drill coupling.
-7. **P22:** `Dialog`/`Sheet`/`ErrorState` locale props and owned call-site adoption; always-mounted `ConversationObjectivesStatus` polite live region for C09; rendered-markup tests; ADR-108; shared primitives extended only.
+7. **P22:** `Dialog`/`Sheet`/`ErrorState` locale props and owned call-site adoption; always-mounted `ConversationObjectivesStatus` polite live region for C09; rendered-markup tests; ADR-109; shared primitives extended only.
 8. **Integration:** new test files classified in `scripts/test/auto-suite.ts`; scheduler inventory tests reconciled to 248 entries; no modification to Run 4-owned `fast-suite.ts`.
 
 ## 4. Verification summary
@@ -64,7 +64,7 @@ All delivered engineering changes are offline-verified: unit 2356 pass / 4 pre-e
 
 - No real Gemini Live/Evaluator/TTS, Azure Speech, real SMTP delivery, real Google OAuth, physical iOS/Android device, production backup target, production monitoring/alerting or deployment was used or validated.
 - Emulated browser results are not physical-device validation.
-- C09 copy/product/academic wording review remains recommended (ADR-108 records presentation-only change; closing criteria remain unlisted/server-authoritative).
+- C09 copy/product/academic wording review remains recommended (ADR-109 records presentation-only change; closing criteria remain unlisted/server-authoritative).
 - Locale adoption for ErrorState/Dialog/Sheet is partial across many in-tree call sites; run 4-owned screens were not redesigned.
 - Run 4 compatibility is provisional; concurrent worktree was active and uncommitted; conflicts/expected reconciliation listed in `run-4-compatibility.md`.
 - Academic/researcher approvals, owner acceptance and production readiness are not claimed.

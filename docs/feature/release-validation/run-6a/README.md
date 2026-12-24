@@ -24,7 +24,7 @@
 | [speech-validation.md](speech-validation.md), [speech-fixture-matrix.md](speech-fixture-matrix.md) | P03 offline speech validation and fixture matrix |
 | [cost-accounting.md](cost-accounting.md), [cost-scenarios.md](cost-scenarios.md) | P15 accounting, oracle, scenarios and future checklist |
 | [capacity-readiness.md](capacity-readiness.md), [defensive-readiness.md](defensive-readiness.md) | P23 bounded capacity simulation and defensive readiness |
-| [uat-plan.md](uat-plan.md), [uat-student.md](uat-student.md), [uat-lecturer.md](uat-lecturer.md), [uat-researcher.md](uat-researcher.md), [uat-operator.md](uat-operator.md), [uat-acceptance-matrix.csv](uat-acceptance-matrix.csv) | P24 UAT package (prepared, not executed) |
+| [uat-plan.md](uat-plan.md), [uat-student.md](uat-student.md), [uat-lecturer.md](uat-lecturer.md), [uat-researcher.md](uat-researcher.md), [uat-operator.md](uat-operator.md), [uat-journeys.md](uat-journeys.md), [uat-acceptance-matrix.csv](uat-acceptance-matrix.csv), [uat-scenarios.csv](uat-scenarios.csv), [uat-roadmap-traceability.csv](uat-roadmap-traceability.csv) | P24 UAT package (prepared, not executed; 17 scenarios, 9 prerequisites, P24-A01..A20, P01-P24 traceability) |
 
 ## Reproducible validation commands (offline, pure Bun)
 

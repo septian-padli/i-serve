@@ -91,4 +91,16 @@ describe('J6-15..J6-20 offline journey matrix', () => {
       expect(journey.participantLimitation).toMatch(/[Ss]ynthetic/);
     }
   });
+  test('provides a blank result template for every journey', () => {
+    for (const journey of J6_15_TO_J6_20) {
+      expect(journey.blankResultTemplate).toEqual({
+        actual: '',
+        evidence: '',
+        outcome: '',
+        defect: '',
+        retest: '',
+      });
+      expect(Object.values(journey.blankResultTemplate).join('')).toBe('');
+    }
+  });
 });

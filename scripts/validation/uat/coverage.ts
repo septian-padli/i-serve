@@ -53,7 +53,7 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     acceptanceCriteria:
       'Operator records build/version ID, environment identity and release candidate before Run 6B',
     evidence:
-      'uat-plan.md §4; uat-operator.md; validate-package.ts; UAT-RS-04; UAT-RS-06',
+      'uat-plan.md §1.1; uat-operator.md (Versioned environment and release-candidate record); validate-package.ts; UAT-RS-04; UAT-RS-06',
     audience: 'ISOLATION',
     scenarioIds: [],
     prerequisiteIds: ['UAT-RS-04', 'UAT-RS-06'],
@@ -67,7 +67,7 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     acceptanceCriteria:
       'Synthetic accounts provisioned; no real participant identity or public Lecturer escalation',
     evidence:
-      'uat-plan.md §4; uat-operator.md; UAT-ST-01; UAT-LC-01; UAT-LC-05; UAT-RS-06',
+      'uat-plan.md §1.3; uat-operator.md; UAT-ST-01; UAT-LC-01; UAT-LC-05; UAT-RS-06',
     audience: 'MIXED',
     scenarioIds: ['UAT-ST-01', 'UAT-LC-01', 'UAT-LC-05'],
     prerequisiteIds: ['UAT-RS-06'],
@@ -257,11 +257,11 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     id: 'P24-A17',
     area: 'Mobile and desktop physical-device checklist',
     requirement:
-      'Blank physical-device and browser checklist prepared (not executed offline); approved matrix OPEN',
+      'Prepared physical-device and browser checklist (not executed offline)',
     acceptanceCriteria:
-      'Blank checklist template exists in uat-operator.md; approved device/browser matrix remains OPEN until Run 6B; no claimed device validation',
+      'Device/browser matrix (DEV-M01..M03, DEV-D01..D03) recorded PREPARED_NOT_EXECUTED; no claimed device validation',
     evidence:
-      'uat-operator.md (checklist perangkat fisik mobile/desktop dan matriks P19, kosong sampai Run 6B); uat-plan.md §4; UAT-RS-06; UAT-RS-09',
+      'uat-operator.md (Physical-device and browser checklist, DEV-M01..M03 and DEV-D01..D03, blank until Run 6B); uat-plan.md §1.2; UAT-RS-06; UAT-RS-09',
     audience: 'ISOLATION',
     scenarioIds: [],
     prerequisiteIds: ['UAT-RS-06', 'UAT-RS-09'],
@@ -274,9 +274,9 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     requirement:
       'Incident capture, severity classification, escalation and retest workflow',
     acceptanceCriteria:
-      'Release-blocking vs non-blocking rules, blank evidence fields and escalation path defined',
+      'Incident register (INC-001/INC-002), severity rules, escalation path and 6-step retest procedure defined; no executed incident or retest',
     evidence:
-      'uat-operator.md; uat-researcher.md; uat-plan.md; uat-scenarios.csv; UAT-RS-01; UAT-RS-02; UAT-RS-03; UAT-RS-04; UAT-RS-05; UAT-RS-07; UAT-RS-08',
+      'uat-operator.md (Incident register template and Retest procedure); uat-researcher.md; uat-plan.md §1.3; uat-scenarios.csv; UAT-RS-01; UAT-RS-02; UAT-RS-03; UAT-RS-04; UAT-RS-05; UAT-RS-07; UAT-RS-08',
     audience: 'ISOLATION',
     scenarioIds: [],
     prerequisiteIds: [
@@ -297,9 +297,9 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     requirement:
       'Evidence capture contract and sign-off templates with blank result/decision fields',
     acceptanceCriteria:
-      'Scenario CSV and journey templates have blank actual/evidence/result; no fabricated feedback or signature',
+      'Scenario CSV and journey templates have blank Actual/Evidence/Outcome/Defect/Retest; SO-01..SO-04 sign-off template blank; no fabricated feedback or signature',
     evidence:
-      'uat-scenarios.csv; uat-journeys.md; uat-operator.md; validate-package.ts; UAT-RS-04; UAT-RS-06; UAT-RS-07; UAT-RS-08; UAT-RS-09',
+      'uat-scenarios.csv; uat-journeys.md (Run 6B result template and Sign-off template); uat-operator.md (Sign-off template SO-01..SO-04); validate-package.ts; UAT-RS-04; UAT-RS-06; UAT-RS-07; UAT-RS-08; UAT-RS-09',
     audience: 'ISOLATION',
     scenarioIds: [],
     prerequisiteIds: [
@@ -318,9 +318,9 @@ export const P24_UAT_COVERAGE: readonly P24CoverageRow[] = [
     requirement:
       'Full P01-P24 roadmap traceability with accurate OPEN/BLOCKED status',
     acceptanceCriteria:
-      'uat-roadmap-traceability.csv tracks P01..P24 with status and evidence; uat-acceptance-matrix.csv tracks P24-A01..A20; validator enforces full coverage',
+      'uat-roadmap-traceability.csv tracks P01..P24 with status and evidence, matching roadmap-trace.ts; uat-acceptance-matrix.csv tracks P24-A01..A20; validator and coverage tests enforce full coverage without approval claims',
     evidence:
-      'uat-roadmap-traceability.csv (P01..P24 trace); uat-acceptance-matrix.csv (P24-A01..A20); validate-package.ts; coverage.ts; UAT-RS-08',
+      'uat-roadmap-traceability.csv; uat-acceptance-matrix.csv (P24-A01..A20); validate-package.ts; coverage.ts; coverage.test.ts; UAT-RS-08',
     audience: 'ISOLATION',
     scenarioIds: [],
     prerequisiteIds: ['UAT-RS-08'],

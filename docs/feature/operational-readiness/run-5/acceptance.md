@@ -154,7 +154,7 @@ Allowed statuses: `PASS_OFFLINE`, `FIXED_AND_VERIFIED_OFFLINE`, `ALREADY_SATISFI
 
 ## P22 UX and accessibility (`ux-accessibility.md`)
 
-Statuses are summarized from `ux-accessibility.md`; P22-A01..A20 use the brief's numbering (not H5's earlier draft). Highlights: A01/A02 partial parity; A18 C09 FIXED_AND_VERIFIED_OFFLINE (always-mounted live region, server rules unchanged, ADR-108); A14 partial locale adoption; A20 partial reproducible evidence (no formal WCAG).
+Statuses are summarized from `ux-accessibility.md`; P22-A01..A20 use the brief's numbering (not H5's earlier draft). Highlights: A01/A02 partial parity; A18 C09 FIXED_AND_VERIFIED_OFFLINE (always-mounted live region, server rules unchanged, ADR-109); A14 partial locale adoption; A20 partial reproducible evidence (no formal WCAG).
 
 | ID | Status | ID | Status |
 | --- | --- | --- | --- |

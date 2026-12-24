@@ -36,6 +36,23 @@ describe('UAT document and CSV renderer', () => {
     expect(md).toContain('PROPOSED');
   });
 
+  test('renders plan references to named blank templates without approval claims', async () => {
+    const bundle = await loadPackage();
+    const result = validateUatPackage(bundle);
+    const md = renderMarkdown(
+      bundle,
+      P24_UAT_COVERAGE,
+      result.acceptanceCoverage,
+    );
+    expect(md).toContain('DEV-M01..M03');
+    expect(md).toContain('INC-001');
+    expect(md).toContain('SO-01..SO-04');
+    expect(md).toContain('uat-roadmap-traceability.csv');
+    expect(md).not.toMatch(
+      /\b(APPROVED|SIGNED|SIGNED_OFF|PASSED|EXECUTED_UAT|UAT_EXECUTED)\b/,
+    );
+  });
+
   test('renders CSV with header, all participant-facing scenarios and no result data', async () => {
     const bundle = await loadPackage();
     const csv = renderScenarioCsv(
