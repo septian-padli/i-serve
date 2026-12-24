@@ -320,6 +320,9 @@ describe('E2E fixture profile parsing', () => {
     expect(
       E2E_SPEC_FIXTURE_REQUIREMENTS['e2e/run-4-1-browser-acceptance.spec.ts'],
     ).toEqual(['browser', 'realtime']);
+    expect(
+      E2E_SPEC_FIXTURE_REQUIREMENTS['e2e/run-7-1-browser-lifecycle.spec.ts'],
+    ).toEqual(['realtime']);
   });
 });
 

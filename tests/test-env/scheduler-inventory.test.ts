@@ -221,7 +221,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     expect(rows).toHaveLength(233);
     const csvFiles = rows.map((row) => row.file_path ?? '');
     expect(new Set(csvFiles).size).toBe(233);
-    expect(MANIFEST).toHaveLength(279);
+    expect(MANIFEST).toHaveLength(282);
     const lifecycleDrift: Record<string, true> = {
       'tests/test-env/locking-concurrency.test.ts': true,
       'tests/test-env/runner-shutdown.test.ts': true,
@@ -288,6 +288,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         'e2e/run-4-1-browser-acceptance.spec.ts',
         'e2e/run-4-1-contextual-browser.spec.ts',
         'e2e/run-4-1-lecturer-monitoring.spec.ts',
+        'e2e/run-7-1-browser-lifecycle.spec.ts',
         'tests/activity/p04-mixed-answer-assessment.test.ts',
         'tests/activity/p12-contextual-selection.test.ts',
         'tests/activity/p12-hardening.test.ts',
@@ -296,6 +297,8 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         'tests/calibration/oracle.test.ts',
         'tests/conversation/run-5-resilience.test.ts',
         'tests/health/run-5-operational-diagnostics.test.ts',
+        'tests/infrastructure/ai/evaluator/evaluator-retry-policy.test.ts',
+        'tests/infrastructure/ai/evaluator/gemini-evaluator-adapter-retry.test.ts',
         'tests/learning-content/p12-contextual-eligibility.test.ts',
         'tests/realtime/run-5-resilience.test.ts',
         'tests/run-3-residuals/r21-01-02-abort-stale.test.ts',
@@ -333,7 +336,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
 
   test('current repository inventory reconciles without drift or marker contradictions', () => {
     const reconciliation = reconcileManifest();
-    expect(reconciliation.discovered).toHaveLength(279);
+    expect(reconciliation.discovered).toHaveLength(282);
     expect(reconciliation.unknown).toEqual([]);
     expect(reconciliation.stale).toEqual([]);
     expect(reconciliation.duplicateFiles).toEqual([]);
@@ -344,9 +347,9 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     ]);
   });
 
-  test('14 full E2E profiles and 4 realtime profiles reserve effective realtime', () => {
+  test('14 full E2E profiles and 5 realtime profiles reserve effective realtime', () => {
     const e2eEntries = MANIFEST.filter((entry) => entry.backend === 'e2e');
-    expect(e2eEntries).toHaveLength(32);
+    expect(e2eEntries).toHaveLength(33);
     const full = e2eEntries.filter(
       (entry) => entry.fixtureProfile === 'e2e_full',
     );
@@ -355,13 +358,13 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     const realtime = e2eEntries.filter(
       (entry) => entry.executionCategory === 'e2e_realtime',
     );
-    expect(realtime).toHaveLength(4);
+    expect(realtime).toHaveLength(5);
     expect(realtime.every((entry) => entry.effectiveRealtime)).toBe(true);
     expect(e2eEntries.filter((entry) => entry.realtimeRequired)).toHaveLength(
-      4,
+      5,
     );
     expect(e2eEntries.filter((entry) => entry.effectiveRealtime)).toHaveLength(
-      18,
+      19,
     );
     expect(
       e2eEntries
@@ -370,7 +373,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     ).toBe(true);
   });
 
-  test('42 non-DB non-fast pure/component files route to a slot backend', () => {
+  test('44 non-DB non-fast pure/component files route to a slot backend', () => {
     const routed = MANIFEST.filter(
       (entry) =>
         entry.backend !== 'fast' &&
@@ -384,8 +387,8 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
       routed.filter(
         ({ file }) => !SCHEDULER_TEST_FILES.some((path) => path === file),
       ),
-    ).toHaveLength(42);
-    expect(routed).toHaveLength(42 + SCHEDULER_TEST_FILES.length);
+    ).toHaveLength(44);
+    expect(routed).toHaveLength(44 + SCHEDULER_TEST_FILES.length);
     expect(routed.every((entry) => entry.needsSlot)).toBe(true);
     expect(
       routed.every(
