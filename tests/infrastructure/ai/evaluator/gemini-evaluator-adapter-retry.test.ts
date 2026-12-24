@@ -92,34 +92,35 @@ describe('GeminiEvaluatorAdapter retry metadata and cancellation', () => {
     [429, 'EVALUATOR_RATE_LIMITED', 'transient'],
     [500, 'EVALUATOR_UNAVAILABLE', 'transient'],
     [503, 'EVALUATOR_UNAVAILABLE', 'transient'],
-  ] as const)(
-    'maps HTTP %i to %s (%s)',
-    async (status, code, failureClass) => {
-      const adapter = new GeminiEvaluatorAdapter(
-        { apiKey: 'secret-gemini-key', model: 'gemini-2.5-flash' },
-        {
-          fetchImpl: (async () =>
-            new Response('provider error', { status })) as unknown as typeof fetch,
-        },
-      );
-      let caught: unknown;
-      try {
-        await adapter.evaluate(makeInput());
-      } catch (error) {
-        caught = error;
-      }
-      expect(caught).toBeInstanceOf(GeminiEvaluatorError);
-      expect((caught as GeminiEvaluatorError).code).toBe(code);
-      expect(classifyEvaluatorFailure(caught).failureClass).toBe(failureClass);
-    },
-  );
+  ] as const)('maps HTTP %i to %s (%s)', async (status, code, failureClass) => {
+    const adapter = new GeminiEvaluatorAdapter(
+      { apiKey: 'secret-gemini-key', model: 'gemini-2.5-flash' },
+      {
+        fetchImpl: (async () =>
+          new Response('provider error', {
+            status,
+          })) as unknown as typeof fetch,
+      },
+    );
+    let caught: unknown;
+    try {
+      await adapter.evaluate(makeInput());
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(GeminiEvaluatorError);
+    expect((caught as GeminiEvaluatorError).code).toBe(code);
+    expect(classifyEvaluatorFailure(caught).failureClass).toBe(failureClass);
+  });
 
   test('classifies invalid JSON provider responses as malformed', async () => {
     const adapter = new GeminiEvaluatorAdapter(
       { apiKey: 'secret-gemini-key', model: 'gemini-2.5-flash' },
       {
         fetchImpl: (async () =>
-          new Response('not json {', { status: 200 })) as unknown as typeof fetch,
+          new Response('not json {', {
+            status: 200,
+          })) as unknown as typeof fetch,
       },
     );
     let caught: unknown;
@@ -167,10 +168,9 @@ describe('GeminiEvaluatorAdapter retry metadata and cancellation', () => {
       },
     );
     const controller = new AbortController();
-    const pending = adapter.evaluate(
-      makeInput({ signal: controller.signal }),
-      { signal: controller.signal },
-    );
+    const pending = adapter.evaluate(makeInput({ signal: controller.signal }), {
+      signal: controller.signal,
+    });
     await responseReady.promise;
     controller.abort();
     releaseResponse.resolve(new Response('{}', { status: 200 }));

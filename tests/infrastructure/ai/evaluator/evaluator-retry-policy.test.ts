@@ -73,9 +73,9 @@ describe('evaluator retry taxonomy', () => {
   });
 
   test('classifies unclassified errors conservatively as permanent', () => {
-    expect(classifyEvaluatorFailure(new Error('unexpected bug')).failureClass).toBe(
-      'permanent',
-    );
+    expect(
+      classifyEvaluatorFailure(new Error('unexpected bug')).failureClass,
+    ).toBe('permanent');
     expect(classifyEvaluatorFailure('not an error').failureClass).toBe(
       'permanent',
     );
@@ -101,12 +101,8 @@ describe('parseRetryAfterMs', () => {
   test('parses seconds and HTTP dates bounded at zero', () => {
     expect(parseRetryAfterMs('2', 1_000)).toBe(2_000);
     expect(parseRetryAfterMs('0', 1_000)).toBe(0);
-    expect(
-      parseRetryAfterMs(new Date(5_000).toUTCString(), 1_000),
-    ).toBe(4_000);
-    expect(
-      parseRetryAfterMs(new Date(500).toUTCString(), 1_000),
-    ).toBe(0);
+    expect(parseRetryAfterMs(new Date(5_000).toUTCString(), 1_000)).toBe(4_000);
+    expect(parseRetryAfterMs(new Date(500).toUTCString(), 1_000)).toBe(0);
     expect(parseRetryAfterMs(null, 1_000)).toBeUndefined();
     expect(parseRetryAfterMs('', 1_000)).toBeUndefined();
     expect(parseRetryAfterMs('not-a-date', 1_000)).toBeUndefined();
@@ -448,9 +444,9 @@ describe('runEvaluatorAttempts', () => {
 
 describe('abortableEvaluatorSleep', () => {
   test('rejects pre-aborted and aborted pending delays promptly', async () => {
-    await expect(abortableEvaluatorSleep(10, abortedSignal())).rejects.toMatchObject(
-      { name: 'AbortError' },
-    );
+    await expect(
+      abortableEvaluatorSleep(10, abortedSignal()),
+    ).rejects.toMatchObject({ name: 'AbortError' });
     await abortableEvaluatorSleep(0);
 
     const controller = new AbortController();

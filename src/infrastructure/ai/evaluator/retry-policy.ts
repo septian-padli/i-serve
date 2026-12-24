@@ -158,8 +158,7 @@ export interface EvaluatorAttemptFailure {
 }
 
 export type EvaluatorAttemptOutcome<T> =
-  | { ok: true; value: T }
-  | { ok: false; failure: EvaluatorAttemptFailure };
+  { ok: true; value: T } | { ok: false; failure: EvaluatorAttemptFailure };
 
 export interface EvaluatorAttemptContext {
   attempt: number;
@@ -174,7 +173,9 @@ export interface RunEvaluatorAttemptsOptions<T> {
   now?: () => number;
   sleep?: (delayMs: number, signal?: AbortSignal) => Promise<void>;
   signal?: AbortSignal;
-  attempt: (context: EvaluatorAttemptContext) => Promise<EvaluatorAttemptOutcome<T>>;
+  attempt: (
+    context: EvaluatorAttemptContext,
+  ) => Promise<EvaluatorAttemptOutcome<T>>;
   onRetryScheduled?: (info: {
     attempt: number;
     delayMs: number;
@@ -248,8 +249,7 @@ export async function runEvaluatorAttempts<T>(
     if (now() >= deadlineAtMs) {
       return {
         ok: false,
-        failureCode:
-          attempts === 0 ? 'EVALUATOR_TIMEOUT' : lastFailureCode,
+        failureCode: attempts === 0 ? 'EVALUATOR_TIMEOUT' : lastFailureCode,
         attempts,
       };
     }

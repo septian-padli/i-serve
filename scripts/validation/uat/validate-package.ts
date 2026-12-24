@@ -432,7 +432,8 @@ export function validateForwardCorrection(
       `forward correction must preserve 20 acceptance criteria (found ${correctedCoverage.length})`,
     );
   }
-  if (correctedCoverage.some((row) => !ACCEPTANCE_IDS.includes(row.id))) {
+  const acceptanceIdSet = new Set<string>(ACCEPTANCE_IDS);
+  if (correctedCoverage.some((row) => !acceptanceIdSet.has(row.id))) {
     errors.push(
       'forward correction must not add acceptance criteria beyond P24-A01..P24-A20',
     );
