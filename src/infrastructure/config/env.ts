@@ -140,6 +140,35 @@ const serverEnvironmentSchema = z.object({
    * provider credentials and model IDs. Per-capability overrides
    * (`AI_<CAPABILITY>_MODE`) fall back to `AI_PROVIDER_MODE`.
    */
+  /**
+   * Server-owned access policy for paid AI capabilities. `open` preserves the
+   * existing behavior; `internal_qa_only` limits AI session creation to opaque
+   * profile slugs listed in `ISERVE_INTERNAL_QA_PROFILE_SLUGS`. An empty value
+   * is treated fail-closed as `internal_qa_only` for `client` deployments and
+   * as `open` only for local/ci/demo profiles. Deployment preflight requires an
+   * explicit value for client/production targets.
+   */
+  ISERVE_AI_ACCESS_POLICY: z.enum(['', 'open', 'internal_qa_only']).default(''),
+  /**
+   * Comma-separated opaque `usr-...` profile slugs allowed to create AI-backed
+   * sessions when the access policy is `internal_qa_only`. Slugs are resolved
+   * server-side from the database; client flags, email patterns, model choices
+   * and lesson identity never grant access.
+   */
+  ISERVE_INTERNAL_QA_PROFILE_SLUGS: z
+    .string()
+    .trim()
+    .default('')
+    .refine(
+      (value) =>
+        value === '' ||
+        value
+          .split(',')
+          .map((slug) => slug.trim())
+          .filter((slug) => slug.length > 0)
+          .every((slug) => /^usr-[A-Za-z0-9_-]{22,}$/.test(slug)),
+      'ISERVE_INTERNAL_QA_PROFILE_SLUGS must contain comma-separated usr-... profile slugs',
+    ),
   AI_PROVIDER_MODE: z.enum(['mock', 'real']).default('mock'),
   AI_LIVE_MODE: z.union([z.enum(['mock', 'real']), z.literal('')]).default(''),
   AI_EVALUATOR_MODE: z
