@@ -156,6 +156,27 @@ function makeAggregate(
     ],
     r04HardGates: {
       coldTotalSql: { beforeMean: 100, afterMean: 40 },
+      coldDataGet: {
+        beforeMean: 2,
+        afterMean: 2,
+        afterMax: 2,
+        cohort50AfterMax: 2,
+        afterFailed: 0,
+      },
+      warmFreshDataGet: {
+        beforeMean: 0,
+        afterMean: 0,
+        afterMax: 0,
+        afterFailed: 0,
+      },
+      authorizationGet: {
+        coldBeforeMean: 2,
+        coldAfterMean: 2,
+        warmBeforeMean: 1,
+        warmAfterMean: 1,
+        coldPass: true,
+        warmPass: true,
+      },
     },
     mainJourneyTotals: {
       [`${catalog}|warm`]: {
@@ -439,6 +460,32 @@ describe('FH-09 synthetic producer-to-evaluator integration', () => {
       expect(result.strictVerdict).toBe('PASS');
       expect(result.strictPass).toBe(true);
     });
+  });
+
+  test('1b. supplementary aggregate hard-gate failure flips strict verdict', () => {
+    withSynthetic(
+      (dir, _aggregate, manifest) => {
+        const result = evaluate(manifest, dir);
+        expect(result.supplementaryPerformance.status).toBe('FAIL');
+        expect(result.supplementaryPerformance.checks).toContainEqual(
+          expect.objectContaining({
+            id: 'supplementary_warm_fresh_data_get',
+            status: 'FAIL',
+          }),
+        );
+        expect(result.strictVerdict).toBe('FAIL');
+        expect(result.strictPass).toBe(false);
+      },
+      {
+        mutateAggregate: (aggregate) => {
+          // Synthetic aggregate fixture shape mirrors the R04 producer.
+          const hardGates = aggregate.r04HardGates as {
+            warmFreshDataGet: { afterMean: number };
+          };
+          hardGates.warmFreshDataGet.afterMean = 1;
+        },
+      },
+    );
   });
 
   test('2. unrelated zero-valued pointer cannot substitute a required metric', () => {

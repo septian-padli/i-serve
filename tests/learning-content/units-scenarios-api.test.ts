@@ -11,7 +11,7 @@ import {
 } from '../../src/contracts/dto';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { runMigrations } from '../../scripts/database/migrate';
-import { createProfile } from '../database/helpers';
+import { createProfile, createSealedAiBundle } from '../database/helpers';
 import { closeAuth, getAuth } from '../../src/infrastructure/auth';
 
 const BASE_URL = 'http://localhost:3000';
@@ -572,6 +572,32 @@ describe('M02 Units, Scenarios, and Student Learning Catalog API', () => {
     );
     expect(putConv.status).toBe(200);
     let convEtag = putConv.headers.get('etag')!;
+    const conversationAi = await createSealedAiBundle(sql, 'conversation');
+    await sql`
+      UPDATE app.activity_configuration_versions acv
+      SET ai_configuration_version_id = ${conversationAi.aiConfigurationVersionId}
+      FROM app.activity_configurations ac, app.scenarios sc
+      WHERE acv.configuration_id = ac.id
+        AND ac.scenario_id = sc.id
+        AND sc.slug = 'reservation-call'
+        AND ac.activity_type = 'conversation'
+        AND acv.sealed_at IS NULL
+    `;
+    const refreshedConv = await activityTypeRoute.GET(
+      new Request(
+        `${BASE_URL}/api/v1/units/telephone-courtesy/scenarios/reservation-call/activities/conversation`,
+        { headers: { cookie: lecturerCookie } },
+      ),
+      {
+        params: Promise.resolve({
+          unitSlug: 'telephone-courtesy',
+          scenarioSlug: 'reservation-call',
+          activityType: 'conversation',
+        }),
+      },
+    );
+    expect(refreshedConv.status).toBe(200);
+    convEtag = refreshedConv.headers.get('etag')!;
 
     const pubConv = await activityPublishRoute.POST(
       new Request(

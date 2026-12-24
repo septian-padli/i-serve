@@ -888,6 +888,7 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
       scoreMax: '10',
       approvedAt: new Date().toISOString(),
       approvalReference: `test-approval-${suffix}`,
+      synthetic: false,
     });
     const fixtureF = await createPublishedActivityFixture(sql, {
       ...fixtureOptions,
@@ -931,9 +932,24 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
       finalScore: '0',
     });
     const previousPrivacy = process.env.ISERVE_PRIVACY_APPROVED;
+    const previousConsentPolicy = process.env.RESEARCH_CONSENT_POLICY_VERSION;
+    const previousConsentPolicyEn = process.env.RESEARCH_CONSENT_POLICY_TEXT_EN;
+    const previousConsentPolicyId = process.env.RESEARCH_CONSENT_POLICY_TEXT_ID;
     process.env.ISERVE_PRIVACY_APPROVED = 'true';
+    process.env.RESEARCH_CONSENT_POLICY_VERSION = 'test-consent-v1';
+    process.env.RESEARCH_CONSENT_POLICY_TEXT_EN = 'Approved EN test policy';
+    process.env.RESEARCH_CONSENT_POLICY_TEXT_ID = 'Kebijakan ID uji';
     let sessionE: { id: string; slug: string };
     try {
+      await sql`
+        INSERT INTO app.research_consents (
+          subject_profile_id, policy_version, scope, decision, recorded_by
+        )
+        VALUES (
+          ${studentProfileId}, 'test-consent-v1', 'protected_processing',
+          'granted', 'test:integration'
+        )
+      `;
       sessionE = await createSession(fixtureE, studentCookie, {
         assessmentStatus: 'completed',
         finalScore: '9',
@@ -942,6 +958,17 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
       if (previousPrivacy === undefined)
         delete process.env.ISERVE_PRIVACY_APPROVED;
       else process.env.ISERVE_PRIVACY_APPROVED = previousPrivacy;
+      if (previousConsentPolicy === undefined)
+        delete process.env.RESEARCH_CONSENT_POLICY_VERSION;
+      else process.env.RESEARCH_CONSENT_POLICY_VERSION = previousConsentPolicy;
+      if (previousConsentPolicyEn === undefined)
+        delete process.env.RESEARCH_CONSENT_POLICY_TEXT_EN;
+      else
+        process.env.RESEARCH_CONSENT_POLICY_TEXT_EN = previousConsentPolicyEn;
+      if (previousConsentPolicyId === undefined)
+        delete process.env.RESEARCH_CONSENT_POLICY_TEXT_ID;
+      else
+        process.env.RESEARCH_CONSENT_POLICY_TEXT_ID = previousConsentPolicyId;
     }
     const sessionF = await createSession(fixtureF, studentCookie, {
       assessmentStatus: 'completed',

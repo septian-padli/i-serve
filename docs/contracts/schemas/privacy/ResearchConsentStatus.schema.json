@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:ResearchConsentStatus",
+  "title": "ResearchConsentStatus",
+  "type": "object",
+  "required": ["policy", "consent"],
+  "additionalProperties": false,
+  "properties": {
+    "policy": {
+      "type": "object",
+      "required": ["configured", "version", "scope", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "configured": { "type": "boolean" },
+        "version": { "type": ["string", "null"] },
+        "scope": { "const": "protected_processing" },
+        "text": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["en", "id"],
+              "additionalProperties": false,
+              "properties": {
+                "en": { "type": "string" },
+                "id": { "type": "string" }
+              }
+            },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "consent": {
+      "type": "object",
+      "required": [
+        "active",
+        "state",
+        "effectiveRecordId",
+        "effectiveDecision",
+        "effectivePolicyVersion",
+        "recordedAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "active": { "type": "boolean" },
+        "state": {
+          "type": "string",
+          "enum": [
+            "active",
+            "missing",
+            "withdrawn",
+            "stale_policy",
+            "scope_mismatch",
+            "invalid"
+          ]
+        },
+        "effectiveRecordId": { "type": ["string", "null"] },
+        "effectiveDecision": {
+          "oneOf": [{ "enum": ["granted", "withdrawn"] }, { "type": "null" }]
+        },
+        "effectivePolicyVersion": { "type": ["string", "null"] },
+        "recordedAt": { "type": ["string", "null"], "format": "date-time" }
+      }
+    }
+  }
+}

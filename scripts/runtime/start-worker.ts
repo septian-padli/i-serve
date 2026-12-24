@@ -39,6 +39,7 @@ async function main() {
     evaluatorAdapter: adapters.evaluator,
     vocabFeedbackGenerator,
     orphanSweepIntervalMs: 60_000,
+    assessmentReconcileIntervalMs: environment.ASSESSMENT_RECONCILE_INTERVAL_MS,
     audioOrphanSweepIntervalMs: environment.AUDIO_ORPHAN_RECONCILE_INTERVAL_MS,
     audioOrphanGraceMs: environment.AUDIO_ORPHAN_RECONCILE_GRACE_MS,
     audioOrphanBatchLimit: environment.AUDIO_ORPHAN_RECONCILE_BATCH_LIMIT,

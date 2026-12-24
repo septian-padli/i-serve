@@ -507,8 +507,10 @@ BR-005:
   status: mapped; implementation/academic acceptance not verified
 BR-006:
   operations:
-  - getOwnResult
   - exportResults
+  - getOwnResult
+  - getResearchConsentStatus
+  - recordResearchConsentDecision
   other_contracts:
   - 'README and realtime protocol: temporary only, cleanup/retention gates'
   status: mapped; implementation/academic acceptance not verified

@@ -78,6 +78,8 @@ const FAST_CONSERVATIVE: Record<string, string> = {
   'src/features/student/activity-practice.test.tsx': 'env_override',
   'src/lib/query/access-batch.test.ts': 'env_override',
   'src/lib/query/assessment-polling.test.ts': 'process_global_state',
+  'tests/privacy/research-consent.test.ts': 'env_override',
+  'tests/privacy/research-consent-subject.test.ts': 'env_override',
 };
 
 const FAST_TEST_ENV_TEMP = new Set<string>([
@@ -105,6 +107,8 @@ const FAST_TEMP_FILESYSTEM = new Set<string>([
   'tests/test-env/config-metadata.test.ts',
   'tests/infrastructure/fast-suite.test.ts',
   'tests/infrastructure/preflight-root.test.ts',
+  'tests/validation/cost/oracle-agreement.test.ts',
+  'tests/validation/uat/validate-package.test.ts',
   'tests/verification/artifact-boundary.test.ts',
 ]);
 
@@ -210,17 +214,24 @@ const E2E_FIXTURE_PROFILES: ReadonlyArray<readonly [string, string]> = [
   ['e2e/r02-catalog.spec.ts', 'e2e_dashboard'],
   ['e2e/remediation.spec.ts', 'e2e_browser,dashboard'],
   ['e2e/route-matrix.spec.ts', 'e2e_browser'],
+  ['e2e/run-3-1-browser.spec.ts', 'e2e_browser,dashboard'],
+  ['e2e/run-4-1-browser-acceptance.spec.ts', 'e2e_browser,realtime'],
+  ['e2e/run-4-1-contextual-browser.spec.ts', 'e2e_browser'],
+  ['e2e/run-4-1-lecturer-monitoring.spec.ts', 'e2e_browser'],
   ['e2e/sign-in-methods.spec.ts', 'e2e_full'],
   ['e2e/student-auth.spec.ts', 'e2e_full'],
   ['e2e/student-journeys.spec.ts', 'e2e_realtime'],
   ['e2e/ui-refinement.spec.ts', 'e2e_full'],
   ['e2e/vocab-focus-b05.spec.ts', 'e2e_full'],
+  ['e2e/zz-run-2-1-worker-result.spec.ts', 'e2e_realtime'],
 ];
 
 function e2eEntries(): ManifestEntry[] {
   return E2E_FIXTURE_PROFILES.map(([file, fixtureProfile]): ManifestEntry => {
-    const realtimeCategory = fixtureProfile === 'e2e_realtime';
-    const effectiveRealtime = realtimeCategory || fixtureProfile === 'e2e_full';
+    const profiles = fixtureProfile.split(',');
+    const realtimeCategory =
+      profiles.includes('e2e_realtime') || profiles.includes('realtime');
+    const effectiveRealtime = realtimeCategory || profiles.includes('e2e_full');
     return {
       file,
       suite: 'e2e',
@@ -257,6 +268,13 @@ const DB_EXCLUSIVE_FILES = [
   'tests/activity/activity-api.test.ts',
   'tests/activity/assess-activity.test.ts',
   'tests/activity/b04-catch-the-point.test.ts',
+  'tests/activity/p12-contextual-selection.test.ts',
+  'tests/activity/p12-hardening.test.ts',
+  'tests/run-3-residuals/r21-03-04-withheld-statistics.test.ts',
+  'tests/run-3-residuals/r21-05-assessed-at-ordering.test.ts',
+  'tests/run-3-residuals/r21-05-statistics-ordering-h2.test.ts',
+  'tests/run-3-residuals/r21-06-synthetic-label.test.ts',
+  'tests/vocab-focus/p05-hardening.test.ts',
   'tests/auth/account-security-email.test.ts',
   'tests/auth/auth-email-lifecycle-integration.test.ts',
   'tests/auth/auth.test.ts',
@@ -291,23 +309,37 @@ const DB_EXCLUSIVE_FILES = [
   'tests/integration/pg-boss-concurrency.test.ts',
   'tests/integration/pg-boss.test.ts',
   'tests/learning-content/activities-assets-api.test.ts',
+  'tests/learning-content/ai-config-publication.test.ts',
   'tests/learning-content/historical-schema-upgrade.test.ts',
   'tests/learning-content/question-academic-metadata.test.ts',
   'tests/learning-content/student-answer-key-confidentiality.test.ts',
   'tests/learning-content/units-scenarios-api.test.ts',
+  'tests/privacy/research-consent-lifecycle.test.ts',
+  'tests/privacy/consent-api-db.test.ts',
+  'tests/privacy/evidence-cleanup-minimization.test.ts',
   'tests/results/dashboard-aggregates-api.test.ts',
   'tests/results/export-security.test.ts',
+  'tests/results/export-concurrency.test.ts',
+  'tests/results/lecturer-monitoring-filters-r41.test.ts',
+  'tests/results/lecturer-monitoring-r41.test.ts',
+  'tests/results/lecturer-monitoring-reconciliation.test.ts',
   'tests/results/results-statistics-api.test.ts',
+  'tests/results/student-results-states.test.ts',
+  'tests/results/student-result-refresh.test.tsx',
   'tests/vocab-focus/assess-vocab.test.ts',
   'tests/vocab-focus/vocab-api.test.ts',
   'tests/worker/assess-conversation.test.ts',
+  'tests/worker/assess-recovery.test.ts',
   'tests/realtime/gateway.test.ts',
+  'tests/auth/run-5-auth-lifecycle.test.ts',
+  'tests/realtime/run-5-resilience.test.ts',
 ] as const;
 
 const DB_CONSERVATIVE_FILES = [
   'tests/database/fk-indexes.test.ts',
   'tests/health/capabilities.test.ts',
   'tests/health/readiness.test.ts',
+  'tests/health/run-5-operational-diagnostics.test.ts',
   'tests/integration/health.test.ts',
   'tests/learning-content/audio-generation-pipeline.test.ts',
   'tests/learning-content/gemini-tts-integration.test.ts',
@@ -315,9 +347,12 @@ const DB_CONSERVATIVE_FILES = [
 
 const PURE_CONSERVATIVE_FILES = [
   'src/components/patterns/data-table/use-data-table-url-state.test.ts',
+  'tests/activity/p04-mixed-answer-assessment.test.ts',
   'tests/auth/email-verification-email.test.ts',
   'tests/auth/invitations-email-template.test.ts',
   'tests/auth/password-recovery-email.test.ts',
+  'tests/calibration/compare.test.ts',
+  'tests/calibration/oracle.test.ts',
   'tests/database/assessment-fixtures.test.ts',
   'tests/database/reset.test.ts',
   'tests/database/seed-anchor.test.ts',
@@ -327,10 +362,17 @@ const PURE_CONSERVATIVE_FILES = [
   'tests/infrastructure/config/tts-provider-config.test.ts',
   'tests/infrastructure/queue-boss-startup-timeout.test.ts',
   'tests/integration/ws-loopback.test.ts',
+  'tests/learning-content/p12-contextual-eligibility.test.ts',
   'tests/learning-content/student-catalog-view.test.ts',
   'tests/results/lecturer-results-search.test.ts',
+  'tests/results/student-result-refresh-policy.test.ts',
+  'tests/run-3-residuals/r21-01-02-abort-stale.test.ts',
   'tests/storage/backup-object.test.ts',
   'tests/storage/purge-staging-guard.test.ts',
+  'tests/vocab-focus/p05-policy.test.ts',
+  'tests/student/run-5-ux-a11y.test.tsx',
+  'tests/verification/audio-inventory.test.ts',
+  'tests/verification/backup-restore-drill.test.ts',
 ] as const;
 
 const PURE_ENV_OVERRIDE_FILES = [
@@ -348,6 +390,7 @@ const PURE_PROCESS_GLOBAL_FILES = [
   'tests/auth/password-recovery-guard.test.ts',
   'tests/infrastructure/auth-client-ip.test.ts',
   'tests/infrastructure/auth-rate-limit.test.ts',
+  'tests/conversation/run-5-resilience.test.ts',
 ] as const;
 
 const PURE_TEST_ENV_FILES = [
@@ -397,7 +440,9 @@ function baseSuiteEntry(
 
 function dbExclusiveEntries(): ManifestEntry[] {
   return DB_EXCLUSIVE_FILES.map((file): ManifestEntry => {
-    const gateway = file === 'tests/realtime/gateway.test.ts';
+    const gateway =
+      file === 'tests/realtime/gateway.test.ts' ||
+      file === 'tests/realtime/run-5-resilience.test.ts';
     const subprocess =
       file === 'tests/database/database.test.ts' ||
       file === 'tests/integration/pg-boss-concurrency.test.ts';

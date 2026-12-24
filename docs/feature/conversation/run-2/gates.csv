@@ -1,0 +1,16 @@
+gate,command,scope,status,exit_code,duration,pass,fail,skip,notes
+G01,bun run format:check,Prettier matched files,PASS,0,11.3s,0,0,0,All matched files use Prettier code style.
+G02,bun run lint,Repository-wide ESLint,PASS,0,37.8s,0,0,0,0 errors; 2 pre-existing warnings (scripts/benchmark/r06/media-reuse-bench.ts:126; src/features/student/activity-practice.tsx:454).
+G03,bun run typecheck,tsc --noEmit,PASS,0,n/a,0,0,0,No TypeScript errors.
+G04,"bun run contracts:verify && bun run contracts:fixtures && bun run contracts:test",Contracts/fixtures/contract tests,PASS,0,n/a,478,0,0,Redocly valid; fixtures 77 (38 valid/39 invalid/32 roots); contract tests 478 pass.
+G05,bun run test:fast,Fast allowlist suite,PASS,0,8.6s,1347,0,0,105 files; includes speech-pronunciation-policy and academic-parity.
+G06,bun run test:unit,Complete unit suite (disposable PostgreSQL 18.3),PASS,0,143.1s,2194,0,4,199 files / 2198 tests; 4 pre-existing skips.
+G07,bun run test:integration,Integration suite (disposable PostgreSQL 18.3),PASS,0,6.6s,57,0,2,7 files / 59 tests; 2 pre-existing skips.
+G08,Targeted integrated DB/API tests,Conversation/assessment/recovery/publication tests,PASS,0,n/a,72,0,0,P07 6 (incl. draft spoof); P14 6 (incl. cached speech); assess-conversation 5; B04 24; assets API 3; seed+metadata 21; new pure 7 (not additive with suites).
+G09,Full serialized Playwright E2E,Full browser regression,NOT_RUN,n/a,n/a,0,0,0,Not executed after runtime change; foreign t1/t2 slots untouched; P02-A16 browser journey pending.
+G10,"bun run build && bun run test:artifacts",Local production build + artifact checks,PASS,0,22.7s,8,0,0,build key a119269d87d9; BUILD_ID Z5d0uYo3f6S0YMl5AzDIl; 8 artifact checks passed.
+G11,Migration/upgrade verification,Migration scope,PASS_SCOPE_LIMITED,0,n/a,0,0,0,No schema/migration change; fresh DB migrations and historical-schema-upgrade test passed in unit suite.
+G12,assess-recovery.test.ts,P14 fault injection recovery,PASS,0,3.9s,6,0,0,Missed dispatch/stale claim/duplicate/stale failure/cached speech reassessment/statistics failure.
+G13,academic-parity.test.ts + manifest,Academic source reconciliation,PASS,0,0.3s,3,0,0,80 items / 55 vocabulary entries / manifest committed; original DOCX re-extraction not performed.
+G14,Process/environment inspection,Offline isolation observation,PASS_OBSERVED,0,n/a,0,0,0,Mock modes and cleared real keys; disposable local PostgreSQL; no observed external provider/SMTP traffic (no host packet capture).
+G15,Git/evidence/worktree reconciliation,Scope and evidence integrity,PASS,0,n/a,0,0,0,Child branches merged --no-ff; owner .gitignore and untracked PNG preserved; no push/reset/worktree deletion.

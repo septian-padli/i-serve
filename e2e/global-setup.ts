@@ -2,6 +2,7 @@ import { SQL } from 'bun';
 import { randomBytes } from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
+import { startTestSmtpServer } from '../tests/setup/test-smtp-server';
 import { runMigrations } from '../scripts/database/migrate';
 import { parseDatabaseTarget } from '../scripts/database/guard';
 import { e2eDatabaseUrl } from '../tests/integration/helpers';
@@ -229,88 +230,115 @@ async function verifyRealtimeDatabaseIdentity(
  */
 export default async function globalSetup(): Promise<void> {
   const globalStarted = Date.now();
-  const runStartedAt = Number(process.env.ISE_E2E_RUN_STARTED_AT ?? '0');
-  const databaseUrl = e2eDatabaseUrl();
-  const runnerPrepared = process.env.ISE_E2E_RUNNER_PREPARED === '1';
-  const parsedProfile =
-    process.env.ISE_E2E_MANAGED === '1'
-      ? parseFixtureProfile(process.env[E2E_FIXTURE_PROFILE_ENV])
-      : 'full';
-  const plan = planFixturePreparation(parsedProfile);
-  const fixtureProfile =
-    parsedProfile === 'full'
-      ? 'full'
-      : parsedProfile.length === 0
-        ? 'base'
-        : parsedProfile.join(',');
-  if (!runnerPrepared) {
-    await runMigrations(databaseUrl);
-    // Content seeding needs the bootstrap Lecturer profile for reviewed audio.
-    bootstrapLecturer(databaseUrl);
-    await seedE2eLearningFixtures(databaseUrl);
+  // In-process fixture auth and Lecturer bootstrap call signUpEmail, which
+  // schedules a verification mail; keep that setup-phase delivery on loopback.
+  const smtp = await startTestSmtpServer();
+  const smtpEnv = {
+    SMTP_HOST: smtp.host,
+    SMTP_PORT: String(smtp.port),
+    SMTP_SECURE: 'false',
+    SMTP_USER: 'e2e',
+    SMTP_PASSWORD: 'e2e',
+    EMAIL_FROM_NAME: 'i-serve e2e',
+    EMAIL_FROM_ADDRESS: 'noreply@example.test',
+  };
+  const previousSmtpEnv = new Map<string, string | undefined>();
+  for (const key of Object.keys(smtpEnv)) {
+    previousSmtpEnv.set(key, process.env[key]);
+    process.env[key] = smtpEnv[key as keyof typeof smtpEnv];
   }
-  const reset = await setProfileStatus(LECTURER_EMAIL, 'active');
-  if (reset !== 1) {
-    throw new Error('Synthetic Lecturer profile was not found after bootstrap');
-  }
-  const baseUrl =
-    process.env.E2E_BASE_URL ??
-    `http://127.0.0.1:${process.env.E2E_PORT ?? 3100}`;
-  let identityMs = 0;
-  let studentAuthMs = 0;
-  let realtimeProbeMs = 0;
-  let browserFixturesMs = 0;
-  let dashboardFixturesMs = 0;
-  if (runnerPrepared) {
-    await executeFixturePreparation(plan, {
-      async verifyApplicationIdentity() {
+  try {
+    const runStartedAt = Number(process.env.ISE_E2E_RUN_STARTED_AT ?? '0');
+    const databaseUrl = e2eDatabaseUrl();
+    const runnerPrepared = process.env.ISE_E2E_RUNNER_PREPARED === '1';
+    const parsedProfile =
+      process.env.ISE_E2E_MANAGED === '1'
+        ? parseFixtureProfile(process.env[E2E_FIXTURE_PROFILE_ENV])
+        : 'full';
+    const plan = planFixturePreparation(parsedProfile);
+    const fixtureProfile =
+      parsedProfile === 'full'
+        ? 'full'
+        : parsedProfile.length === 0
+          ? 'base'
+          : parsedProfile.join(',');
+    if (!runnerPrepared) {
+      await runMigrations(databaseUrl);
+      // Content seeding needs the bootstrap Lecturer profile for reviewed audio.
+      bootstrapLecturer(databaseUrl);
+      await seedE2eLearningFixtures(databaseUrl);
+    }
+    const reset = await setProfileStatus(LECTURER_EMAIL, 'active');
+    if (reset !== 1) {
+      throw new Error(
+        'Synthetic Lecturer profile was not found after bootstrap',
+      );
+    }
+    const baseUrl =
+      process.env.E2E_BASE_URL ??
+      `http://127.0.0.1:${process.env.E2E_PORT ?? 3100}`;
+    let identityMs = 0;
+    let studentAuthMs = 0;
+    let realtimeProbeMs = 0;
+    let browserFixturesMs = 0;
+    let dashboardFixturesMs = 0;
+    if (runnerPrepared) {
+      await executeFixturePreparation(plan, {
+        async verifyApplicationIdentity() {
+          const started = Date.now();
+          await verifyApplicationDatabaseIdentity(databaseUrl, baseUrl);
+          identityMs = Date.now() - started;
+        },
+        async ensureStudentAuth() {
+          const started = Date.now();
+          const cookie = await ensureFixtureStudent(baseUrl);
+          assertRunCookiePrefix(cookie, 'Fixture Student');
+          studentAuthMs = Date.now() - started;
+          return cookie;
+        },
+        async verifyRealtimeIdentity(cookie) {
+          const started = Date.now();
+          await verifyRealtimeDatabaseIdentity(baseUrl, cookie);
+          realtimeProbeMs = Date.now() - started;
+        },
+        async seedBrowserFixtures(cookie) {
+          const started = Date.now();
+          await seedBrowserFixtures(baseUrl, cookie);
+          browserFixturesMs = Date.now() - started;
+        },
+        async seedDashboardFixtures() {
+          const started = Date.now();
+          await seedDashboardResultsFixtures(databaseUrl, baseUrl);
+          dashboardFixturesMs = Date.now() - started;
+        },
+      });
+    } else {
+      if (plan.browserFixtures) {
         const started = Date.now();
-        await verifyApplicationDatabaseIdentity(databaseUrl, baseUrl);
-        identityMs = Date.now() - started;
-      },
-      async ensureStudentAuth() {
-        const started = Date.now();
-        const cookie = await ensureFixtureStudent(baseUrl);
-        assertRunCookiePrefix(cookie, 'Fixture Student');
-        studentAuthMs = Date.now() - started;
-        return cookie;
-      },
-      async verifyRealtimeIdentity(cookie) {
-        const started = Date.now();
-        await verifyRealtimeDatabaseIdentity(baseUrl, cookie);
-        realtimeProbeMs = Date.now() - started;
-      },
-      async seedBrowserFixtures(cookie) {
-        const started = Date.now();
-        await seedBrowserFixtures(baseUrl, cookie);
+        await seedBrowserFixtures(baseUrl);
         browserFixturesMs = Date.now() - started;
-      },
-      async seedDashboardFixtures() {
+      }
+      if (plan.dashboardFixtures) {
         const started = Date.now();
         await seedDashboardResultsFixtures(databaseUrl, baseUrl);
         dashboardFixturesMs = Date.now() - started;
-      },
-    });
-  } else {
-    if (plan.browserFixtures) {
-      const started = Date.now();
-      await seedBrowserFixtures(baseUrl);
-      browserFixturesMs = Date.now() - started;
+      }
     }
-    if (plan.dashboardFixtures) {
-      const started = Date.now();
-      await seedDashboardResultsFixtures(databaseUrl, baseUrl);
-      dashboardFixturesMs = Date.now() - started;
+    if (runnerPrepared) {
+      const startupToSetupStartMs =
+        runStartedAt > 0 ? globalStarted - runStartedAt : -1;
+      console.log(
+        `managed e2e global setup: startup-to-setup-start=${startupToSetupStartMs}ms identity=${identityMs}ms http-fixtures=${browserFixturesMs + dashboardFixturesMs}ms realtime-probe=${realtimeProbeMs}ms total=${Date.now() - globalStarted}ms`,
+      );
+      console.log(
+        `managed e2e fixtures: profile=${fixtureProfile} browser-fixtures=${browserFixturesMs}ms dashboard-fixtures=${dashboardFixturesMs}ms student-auth=${studentAuthMs}ms`,
+      );
     }
-  }
-  if (runnerPrepared) {
-    const startupToSetupStartMs =
-      runStartedAt > 0 ? globalStarted - runStartedAt : -1;
-    console.log(
-      `managed e2e global setup: startup-to-setup-start=${startupToSetupStartMs}ms identity=${identityMs}ms http-fixtures=${browserFixturesMs + dashboardFixturesMs}ms realtime-probe=${realtimeProbeMs}ms total=${Date.now() - globalStarted}ms`,
-    );
-    console.log(
-      `managed e2e fixtures: profile=${fixtureProfile} browser-fixtures=${browserFixturesMs}ms dashboard-fixtures=${dashboardFixturesMs}ms student-auth=${studentAuthMs}ms`,
-    );
+  } finally {
+    for (const [key, value] of previousSmtpEnv) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    await smtp.close().catch(() => {});
   }
 }

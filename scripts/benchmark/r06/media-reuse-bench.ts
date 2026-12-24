@@ -84,7 +84,6 @@ async function measureSignedReadUrlReuse() {
 }
 
 async function measureTtsReuse() {
-  let now = 1_000_000;
   const generator = new MockTtsGenerator();
   let synthesizeCalls = 0;
   const input = {
@@ -123,7 +122,6 @@ async function measureTtsReuse() {
     });
     if (scopeMiss) throw new Error('cross-unit TTS reuse accepted');
     latencies.push(performance.now() - started);
-    now += 1000;
   }
   return {
     cycles: CYCLES,

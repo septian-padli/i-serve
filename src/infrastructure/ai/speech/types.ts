@@ -13,6 +13,8 @@ export interface SpeechSegmentInput {
   locale?: string;
   referenceText?: string;
   assessmentMode?: 'unscripted' | 'scripted';
+  /** Caller cancellation signal; aborts provider I/O without mapping to a timeout. */
+  signal?: AbortSignal;
 }
 
 export interface SpeechAssessmentCallResult {

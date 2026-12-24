@@ -106,6 +106,16 @@ const serverEnvironmentSchema = z.object({
     .max(300_000)
     .default(15_000),
   /**
+   * Worker reconciliation interval for missed conversation assessment
+   * dispatches and stale statistics. Defaults to one minute; zero disables.
+   */
+  ASSESSMENT_RECONCILE_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(86_400_000)
+    .default(60_000),
+  /**
    * AI provider selection. `mock` is the deterministic synthetic implementation
    * used by tests, CI and the staging demo; `real` requires the matching
    * provider credentials and model IDs. Per-capability overrides

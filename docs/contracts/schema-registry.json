@@ -168,6 +168,8 @@
     "urn:iserve:contract:1:BannerOrder": "schemas/banners/BannerOrder.schema.json",
     "urn:iserve:contract:1:BannerPublicList": "schemas/banners/BannerPublicList.schema.json",
     "urn:iserve:contract:1:BannerWrite": "schemas/banners/BannerWrite.schema.json",
-    "urn:iserve:contract:1:AccessSnapshot": "schemas/identity/AccessSnapshot.schema.json"
+    "urn:iserve:contract:1:AccessSnapshot": "schemas/identity/AccessSnapshot.schema.json",
+    "urn:iserve:contract:1:ResearchConsentDecision": "schemas/privacy/ResearchConsentDecision.schema.json",
+    "urn:iserve:contract:1:ResearchConsentStatus": "schemas/privacy/ResearchConsentStatus.schema.json"
   }
 }

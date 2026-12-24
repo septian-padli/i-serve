@@ -120,6 +120,27 @@
       "when": 1797297927578,
       "tag": "0016_steady_vivisector",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798028959084,
+      "tag": "0017_statistics_ordering_revision",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798029820516,
+      "tag": "0018_synthetic_provenance",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798056596165,
+      "tag": "0019_research_consents",
+      "breakpoints": true
     }
   ]
 }

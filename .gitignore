@@ -20,3 +20,5 @@ public/assets/audio/tts/questions/*/*/*.wav
 # Local optimization evidence archives (private copies outside the worktree)
 /ISE-TEST-AUDIT-A01-A02.zip
 /ISE-TEST-OPTIMIZATION-R*.zip
+
+PROMPT.md

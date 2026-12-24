@@ -1,0 +1,10 @@
+gate,command,scope,status,exit_code,duration,pass,fail,skip,notes
+A-G00,"git rev-parse/status/worktree/remote",Preflight baseline/remote,PASS,0,n/a,n/a,n/a,n/a,"Base 423cbc4 clean; remote conversation-production matched; no conv-r31 worktrees/branches"
+A-FA01,"git worktree list; git branch --list '*r31*'; git status",Historical residual reconciliation,PASS,0,n/a,0,0,0,"No residual files/worktrees; see residual-reconciliation.md"
+A-FA02,"source/test inspection + full unit",P05-A19 dedicated withheld browser journey,NOT_RUN,0,n/a,0,0,0,"Worker/API p05 tests pass; no dedicated browser withheld vocab journey authored"
+A-FA03,"source/test inspection + full unit",P12-A19 contextual browser journeys,PARTIAL,0,n/a,partial,0,0,"Server/DB tests pass; no dedicated browser activation journey"
+A-FA04,"e2e/run-3-1-browser.spec.ts + polling unit tests",Browser terminal-state refresh,PARTIAL,0,27.6s,1,0,0,"Pending->completed H5R pass; withheld/failed dedicated browser refresh absent"
+A-FA05,"r21-01-02-abort-stale unit tests in full unit",Navigation/cancel/stale,PARTIAL,0,in G06,pass,0,0,"Unit polling/stale tests pass; dedicated browser navigation/stale test absent"
+A-FA06,"OMP subagent review route 9router/opg/subq-savant-1.4-free",G18 independent post-integration review,PARTIAL,0,~120-260s attempts,1,0,0,"Only one narrow review completed (R4-LOW-01); broad Track A panel timed out/incomplete"
+A-FA07,"Run 3.1 vocabulary-regression.md source review",I2-07 provider-lock contention,DEFERRED_WITH_JUSTIFICATION,0,n/a,n/a,0,0,"Pre-existing LOW; correctness safe; no bounded fix without reservation redesign"
+A-FA08,"format:check; lint; typecheck; contracts:verify; fast; unit; integration; e2e targeted; full Playwright",Track A regression evidence,PARTIAL,0,~12.5m total,2314+57+160,0,4+2+0,"All executed suites pass; dedicated FA02-FA05 browser specs absent so Track A max verdict not reached"

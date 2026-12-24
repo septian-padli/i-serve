@@ -251,3 +251,32 @@ test('deleting a banner refreshes once and keeps fresh ETags', async ({
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Banner changes saved.')).toBeVisible();
 });
+
+test('saving an edited banner issues one admin list read', async ({ page }) => {
+  await addLecturerSession(page);
+  await installRequestObservers(page);
+  resetCounts();
+  await page.goto('/admin/banners');
+  const headline = page.getByLabel('Headline').first();
+  await expect(headline).toBeVisible();
+  const currentTitle = await headline.inputValue();
+  const savedTitle = `${currentTitle} saved`;
+  await settle(page);
+  await page.locator('button[aria-label="Edit"]').first().click();
+  await expect(page.locator('button[aria-label="Collapse"]')).toHaveCount(2);
+  await headline.fill(savedTitle);
+  await expect(
+    page.getByRole('button', { name: 'Save changes' }),
+  ).toBeVisible();
+  resetCounts();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Banner changes saved.')).toBeVisible();
+  await settle(page);
+  expect(counts.listStarted).toBe(1);
+  expect(counts.listCompleted).toBe(1);
+  // Authorization checks remain and are counted separately.
+  expect(counts.accessStarted).toBeGreaterThanOrEqual(1);
+  await expect(page.getByLabel('Headline').first()).toHaveValue(savedTitle);
+  // The refreshed authoritative list keeps the first banner expanded.
+  await expect(page.locator('button[aria-label="Collapse"]')).toHaveCount(1);
+});

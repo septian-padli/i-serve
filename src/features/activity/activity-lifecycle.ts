@@ -39,6 +39,8 @@ import {
   assertConversationCreationAllowed,
   type DomainFailure,
 } from '../conversation/policy-gate';
+import { resolveSyntheticProvenance } from '../conversation/synthetic-provenance';
+import { requireActiveResearchConsent } from '../privacy/research-consent';
 import {
   createSessionSlug,
   requireIfMatch,
@@ -516,6 +518,7 @@ export async function createActivitySession(
       const [scenario] = await tx
         .select({
           id: scenarios.id,
+          slug: scenarios.slug,
           publishedVersionId: scenarios.publishedVersionId,
         })
         .from(scenarios)
@@ -687,15 +690,31 @@ export async function createActivitySession(
         };
       }
 
+      const provenance = await resolveSyntheticProvenance(tx, {
+        activityType: 'activity',
+        unitVersionId: unitVersion.id,
+        scenarioVersionId: scenarioVersion.id,
+        configurationVersionId: configVersion.id,
+        aiConfigurationVersionId: aiBundle.id,
+        rubricVersionId: rubric.id,
+      });
       const policyCheck = assertConversationCreationAllowed({
-        unitTitle: unitVersion.title,
-        rubricSourceReference: rubric.sourceReference,
+        provenance,
         rubricApprovedAt: rubric.approvedAt,
       });
       if (!policyCheck.ok) {
         return { kind: 'failure', failure: policyCheck.failure };
       }
-
+      // Real-participant processing additionally requires a recorded, current
+      // research consent; synthetic fixtures remain governed by provenance.
+      if (!policyCheck.synthetic) {
+        const consentCheck = await requireActiveResearchConsent(tx, {
+          subjectProfileId: params.studentId,
+        });
+        if (!consentCheck.ok) {
+          return { kind: 'failure', failure: consentCheck.failure };
+        }
+      }
       // Serialize concurrent creation for this Student and logical Scenario so
       // two attempts cannot both consume the same unused candidates or race on
       // cycle bookkeeping.
@@ -729,6 +748,9 @@ export async function createActivitySession(
           studentId: params.studentId,
           scenarioId: scenario.id,
           pool,
+          prerequisiteConversationSessionId: conversation.sessionId,
+          configurationVersionId: configVersion.id,
+          scenarioSlug: scenario.slug,
         });
         if (!selection.ok) {
           return { kind: 'failure', failure: selection.failure };

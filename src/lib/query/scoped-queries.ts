@@ -66,7 +66,7 @@ interface QueryEnvelope<TData> {
   readonly revision: string;
 }
 
-type ValidationState =
+export type ValidationState =
   | { readonly state: 'idle'; readonly key: string; readonly trigger: number }
   | {
       readonly state: 'pending';
@@ -80,6 +80,24 @@ type ValidationState =
       readonly trigger: number;
       readonly error: Error;
     };
+
+/**
+ * A settled validation is only reusable for the exact query key and trigger
+ * that produced it. Pending/idle states and mismatched keys must validate
+ * again on mount, dependency change or resume/reconnect.
+ */
+export function isValidationSettled(
+  validation: ValidationState,
+  key: string,
+  trigger: number,
+): boolean {
+  return (
+    validation.key === key &&
+    validation.trigger === trigger &&
+    validation.state !== 'idle' &&
+    validation.state !== 'pending'
+  );
+}
 
 function scopeMismatchError(): ApiProblemError {
   return new ApiProblemError({
@@ -110,10 +128,11 @@ function handleSessionError(
   return true;
 }
 
-function isAuthorizationFailure(error: unknown): boolean {
+export function isAuthorizationFailure(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const status = (error as { status?: unknown }).status;
-  return status === 401 || status === 403 || status === 404 || status === 400;
+  // 400 is a request/validation failure, not an authorization decision.
+  return status === 401 || status === 403 || status === 404;
 }
 
 export function mapScopedQuery<TData>(
@@ -322,11 +341,11 @@ export function useAuthorizedQuery<TData>(
 
   // A settled validation for the current key+trigger must not rerun; the
   // query-data dependency below only catches a first commit after mount.
-  const validationSettled =
-    validation.key === validationScopeKey &&
-    validation.trigger === validationTrigger &&
-    validation.state !== 'idle' &&
-    validation.state !== 'pending';
+  const validationSettled = isValidationSettled(
+    validation,
+    validationScopeKey,
+    validationTrigger,
+  );
 
   // Fresh validation on mount, key change, resume/visibility/pageshow and
   // reconnect. It only validates; it never calls the data GET itself.

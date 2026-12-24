@@ -13,6 +13,7 @@ import {
   type SimulationEvent,
   type VocabConfig,
 } from '../../contracts/dto';
+import { verifiedFactDependencyIssues } from './verified-fact-dependencies';
 import {
   and,
   asc,
@@ -28,10 +29,12 @@ import {
   activityConfigurations,
   activityConfigurationVersions,
   activityQuestions,
+  aiConfigurationVersions,
   conversationConfigurations,
   learningUnits,
   practiceSessions,
   scenarios,
+  scenarioVersions,
   spokenActivityConfigurations,
   vocabConfigurations,
   vocabReferences,
@@ -42,11 +45,12 @@ import {
   verifyIfMatch,
 } from './etag';
 import { parseOffsetPagination, zodIssues, type DomainFailure } from './http';
-import { evaluateActivityConfigReadiness } from './readiness';
 import {
-  resolveOrEnsureSyntheticAiConfig,
-  type ActivityType,
-} from './synthetic-ai-config';
+  evaluateActivityPublicationReadiness,
+  validateAiConfigurationBinding,
+} from './readiness';
+import { carrySyntheticProvenanceOnPublish } from '../conversation/synthetic-provenance';
+import { type ActivityType } from './synthetic-ai-config';
 
 export type DbExecutor = Pick<
   DatabaseClient['db'],
@@ -143,21 +147,37 @@ function normalizeObjectiveRules(
     .filter((item): item is Record<string, unknown> =>
       Boolean(item && typeof item === 'object'),
     )
-    .map((item) => ({
-      objectiveKey:
-        typeof item.objectiveKey === 'string' && item.objectiveKey.length > 0
-          ? item.objectiveKey
-          : typeof item.key === 'string' && item.key.length > 0
-            ? item.key
-            : 'objective',
-      rule:
-        typeof item.rule === 'string' && item.rule.length > 0
-          ? item.rule
-          : typeof item.evidence === 'string' && item.evidence.length > 0
-            ? item.evidence
-            : 'Complete objective',
-      required: typeof item.required === 'boolean' ? item.required : true,
-    }));
+    .map((item) => {
+      const verifiedFactKeys = Array.isArray(item.verifiedFactKeys)
+        ? [
+            ...new Set(
+              item.verifiedFactKeys.filter(
+                (key): key is string =>
+                  typeof key === 'string' && key.length > 0,
+              ),
+            ),
+          ]
+        : undefined;
+      return {
+        objectiveKey:
+          typeof item.objectiveKey === 'string' && item.objectiveKey.length > 0
+            ? item.objectiveKey
+            : typeof item.key === 'string' && item.key.length > 0
+              ? item.key
+              : 'objective',
+        rule:
+          typeof item.rule === 'string' && item.rule.length > 0
+            ? item.rule
+            : typeof item.evidence === 'string' && item.evidence.length > 0
+              ? item.evidence
+              : 'Complete objective',
+        required: typeof item.required === 'boolean' ? item.required : true,
+        ...(item.closing === true ? { closing: true } : {}),
+        ...(verifiedFactKeys && verifiedFactKeys.length > 0
+          ? { verifiedFactKeys }
+          : {}),
+      };
+    });
 }
 
 async function loadVersionConfigWrite(
@@ -858,6 +878,30 @@ export async function putActivityConfig(
       },
     };
   }
+  if (parsed.data.activityType === 'conversation') {
+    const config = parsed.data.configuration;
+    const dependencyIssues = verifiedFactDependencyIssues({
+      simulationFacts: config.simulationFacts,
+      simulationEvents: config.simulationEvents,
+      objectiveRules: config.objectiveRules,
+    });
+    if (dependencyIssues.length > 0) {
+      return {
+        ok: false,
+        failure: {
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          detail:
+            'Conversation objective verification dependencies are invalid',
+          issues: dependencyIssues.map((issue) => ({
+            path: issue.path,
+            code: issue.code,
+            message: issue.message,
+          })),
+        },
+      };
+    }
+  }
   if (parsed.data.activityType === 'vocab_focus') {
     const minimumScore = parsed.data.configuration.minimumScore;
     if (minimumScore !== null) {
@@ -1402,7 +1446,7 @@ export async function checkActivityReadiness(
     };
   }
 
-  const res = await evaluateActivityConfigReadiness(
+  const res = await evaluateActivityPublicationReadiness(
     db,
     loaded.ids.scenarioId,
     activityType,
@@ -1474,7 +1518,7 @@ export async function publishActivityConfig(
       };
     }
 
-    const readiness = await evaluateActivityConfigReadiness(
+    const readiness = await evaluateActivityPublicationReadiness(
       tx,
       loaded.ids.scenarioId,
       activityType,
@@ -1491,10 +1535,25 @@ export async function publishActivityConfig(
       };
     }
 
-    const aiConfigId =
-      loaded.aggregate.draft.aiConfigurationVersionId ??
-      (await resolveOrEnsureSyntheticAiConfig(tx, activityType));
-
+    const aiConfigId = loaded.aggregate.draft.aiConfigurationVersionId;
+    if (!aiConfigId) {
+      return {
+        ok: false,
+        failure: {
+          status: 409,
+          code: 'READINESS_FAILED',
+          detail: `${activityType} draft is not ready for publication`,
+          issues: [
+            {
+              code: 'AI_CONFIGURATION_REQUIRED',
+              path: 'configuration.aiConfigurationVersionId',
+              message:
+                'Non-synthetic content requires an explicit sealed AI configuration version before publication; a synthetic bundle is only bound to explicitly labeled synthetic fixtures',
+            },
+          ],
+        },
+      };
+    }
     await tx
       .update(activityConfigurationVersions)
       .set({
@@ -1503,11 +1562,83 @@ export async function publishActivityConfig(
       })
       .where(eq(activityConfigurationVersions.id, loaded.aggregate.draft.id));
 
+    const [unitParent] = await tx
+      .select({ publishedVersionId: learningUnits.publishedVersionId })
+      .from(scenarios)
+      .innerJoin(learningUnits, eq(learningUnits.id, scenarios.unitId))
+      .where(eq(scenarios.id, loaded.ids.scenarioId))
+      .limit(1);
+    const [scenarioVersion] = await tx
+      .select({ id: scenarioVersions.id, sealedAt: scenarioVersions.sealedAt })
+      .from(scenarioVersions)
+      .where(eq(scenarioVersions.scenarioId, loaded.ids.scenarioId))
+      .orderBy(desc(scenarioVersions.versionNo))
+      .limit(1);
+    const [draftVersion] = await tx
+      .select({
+        rubricVersionId: aiConfigurationVersions.rubricVersionId,
+      })
+      .from(activityConfigurationVersions)
+      .innerJoin(
+        aiConfigurationVersions,
+        eq(aiConfigurationVersions.id, aiConfigId),
+      )
+      .where(eq(activityConfigurationVersions.id, loaded.aggregate.draft.id))
+      .limit(1);
+    const previousPublishedId = loaded.aggregate.config.publishedVersionId;
+    if (
+      unitParent?.publishedVersionId &&
+      scenarioVersion?.sealedAt &&
+      draftVersion?.rubricVersionId &&
+      previousPublishedId
+    ) {
+      const [previousPublished] = await tx
+        .select({
+          aiConfigurationVersionId:
+            activityConfigurationVersions.aiConfigurationVersionId,
+        })
+        .from(activityConfigurationVersions)
+        .where(eq(activityConfigurationVersions.id, previousPublishedId))
+        .limit(1);
+      if (previousPublished?.aiConfigurationVersionId) {
+        const [previousBundle] = await tx
+          .select({ rubricVersionId: aiConfigurationVersions.rubricVersionId })
+          .from(aiConfigurationVersions)
+          .where(
+            eq(
+              aiConfigurationVersions.id,
+              previousPublished.aiConfigurationVersionId,
+            ),
+          )
+          .limit(1);
+        if (previousBundle?.rubricVersionId) {
+          await carrySyntheticProvenanceOnPublish(tx, {
+            previous: {
+              activityType,
+              unitVersionId: unitParent.publishedVersionId,
+              scenarioVersionId: scenarioVersion.id,
+              configurationVersionId: previousPublishedId,
+              aiConfigurationVersionId:
+                previousPublished.aiConfigurationVersionId,
+              rubricVersionId: previousBundle.rubricVersionId,
+            },
+            next: {
+              activityType,
+              unitVersionId: unitParent.publishedVersionId,
+              scenarioVersionId: scenarioVersion.id,
+              configurationVersionId: loaded.aggregate.draft.id,
+              aiConfigurationVersionId: aiConfigId,
+              rubricVersionId: draftVersion.rubricVersionId,
+            },
+          });
+        }
+      }
+    }
+
     await tx
       .update(activityConfigurations)
       .set({ publishedVersionId: loaded.aggregate.draft.id })
       .where(eq(activityConfigurations.id, loaded.aggregate.config.id));
-
     const updated = await loadActivityConfigAggregate(
       tx,
       unitSlug,

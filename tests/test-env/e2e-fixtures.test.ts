@@ -317,6 +317,9 @@ describe('E2E fixture profile parsing', () => {
     expect(
       E2E_SPEC_FIXTURE_REQUIREMENTS['e2e/navigation-locale.spec.ts'],
     ).toEqual(['realtime']);
+    expect(
+      E2E_SPEC_FIXTURE_REQUIREMENTS['e2e/run-4-1-browser-acceptance.spec.ts'],
+    ).toEqual(['browser', 'realtime']);
   });
 });
 

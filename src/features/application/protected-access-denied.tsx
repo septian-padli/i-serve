@@ -173,6 +173,11 @@ export function ProtectedAccessDenied({
                 : 'Your account does not have access to this page.'}
           </p>
         </div>
+        {signOutFailed ? (
+          <Alert variant="destructive">
+            {authCopy.verificationRequired.signOutFailure}
+          </Alert>
+        ) : null}
         <div className="flex flex-wrap items-center gap-3 pt-1">
           {workspaceHref ? (
             <Link
@@ -192,6 +197,16 @@ export function ProtectedAccessDenied({
           >
             {locale === 'id' ? 'Kembali ke halaman masuk' : 'Return to sign in'}
           </Link>
+          {status === 403 ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={signOut}
+              disabled={signingOut}
+            >
+              {authCopy.verificationRequired.signOutAction}
+            </Button>
+          ) : null}
         </div>
       </main>
     </>
