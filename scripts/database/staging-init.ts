@@ -19,6 +19,7 @@ import {
 import {
   formatDatabaseOwnershipMarker,
   formatStorageOwnershipMarker,
+  isKnownWeakPassword,
   LIVE_UNRESOLVED_APPROVALS,
   resolveOwnership,
   SeedProfileRefusal,
@@ -264,24 +265,11 @@ function baselineLegalDocuments(): Map<
   );
 }
 
-const KNOWN_WEAK_QA_PASSWORD_CANDIDATES: Record<string, true> = {
-  password123: true,
-  password: true,
-  changeme: true,
-  'change-me': true,
-  admin: true,
-  admin123: true,
-  '12345678': true,
-  letmein: true,
-  qwerty123: true,
-};
-
 function collectSecurityWarnings(
   passwords: Record<StagingQaAccountKey, string>,
 ): string[] {
-  const weak = Object.values(passwords).some(
-    (password) =>
-      KNOWN_WEAK_QA_PASSWORD_CANDIDATES[password.trim().toLowerCase()] === true,
+  const weak = Object.values(passwords).some((password) =>
+    isKnownWeakPassword(password),
   );
   return weak ? ['qa_passwords:known-weak-password-selected-owner-risk'] : [];
 }

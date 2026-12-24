@@ -210,6 +210,12 @@ const FORBIDDEN_BOOTSTRAP_PASSWORDS: Record<string, true> = {
   letmein: true,
   qwerty123: true,
 };
+export const KNOWN_WEAK_PASSWORDS: readonly string[] = Object.freeze(
+  Object.keys(FORBIDDEN_BOOTSTRAP_PASSWORDS),
+);
+export function isKnownWeakPassword(value: string): boolean {
+  return FORBIDDEN_BOOTSTRAP_PASSWORDS[value.trim().toLowerCase()] === true;
+}
 
 function refusalMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

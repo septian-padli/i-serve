@@ -4,6 +4,8 @@ import {
   formatDatabaseOwnershipMarker,
   formatStorageOwnershipMarker,
   buildSeedTarget,
+  isKnownWeakPassword,
+  KNOWN_WEAK_PASSWORDS,
   SeedProfileRefusal,
   type SeedEnvironment,
 } from '../../scripts/database/seed-profile-guard';
@@ -1242,8 +1244,10 @@ describe('staging init execution and idempotency', () => {
   });
 
   test('records non-blocking weak QA password risk without exposing values', async () => {
+    const weakPassword = KNOWN_WEAK_PASSWORDS[0]!;
+    expect(isKnownWeakPassword(weakPassword)).toBe(true);
     const env = stagingEnv({
-      [STAGING_QA_PASSWORD_ENV.lecturer]: 'password123',
+      [STAGING_QA_PASSWORD_ENV.lecturer]: weakPassword,
     });
     const world = new FakeInitWorld();
     const plan = await runStagingInit({
@@ -1255,7 +1259,7 @@ describe('staging init execution and idempotency', () => {
     expect(plan.securityWarnings).toEqual([
       'qa_passwords:known-weak-password-selected-owner-risk',
     ]);
-    expect(JSON.stringify(plan)).not.toContain('password123');
+    expect(JSON.stringify(plan)).not.toContain(weakPassword);
 
     const executed = await runStagingInit({
       env,
@@ -1267,7 +1271,7 @@ describe('staging init execution and idempotency', () => {
     expect(executed.securityWarnings).toEqual([
       'qa_passwords:known-weak-password-selected-owner-risk',
     ]);
-    expect(JSON.stringify(executed)).not.toContain('password123');
+    expect(JSON.stringify(executed)).not.toContain(weakPassword);
   });
 
   test('inspectStagingInit accepts fake snapshots and requires matching fingerprint on demand', async () => {
