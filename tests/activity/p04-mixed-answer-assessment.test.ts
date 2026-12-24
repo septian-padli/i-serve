@@ -425,4 +425,108 @@ describe('P04 mixed-answer assessment policy', () => {
     expect(abandoned.scoreDetails.completion).toBe('abandoned');
     expect(abandoned.scoreDetails.speaking.status).toBe('evidence_unavailable');
   });
+  test('missing speech evidence withholds a complete synthetic mixed session even with correct Boolean answers', () => {
+    const result = evaluateMixedAnswerAssessment({
+      ...BASE_INPUT,
+      speechEvidenceCount: 0,
+      slots: [
+        slot(1, { referenceAnswer: 'True', booleanValue: true }),
+        slot(2),
+        slot(3),
+        slot(4),
+        slot(5),
+      ],
+    });
+    expect(result.kind).toBe('withheld');
+    expect(result.scoreDetails.withheldReason).toBe(
+      WITHHELD_REASONS.speakingEvidenceMissing,
+    );
+    expect(result.scoreDetails).not.toHaveProperty(
+      'provisionalSyntheticFinalScore',
+    );
+    expect(result.scoreDetails.comprehension).toMatchObject({
+      status: 'scored',
+      answered: 1,
+      correct: 1,
+      earnedPoints: 1,
+    });
+    expect(result.scoreDetails.speaking).toMatchObject({
+      status: 'evidence_unavailable',
+      audioSlotCount: 4,
+      assessedAudioSlotCount: 0,
+    });
+  });
+  test('missing speech evidence never turns an all-incorrect mixed session into a genuine zero', () => {
+    const result = evaluateMixedAnswerAssessment({
+      ...BASE_INPUT,
+      speechEvidenceCount: 0,
+      slots: [
+        slot(1, { referenceAnswer: 'True', booleanValue: false }),
+        slot(2),
+        slot(3),
+        slot(4),
+        slot(5),
+      ],
+    });
+    expect(result.kind).toBe('withheld');
+    expect(result.scoreDetails.withheldReason).toBe(
+      WITHHELD_REASONS.speakingEvidenceMissing,
+    );
+    expect(result.scoreDetails.comprehension.earnedPoints).toBe(0);
+    expect(result.scoreDetails).not.toHaveProperty(
+      'provisionalSyntheticFinalScore',
+    );
+  });
+  test('real mixed sessions stay withheld for the unapproved formula even when speech evidence is absent', () => {
+    const result = evaluateMixedAnswerAssessment({
+      ...BASE_INPUT,
+      synthetic: false,
+      speechEvidenceCount: 0,
+      slots: [
+        slot(1, { referenceAnswer: 'True', booleanValue: true }),
+        slot(2),
+        slot(3),
+        slot(4),
+        slot(5),
+      ],
+    });
+    expect(result.kind).toBe('withheld');
+    expect(result.scoreDetails.withheldReason).toBe(
+      WITHHELD_REASONS.finalFormulaUnapproved,
+    );
+    expect(result.scoreDetails.speaking.status).toBe('evidence_unavailable');
+    expect(result.scoreDetails).not.toHaveProperty(
+      'provisionalSyntheticFinalScore',
+    );
+  });
+  test('Boolean-only mixed sessions score comprehension provisionally without speaking evidence', () => {
+    const result = evaluateMixedAnswerAssessment({
+      ...BASE_INPUT,
+      speechEvidenceCount: 0,
+      slots: [1, 2].map((position) =>
+        slot(position, {
+          questionType: 'true_false',
+          referenceAnswer: 'True',
+          answerType: 'boolean',
+          booleanValue: true,
+        }),
+      ),
+    });
+    expect(result.kind).toBe('synthetic_provisional');
+    if (result.kind === 'synthetic_provisional') {
+      expect(result.finalScore).toBe('100');
+    }
+    expect(result.scoreDetails.comprehension).toMatchObject({
+      status: 'scored',
+      answered: 2,
+      correct: 2,
+      earnedPoints: 2,
+      maxComprehensionPoints: 2,
+    });
+    expect(result.scoreDetails.speaking).toMatchObject({
+      status: 'not_scored',
+      audioSlotCount: 0,
+      assessedAudioSlotCount: 0,
+    });
+  });
 });
