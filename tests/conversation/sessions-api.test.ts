@@ -367,6 +367,40 @@ describe('conversation REST session lifecycle', () => {
     expect(problemSchema.parse(await conflict.json()).code).toBe(
       'IDEMPOTENCY_CONFLICT',
     );
+
+    // Concurrent first-use requests with the same key (duplicate tab or
+    // retried submission) must serialize and return one committed session.
+    const concurrentKey = `idem-concurrent-${crypto.randomUUID()}`;
+    const concurrentResponses = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        sessionsRoute.POST(
+          new Request(`${BASE_URL}/api/v1/sessions`, {
+            method: 'POST',
+            headers: {
+              origin: BASE_URL,
+              cookie: student1Cookie,
+              'content-type': 'application/json',
+              'idempotency-key': concurrentKey,
+            },
+            body: JSON.stringify(payload),
+          }),
+        ),
+      ),
+    );
+    const concurrentSlugs = new Set<string>();
+    for (const response of concurrentResponses) {
+      expect(response.status).toBe(201);
+      const parsed = conversationSessionSchema.parse(await response.json());
+      concurrentSlugs.add(parsed.summary.status.sessionSlug);
+    }
+    expect(concurrentSlugs.size).toBe(1);
+    const concurrentRows = (await sql`
+      SELECT COUNT(*)::int AS count
+        FROM app.practice_sessions
+       WHERE student_id = ${student1ProfileId}
+         AND creation_key = ${concurrentKey}
+    `) as Array<{ count: number }>;
+    expect(concurrentRows[0]?.count).toBe(1);
   });
 
   test('enforces ownership (IDOR -> 404), ETag If-Match (428/412), finish idempotency, and ticket consumption', async () => {
