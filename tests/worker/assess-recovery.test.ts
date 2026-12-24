@@ -688,6 +688,66 @@ describe('P14 conversation worker recovery', () => {
     expect(pending.store.hasSession(pending.sessionId)).toBe(false);
   }, 30_000);
 
+  test('aborted job signal suppresses late speech, usage and terminal assessment writes', async () => {
+    const pending = await createPendingAssessment();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const baseSpeech = new MockAzureSpeechAdapter({ defaultMode: 'valid' });
+    const slowSpeech = {
+      async assessSegment(
+        input: Parameters<typeof baseSpeech.assessSegment>[0],
+      ) {
+        entered.resolve();
+        await release.promise;
+        // Simulate a provider that ignores cancellation and returns late.
+        return baseSpeech.assessSegment({ ...input, signal: undefined });
+      },
+    };
+    const controller = new AbortController();
+    const pendingJob = processAssessConversationJob(
+      {
+        db: dbClient.db,
+        evidenceStore: pending.store,
+        speechAdapter: slowSpeech,
+        evaluatorAdapter: new MockGeminiEvaluatorAdapter({
+          defaultStep: { mode: 'worked_example' },
+        }),
+        signal: controller.signal,
+      },
+      { sessionId: pending.sessionId },
+    );
+    await entered.promise;
+    controller.abort();
+    release.resolve();
+    await expect(pendingJob).rejects.toMatchObject({ name: 'AbortError' });
+
+    const [assessment] = (await sql`
+      SELECT status, assessed_at, failure_code
+        FROM app.assessment_results
+       WHERE session_id = ${pending.sessionId}
+    `) as Array<{
+      status: string;
+      assessed_at: Date | null;
+      failure_code: string | null;
+    }>;
+    expect(assessment.status).toBe('pending');
+    expect(assessment.assessed_at).toBeNull();
+    expect(assessment.failure_code).toBeNull();
+    const [speechCount] = (await sql`
+      SELECT count(*)::int AS count
+        FROM app.speech_assessments
+       WHERE conversation_session_id = ${pending.sessionId}
+    `) as Array<{ count: number }>;
+    expect(speechCount.count).toBe(0);
+    const [usageCount] = (await sql`
+      SELECT count(*)::int AS count
+        FROM app.ai_usage_records
+       WHERE session_id = ${pending.sessionId}
+    `) as Array<{ count: number }>;
+    expect(usageCount.count).toBe(0);
+    expect(pending.store.hasSession(pending.sessionId)).toBe(true);
+  }, 30_000);
+
   test('a statistics enqueue failure after commit keeps the result and reconciliation recovers statistics', async () => {
     const pending = await createPendingAssessment();
     const failingBoss = {

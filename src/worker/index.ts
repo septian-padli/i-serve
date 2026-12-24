@@ -114,6 +114,7 @@ export function createConversationWorker(
                 evaluatorAdapter: options.evaluatorAdapter,
                 maxEvaluatorRetries: options.maxEvaluatorRetries,
                 staleClaimMs: options.assessmentStaleClaimMs,
+                signal: job.signal,
               },
               parsed.data,
             );
@@ -143,6 +144,7 @@ export function createConversationWorker(
                 speechAdapter: options.speechAdapter,
                 evaluatorAdapter: options.evaluatorAdapter,
                 maxEvaluatorRetries: options.maxEvaluatorRetries,
+                signal: job.signal,
               },
               parsed.data,
             );

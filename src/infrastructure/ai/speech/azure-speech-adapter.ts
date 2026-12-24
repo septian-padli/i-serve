@@ -293,6 +293,12 @@ function isTimeoutError(error: unknown): boolean {
   return error.name === 'AbortError' || error.name === 'TimeoutError';
 }
 
+function throwIfCallerAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) {
+    throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+  }
+}
+
 async function readBoundedText(
   response: Response,
   maxBytes: number,
@@ -349,6 +355,7 @@ export class AzureSpeechAdapter implements SpeechAssessmentAdapter {
   async assessSegment(
     input: SpeechSegmentInput,
   ): Promise<SpeechAssessmentCallResult> {
+    throwIfCallerAborted(input.signal);
     const assessmentMode = input.assessmentMode ?? 'unscripted';
     const locale = input.locale ?? this.config.locale;
     const source: NormalizedSpeechEvidence['source'] = input.source ?? {
@@ -439,6 +446,10 @@ export class AzureSpeechAdapter implements SpeechAssessmentAdapter {
     );
     const timeoutMs = this.config.timeoutMs ?? AZURE_SPEECH_DEFAULT_TIMEOUT_MS;
     const startedAt = this.now();
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const requestSignal = input.signal
+      ? AbortSignal.any([input.signal, timeoutSignal])
+      : timeoutSignal;
 
     let response: Response;
     try {
@@ -453,9 +464,10 @@ export class AzureSpeechAdapter implements SpeechAssessmentAdapter {
           'Pronunciation-Assessment': buildPronunciationAssessmentHeader(input),
         },
         body: bodyBuffer,
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: requestSignal,
       });
     } catch (error) {
+      throwIfCallerAborted(input.signal);
       const latencyMs = Math.max(0, this.now() - startedAt);
       const failureCode = isTimeoutError(error)
         ? 'SPEECH_PROVIDER_TIMEOUT'
@@ -463,6 +475,7 @@ export class AzureSpeechAdapter implements SpeechAssessmentAdapter {
       return buildTechnicalFailed(durationMs, failureCode, null, { latencyMs });
     }
 
+    throwIfCallerAborted(input.signal);
     const latencyMs = Math.max(0, this.now() - startedAt);
     const providerRequestId =
       response.headers.get('x-ms-request-id') ??
@@ -485,6 +498,7 @@ export class AzureSpeechAdapter implements SpeechAssessmentAdapter {
         AZURE_SPEECH_MAX_RESPONSE_BYTES,
       );
     } catch (error) {
+      throwIfCallerAborted(input.signal);
       const failureCode = isTimeoutError(error)
         ? 'SPEECH_PROVIDER_TIMEOUT'
         : 'SPEECH_PROVIDER_MALFORMED_RESPONSE';
@@ -494,6 +508,7 @@ export class AzureSpeechAdapter implements SpeechAssessmentAdapter {
       });
     }
 
+    throwIfCallerAborted(input.signal);
     if (rawText === null) {
       return buildTechnicalFailed(
         durationMs,
