@@ -66,7 +66,7 @@ interface QueryEnvelope<TData> {
   readonly revision: string;
 }
 
-type ValidationState =
+export type ValidationState =
   | { readonly state: 'idle'; readonly key: string; readonly trigger: number }
   | {
       readonly state: 'pending';
@@ -80,6 +80,70 @@ type ValidationState =
       readonly trigger: number;
       readonly error: Error;
     };
+
+/**
+ * Resolves the effective validation state for the current render.
+ *
+ * Cached data remains hidden on initial mounts, scope/filter changes, errors
+ * and bfcache restorations (`validation.key !== validationScopeKey` or
+ * `validation.state !== 'ok'`). When the current scope has already validated
+ * cleanly (`validation.state === 'ok'`) and a trigger increments in place
+ * (e.g. tab visibility resume or reconnect), keep displaying cached data while
+ * revalidating fail-closed in the background.
+ */
+export function resolveAuthorizedValidationState(params: {
+  readonly validation: ValidationState;
+  readonly validationScopeKey: string;
+  readonly validationTrigger: number;
+  readonly hasCachedEnvelope: boolean;
+}): {
+  readonly currentValidation: ValidationState;
+  readonly isBackgroundRevalidating: boolean;
+} {
+  const {
+    validation,
+    validationScopeKey,
+    validationTrigger,
+    hasCachedEnvelope,
+  } = params;
+  const validationMatches =
+    validation.key === validationScopeKey &&
+    validation.trigger === validationTrigger;
+  if (validationMatches) {
+    return {
+      currentValidation: validation,
+      isBackgroundRevalidating: false,
+    };
+  }
+  const isBackgroundRevalidating =
+    validation.key === validationScopeKey &&
+    validation.state === 'ok' &&
+    hasCachedEnvelope;
+  if (isBackgroundRevalidating) {
+    return {
+      currentValidation: {
+        state: 'ok',
+        key: validationScopeKey,
+        trigger: validationTrigger,
+      },
+      isBackgroundRevalidating: true,
+    };
+  }
+  return {
+    currentValidation: hasCachedEnvelope
+      ? {
+          state: 'pending',
+          key: validationScopeKey,
+          trigger: validationTrigger,
+        }
+      : {
+          state: 'idle',
+          key: validationScopeKey,
+          trigger: validationTrigger,
+        },
+    isBackgroundRevalidating: false,
+  };
+}
 
 function scopeMismatchError(): ApiProblemError {
   return new ApiProblemError({
@@ -186,10 +250,15 @@ export interface AuthorizedQueryOptions<TData> {
  *
  * - Query cache holds only the canonical safe DTO plus its opaque access
  *   revision; sensitive data must never be passed here.
- * - A cached entry is never displayed until a fresh authoritative access
- *   validation succeeds on mount/resume/reconnect and matches the recorded
- *   revision and availability. Pending, denied, offline and validation errors
- *   hide restricted data and return a recoverable error state.
+ * - A cached entry is never displayed on initial mount, scope/filter change,
+ *   prior validation error or bfcache `pageshow` restoration until a fresh
+ *   authoritative access validation succeeds and matches the recorded revision
+ *   and availability. Pending, denied, offline and validation errors hide
+ *   restricted data and return a recoverable error state.
+ * - In-place resumes (`visibilitychange` to visible and `online` reconnects on
+ *   an already-validated scope) revalidate in the background while keeping the
+ *   validated UI mounted (`isRefreshing: true`), and fail closed immediately if
+ *   access is denied, revoked or the revision changes.
  * - New fetches validate within the query function before committing cache.
  */
 export function useAuthorizedQuery<TData>(
@@ -464,14 +533,19 @@ export function useAuthorizedQuery<TData>(
     const onVisibility = () => {
       if (document.visibilityState === 'visible') onResume();
     };
-    window.addEventListener('focus', onResume);
+    const onPageShow = (event: PageTransitionEvent) => {
+      // Initial document loads emit pageshow with persisted=false; only
+      // bfcache restores (or synthetic pageshow events) invalidate in-place.
+      if (event.persisted === false) return;
+      setValidation({ state: 'idle', key: '', trigger: -1 });
+      setValidationTrigger((value) => value + 1);
+    };
     window.addEventListener('online', onResume);
-    window.addEventListener('pageshow', onResume);
+    window.addEventListener('pageshow', onPageShow);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      window.removeEventListener('focus', onResume);
       window.removeEventListener('online', onResume);
-      window.removeEventListener('pageshow', onResume);
+      window.removeEventListener('pageshow', onPageShow);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [enabled]);
@@ -480,18 +554,13 @@ export function useAuthorizedQuery<TData>(
   const hasCachedEnvelope = Boolean(
     envelope ?? client.getQueryData<QueryEnvelope<TData>>(queryKey),
   );
-  const validationMatches =
-    validation.key === validationScopeKey &&
-    validation.trigger === validationTrigger;
-  const currentValidation: ValidationState = validationMatches
-    ? validation
-    : hasCachedEnvelope
-      ? {
-          state: 'pending',
-          key: validationScopeKey,
-          trigger: validationTrigger,
-        }
-      : { state: 'idle', key: validationScopeKey, trigger: validationTrigger };
+  const { currentValidation, isBackgroundRevalidating } =
+    resolveAuthorizedValidationState({
+      validation,
+      validationScopeKey,
+      validationTrigger,
+      hasCachedEnvelope,
+    });
   const validRevision =
     currentValidation.state === 'idle' || currentValidation.state === 'ok';
 
@@ -535,7 +604,7 @@ export function useAuthorizedQuery<TData>(
         data: envelope.value,
         error: null,
         refetch,
-        isRefreshing: query.isFetching,
+        isRefreshing: query.isFetching || isBackgroundRevalidating,
         refreshError: error,
       };
     }
@@ -557,7 +626,7 @@ export function useAuthorizedQuery<TData>(
     data: envelope.value,
     error: null,
     refetch,
-    isRefreshing: query.isFetching,
+    isRefreshing: query.isFetching || isBackgroundRevalidating,
     refreshError: query.error ?? null,
   };
 }

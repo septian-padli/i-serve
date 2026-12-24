@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Download } from 'lucide-react';
+import { Check, ChevronDown, Download, Search } from 'lucide-react';
 import type {
   ActivityType,
   AssessmentStatus,
@@ -40,13 +40,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
 import {
@@ -115,7 +114,9 @@ function LookupSearchFilter({
   retryLabel: string;
   onChange: (value: string) => void;
 }) {
+  const triggerId = React.useId();
   const inputId = React.useId();
+  const [open, setOpen] = React.useState(false);
   const [queryInput, setQueryInput] = React.useState('');
   const [debouncedSearch, setDebouncedSearch] = React.useState('');
   const [lookupState, setLookupState] = React.useState<LookupPaginationState>(
@@ -162,80 +163,117 @@ function LookupSearchFilter({
   const isLoadingMore =
     optionsQuery.status === 'loading' && activeLookup.page > 1;
   const loadError = optionsQuery.status === 'error' ? optionsQuery.error : null;
+  const activeLabel =
+    options.find((option) => option.value === value)?.label ?? value;
   return (
-    <div className="min-w-0 space-y-3">
-      <div className="min-w-0">
-        <Label
-          htmlFor={inputId}
-          className="mb-1.5 block text-sm leading-5 font-medium"
-        >
-          {label}
-        </Label>
-        <Input
-          id={inputId}
-          type="search"
-          value={queryInput}
-          placeholder={placeholder}
-          onChange={(event) => setQueryInput(event.target.value)}
-          className="sm:min-h-9 sm:py-1"
-        />
-      </div>
-      <Select
-        value={value}
-        onValueChange={(next) => {
-          const chosen = options.find((option) => option.value === next);
-          setSelectedLabel(next === defaultValue ? '' : (chosen?.label ?? ''));
-          onChange(next);
-        }}
+    <div className="min-w-0">
+      <Label
+        htmlFor={triggerId}
+        className="mb-1.5 block text-sm leading-5 font-medium"
       >
-        <SelectTrigger size="sm" className="sm:py-1" aria-label={label}>
-          <SelectValue>
-            {options.find((option) => option.value === value)?.label ?? value}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {options.map((option) => (
-              <SelectItem
-                key={option.value}
-                value={option.value}
-                className="min-h-11 sm:min-h-11"
-              >
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-      {hasMore ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          disabled={optionsQuery.status === 'loading'}
-          onClick={() => {
-            if (optionsQuery.status === 'loading') return;
-            setLookupState((current) =>
-              nextLookupPage(current, scopeKey, searchKey),
-            );
-          }}
-        >
-          {isLoadingMore ? loadingMoreLabel : loadMoreLabel}
-        </Button>
-      ) : null}
-      {loadError ? (
-        <div className="space-y-1" role="alert">
-          <p className="text-xs text-destructive">{loadError.message}</p>
-          <Button
+        {label}
+      </Label>
+      <DropdownMenu open={open} onOpenChange={setOpen}>
+        <DropdownMenuTrigger asChild>
+          <button
+            id={triggerId}
             type="button"
-            variant="outline"
-            size="xs"
-            onClick={() => void optionsQuery.refetch()}
+            aria-label={label}
+            className="group flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-input)] border border-input bg-card px-3.5 py-2 text-left text-base text-foreground shadow-xs transition-colors duration-150 hover:bg-muted/40 focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9 sm:py-1 sm:text-sm"
           >
-            {retryLabel}
-          </Button>
-        </div>
-      ) : null}
+            <span className="truncate">{activeLabel}</span>
+            <ChevronDown
+              className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-data-[state=open]:rotate-180"
+              aria-hidden="true"
+            />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          className="w-(--radix-dropdown-menu-trigger-width) min-w-[16rem] p-2"
+        >
+          <div
+            className="relative mb-2"
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id={inputId}
+              type="search"
+              autoFocus
+              aria-label={placeholder}
+              value={queryInput}
+              placeholder={placeholder}
+              onChange={(event) => setQueryInput(event.target.value)}
+              className="min-h-9 py-1 pl-9 text-sm"
+            />
+          </div>
+          <DropdownMenuGroup className="max-h-60 overflow-y-auto">
+            {options.map((option) => {
+              const isSelected = option.value === value;
+              return (
+                <DropdownMenuItem
+                  key={option.value}
+                  onSelect={() => {
+                    setSelectedLabel(
+                      option.value === defaultValue ? '' : option.label,
+                    );
+                    onChange(option.value);
+                  }}
+                  className="justify-between gap-2"
+                >
+                  <span className="truncate">{option.label}</span>
+                  {isSelected ? (
+                    <Check
+                      className="size-4 shrink-0 text-primary"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                </DropdownMenuItem>
+              );
+            })}
+          </DropdownMenuGroup>
+          {loadError ? (
+            <div
+              className="mt-2 space-y-1.5 border-t border-border/60 px-1 pt-2"
+              role="alert"
+            >
+              <p className="text-xs text-destructive">{loadError.message}</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => void optionsQuery.refetch()}
+              >
+                {retryLabel}
+              </Button>
+            </div>
+          ) : null}
+          {hasMore ? (
+            <div className="mt-2 border-t border-border/60 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                className="w-full"
+                disabled={optionsQuery.status === 'loading'}
+                onClick={(event) => {
+                  event.preventDefault();
+                  if (optionsQuery.status === 'loading') return;
+                  setLookupState((current) =>
+                    nextLookupPage(current, scopeKey, searchKey),
+                  );
+                }}
+              >
+                {isLoadingMore ? loadingMoreLabel : loadMoreLabel}
+              </Button>
+            </div>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }

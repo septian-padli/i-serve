@@ -25,7 +25,8 @@ export interface StatCardProps {
 const TONE_CLASSES: Record<NonNullable<StatCardProps['tone']>, string> = {
   default: 'border-border bg-card',
   primary: 'border-primary/25 bg-primary-subtle',
-  secondary: 'border-secondary/25 bg-secondary-subtle',
+  secondary:
+    'border-[var(--secondary-card-line)] bg-[var(--secondary-card-soft)]',
   muted: 'border-border bg-muted/60',
   success:
     'border-[color-mix(in_srgb,var(--success)_28%,transparent)] bg-success-subtle',

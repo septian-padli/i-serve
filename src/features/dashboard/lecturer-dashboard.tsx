@@ -113,6 +113,15 @@ const ACTIVITY_CARD_TONE: Record<
   vocab_focus: 'vocab-focus',
 };
 
+const WORKSPACE_TILE_STYLE: Record<ActivityType, string> = {
+  conversation:
+    'border-[var(--activity-conversation-line)] bg-[var(--activity-conversation-soft)] text-[var(--activity-conversation-ink)]',
+  activity:
+    'border-[var(--activity-ai-line)] bg-[var(--activity-ai-soft)] text-[var(--activity-ai-ink)]',
+  vocab_focus:
+    'border-[var(--activity-vocab-line)] bg-[var(--activity-vocab-soft)] text-[var(--activity-vocab-ink)]',
+};
+
 const ACTIVITY_BAR_FILL: Record<ActivityType, string> = {
   conversation: 'bg-[var(--activity-conversation-ink)]',
   activity: 'bg-[var(--activity-ai-ink)]',
@@ -278,7 +287,7 @@ export function LecturerDashboard({
           completionRate,
         ),
         icon: <Activity className="size-4" />,
-        tone: 'primary',
+        tone: 'vocab-focus',
       },
       {
         label: copy.common.scoredSessionsLabel,
@@ -658,26 +667,31 @@ export function LecturerDashboard({
         label: copy.lecturer.workspaceMetrics.activeStudents,
         value: ws.activeStudents,
         sub: `${copy.lecturer.workspaceMetrics.inactiveStudents}: ${ws.inactiveStudents}`,
+        activityType: 'conversation' as const,
       },
       {
         label: copy.lecturer.workspaceMetrics.activeLecturers,
         value: ws.activeLecturers,
         sub: `${copy.lecturer.workspaceMetrics.pendingInvitations}: ${ws.pendingInvitations}`,
+        activityType: 'activity' as const,
       },
       {
         label: copy.lecturer.workspaceMetrics.publishedUnits,
         value: ws.publishedUnits,
         sub: `${copy.lecturer.workspaceMetrics.draftUnits}: ${ws.draftUnits}`,
+        activityType: 'vocab_focus' as const,
       },
       {
         label: copy.lecturer.workspaceMetrics.publishedScenarios,
         value: ws.publishedScenarios,
         sub: `${copy.lecturer.workspaceMetrics.draftScenarios}: ${ws.draftScenarios}`,
+        activityType: 'activity' as const,
       },
       {
         label: copy.lecturer.workspaceMetrics.activeBanners,
         value: `${ws.activeBanners}/${ws.totalBanners}`,
         sub: undefined,
+        activityType: 'vocab_focus' as const,
       },
     ];
   }, [copy.lecturer.workspaceMetrics, resolvedData?.workspaceSummary]);
@@ -1076,7 +1090,10 @@ export function LecturerDashboard({
               {workspaceTiles.map((tile) => (
                 <div
                   key={tile.label}
-                  className="rounded-md border border-border bg-background/70 px-3.5 py-3"
+                  className={cn(
+                    'rounded-md border px-3.5 py-3',
+                    WORKSPACE_TILE_STYLE[tile.activityType],
+                  )}
                 >
                   <dt className="text-xs font-medium text-muted-foreground">
                     {tile.label}

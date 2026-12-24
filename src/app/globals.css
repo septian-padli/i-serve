@@ -184,6 +184,8 @@
     transparent
   );
   --brand-blue-line: color-mix(in srgb, var(--brand-blue) 24%, transparent);
+  --secondary-card-soft: var(--brand-blue-wash);
+  --secondary-card-line: var(--brand-blue-line);
 
   color-scheme: light;
 
@@ -544,6 +546,8 @@ body:has([data-appearance='dark']) {
   --activity-vocab-ink: var(--activity-peach-dark-ink);
   --activity-vocab-muted: var(--activity-peach-dark-muted);
   --activity-vocab-line: var(--activity-peach-dark-line);
+  --secondary-card-soft: #284266;
+  --secondary-card-line: #7ea9e0;
 
   /* Depth uses neutral darkness on the night canvas, not ink-tinted light. */
   --shadow-surface: 0 1px 2px rgba(0, 0, 0, 0.5);

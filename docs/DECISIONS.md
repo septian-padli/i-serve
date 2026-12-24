@@ -1250,6 +1250,19 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **References:** [final-closure.md](chore/caching-refinement/final-closure.md), [r03-closure.md](chore/caching-refinement/r03-closure.md), [r04-closure.md](chore/caching-refinement/r04-closure.md), [r05-closure.md](chore/caching-refinement/r05-closure.md), [r06-closure.md](chore/caching-refinement/r06-closure.md), [r07-closure.md](chore/caching-refinement/r07-closure.md), `docs/chore/caching-refinement/r08-evidence/`, `src/lib/query/assessment-polling.ts`, `src/lib/query/cache-sync.ts`.
  - **Supersedes / superseded by:** Extends ADR-097–ADR-100; R08 server-cache decision is `NOT REQUIRED` under the recorded conditions.
 
+### ADR-102 — Background access revalidation on in-place tab resume (`INTERNAL`)
+
+- **Date / owner:** 2026-12-24; project owner approved UX/security refinement on `ui-refinement`.
+- **Context:** `useAuthorizedQuery` previously registered a raw `window.focus` listener alongside `visibilitychange`, `online`, and `pageshow`, and reset any already-validated view back to `status: 'loading'` (`data: null`) whenever `validationTrigger` incremented. Switching to another desktop window and returning to the browser unmounted rendered dashboards/tables into `<LoadingState />` even when the page stayed open and authorized.
+- **Decision:**
+  1. Remove the `window.focus` listener from `useAuthorizedQuery` so switching desktop windows while a tab stays visible does not trigger redundant access validations or loading flickers.
+  2. Retain strict hide-until-validated (`status: 'loading'`) for initial mounts, route/filter scope changes (`validation.key !== validationScopeKey`), prior validation error retries, and browser bfcache restoration (`pageshow` with `event.persisted !== false`).
+  3. On in-place resumes (`visibilitychange` back to `visible` and `online` reconnects) where the current scope already holds a validated `'ok'` state, keep displaying the mounted UI (`status: 'ready'`, `isRefreshing: true`) while running fresh `GET /api/v1/me/access` validation in the background, failing closed immediately (eviction/error/session disposal or revision reset) if authorization fails or resource state changes.
+- **Rationale / alternatives:** Unmounting already-visible UI into skeleton placeholders on every window switch degrades usability without meaningfully improving security for non-sensitive cached summaries. Keeping hide-until-validated on navigation, scope changes, errors and bfcache restoration preserves fail-closed protection for newly entered or restored views while making tab switches flicker-free.
+- **Consequences:** Updated `useAuthorizedQuery` (`resolveAuthorizedValidationState` and resume listeners) in `src/lib/query/scoped-queries.ts` and unit tests in `src/lib/query/access-batch.test.ts`. No API contract, database schema, TTL policy, or server authorization change.
+- **References:** `src/lib/query/scoped-queries.ts`, `src/lib/query/access-batch.test.ts`.
+- **Supersedes / superseded by:** Refines the resume/focus behavior of `ADR-098` and `ADR-101`.
+
 ## 4. Future Decision Entry Template
 
 Use the next stable ADR ID; do not reuse or silently rewrite a superseded decision. Record dates and explicit approvals when known. Link the replacing record when a decision changes.
