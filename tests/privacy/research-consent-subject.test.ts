@@ -57,6 +57,8 @@ describe('research consent subject syntax guard', () => {
       '019b1c2d-3e4f-7a8b-9c0d-1e2f3a4b5c6',
     ]) {
       process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV] = '2026-12-01-v1';
+      process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV] = 'Approved EN text';
+      process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV] = 'Approved ID text';
       const outcome = await requireActiveResearchConsent(stubDb, {
         subjectProfileId: bad,
       });
@@ -68,6 +70,89 @@ describe('research consent subject syntax guard', () => {
         });
         expect(outcome.failure.detail).not.toMatch(/postgres|uuid|cast|sql/i);
       }
+    }
+  });
+
+  test('requireActiveResearchConsent fails closed when policy config is incomplete despite a granted record', async () => {
+    const subjectProfileId = '019b1c2d-3e4f-7a8b-9c0d-1e2f3a4b5c6d';
+    const policyVersion = '2026-12-01-v1';
+    const chain = {
+      from: () => chain,
+      where: () => chain,
+      orderBy: () =>
+        Promise.resolve([
+          {
+            id: 'consent-1',
+            policyVersion,
+            scope: PROTECTED_PROCESSING_CONSENT_SCOPE,
+            decision: 'granted',
+            recordedAt: new Date('2026-12-01T10:00:00.000Z'),
+          },
+        ]),
+    };
+    const stubDb = { select: () => chain } as never;
+    for (const setup of [
+      () => {
+        process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV] = policyVersion;
+        delete process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV];
+        delete process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV];
+      },
+      () => {
+        process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV] = policyVersion;
+        process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV] = 'Approved EN text';
+        delete process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV];
+      },
+      () => {
+        process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV] = policyVersion;
+        delete process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV];
+        process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV] = 'Approved ID text';
+      },
+    ]) {
+      setup();
+      const outcome = await requireActiveResearchConsent(stubDb, {
+        subjectProfileId,
+      });
+      expect(outcome.ok).toBe(false);
+      if (!outcome.ok) {
+        expect(outcome.failure).toMatchObject({
+          status: 403,
+          code: 'PRIVACY_APPROVAL_REQUIRED',
+        });
+      }
+    }
+  });
+
+  test('requireActiveResearchConsent authorizes with complete policy config and a matching granted record', async () => {
+    const subjectProfileId = '019b1c2d-3e4f-7a8b-9c0d-1e2f3a4b5c6d';
+    const policyVersion = '2026-12-01-v1';
+    process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV] = policyVersion;
+    process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV] = 'Approved EN text';
+    process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV] = 'Approved ID text';
+    const chain = {
+      from: () => chain,
+      where: () => chain,
+      orderBy: () =>
+        Promise.resolve([
+          {
+            id: 'consent-1',
+            policyVersion,
+            scope: PROTECTED_PROCESSING_CONSENT_SCOPE,
+            decision: 'granted',
+            recordedAt: new Date('2026-12-01T10:00:00.000Z'),
+          },
+        ]),
+    };
+    const stubDb = { select: () => chain } as never;
+    const outcome = await requireActiveResearchConsent(stubDb, {
+      subjectProfileId,
+    });
+    expect(outcome.ok).toBe(true);
+    if (outcome.ok) {
+      expect(outcome.evaluation).toEqual({
+        active: true,
+        state: 'active',
+        effectiveRecordId: 'consent-1',
+      });
     }
   });
 
