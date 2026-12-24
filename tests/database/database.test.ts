@@ -65,6 +65,7 @@ const EXPECTED_TABLES = [
   'learning_unit_versions',
   'learning_units',
   'lecturer_invitations',
+  'legal_documents',
   'practice_sessions',
   'realtime_connection_tickets',
   'research_consents',

@@ -32,7 +32,10 @@ export function reportingEligibilitySql(
   if (alias !== 'practice_sessions' && alias !== 'ps') {
     throw new Error('Unsupported reporting eligibility alias');
   }
-  const table = sql.raw(`app.${alias}`);
+  // A raw SQL consumer that aliases practice_sessions (for example `ps`) must
+  // address the alias, not a schema-qualified table name.
+  const table =
+    alias === 'ps' ? sql.raw('ps') : sql.raw('app.practice_sessions');
   const policy =
     options.policyVersion === undefined
       ? readResearchConsentPolicyConfig().version

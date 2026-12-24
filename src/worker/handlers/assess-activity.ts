@@ -1093,7 +1093,6 @@ export async function processAssessActivityJob(
       }
       if (finalResult.kind === 'withheld') {
         throwIfAborted(deps.signal);
-        shouldPurgeEvidence = false;
         const marked = await markActivityAssessmentWithheld(
           deps.db,
           claimed,
@@ -1102,6 +1101,10 @@ export async function processAssessActivityJob(
         if (!marked) {
           return { outcome: 'already_terminal', status: null };
         }
+        // Withheld is terminal: purge temporary evidence and refresh
+        // statistics just like other terminal outcomes.
+        shouldPurgeEvidence = true;
+        await enqueueStatistics();
         logger.info(
           { reason: finalResult.reason },
           'Mixed-answer activity assessment withheld',

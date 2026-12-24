@@ -10,6 +10,13 @@ import {
   submitVocabAttempt,
 } from '../../src/features/vocab-focus/vocab-lifecycle';
 import { getLecturerResultDetail } from '../../src/features/results/lecturer-results';
+import {
+  PROTECTED_PROCESSING_CONSENT_SCOPE,
+  RESEARCH_CONSENT_POLICY_TEXT_EN_ENV,
+  RESEARCH_CONSENT_POLICY_TEXT_ID_ENV,
+  RESEARCH_CONSENT_POLICY_VERSION_ENV,
+  recordResearchConsent,
+} from '../../src/features/privacy/research-consent';
 import { getOwnResult } from '../../src/features/conversation/result-projection';
 import { setSharedSpeechAssessmentAdapterForTest } from '../../src/infrastructure/ai/runtime';
 import { MockAzureSpeechAdapter } from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
@@ -1011,6 +1018,22 @@ describe('P05-A15/P05-A19/I2-07 DB-backed hardening', () => {
     });
     expect(detail.ok).toBe(true);
 
+    // Reporting eligibility requires an eligible consented participant with an
+    // approved rubric; the withheld result must still stay visible as withheld.
+    process.env.ISERVE_PRIVACY_APPROVED = 'true';
+    process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV] = 'p05-hardening-v1';
+    process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV] =
+      'Approved EN policy for p05 hardening';
+    process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV] =
+      'Kebijakan uji p05 hardening';
+    const consentOutcome = await recordResearchConsent(clientA.db, {
+      subjectProfileId: student2ProfileId,
+      policyVersion: 'p05-hardening-v1',
+      scope: PROTECTED_PROCESSING_CONSENT_SCOPE,
+      decision: 'granted',
+      recordedBy: 'test:p05-hardening',
+    });
+    expect(consentOutcome.ok).toBe(true);
     const realFixture = await createPublishedVocabFixture(sql, {
       referenceCount: 3,
       itemCount: 3,
@@ -1018,6 +1041,7 @@ describe('P05-A15/P05-A19/I2-07 DB-backed hardening', () => {
       maxAcademicAttempts: 2,
       lecturerProfileId,
       synthetic: false,
+      rubricApproved: true,
     });
     const real = await createNonSyntheticVocabSession(sql, realFixture, {
       studentId: student2ProfileId,
