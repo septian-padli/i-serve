@@ -356,9 +356,11 @@ describe('Phase 3 pg-boss assessment worker & E2E pipeline', () => {
       expect(detail.assessment?.cefrLevel).toBe('B2');
       expect(detail.assessment?.dimensions).toHaveLength(6);
       expect(detail.speechMetrics.length).toBeGreaterThanOrEqual(1);
-      expect(detail.provenance?.capabilities.map((c) => c.capability)).toEqual(
-        expect.arrayContaining(['speech_assessment', 'evaluation']),
-      );
+      expect(detail.provenance).toMatchObject({
+        rubricVersion: expect.any(Number),
+        aiConfigurationVersion: expect.any(Number),
+      });
+      expect('capabilities' in (detail.provenance ?? {})).toBe(false);
 
       // Verify temporary audio and DB refs were completely purged
       expect(await evidenceStore.loadSessionEvidence(sessionId)).toBeNull();

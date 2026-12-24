@@ -3606,12 +3606,6 @@ export interface components {
             rubricLabel: string;
             rubricVersion: number;
             aiConfigurationVersion: number;
-            capabilities: {
-                /** @enum {string} */
-                capability: "live" | "evaluation" | "tts" | "speech_assessment" | "feedback";
-                provider: string;
-                model: string | null;
-            }[];
         };
         /** NormalizedSpeechEvidence */
         NormalizedSpeechEvidence: {

@@ -931,13 +931,12 @@ describe('conversation REST session lifecycle', () => {
     expect(result.speechMetrics).toHaveLength(1);
     expect(result.activityQuestions).toEqual([]);
     expect(result.vocabItems).toEqual([]);
-    expect(result.provenance?.capabilities).toEqual([
-      {
-        capability: 'evaluation',
-        provider: 'google',
-        model: 'synthetic-evaluator-model',
-      },
-    ]);
+    expect(result.provenance).toEqual({
+      rubricLabel: expect.any(String),
+      rubricVersion: expect.any(Number),
+      aiConfigurationVersion: expect.any(Number),
+    });
+    expect('capabilities' in (result.provenance ?? {})).toBe(false);
     expect(student2ProfileId).toBeString();
   });
 });

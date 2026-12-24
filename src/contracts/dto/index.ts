@@ -47,7 +47,6 @@ export {
   phonemeMetricSchema,
   providerJudgmentSchema,
   resultDetailSchema,
-  resultProvenanceCapabilitySchema,
   resultProvenanceSchema,
   speechEvidenceViewSchema,
   speechMetricsSchema,

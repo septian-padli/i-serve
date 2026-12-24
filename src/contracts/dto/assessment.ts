@@ -460,23 +460,14 @@ export const historicalVocabItemSchema = z.strictObject({
 export const RESULT_PROVENANCE_SOURCE_ID =
   'urn:iserve:contract:1:ResultProvenance';
 
-export const resultProvenanceCapabilitySchema = z.strictObject({
-  capability: z.enum([
-    'live',
-    'evaluation',
-    'tts',
-    'speech_assessment',
-    'feedback',
-  ]),
-  provider: z.string().min(1),
-  model: z.string().min(1).nullable(),
-});
-
+/**
+ * Academic version provenance only. Effective provider/model diagnostics stay
+ * in internal usage records and never enter ordinary Student/Lecturer DTOs.
+ */
 export const resultProvenanceSchema = z.strictObject({
   rubricLabel: z.string().min(1),
   rubricVersion: z.number().int().min(1),
   aiConfigurationVersion: z.number().int().min(1),
-  capabilities: z.array(resultProvenanceCapabilitySchema),
 });
 
 /** Canonical source: urn:iserve:contract:1:ResultDetail (docs/contracts/schemas/assessment/ResultDetail.schema.json). */
