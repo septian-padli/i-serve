@@ -208,7 +208,7 @@ describe('scheduler inventory normalization', () => {
 });
 
 describe('scheduler manifest validation and CSV reconciliation', () => {
-  test('default manifest is valid and covers all 233 CSV rows plus scheduler, FH closure and RUN 3/4.1/5 regression tests', () => {
+  test('default manifest is valid and covers all 233 CSV rows plus scheduler, FH closure and run-specific regression tests', () => {
     expect(validateManifest()).toEqual([]);
     const csvText = readFileSync(
       join(
@@ -221,7 +221,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     expect(rows).toHaveLength(233);
     const csvFiles = rows.map((row) => row.file_path ?? '');
     expect(new Set(csvFiles).size).toBe(233);
-    expect(MANIFEST).toHaveLength(263);
+    expect(MANIFEST).toHaveLength(279);
     const lifecycleDrift: Record<string, true> = {
       'tests/test-env/locking-concurrency.test.ts': true,
       'tests/test-env/runner-shutdown.test.ts': true,
@@ -300,6 +300,22 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         'tests/run-3-residuals/r21-05-statistics-ordering-h2.test.ts',
         'tests/run-3-residuals/r21-06-synthetic-label.test.ts',
         'tests/student/run-5-ux-a11y.test.tsx',
+        'tests/validation/capacity/capacity-readiness.test.ts',
+        'tests/validation/cost/accounting.test.ts',
+        'tests/validation/cost/oracle-agreement.test.ts',
+        'tests/validation/cost/policies.test.ts',
+        'tests/validation/cost/scenarios.test.ts',
+        'tests/validation/shared/offline-isolation.test.ts',
+        'tests/validation/speech/adapter-contract.test.ts',
+        'tests/validation/speech/cancellation-contract.test.ts',
+        'tests/validation/speech/cross-domain.test.ts',
+        'tests/validation/speech/determinism.test.ts',
+        'tests/validation/speech/response-contract.test.ts',
+        'tests/validation/speech/worker-abort-contract.test.ts',
+        'tests/validation/uat/coverage.test.ts',
+        'tests/validation/uat/journeys.test.ts',
+        'tests/validation/uat/render.test.ts',
+        'tests/validation/uat/validate-package.test.ts',
         'tests/verification/audio-inventory.test.ts',
         'tests/verification/backup-restore-drill.test.ts',
         'tests/vocab-focus/p05-hardening.test.ts',
@@ -313,7 +329,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
 
   test('current repository inventory reconciles without drift or marker contradictions', () => {
     const reconciliation = reconcileManifest();
-    expect(reconciliation.discovered).toHaveLength(263);
+    expect(reconciliation.discovered).toHaveLength(279);
     expect(reconciliation.unknown).toEqual([]);
     expect(reconciliation.stale).toEqual([]);
     expect(reconciliation.duplicateFiles).toEqual([]);

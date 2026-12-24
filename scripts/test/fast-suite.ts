@@ -127,6 +127,7 @@ export const FAST_TEST_FILES = [
   'tests/validation/speech/cross-domain.test.ts',
   'tests/validation/speech/determinism.test.ts',
   'tests/validation/speech/response-contract.test.ts',
+  'tests/validation/speech/worker-abort-contract.test.ts',
   'tests/validation/uat/coverage.test.ts',
   'tests/validation/uat/journeys.test.ts',
   'tests/validation/uat/render.test.ts',

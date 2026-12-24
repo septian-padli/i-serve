@@ -749,7 +749,15 @@ export async function processAssessConversationJob(
            AND assessed_at IS NULL
       `,
       )
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        logger.warn(
+          {
+            sessionId: claimed.sessionId,
+            err: error instanceof Error ? error.message : String(error),
+          },
+          'Conversation claim heartbeat failed',
+        );
+      });
   }, claimHeartbeatMs);
   claimHeartbeat.unref?.();
 

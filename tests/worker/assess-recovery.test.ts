@@ -154,34 +154,37 @@ async function createPendingActivityAssessment(
   } = {},
 ): Promise<{ sessionId: string }> {
   const student = await createProfile(sql, 'student');
-  const slug = `act-${crypto.randomUUID().replaceAll('-', '').slice(0, 24)}`;
+  const slug = `ses-${crypto.randomUUID().replaceAll('-', '').slice(0, 24)}`;
   const createdAt = new Date(Date.now() - 60_000);
   const endedAt = new Date();
-  const [session] = (await sql`
-    INSERT INTO app.practice_sessions (
-      student_id, slug, unit_version_id, scenario_version_id,
-      activity_configuration_version_id, activity_type,
-      ai_configuration_version_id, creation_key, interaction_status,
-      end_reason, started_at, ended_at, last_activity_at, created_at, updated_at
-    )
-    VALUES (
-      ${student.profileId}, ${slug}, ${activityFixture.unitVersionId},
-      ${activityFixture.scenarioVersionId},
-      ${activityFixture.configurationVersionId}, 'activity',
-      ${activityFixture.aiConfigurationVersionId},
-      ${`act-session-${crypto.randomUUID()}`}, 'finished', 'manual_finish',
-      ${createdAt}, ${endedAt}, ${endedAt}, ${createdAt}, ${createdAt}
-    )
-    RETURNING id
-  `) as Array<{ id: string }>;
-  await sql`
-    INSERT INTO app.activity_sessions (
-      session_id, configuration_version_id, selection_completed_at
-    )
-    VALUES (
-      ${session!.id}, ${activityFixture.configurationVersionId}, ${endedAt}
-    )
-  `;
+  const session = await sql.begin(async (tx) => {
+    const [created] = (await tx`
+      INSERT INTO app.practice_sessions (
+        student_id, slug, unit_version_id, scenario_version_id,
+        activity_configuration_version_id, activity_type,
+        ai_configuration_version_id, creation_key, interaction_status,
+        end_reason, started_at, ended_at, last_activity_at, created_at, updated_at
+      )
+      VALUES (
+        ${student.profileId}, ${slug}, ${activityFixture.unitVersionId},
+        ${activityFixture.scenarioVersionId},
+        ${activityFixture.configurationVersionId}, 'activity',
+        ${activityFixture.aiConfigurationVersionId},
+        ${`act-session-${crypto.randomUUID()}`}, 'finished', 'manual_finish',
+        ${createdAt}, ${endedAt}, ${endedAt}, ${createdAt}, ${createdAt}
+      )
+      RETURNING id
+    `) as Array<{ id: string }>;
+    await tx`
+      INSERT INTO app.activity_sessions (
+        session_id, configuration_version_id, selection_completed_at
+      )
+      VALUES (
+        ${created!.id}, ${activityFixture.configurationVersionId}, ${endedAt}
+      )
+    `;
+    return created!;
+  });
   const staleUpdatedAt = options.staleUpdatedAt === true;
   await sql`
     INSERT INTO app.assessment_results
@@ -206,32 +209,35 @@ async function createPendingVocabAssessment(
   } = {},
 ): Promise<{ sessionId: string }> {
   const student = await createProfile(sql, 'student');
-  const slug = `voc-${crypto.randomUUID().replaceAll('-', '').slice(0, 24)}`;
+  const slug = `ses-${crypto.randomUUID().replaceAll('-', '').slice(0, 24)}`;
   const createdAt = new Date(Date.now() - 60_000);
   const endedAt = new Date();
-  const [session] = (await sql`
-    INSERT INTO app.practice_sessions (
-      student_id, slug, unit_version_id, scenario_version_id,
-      activity_configuration_version_id, activity_type,
-      ai_configuration_version_id, creation_key, interaction_status,
-      end_reason, started_at, ended_at, last_activity_at, created_at, updated_at,
-      synthetic
-    )
-    VALUES (
-      ${student.profileId}, ${slug}, ${vocabFixture.unitVersionId},
-      ${vocabFixture.scenarioVersionId}, ${vocabFixture.configurationVersionId},
-      'vocab_focus', ${vocabFixture.aiConfigurationVersionId},
-      ${`voc-session-${crypto.randomUUID()}`}, 'finished', 'manual_finish',
-      ${createdAt}, ${endedAt}, ${endedAt}, ${createdAt}, ${createdAt}, false
-    )
-    RETURNING id
-  `) as Array<{ id: string }>;
-  await sql`
-    INSERT INTO app.vocab_sessions (
-      session_id, configuration_version_id, target_item_count
-    )
-    VALUES (${session!.id}, ${vocabFixture.configurationVersionId}, 1)
-  `;
+  const session = await sql.begin(async (tx) => {
+    const [created] = (await tx`
+      INSERT INTO app.practice_sessions (
+        student_id, slug, unit_version_id, scenario_version_id,
+        activity_configuration_version_id, activity_type,
+        ai_configuration_version_id, creation_key, interaction_status,
+        end_reason, started_at, ended_at, last_activity_at, created_at, updated_at,
+        synthetic
+      )
+      VALUES (
+        ${student.profileId}, ${slug}, ${vocabFixture.unitVersionId},
+        ${vocabFixture.scenarioVersionId}, ${vocabFixture.configurationVersionId},
+        'vocab_focus', ${vocabFixture.aiConfigurationVersionId},
+        ${`voc-session-${crypto.randomUUID()}`}, 'finished', 'manual_finish',
+        ${createdAt}, ${endedAt}, ${endedAt}, ${createdAt}, ${createdAt}, false
+      )
+      RETURNING id
+    `) as Array<{ id: string }>;
+    await tx`
+      INSERT INTO app.vocab_sessions (
+        session_id, configuration_version_id, target_item_count
+      )
+      VALUES (${created!.id}, ${vocabFixture.configurationVersionId}, 1)
+    `;
+    return created!;
+  });
   const staleUpdatedAt = options.staleUpdatedAt === true;
   await sql`
     INSERT INTO app.assessment_results
@@ -914,6 +920,8 @@ describe('P14 conversation worker recovery', () => {
       expect(Number(row?.processing_revision)).toBe(2);
       expect(row?.assessed_at).not.toBeNull();
     }
+    await recomputeStatisticsForSession(dbClient.db, activity.sessionId);
+    await recomputeStatisticsForSession(dbClient.db, vocab.sessionId);
   }, 30_000);
 
   test('reconciliation enqueues activity and vocab pending and stale claims to their own queues', async () => {
@@ -979,6 +987,14 @@ describe('P14 conversation worker recovery', () => {
           entry.sessionId === vocabFresh.sessionId,
       ),
     ).toBe(false);
+    await sql`
+      DELETE FROM app.practice_sessions
+       WHERE id IN (
+         ${activityPending.sessionId}, ${activityStale.sessionId},
+         ${activityFresh.sessionId}, ${vocabPending.sessionId},
+         ${vocabStale.sessionId}, ${vocabFresh.sessionId}
+       )
+    `;
   }, 30_000);
 
   test('aborted job signal suppresses late speech, usage and terminal assessment writes', async () => {

@@ -307,7 +307,15 @@ export async function processAssessVocabJob(
            AND assessed_at IS NULL
       `,
       )
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        logger.warn(
+          {
+            sessionId: claimed.sessionId,
+            err: error instanceof Error ? error.message : String(error),
+          },
+          'Vocab claim heartbeat failed',
+        );
+      });
   }, claimHeartbeatMs);
   claimHeartbeat.unref?.();
 

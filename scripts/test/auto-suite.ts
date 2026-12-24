@@ -106,6 +106,8 @@ const FAST_TEMP_FILESYSTEM = new Set<string>([
   'tests/test-env/config-metadata.test.ts',
   'tests/infrastructure/fast-suite.test.ts',
   'tests/infrastructure/preflight-root.test.ts',
+  'tests/validation/cost/oracle-agreement.test.ts',
+  'tests/validation/uat/validate-package.test.ts',
   'tests/verification/artifact-boundary.test.ts',
 ]);
 
