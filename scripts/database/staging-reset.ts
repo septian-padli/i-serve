@@ -67,6 +67,7 @@ export interface StagingResetPrerequisites {
 }
 
 export interface StagingResetPlan {
+  localRehearsal: boolean;
   target: SeedProfileTarget;
   ownership: OwnershipResolution;
   prerequisites: StagingResetPrerequisites;
@@ -76,9 +77,12 @@ export interface StagingResetPlan {
 
 export function resolveStagingResetTarget(
   env: SeedEnvironment = process.env,
+  options: { localRehearsal?: boolean } = {},
 ): SeedProfileTarget {
   try {
-    return assertStagingTargetEnvironment(env);
+    return assertStagingTargetEnvironment(env, {
+      localRehearsal: options.localRehearsal === true,
+    });
   } catch (error) {
     throw new StagingResetRefusal(refusalMessage(error));
   }
@@ -105,9 +109,11 @@ export function evaluateStagingResetPlan(input: {
   databaseComment: string | null;
   storageMarker: string | null;
   confirmFingerprint?: string;
+  localRehearsal?: boolean;
 }): StagingResetPlan {
   const { env, databaseComment, storageMarker } = input;
-  const target = resolveStagingResetTarget(env);
+  const localRehearsal = input.localRehearsal === true;
+  const target = resolveStagingResetTarget(env, { localRehearsal });
   if (input.confirmFingerprint !== undefined) {
     assertStagingResetFingerprint(target, input.confirmFingerprint);
   }
@@ -149,6 +155,7 @@ export function evaluateStagingResetPlan(input: {
     blockers.push('storage-purge-unverified:live ownership marker required');
   }
   return {
+    localRehearsal,
     target,
     ownership,
     prerequisites: {
@@ -180,6 +187,7 @@ export interface StagingResetBucket extends SeedProfileBucket {
 export interface StagingResetReport {
   mode: 'execute';
   status: 'reset';
+  localRehearsal: boolean;
   target: SeedProfileTarget;
   ownership: OwnershipResolution;
   prerequisites: StagingResetPrerequisites;
@@ -203,6 +211,7 @@ export interface StagingResetReport {
 export interface RunStagingResetInput {
   env: SeedEnvironment;
   confirmFingerprint?: string;
+  localRehearsal?: boolean;
   deps: {
     store: StagingResetStore;
     bucket: StagingResetBucket;
@@ -215,7 +224,8 @@ export async function runStagingReset(
   input: RunStagingResetInput,
 ): Promise<StagingResetReport> {
   const { env, deps } = input;
-  const target = resolveStagingResetTarget(env);
+  const localRehearsal = input.localRehearsal === true;
+  const target = resolveStagingResetTarget(env, { localRehearsal });
   assertStagingResetFingerprint(target, input.confirmFingerprint);
   const databaseComment = await deps.store.readDatabaseComment();
   const storageMarker = await deps.bucket.readMarker();
@@ -224,6 +234,7 @@ export async function runStagingReset(
     databaseComment,
     storageMarker,
     confirmFingerprint: input.confirmFingerprint,
+    localRehearsal,
   });
   if (!plan.executable) {
     throw new StagingResetRefusal(
@@ -256,7 +267,11 @@ export async function runStagingReset(
   const schemas = await (
     deps.resetDatabase ??
     ((databaseUrl: string) =>
-      resetDatabase(databaseUrl, 'staging', env.NODE_ENV))
+      resetDatabase(
+        databaseUrl,
+        localRehearsal ? 'local-rehearsal' : 'staging',
+        env.NODE_ENV,
+      ))
   )(env.DATABASE_URL!);
 
   const [commentAfter, markerAfter] = await Promise.all([
@@ -273,6 +288,7 @@ export async function runStagingReset(
   return {
     mode: 'execute',
     status: 'reset',
+    localRehearsal,
     target,
     ownership: plan.ownership,
     prerequisites: plan.prerequisites,
@@ -305,17 +321,19 @@ export function createStagingResetStore(
 
 export interface StagingResetCliOptions {
   execute: boolean;
+  localRehearsal: boolean;
   confirmFingerprint?: string;
 }
 
 const STAGING_RESET_USAGE =
-  'Usage: bun scripts/database/staging-reset.ts [--plan|--execute] [--confirm-fingerprint <24hex>]';
+  'Usage: bun scripts/database/staging-reset.ts [--plan|--execute] [--local-rehearsal] [--confirm-fingerprint <24hex>]';
 
 export function parseStagingResetArgs(
   argv: readonly string[],
 ): StagingResetCliOptions {
   let execute = false;
   let plan = false;
+  let localRehearsal = false;
   let confirmFingerprint: string | undefined;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]!;
@@ -323,6 +341,8 @@ export function parseStagingResetArgs(
       execute = true;
     } else if (arg === '--plan') {
       plan = true;
+    } else if (arg === '--local-rehearsal') {
+      localRehearsal = true;
     } else if (
       arg === '--confirm-fingerprint' ||
       arg.startsWith('--confirm-fingerprint=')
@@ -350,7 +370,7 @@ export function parseStagingResetArgs(
       `Choose either --plan or --execute\n${STAGING_RESET_USAGE}`,
     );
   }
-  return { execute, confirmFingerprint };
+  return { execute, localRehearsal, confirmFingerprint };
 }
 
 const PURGE_SCRIPT_PATH = fileURLToPath(
@@ -382,7 +402,9 @@ if (import.meta.main) {
   try {
     const options = parseStagingResetArgs(Bun.argv.slice(2));
     const env = process.env;
-    const target = resolveStagingResetTarget(env);
+    const target = resolveStagingResetTarget(env, {
+      localRehearsal: options.localRehearsal,
+    });
     if (options.execute) {
       assertStagingResetFingerprint(target, options.confirmFingerprint);
     } else if (options.confirmFingerprint !== undefined) {
@@ -398,6 +420,7 @@ if (import.meta.main) {
         env,
         databaseComment,
         storageMarker,
+        localRehearsal: options.localRehearsal,
         ...(options.confirmFingerprint
           ? { confirmFingerprint: options.confirmFingerprint }
           : {}),
@@ -407,6 +430,7 @@ if (import.meta.main) {
           {
             mode: 'plan',
             status: 'planned',
+            localRehearsal: plan.localRehearsal,
             target: plan.target,
             ownership: plan.ownership,
             prerequisites: plan.prerequisites,
@@ -421,6 +445,7 @@ if (import.meta.main) {
       const report = await runStagingReset({
         env,
         confirmFingerprint: options.confirmFingerprint,
+        localRehearsal: options.localRehearsal,
         deps: {
           store,
           bucket,

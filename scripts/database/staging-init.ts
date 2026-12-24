@@ -35,8 +35,16 @@ import {
   seedLegalDocuments,
   type SeedLegalDocumentsResult,
 } from './seed-legal-documents';
-import { type SeedReport } from './seed';
-import { STAGING_QA_UNIT_SLUGS, seedStagingQaContent } from './staging-content';
+import {
+  STAGING_QA_UNIT_SLUGS,
+  StagingQaContentConflictError,
+  previewStagingQaContentInitialization,
+  seedStagingQaContent,
+  type StagingQaContentConflict,
+  type StagingQaContentReadiness,
+  type StagingQaInitializationReport,
+  type StagingQaUnitInitializationStatus,
+} from './staging-content';
 import {
   assertStagingFingerprint,
   assertStagingTargetEnvironment,
@@ -101,7 +109,11 @@ export interface StagingInitStore {
     passwordHash: string;
     createdAt: Date;
   }): Promise<{ userId: string; profileId: string; slug: string }>;
-  seedContent(input: { createdAt: Date }): Promise<SeedReport>;
+  /** Optional read-only content preview backed by the shared initializer. */
+  previewContent?(): Promise<StagingQaInitializationReport>;
+  seedContent(input: {
+    createdAt: Date;
+  }): Promise<StagingQaInitializationReport>;
   seedLegalDocuments(lecturerId: string): Promise<SeedLegalDocumentsResult>;
 }
 
@@ -122,11 +134,23 @@ export interface StagingInitQaAccountReport {
   credentialState: StagingInitCredentialState;
 }
 
+export interface StagingInitContentPreview {
+  ok: boolean;
+  conflicts: StagingQaContentConflict[];
+  recovery: string[];
+  readiness: StagingQaContentReadiness | null;
+  units: StagingQaUnitInitializationStatus[] | null;
+}
+
 export interface StagingInitContentReadiness {
+  ok: boolean;
+  conflicts: StagingQaContentConflict[];
+  readiness: StagingQaContentReadiness | null;
   units: {
     expected: readonly string[];
     present: string[];
     missing: string[];
+    conflicts: string[];
   };
   legalDocuments: {
     expected: number;
@@ -136,9 +160,12 @@ export interface StagingInitContentReadiness {
   };
   scenarios: {
     expected: number;
-    conversationPublished: number;
-    activityDraft: number;
-    vocabFocusDraft: number;
+    knownFromPreview: boolean;
+    present: number | null;
+    conversationPublished: number | null;
+    activityDraft: number | null;
+    vocabFocusDraft: number | null;
+    activitiesPresent: number | null;
   };
   blockedApprovals: readonly BlockedApproval[];
   summary: string;
@@ -149,6 +176,7 @@ export interface StagingInitPlan {
   ownership: OwnershipResolution;
   qaAccounts: StagingInitQaAccountReport[];
   contentReadiness: StagingInitContentReadiness;
+  securityWarnings: string[];
   inserts: Record<string, number>;
   updates: Record<string, number>;
   preserved: Record<string, number>;
@@ -174,6 +202,7 @@ export interface StagingInitReport {
   };
   qaAccounts: StagingInitQaAccountReport[];
   contentReadiness: StagingInitContentReadiness;
+  securityWarnings: string[];
   validation: {
     passed: boolean;
     environment: 'passed';
@@ -196,7 +225,7 @@ export interface StagingInitReport {
       conflicts: string[];
     };
     legalDocuments: SeedLegalDocumentsResult;
-    content: SeedReport;
+    content: StagingQaInitializationReport;
   };
 }
 
@@ -235,38 +264,122 @@ function baselineLegalDocuments(): Map<
   );
 }
 
-function buildContentReadiness(
-  presentUnits: string[],
-  missingUnits: string[],
+const KNOWN_WEAK_QA_PASSWORD_CANDIDATES: Record<string, true> = {
+  password123: true,
+  password: true,
+  changeme: true,
+  'change-me': true,
+  admin: true,
+  admin123: true,
+  '12345678': true,
+  letmein: true,
+  qwerty123: true,
+};
+
+function collectSecurityWarnings(
+  passwords: Record<StagingQaAccountKey, string>,
+): string[] {
+  const weak = Object.values(passwords).some(
+    (password) =>
+      KNOWN_WEAK_QA_PASSWORD_CANDIDATES[password.trim().toLowerCase()] === true,
+  );
+  return weak ? ['qa_passwords:known-weak-password-selected-owner-risk'] : [];
+}
+
+function normalizeContentPreview(
+  input?: StagingQaInitializationReport | StagingInitContentPreview | null,
+): StagingInitContentPreview | null {
+  if (!input) return null;
+  return {
+    ok: input.ok,
+    conflicts: input.conflicts ?? [],
+    recovery: input.recovery ?? [],
+    readiness: input.readiness ?? null,
+    units: input.units ?? null,
+  };
+}
+
+async function loadContentPreview(
+  previewContent?: () => Promise<StagingQaInitializationReport>,
+): Promise<StagingInitContentPreview | null> {
+  if (!previewContent) return null;
+  try {
+    return normalizeContentPreview(await previewContent());
+  } catch (error) {
+    if (error instanceof StagingQaContentConflictError) {
+      return {
+        ok: false,
+        conflicts: error.conflicts,
+        recovery: [error.recovery],
+        readiness: null,
+        units: null,
+      };
+    }
+    throw new SeedProfileRefusal(
+      `Staging QA content preview failed: ${refusalMessage(error)}`,
+    );
+  }
+}
+
+function formatContentConflict(conflict: StagingQaContentConflict): string {
+  const scope = [
+    conflict.unitSlug,
+    conflict.scenarioSlug,
+    conflict.activityType,
+  ]
+    .filter(Boolean)
+    .join('/');
+  return `content:${scope}:${conflict.code}:${conflict.path}:${conflict.message}`;
+}
+
+function buildContentReadiness(input: {
+  presentUnits: string[];
+  missingUnits: string[];
+  conflictUnits: string[];
   legal: {
     expected: number;
     present: number;
     missing: number;
     editedPreserved: number;
-  },
-): StagingInitContentReadiness {
-  const scenarios = SEED_UNITS.flatMap((unit) => unit.scenarios);
+  };
+  preview: StagingInitContentPreview | null;
+}): StagingInitContentReadiness {
+  const { presentUnits, missingUnits, conflictUnits, legal, preview } = input;
+  const expectedScenarios = SEED_UNITS.reduce(
+    (total, unit) => total + unit.scenarios.length,
+    0,
+  );
+  const inventory = preview?.readiness?.inventory ?? null;
+  const scenarios = {
+    expected: inventory?.expected?.scenarios ?? expectedScenarios,
+    knownFromPreview: inventory !== null,
+    present: inventory ? inventory.scenarios : null,
+    conversationPublished: inventory ? inventory.publishedConversations : null,
+    activityDraft: inventory ? inventory.draftCatchThePointBanks : null,
+    vocabFocusDraft: inventory ? inventory.draftVocabFocusPools : null,
+    activitiesPresent: inventory ? inventory.activities : null,
+  };
+  const conflicts = preview ? [...preview.conflicts] : [];
+  const scenarioSummary =
+    scenarios.present === null
+      ? 'scenario counts not evaluated'
+      : `${scenarios.present}/${scenarios.expected} scenarios present (${scenarios.conversationPublished ?? 0} conversation published)`;
+  const conflictSummary =
+    conflicts.length > 0 ? `; ${conflicts.length} content conflict(s)` : '';
   return {
+    ok: preview ? preview.ok && conflicts.length === 0 : true,
+    conflicts,
+    readiness: preview?.readiness ?? null,
     units: {
       expected: [...STAGING_QA_UNIT_SLUGS],
       present: presentUnits,
       missing: missingUnits,
+      conflicts: conflictUnits,
     },
     legalDocuments: legal,
-    scenarios: {
-      expected: scenarios.length,
-      conversationPublished: scenarios.filter(
-        (scenario) => scenario.conversation !== undefined,
-      ).length,
-      activityDraft: scenarios.filter(
-        (scenario) => scenario.activity !== undefined,
-      ).length,
-      vocabFocusDraft: scenarios.filter(
-        (scenario) => scenario.vocabFocus !== undefined,
-      ).length,
-    },
+    scenarios,
     blockedApprovals: LIVE_UNRESOLVED_APPROVALS,
-    summary: `Units ${presentUnits.length}/${STAGING_QA_UNIT_SLUGS.length} present; legal documents ${legal.present}/${legal.expected} present; blocked approvals: ${LIVE_UNRESOLVED_APPROVALS.map((item) => item.id).join(', ')}.`,
+    summary: `Units ${presentUnits.length}/${STAGING_QA_UNIT_SLUGS.length} present; ${scenarioSummary}; legal documents ${legal.present}/${legal.expected} present; blocked approvals: ${LIVE_UNRESOLVED_APPROVALS.map((item) => item.id).join(', ')}${conflictSummary}.`,
   };
 }
 
@@ -279,14 +392,18 @@ export async function buildStagingInitPlan(input: {
   passwords: Record<StagingQaAccountKey, string>;
   target: SeedProfileTarget;
   ownership: OwnershipResolution;
+  contentPreview?:
+    StagingQaInitializationReport | StagingInitContentPreview | null;
 }): Promise<StagingInitPlan> {
   const { snapshot, passwords, target, ownership } = input;
+  const contentPreview = normalizeContentPreview(input.contentPreview ?? null);
   const inserts: Record<string, number> = {};
   const preserved: Record<string, number> = {};
   const conflicts: string[] = [];
   const blockingConflicts: string[] = [];
   const accountsToCreate: StagingQaAccountDefinition[] = [];
   const qaAccounts: StagingInitQaAccountReport[] = [];
+  const securityWarnings = collectSecurityWarnings(passwords);
   let lecturerProfileId: string | null = null;
 
   preserved.practice_sessions = snapshot.practiceSessionCount;
@@ -450,20 +567,81 @@ export async function buildStagingInitPlan(input: {
   if (presentLegal > 0) preserved.legal_documents = presentLegal;
 
   const unitSet = new Set(snapshot.unitSlugs);
-  const presentUnits = STAGING_QA_UNIT_SLUGS.filter((slug) =>
-    unitSet.has(slug),
-  );
-  const missingUnits = STAGING_QA_UNIT_SLUGS.filter(
-    (slug) => !unitSet.has(slug),
-  );
-  if (missingUnits.length > 0) inserts.learning_units = missingUnits.length;
-  if (presentUnits.length > 0) preserved.learning_units = presentUnits.length;
+  const previewReadinessUnits = contentPreview?.readiness?.units ?? null;
+  const previewUnitStatuses = contentPreview?.units ?? null;
+  let presentUnits = STAGING_QA_UNIT_SLUGS.filter((slug) => unitSet.has(slug));
+  let missingUnits = STAGING_QA_UNIT_SLUGS.filter((slug) => !unitSet.has(slug));
+  let previewCreates: number | null = null;
+  let previewPreserves: number | null = null;
+  if (previewUnitStatuses) {
+    presentUnits = STAGING_QA_UNIT_SLUGS.filter((slug) =>
+      previewUnitStatuses.some(
+        (unit) => unit.unitSlug === slug && unit.action !== 'create',
+      ),
+    );
+    missingUnits = STAGING_QA_UNIT_SLUGS.filter(
+      (slug) => !presentUnits.includes(slug),
+    );
+    previewCreates = previewUnitStatuses.filter(
+      (unit) => unit.action === 'create',
+    ).length;
+    previewPreserves = previewUnitStatuses.filter(
+      (unit) => unit.action === 'preserve',
+    ).length;
+  } else if (previewReadinessUnits) {
+    presentUnits = STAGING_QA_UNIT_SLUGS.filter((slug) =>
+      previewReadinessUnits.some(
+        (unit) => unit.unitSlug === slug && unit.present,
+      ),
+    );
+    missingUnits = STAGING_QA_UNIT_SLUGS.filter(
+      (slug) => !presentUnits.includes(slug),
+    );
+  }
+  const previewConflicts = contentPreview?.conflicts ?? [];
+  const conflictUnitSlugs = [
+    ...new Set([
+      ...previewConflicts.map((conflict) => conflict.unitSlug),
+      ...(previewUnitStatuses ?? [])
+        .filter((unit) => unit.action === 'conflict')
+        .map((unit) => unit.unitSlug),
+      ...(previewReadinessUnits ?? [])
+        .filter(
+          (unit) =>
+            unit.errors.length > 0 || unit.existingReadinessIssues.length > 0,
+        )
+        .map((unit) => unit.unitSlug),
+    ]),
+  ];
+  for (const conflict of previewConflicts) {
+    const formatted = formatContentConflict(conflict);
+    if (!conflicts.includes(formatted)) {
+      conflicts.push(formatted);
+      blockingConflicts.push(formatted);
+    }
+  }
+  if (contentPreview && !contentPreview.ok && previewConflicts.length === 0) {
+    const fallbackConflict = 'content:preview:not-ok';
+    conflicts.push(fallbackConflict);
+    blockingConflicts.push(fallbackConflict);
+  }
+  const insertUnits = previewCreates ?? missingUnits.length;
+  const preserveUnits =
+    previewPreserves ?? (previewUnitStatuses ? 0 : presentUnits.length);
+  if (insertUnits > 0) inserts.learning_units = insertUnits;
+  if (preserveUnits > 0) preserved.learning_units = preserveUnits;
 
-  const contentReadiness = buildContentReadiness(presentUnits, missingUnits, {
-    expected: baselineLegal.size,
-    present: presentLegal,
-    missing: missingLegal,
-    editedPreserved: editedLegalPreserved,
+  const contentReadiness = buildContentReadiness({
+    presentUnits,
+    missingUnits,
+    conflictUnits: conflictUnitSlugs,
+    legal: {
+      expected: baselineLegal.size,
+      present: presentLegal,
+      missing: missingLegal,
+      editedPreserved: editedLegalPreserved,
+    },
+    preview: contentPreview,
   });
 
   return {
@@ -471,6 +649,7 @@ export async function buildStagingInitPlan(input: {
     ownership,
     qaAccounts,
     contentReadiness,
+    securityWarnings,
     inserts,
     updates: {},
     preserved,
@@ -482,11 +661,59 @@ export async function buildStagingInitPlan(input: {
   };
 }
 
+function buildExecutedContentReadiness(input: {
+  plan: StagingInitPlan;
+  content: StagingQaInitializationReport;
+  legal: SeedLegalDocumentsResult;
+}): StagingInitContentReadiness {
+  const readiness = input.content.readiness ?? null;
+  const expectedUnits = [...STAGING_QA_UNIT_SLUGS];
+  const seededUnits = input.content.seededUnits ?? [];
+  const presentFromReadiness = readiness
+    ? expectedUnits.filter((slug) =>
+        readiness.units.some((unit) => unit.unitSlug === slug && unit.present),
+      )
+    : null;
+  const presentUnits =
+    presentFromReadiness ??
+    expectedUnits.filter(
+      (slug) =>
+        input.plan.contentReadiness.units.present.includes(slug) ||
+        seededUnits.includes(slug),
+    );
+  const missingUnits = expectedUnits.filter(
+    (slug) => !presentUnits.includes(slug),
+  );
+  const conflicts = input.content.conflicts ?? [];
+  const expectedLegal = input.plan.contentReadiness.legalDocuments.expected;
+  const finalLegal = input.legal.created + input.legal.existing;
+  return buildContentReadiness({
+    presentUnits,
+    missingUnits,
+    conflictUnits: [...new Set(conflicts.map((conflict) => conflict.unitSlug))],
+    legal: {
+      expected: expectedLegal,
+      present: Math.min(expectedLegal, finalLegal),
+      missing: Math.max(0, expectedLegal - finalLegal),
+      editedPreserved:
+        input.plan.contentReadiness.legalDocuments.editedPreserved,
+    },
+    preview: {
+      ok: input.content.ok ?? input.plan.contentReadiness.ok,
+      conflicts,
+      recovery: input.content.recovery ?? [],
+      readiness,
+      units: input.content.units ?? null,
+    },
+  });
+}
+
 async function inspectWithTarget(input: {
   target: SeedProfileTarget;
   env: SeedEnvironment;
   snapshot: StagingInitSnapshot;
   bucketMarker: string | null;
+  previewContent?: () => Promise<StagingQaInitializationReport>;
 }): Promise<StagingInitPlan> {
   const { target, env, snapshot, bucketMarker } = input;
   if (!snapshot.schemaReady) {
@@ -505,7 +732,14 @@ async function inspectWithTarget(input: {
   } catch (error) {
     throw new SeedProfileRefusal(refusalMessage(error));
   }
-  return buildStagingInitPlan({ snapshot, passwords, target, ownership });
+  const contentPreview = await loadContentPreview(input.previewContent);
+  return buildStagingInitPlan({
+    snapshot,
+    passwords,
+    target,
+    ownership,
+    contentPreview,
+  });
 }
 
 export async function inspectStagingInit(input: {
@@ -515,6 +749,7 @@ export async function inspectStagingInit(input: {
   localRehearsal?: boolean;
   confirmFingerprint?: string;
   requireFingerprint?: boolean;
+  previewContent?: () => Promise<StagingQaInitializationReport>;
 }): Promise<StagingInitPlan> {
   const target = assertStagingTargetEnvironment(input.env, {
     localRehearsal: input.localRehearsal,
@@ -529,6 +764,7 @@ export async function inspectStagingInit(input: {
     env: input.env,
     snapshot: input.snapshot,
     bucketMarker: input.bucketMarker,
+    previewContent: input.previewContent,
   });
 }
 
@@ -537,10 +773,19 @@ function buildStagingInitReport(input: {
   plan: StagingInitPlan;
   localRehearsal: boolean;
   qaAccounts?: StagingInitQaAccountReport[];
+  contentReadiness?: StagingInitContentReadiness;
   markers?: StagingInitReport['markers'];
   execution?: StagingInitReport['execution'];
 }): StagingInitReport {
-  const { mode, plan, localRehearsal, qaAccounts, markers, execution } = input;
+  const {
+    mode,
+    plan,
+    localRehearsal,
+    qaAccounts,
+    contentReadiness,
+    markers,
+    execution,
+  } = input;
   const blocked = LIVE_UNRESOLVED_APPROVALS.map(
     (item) => `${item.id}: ${item.reason}`,
   );
@@ -558,7 +803,8 @@ function buildStagingInitReport(input: {
       conflicts: plan.conflicts,
     },
     qaAccounts: qaAccounts ?? plan.qaAccounts,
-    contentReadiness: plan.contentReadiness,
+    contentReadiness: contentReadiness ?? plan.contentReadiness,
+    securityWarnings: plan.securityWarnings,
     validation: {
       passed: plan.executable,
       environment: 'passed',
@@ -585,6 +831,7 @@ export interface RunStagingInitInput {
     store: StagingInitStore;
     bucket: SeedProfileBucket;
     hashPassword?: (password: string) => Promise<string>;
+    previewContent?: () => Promise<StagingQaInitializationReport>;
   };
 }
 
@@ -598,11 +845,16 @@ export async function runStagingInit(
   assertStagingFingerprint(target, input.confirmFingerprint, execute);
   const snapshot = await input.deps.store.readSnapshot();
   const bucketMarker = await input.deps.bucket.readMarker();
+  const store = input.deps.store;
+  const previewContent =
+    input.deps.previewContent ??
+    (store.previewContent ? store.previewContent.bind(store) : undefined);
   const plan = await inspectWithTarget({
     target,
     env,
     snapshot,
     bucketMarker,
+    previewContent,
   });
   if (!execute) {
     return buildStagingInitReport({
@@ -676,11 +928,17 @@ export async function runStagingInit(
   const legalDocuments =
     await input.deps.store.seedLegalDocuments(lecturerProfileId);
   const content = await input.deps.store.seedContent({ createdAt });
+  const contentReadiness = buildExecutedContentReadiness({
+    plan,
+    content,
+    legal: legalDocuments,
+  });
   return buildStagingInitReport({
     mode: 'execute',
     plan,
     localRehearsal: input.localRehearsal === true,
     qaAccounts,
+    contentReadiness,
     markers,
     execution: {
       accounts: {
@@ -876,6 +1134,9 @@ export function createStagingInitStore(
         });
       });
       return { userId, profileId, slug };
+    },
+    async previewContent() {
+      return previewStagingQaContentInitialization(client.db);
     },
     async seedContent({ createdAt }) {
       return seedStagingQaContent(client.db, { createdAt });

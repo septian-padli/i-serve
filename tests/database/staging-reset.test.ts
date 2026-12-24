@@ -13,6 +13,7 @@ import {
   STAGING_RESET_STORAGE_PURGE_ENV,
   StagingResetRefusal,
   evaluateStagingResetPlan,
+  parseStagingResetArgs,
   runStagingReset,
   type StagingResetBucket,
   type StagingResetStore,
@@ -37,6 +38,27 @@ function resetEnv(
   overrides: Record<string, string | undefined> = {},
 ): SeedEnvironment {
   return { ...STAGING_ENV, ...overrides };
+}
+
+const LOCAL_REHEARSAL_ENV: SeedEnvironment = {
+  NODE_ENV: 'test',
+  ISERVE_DEPLOYMENT_PROFILE: 'local',
+  ISERVE_LOCAL_REHEARSAL_ACK: '1',
+  DATABASE_URL: 'postgresql://local:secret-db-pass@127.0.0.1:5434/iserve_test',
+  ASSET_STORAGE_DRIVER: 's3',
+  S3_ENDPOINT: 'http://127.0.0.1:3900',
+  S3_BUCKET: 'iserve-test-assets',
+  S3_ACCESS_KEY_ID: 'test-access-key',
+  S3_SECRET_ACCESS_KEY: 'test-secret-key',
+  [STAGING_RESET_AUTHORIZED_ENV]: '1',
+  [STAGING_RESET_BACKUP_OBJECT_KEY_ENV]: BACKUP_KEY,
+  [STAGING_RESET_BACKUP_VERIFIED_ENV]: STAGING_RESET_BACKUP_VERIFIED_TOKEN,
+};
+
+function localResetEnv(
+  overrides: Record<string, string | undefined> = {},
+): SeedEnvironment {
+  return { ...LOCAL_REHEARSAL_ENV, ...overrides };
 }
 
 class FakeResetWorld {
@@ -310,6 +332,194 @@ describe('staging reset guards', () => {
     });
     expect(JSON.stringify(plan)).not.toContain('secret-db-pass');
     expect(JSON.stringify(plan)).not.toContain('staging-secret-key');
+  });
+});
+
+describe('local rehearsal reset guards', () => {
+  test('requires --local-rehearsal and explicit acknowledgement for loopback targets', async () => {
+    const world = new FakeResetWorld();
+    const target = buildSeedTarget(LOCAL_REHEARSAL_ENV);
+    expect(target.isolated).toBe(true);
+
+    let caught: unknown;
+    try {
+      await runStagingReset({
+        env: LOCAL_REHEARSAL_ENV,
+        confirmFingerprint: target.fingerprint,
+        deps: {
+          store: world.store,
+          bucket: world.bucket,
+          purgeStorage: world.purgeStorage,
+        },
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(StagingResetRefusal);
+    expect((caught as Error).message).toMatch(/NODE_ENV=production/);
+    expect(world.calls).toEqual([]);
+
+    caught = undefined;
+    try {
+      await runStagingReset({
+        env: localResetEnv({ ISERVE_LOCAL_REHEARSAL_ACK: undefined }),
+        localRehearsal: true,
+        confirmFingerprint: target.fingerprint,
+        deps: {
+          store: world.store,
+          bucket: world.bucket,
+          purgeStorage: world.purgeStorage,
+        },
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(StagingResetRefusal);
+    expect((caught as Error).message).toMatch(/ISERVE_LOCAL_REHEARSAL_ACK/);
+    expect(world.calls).toEqual([]);
+  });
+
+  test('real staging target never accepts local rehearsal mode', async () => {
+    const target = buildSeedTarget(STAGING_ENV);
+    const world = new FakeResetWorld();
+    let caught: unknown;
+    try {
+      await runStagingReset({
+        env: STAGING_ENV,
+        localRehearsal: true,
+        confirmFingerprint: target.fingerprint,
+        deps: {
+          store: world.store,
+          bucket: world.bucket,
+          purgeStorage: world.purgeStorage,
+        },
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(StagingResetRefusal);
+    expect((caught as Error).message).toMatch(/production/);
+    expect(world.calls).toEqual([]);
+  });
+
+  test.each([
+    [
+      {
+        DATABASE_URL: 'postgresql://local:secret-db-pass@127.0.0.1:5434/iserve',
+      },
+      /test-named/,
+    ],
+    [
+      { DATABASE_URL: 'postgresql://local:secret-db-pass@db:5432/iserve_test' },
+      /loopback/,
+    ],
+    [{ S3_ENDPOINT: 'http://garage:3900' }, /loopback/],
+  ])(
+    'local rehearsal refuses non-loopback or non-test targets (%j)',
+    async (overrides, pattern) => {
+      const env = localResetEnv(overrides);
+      const world = new FakeResetWorld();
+      let caught: unknown;
+      try {
+        await runStagingReset({
+          env,
+          localRehearsal: true,
+          confirmFingerprint: buildSeedTarget(env).fingerprint,
+          deps: {
+            store: world.store,
+            bucket: world.bucket,
+            purgeStorage: world.purgeStorage,
+          },
+        });
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(StagingResetRefusal);
+      expect((caught as Error).message).toMatch(pattern);
+      expect(world.calls).toEqual([]);
+    },
+  );
+
+  test('executes local rehearsal reset with the same marker, fingerprint, authorization and purge guards', async () => {
+    const env = localResetEnv({ [STAGING_RESET_STORAGE_PURGE_ENV]: '1' });
+    const world = new FakeResetWorld();
+    world.deleted = 2;
+    const target = buildSeedTarget(env);
+    const report = await runStagingReset({
+      env,
+      localRehearsal: true,
+      confirmFingerprint: target.fingerprint,
+      deps: {
+        store: world.store,
+        bucket: world.bucket,
+        purgeStorage: world.purgeStorage,
+        resetDatabase: world.resetDatabase,
+      },
+    });
+    expect(report.localRehearsal).toBe(true);
+    expect(report.target.isolated).toBe(true);
+    expect(report.target.display).toContain('loopback:5434/iserve_test');
+    expect(report.markers).toEqual({
+      database: 'cleared',
+      storage: 'cleared',
+    });
+    expect(report.storagePurge).toEqual({
+      requested: true,
+      executed: true,
+      deleted: 2,
+    });
+    expect(world.calls).toEqual([
+      'clear-database-marker',
+      'delete-storage-marker',
+      'purge-storage',
+      `reset-database:${env.DATABASE_URL}`,
+    ]);
+  });
+
+  test('local rehearsal refuses storage purge when ownership markers mismatch', async () => {
+    const env = localResetEnv({ [STAGING_RESET_STORAGE_PURGE_ENV]: '1' });
+    const world = new FakeResetWorld();
+    world.databaseComment = formatDatabaseOwnershipMarker('live');
+    world.storageMarker = formatStorageOwnershipMarker('mock');
+    let caught: unknown;
+    try {
+      await runStagingReset({
+        env,
+        localRehearsal: true,
+        confirmFingerprint: buildSeedTarget(env).fingerprint,
+        deps: {
+          store: world.store,
+          bucket: world.bucket,
+          purgeStorage: world.purgeStorage,
+        },
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(StagingResetRefusal);
+    expect((caught as Error).message).toMatch(/mismatch/);
+    expect(world.storagePurgeCalls).toBe(0);
+    expect(world.calls).toEqual([]);
+  });
+
+  test('parseStagingResetArgs accepts --local-rehearsal for plan and execute', () => {
+    expect(parseStagingResetArgs(['--local-rehearsal'])).toEqual({
+      execute: false,
+      localRehearsal: true,
+      confirmFingerprint: undefined,
+    });
+    expect(
+      parseStagingResetArgs([
+        '--execute',
+        '--local-rehearsal',
+        '--confirm-fingerprint',
+        'a'.repeat(24),
+      ]),
+    ).toEqual({
+      execute: true,
+      localRehearsal: true,
+      confirmFingerprint: 'a'.repeat(24),
+    });
   });
 });
 

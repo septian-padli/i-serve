@@ -10,7 +10,7 @@ import { runMigrations } from './migrate';
 /** Schemas owned by the application, Drizzle migrations and the job queue. */
 const RESET_SCHEMAS = ['app', 'drizzle', 'pgboss'] as const;
 
-export type ResetMode = 'development' | 'staging';
+export type ResetMode = 'development' | 'staging' | 'local-rehearsal';
 
 /**
  * Rejects an unsafe reset target before any destructive statement runs.
@@ -29,6 +29,21 @@ export function assertResetTarget(
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       throw new Error(`staging db-reset refused: ${reason}`);
+    }
+    return;
+  }
+
+  if (mode === 'local-rehearsal') {
+    if (nodeEnv === 'production') {
+      throw new Error(
+        'local-rehearsal db-reset refuses to run with NODE_ENV=production',
+      );
+    }
+    const target = parseDatabaseTarget(databaseUrl, 'DATABASE_URL');
+    if (!isLoopbackTarget(target) || !isTestDatabaseName(target.database)) {
+      throw new Error(
+        'local-rehearsal db-reset requires a loopback test-named database',
+      );
     }
     return;
   }

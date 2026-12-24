@@ -17,7 +17,14 @@ import {
   type StagingInitSnapshot,
   type StagingInitStore,
 } from '../../scripts/database/staging-init';
-import { STAGING_QA_UNIT_SLUGS } from '../../scripts/database/staging-content';
+import {
+  STAGING_QA_HISTORY_FIELDS,
+  STAGING_QA_UNIT_SLUGS,
+  StagingQaContentConflictError,
+  type StagingQaContentConflict,
+  type StagingQaContentReadiness,
+  type StagingQaInitializationReport,
+} from '../../scripts/database/staging-content';
 import { SEED_LEGAL_DOCUMENTS } from '../../scripts/database/seed-legal-documents';
 import { SEED_UNITS } from '../../scripts/database/seed-content';
 
@@ -56,6 +63,13 @@ function localRehearsalEnv(
   });
 }
 
+function fakeHistory(): StagingQaInitializationReport['historyBefore'] {
+  const counts = Object.fromEntries(
+    STAGING_QA_HISTORY_FIELDS.map((field) => [field, 0]),
+  );
+  return counts as unknown as StagingQaInitializationReport['historyBefore'];
+}
+
 interface FakeAccount {
   userId: string;
   email: string;
@@ -80,6 +94,7 @@ class FakeInitWorld {
   bannerCount = 1;
   failContentOnce = false;
   failLegalOnce = false;
+  previewConflicts: StagingQaContentConflict[] = [];
   calls: string[] = [];
   readonly bucket = {
     readMarker: async () => {
@@ -117,6 +132,7 @@ class FakeInitWorld {
       });
       return { userId, profileId, slug };
     },
+    previewContent: () => this.previewContent(),
     seedLegalDocuments: async (lecturerId) => {
       this.calls.push(`seed-legal:${lecturerId}`);
       if (this.failLegalOnce) {
@@ -153,14 +169,169 @@ class FakeInitWorld {
         }
       }
       return {
+        mode: 'execute',
+        ok: this.previewConflicts.length === 0,
         seededUnits,
         existingUnits,
         scenarios: 0,
         publishedActivities: 0,
         draftActivities: 0,
+        units: STAGING_QA_UNIT_SLUGS.map((slug) => ({
+          unitSlug: slug,
+          action: seededUnits.includes(slug)
+            ? ('create' as const)
+            : ('preserve' as const),
+          conflicts: [],
+        })),
+        conflicts: [...this.previewConflicts],
+        recovery: [],
+        historyBefore: fakeHistory(),
+        historyAfter: fakeHistory(),
+        readiness: this.buildContentReadiness(),
       };
     },
   };
+
+  async previewContent(): Promise<StagingQaInitializationReport> {
+    this.calls.push('preview-content');
+    const conflicts = [...this.previewConflicts];
+    const conflictSlugs = new Set(
+      conflicts.map((conflict) => conflict.unitSlug),
+    );
+    return {
+      mode: 'preview',
+      ok: conflicts.length === 0,
+      seededUnits: [],
+      existingUnits: STAGING_QA_UNIT_SLUGS.filter((slug) =>
+        this.units.has(slug),
+      ),
+      scenarios: 0,
+      publishedActivities: 0,
+      draftActivities: 0,
+      units: STAGING_QA_UNIT_SLUGS.map((slug) => ({
+        unitSlug: slug,
+        action: conflictSlugs.has(slug)
+          ? ('conflict' as const)
+          : this.units.has(slug)
+            ? ('preserve' as const)
+            : ('create' as const),
+        conflicts: conflicts.filter((conflict) => conflict.unitSlug === slug),
+      })),
+      conflicts,
+      recovery: conflicts.length > 0 ? ['Repair the existing Unit'] : [],
+      historyBefore: fakeHistory(),
+      historyAfter: fakeHistory(),
+      readiness: this.buildContentReadiness(conflicts),
+    };
+  }
+
+  buildContentReadiness(
+    conflicts: readonly StagingQaContentConflict[] = [],
+  ): StagingQaContentReadiness {
+    const expectedSpecs = SEED_UNITS.filter((unit) =>
+      STAGING_QA_UNIT_SLUGS.includes(
+        unit.slug as (typeof STAGING_QA_UNIT_SLUGS)[number],
+      ),
+    );
+    const expectedScenarios = expectedSpecs.flatMap((unit) => unit.scenarios);
+    const conflictSlugs = new Set(
+      conflicts.map((conflict) => conflict.unitSlug),
+    );
+    const completeSpecs = expectedSpecs.filter(
+      (unit) => this.units.has(unit.slug) && !conflictSlugs.has(unit.slug),
+    );
+    const presentScenarios = completeSpecs.flatMap((unit) => unit.scenarios);
+    const inventory = {
+      units: completeSpecs.length,
+      scenarios: presentScenarios.length,
+      activities: presentScenarios.reduce(
+        (total, scenario) =>
+          total +
+          (scenario.conversation ? 1 : 0) +
+          (scenario.activity ? 1 : 0) +
+          (scenario.vocabFocus ? 1 : 0),
+        0,
+      ),
+      publishedConversations: presentScenarios.filter(
+        (scenario) => scenario.conversation !== undefined,
+      ).length,
+      draftCatchThePointBanks: presentScenarios.filter(
+        (scenario) => scenario.activity !== undefined,
+      ).length,
+      draftVocabFocusPools: presentScenarios.filter(
+        (scenario) => scenario.vocabFocus !== undefined,
+      ).length,
+      totalQuestions: presentScenarios.reduce(
+        (total, scenario) => total + (scenario.activity?.questions.length ?? 0),
+        0,
+      ),
+      totalVocabReferences: presentScenarios.reduce(
+        (total, scenario) =>
+          total + (scenario.vocabFocus?.references.length ?? 0),
+        0,
+      ),
+      byUnit: {},
+      byScenario: {},
+      expected: {
+        units: expectedSpecs.length,
+        scenarios: expectedScenarios.length,
+        activities: expectedScenarios.reduce(
+          (total, scenario) =>
+            total +
+            (scenario.conversation ? 1 : 0) +
+            (scenario.activity ? 1 : 0) +
+            (scenario.vocabFocus ? 1 : 0),
+          0,
+        ),
+        questionsPerScenario: null,
+        questionsPerUnit: null,
+        totalQuestions: 0,
+        totalVocabReferences: 0,
+        byUnit: {},
+        byScenario: {},
+      },
+    };
+    return {
+      ready:
+        completeSpecs.length === expectedSpecs.length && conflicts.length === 0,
+      qaRunnable: false,
+      participantReady: false,
+      units: STAGING_QA_UNIT_SLUGS.map((slug) => ({
+        unitSlug: slug,
+        present: this.units.has(slug),
+        errors:
+          this.units.has(slug) && conflictSlugs.has(slug)
+            ? ['Simulated existing Unit conflict']
+            : [],
+        existingReadinessIssues: [],
+        scenarios: [],
+      })),
+      matrix: [],
+      catalog: {
+        listOk: true,
+        publishedSlugs: [],
+        expectedUnitSlugs: [...STAGING_QA_UNIT_SLUGS],
+        discoverableUnitSlugs: [],
+        retrievableUnitSlugs: [],
+        retrievableScenarioKeys: [],
+        errors: [],
+      },
+      inventory,
+      audio: {
+        totalAssets: 0,
+        readyAssets: 0,
+        reviewedAssets: 0,
+        pendingAssets: 0,
+        failedAssets: 0,
+        byKind: {},
+        reviewedQuestionAudioCount: 0,
+        reviewedVocabAudioCount: 0,
+      },
+      history: fakeHistory(),
+      openPolicyDecisions: [],
+      errors: [],
+    } as unknown as StagingQaContentReadiness;
+  }
 
   addAccount(input: {
     email: string;
@@ -648,6 +819,26 @@ describe('staging init execution and idempotency', () => {
     expect(report.execution?.content.seededUnits.sort()).toEqual(
       [...STAGING_QA_UNIT_SLUGS].sort(),
     );
+    expect(report.execution?.content).toMatchObject({
+      mode: 'execute',
+      ok: true,
+      conflicts: [],
+    });
+    expect(report.execution?.content.readiness).not.toBeNull();
+    expect(report.contentReadiness.ok).toBe(true);
+    expect(report.contentReadiness.readiness).not.toBeNull();
+    expect(report.contentReadiness.units.present.sort()).toEqual(
+      [...STAGING_QA_UNIT_SLUGS].sort(),
+    );
+    expect(report.contentReadiness.units.missing).toEqual([]);
+    expect(report.contentReadiness.scenarios).toMatchObject({
+      expected: 4,
+      knownFromPreview: true,
+      present: 4,
+      conversationPublished: 4,
+      activityDraft: 4,
+      vocabFocusDraft: 4,
+    });
     expect(report.qaAccounts.map((account) => account.credentialState)).toEqual(
       ['created', 'created'],
     );
@@ -954,6 +1145,131 @@ describe('staging init execution and idempotency', () => {
     expect(world.legal.size).toBe(SEED_LEGAL_DOCUMENTS.length);
   });
 
+  test('content preview reports actual counts and blocks corrupt existing Unit content', async () => {
+    const world = new FakeInitWorld();
+    const empty = await runStagingInit({
+      env: STAGING_ENV,
+      execute: false,
+      deps: { store: world.store, bucket: world.bucket },
+    });
+    expect(empty.executable).toBe(true);
+    expect(empty.contentReadiness.ok).toBe(true);
+    expect(empty.contentReadiness.readiness).not.toBeNull();
+    expect(empty.contentReadiness.units).toMatchObject({
+      present: [],
+      missing: [...STAGING_QA_UNIT_SLUGS],
+      conflicts: [],
+    });
+    expect(empty.contentReadiness.scenarios).toMatchObject({
+      expected: 4,
+      knownFromPreview: true,
+      present: 0,
+      conversationPublished: 0,
+      activityDraft: 0,
+      vocabFocusDraft: 0,
+    });
+
+    const partialSlug = STAGING_QA_UNIT_SLUGS[0];
+    world.units.add(partialSlug);
+    world.previewConflicts = [
+      {
+        unitSlug: partialSlug,
+        code: 'UNIT_VERSION_MISSING',
+        path: `units/${partialSlug}/publishedVersionId`,
+        message: 'Existing Unit is missing its published version',
+        recovery: 'Repair the partial Unit or reset the isolated database.',
+      },
+    ];
+    const conflicts = await runStagingInit({
+      env: STAGING_ENV,
+      execute: false,
+      deps: { store: world.store, bucket: world.bucket },
+    });
+    expect(conflicts.executable).toBe(false);
+    expect(conflicts.contentReadiness.ok).toBe(false);
+    expect(conflicts.contentReadiness.conflicts).toHaveLength(1);
+    expect(conflicts.contentReadiness.units.conflicts).toEqual([partialSlug]);
+    expect(conflicts.planned.conflicts.join(' ')).toContain(
+      `content:${partialSlug}:UNIT_VERSION_MISSING:units/${partialSlug}/publishedVersionId`,
+    );
+    const before = JSON.stringify(await world.snapshot());
+    let caught: unknown;
+    try {
+      await runStagingInit({
+        env: STAGING_ENV,
+        execute: true,
+        confirmFingerprint: buildSeedTarget(STAGING_ENV).fingerprint,
+        deps: { store: world.store, bucket: world.bucket },
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(SeedProfileRefusal);
+    expect((caught as Error).message).toMatch(/content:.*UNIT_VERSION_MISSING/);
+    expect(JSON.stringify(await world.snapshot())).toBe(before);
+    expect(world.databaseComment).toBeNull();
+    expect(world.storageMarker).toBeNull();
+  });
+
+  test('content preview conflict errors become blocking plan conflicts', async () => {
+    const world = new FakeInitWorld();
+    const conflicts: StagingQaContentConflict[] = [
+      {
+        unitSlug: STAGING_QA_UNIT_SLUGS[1],
+        code: 'SCENARIO_MISSING',
+        path: `units/${STAGING_QA_UNIT_SLUGS[1]}/scenarios/example`,
+        message: 'Expected Scenario is missing',
+        recovery: 'Repair the partial Unit or reset the isolated database.',
+      },
+    ];
+    const store: StagingInitStore = {
+      ...world.store,
+      previewContent: async () => {
+        throw new StagingQaContentConflictError(conflicts);
+      },
+    };
+    const plan = await runStagingInit({
+      env: STAGING_ENV,
+      execute: false,
+      deps: { store, bucket: world.bucket },
+    });
+    expect(plan.executable).toBe(false);
+    expect(plan.contentReadiness.ok).toBe(false);
+    expect(plan.contentReadiness.conflicts).toEqual(conflicts);
+    expect(plan.planned.conflicts.join(' ')).toContain(
+      `content:${STAGING_QA_UNIT_SLUGS[1]}:SCENARIO_MISSING`,
+    );
+  });
+
+  test('records non-blocking weak QA password risk without exposing values', async () => {
+    const env = stagingEnv({
+      [STAGING_QA_PASSWORD_ENV.lecturer]: 'password123',
+    });
+    const world = new FakeInitWorld();
+    const plan = await runStagingInit({
+      env,
+      execute: false,
+      deps: { store: world.store, bucket: world.bucket },
+    });
+    expect(plan.executable).toBe(true);
+    expect(plan.securityWarnings).toEqual([
+      'qa_passwords:known-weak-password-selected-owner-risk',
+    ]);
+    expect(JSON.stringify(plan)).not.toContain('password123');
+
+    const executed = await runStagingInit({
+      env,
+      execute: true,
+      confirmFingerprint: buildSeedTarget(env).fingerprint,
+      deps: { store: world.store, bucket: world.bucket },
+    });
+    expect(executed.executable).toBe(true);
+    expect(executed.securityWarnings).toEqual([
+      'qa_passwords:known-weak-password-selected-owner-risk',
+    ]);
+    expect(JSON.stringify(executed)).not.toContain('password123');
+  });
+
   test('inspectStagingInit accepts fake snapshots and requires matching fingerprint on demand', async () => {
     const world = new FakeInitWorld();
     const snapshot = await world.snapshot();
@@ -982,5 +1298,21 @@ describe('staging init execution and idempotency', () => {
         requireFingerprint: true,
       }),
     ).rejects.toBeInstanceOf(SeedProfileRefusal);
+  });
+
+  test('inspectStagingInit accepts injectable preview content', async () => {
+    const world = new FakeInitWorld();
+    const snapshot = await world.snapshot();
+    const plan = await inspectStagingInit({
+      env: STAGING_ENV,
+      snapshot,
+      bucketMarker: null,
+      previewContent: () => world.previewContent(),
+    });
+    expect(plan.contentReadiness.scenarios).toMatchObject({
+      knownFromPreview: true,
+      present: 0,
+      conversationPublished: 0,
+    });
   });
 });

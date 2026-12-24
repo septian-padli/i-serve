@@ -35,6 +35,39 @@ describe('database reset target guards', () => {
     );
   });
 
+  test('local rehearsal mode requires non-production loopback test-named databases', () => {
+    expect(() =>
+      assertResetTarget(
+        'postgresql://unused:unused@127.0.0.1:5434/iserve_test',
+        'local-rehearsal',
+        'test',
+      ),
+    ).not.toThrow();
+    expect(() =>
+      assertResetTarget(
+        'postgresql://unused:unused@127.0.0.1:5434/iserve_test',
+        'local-rehearsal',
+        'production',
+      ),
+    ).toThrow(
+      'local-rehearsal db-reset refuses to run with NODE_ENV=production',
+    );
+    expect(() =>
+      assertResetTarget(
+        'postgresql://unused:unused@127.0.0.1:5434/iserve',
+        'local-rehearsal',
+        'test',
+      ),
+    ).toThrow('loopback test-named database');
+    expect(() =>
+      assertResetTarget(
+        'postgresql://unused:unused@db:5432/iserve_test',
+        'local-rehearsal',
+        'test',
+      ),
+    ).toThrow('loopback test-named database');
+  });
+
   test('staging mode accepts only the exact staging target', () => {
     expect(() =>
       assertResetTarget(stagingUrl, 'staging', 'production'),
