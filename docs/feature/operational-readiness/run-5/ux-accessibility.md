@@ -23,7 +23,7 @@ Scope: localization parity, rendered-markup accessibility checks, localization a
 | P22-A15 | Recovery actions and retry behavior | PARTIALLY_VERIFIED_OFFLINE | Rendered ErrorState retry action localized; recovery journeys in G16/G17. |
 | P22-A16 | Disabled, processing and submission feedback | PARTIALLY_VERIFIED_OFFLINE | Existing shared primitives and server guards preserved; not exhaustively re-audited. |
 | P22-A17 | Prevent duplicate actions from repeated clicks | PARTIALLY_VERIFIED_OFFLINE | Server-side idempotency/guards unchanged (P13/P18 tests); no new browser duplicate-click audit in this task. |
-| P22-A18 | C09 objective progress understandable before closing | FIXED_AND_VERIFIED_OFFLINE | `ConversationObjectivesStatus` is always mounted as a polite live region; text appears only when awaiting closing and all listed objectives are met. Rendered tests assert shown/hidden states in EN/ID. Server closing/completion rules unchanged; DECISIONS ADR-108 records presentation-only decision and leaves product/academic wording review open. |
+| P22-A18 | C09 objective progress understandable before closing | FIXED_AND_VERIFIED_OFFLINE | `ConversationObjectivesStatus` is always mounted as a polite live region; text appears only when awaiting closing and all listed objectives are met. Rendered tests assert shown/hidden states in EN/ID. Server closing/completion rules unchanged; DECISIONS ADR-109 records presentation-only decision and leaves product/academic wording review open. |
 | P22-A19 | Consistent visual design and interaction patterns | PASS_OFFLINE | Extended shared `Dialog`, `Sheet`, `ErrorState` and added one Student status component; no competing primitive or palette introduced; Run 4 result/lecturer screens untouched. |
 | P22-A20 | Reproducible viewport and accessibility evidence | PARTIALLY_VERIFIED_OFFLINE | Reproducible unit/rendered-markup command below and M0 E2E/device gates; no formal WCAG certification, Lighthouse or screen-reader run. |
 
@@ -42,7 +42,7 @@ Result: **20 pass, 0 fail, 2163 expect() calls** (8 tests in `tests/student/run-
 - Added `locale` prop adoption to `Dialog`/`Sheet` (`getUiCopy(locale)`), passed locale from owned live view/settings/lecturer shell call sites, and passed locale to live-view `ErrorState`.
 - Extracted `ConversationObjectivesStatus` so the polite live region is always mounted and the note toggles text instead of mounting a new region.
 - Replaced source-text-only C09/accessibility claims with rendered-markup assertions; kept live-header class checks explicitly as a static supplement.
-- Recorded C09 as presentation-only in `docs/DECISIONS.md` (ADR-108); no academic rule/approval claimed.
+- Recorded C09 as presentation-only in `docs/DECISIONS.md` (ADR-109); no academic rule/approval claimed.
 
 ## Limitations
 

@@ -31,10 +31,10 @@ Independent reviewers H6-I1 (conversation/media/browser), H6-I2 (auth/storage/re
 | I3-03 | MEDIUM | lint | `let now` prefer-const error | FIXED_AND_VERIFIED: `const now`; lint 0 errors |
 | I3-04 | MEDIUM | UX locale | Dialog/Sheet/ErrorState localized fallback not adopted broadly | PARTIALLY_VERIFIED_OFFLINE: locale props and owned call-site adoption added; 51 ErrorState call sites still mostly default `en` (documented, not claimed complete) |
 | I3-05 | MEDIUM | accessibility | C09 status note mounted conditionally, may not announce | FIXED_AND_VERIFIED: always-mounted `role="status" aria-live="polite"` component toggles text; rendered tests |
-| I3-06 | MEDIUM | evidence/decision | C09 change lacked decision record | FIXED_AND_VERIFIED: ADR-108 records presentation-only decision and open product/academic wording review; status aligned |
+| I3-06 | MEDIUM | evidence/decision | C09 change lacked decision record | FIXED_AND_VERIFIED: ADR-109 records presentation-only decision and open product/academic wording review; status aligned |
 | I3-07 | MEDIUM | test quality | UX/C09 assertions source-text tautologies | FIXED_AND_VERIFIED: rendered-markup tests for ErrorState/Dialog/Sheet/Button/C09 states + localization difference checks; live-header static check explicitly supplemental |
 | I3-08 | MEDIUM | evidence completeness | offline-isolation untracked; missing referenced docs/config; browser state unrecorded | FIXED_AND_VERIFIED: all evidence docs committed, standalone config committed, browser versions recorded; broken links resolved by final package |
-| N3-01 | MEDIUM | evidence | ADR-108 referenced report/run-4-compatibility not yet present | FIXED: both files created in final evidence package |
+| N3-01 | MEDIUM | evidence | ADR-109 referenced report/run-4-compatibility not yet present | FIXED: both files created in final evidence package |
 | N3-02 | LOW | evidence | UX doc overstated ErrorState adoption | FIXED: P22-A14 downgraded to PARTIALLY_VERIFIED_OFFLINE with specific in-tree call sites |
 | N3-03 | LOW | i18n | Unused `loadingContent` dictionary key | FIXED: removed from both locales and interface |
 | N3-04 | LOW | evidence | Checklist pointed to old `docs/feature/run-5-h1/` path | FIXED: points to `docs/feature/operational-readiness/run-5/` |

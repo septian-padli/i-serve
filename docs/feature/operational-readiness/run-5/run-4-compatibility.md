@@ -12,7 +12,7 @@ Status: **provisional**. Run 4 was still active in the separate `conversation-pr
 
 | File / area | Classification | Required reconciliation |
 | --- | --- | --- |
-| `docs/DECISIONS.md` | Potential textual conflict (confirmed by read-only `git merge-tree --write-tree`) | Reconcile ADR ordering/content: Run 4 privacy/run-4 ADRs and Run 5 ADR-108; no semantic contradiction found (both are additive). |
+| `docs/DECISIONS.md` | Potential textual conflict (confirmed by read-only `git merge-tree --write-tree`) | Reconcile ADR ordering/content: Run 4 privacy/run-4 ADRs and Run 5 ADR-109; no semantic contradiction found (both are additive). |
 | `tests/test-env/scheduler-inventory.test.ts` | Potential textual conflict (confirmed by merge-tree) | Recompute manifest/discovery/E2E/routed counts after union of Run 4 and Run 5 tests; do not weaken assertions. |
 | `scripts/test/auto-suite.ts` | Compatible overlap (auto-merged text) + semantic reconciliation | Union both manifests entries; confirm weights/profiles for Run 4 privacy/result tests and Run 5 tests. Also modified uncommitted by Run 4. |
 | `src/features/student/student-copy.ts` | Compatible overlap (auto-merged text) + semantic review | Verify Run 4 result-copy changes and Run 5 C09 objective copy both survive; run conversation/result copy tests. |

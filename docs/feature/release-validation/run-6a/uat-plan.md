@@ -23,12 +23,12 @@
 
 ## 1.2 Physical-device and browser checklist (A17)
 
-See `uat-operator.md` "Physical-device and browser checklist" for the mobile/desktop matrix and blank Run 6B evidence fields. Run 6A executed no physical device, browser or accessibility check.
+See `uat-operator.md` "Physical-device and browser checklist" (`DEV-M01..M03`, `DEV-D01..D03`) for the prepared mobile/desktop matrix with blank Run 6B device, browser and result fields; all rows are `PREPARED_NOT_EXECUTED`. Run 6A executed no physical device, browser or accessibility check.
 
 ## 1.3 Entry and exit criteria (A01)
 
 - Entry: approved synthetic accounts, sealed RC/environment identity, UAT-RS-01..UAT-RS-09 gates owned by Researcher and Technical Operator, and confirmed privacy/consent decision (O-12); no real participant processing before approval.
-- Exit: all executed scenarios recorded with sanitized evidence, release-blocking defects resolved and retested, and blank sign-off templates completed by the named owners; no approval or score is invented in Run 6A.
+- Exit: all executed scenarios recorded with sanitized evidence, release-blocking incidents resolved and retested via `uat-operator.md` (`INC-001`/`INC-002`, 6-step retest procedure), and `SO-01..SO-04` sign-off templates completed by the named owners; no approval or score is invented in Run 6A.
 
 ## 2. Source hierarchy and authoritative references
 
@@ -46,8 +46,8 @@ See `uat-operator.md` "Physical-device and browser checklist" for the mobile/des
 | ID | Area | Requirement | Acceptance criteria | Evidence | Audience | Status | Owner |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | P24-A01 | UAT scope and entry criteria | UAT scope and entry criteria | uat-plan.md states synthetic-only preparation, A01-A20 matrix, scope, open gates and Run 6B handoff | uat-plan.md; uat-acceptance-matrix.csv; UAT-RS-04; UAT-RS-06 | ISOLATION | PROPOSED | H4 / Technical Operator |
-| P24-A02 | Versioned environment and release-candidate identification | Versioned environment and release-candidate identification | Operator records build/version ID, environment identity and release candidate before Run 6B | uat-plan.md §4; uat-operator.md; validate-package.ts; UAT-RS-04; UAT-RS-06 | ISOLATION | PROPOSED | Technical Operator |
-| P24-A03 | Artificial test account requirements | Artificial Student and Lecturer test accounts | Synthetic accounts provisioned; no real participant identity or public Lecturer escalation | uat-plan.md §4; uat-operator.md; UAT-ST-01; UAT-LC-01; UAT-LC-05; UAT-RS-06 | MIXED | PROPOSED | Technical Operator |
+| P24-A02 | Versioned environment and release-candidate identification | Versioned environment and release-candidate identification | Operator records build/version ID, environment identity and release candidate before Run 6B | uat-plan.md §1.1; uat-operator.md (Versioned environment and release-candidate record); validate-package.ts; UAT-RS-04; UAT-RS-06 | ISOLATION | PROPOSED | Technical Operator |
+| P24-A03 | Artificial test account requirements | Artificial Student and Lecturer test accounts | Synthetic accounts provisioned; no real participant identity or public Lecturer escalation | uat-plan.md §1.3; uat-operator.md; UAT-ST-01; UAT-LC-01; UAT-LC-05; UAT-RS-06 | MIXED | PROPOSED | Technical Operator |
 | P24-A04 | Student invitation and authentication journey | Student invitation, verification, login, logout and password recovery | Synthetic Student completes invite/verify/login/logout/recovery without role escalation | UAT-ST-01; uat-student.md; UAT-RS-06 | MIXED | PROPOSED | Technical Operator |
 | P24-A05 | Learning catalog and scenario discovery | Published Unit -> Scenario -> optional activities visibility | Draft/invalid content absent from Student catalog; published content opens with valid readiness | UAT-ST-02; uat-student.md; UAT-RS-08 | STUDENT | PROPOSED | Lecturer / Researcher |
 | P24-A06 | Meet the Guest normal completion | Briefing, microphone readiness, live conversation, objective lifecycle and post-session assessment | Terminal outcome recorded once; withheld/pending stays non-scored while approvals are open | UAT-ST-03; uat-student.md; UAT-RS-01; UAT-RS-04 | STUDENT | PROPOSED | Researcher / Technical Operator |
@@ -61,10 +61,10 @@ See `uat-operator.md` "Physical-device and browser checklist" for the mobile/des
 | P24-A14 | Lecturer monitoring and authorized result inspection | Dashboard, unit/scenario statistics, user history and authorized session result detail | Only assigned/owned records visible; cross-student or Student-role access denied; no combined scores | UAT-LC-02; UAT-LC-03; UAT-LC-04; uat-lecturer.md; UAT-RS-06 | LECTURER | PROPOSED | Lecturer / Technical Operator |
 | P24-A15 | Research export authorization and privacy boundaries | Export authorization, de-identification, voice/transcript prohibition and stop conditions | Unauthorized export denied; no voice recording or transcript persistence; privacy gate stays OPEN | UAT-LC-06; UAT-RS-04; UAT-RS-05; UAT-RS-09; uat-researcher.md; uat-operator.md | LECTURER | PROPOSED | Researcher / Ethics-Privacy owner |
 | P24-A16 | Indonesian and English UX | Bilingual UI consistency with English exercise content | Locale switch updates UI labels/messages; reference text and questions stay English at 320px and 200% zoom | UAT-ST-11; uat-student.md; UAT-RS-09 | STUDENT | PROPOSED | Technical Operator |
-| P24-A17 | Mobile and desktop physical-device checklist | Blank physical-device and browser checklist prepared (not executed offline); approved matrix OPEN | Blank checklist template exists in uat-operator.md; approved device/browser matrix remains OPEN until Run 6B; no claimed device validation | uat-operator.md (checklist perangkat fisik mobile/desktop dan matriks P19, kosong sampai Run 6B); uat-plan.md §4; UAT-RS-06; UAT-RS-09 | ISOLATION | PROPOSED | Technical Operator |
-| P24-A18 | Incident reporting, defect severity and retest procedure | Incident capture, severity classification, escalation and retest workflow | Release-blocking vs non-blocking rules, blank evidence fields and escalation path defined | uat-operator.md; uat-researcher.md; uat-plan.md; uat-scenarios.csv; UAT-RS-01; UAT-RS-02; UAT-RS-03; UAT-RS-04; UAT-RS-05; UAT-RS-07; UAT-RS-08 | ISOLATION | PROPOSED | Technical Operator / Researcher |
-| P24-A19 | UAT evidence collection and sign-off templates | Evidence capture contract and sign-off templates with blank result/decision fields | Scenario CSV and journey templates have blank actual/evidence/result; no fabricated feedback or signature | uat-scenarios.csv; uat-journeys.md; uat-operator.md; validate-package.ts; UAT-RS-04; UAT-RS-06; UAT-RS-07; UAT-RS-08; UAT-RS-09 | ISOLATION | PROPOSED | Technical Operator |
-| P24-A20 | Traceability matrix covering P01-P24 | Full P01-P24 roadmap traceability with accurate OPEN/BLOCKED status | uat-roadmap-traceability.csv tracks P01..P24 with status and evidence; uat-acceptance-matrix.csv tracks P24-A01..A20; validator enforces full coverage | uat-roadmap-traceability.csv (P01..P24 trace); uat-acceptance-matrix.csv (P24-A01..A20); validate-package.ts; coverage.ts; UAT-RS-08 | ISOLATION | PROPOSED | H4 / M0 |
+| P24-A17 | Mobile and desktop physical-device checklist | Prepared physical-device and browser checklist (not executed offline) | Device/browser matrix (DEV-M01..M03, DEV-D01..D03) recorded PREPARED_NOT_EXECUTED; no claimed device validation | uat-operator.md (Physical-device and browser checklist, DEV-M01..M03 and DEV-D01..D03, blank until Run 6B); uat-plan.md §1.2; UAT-RS-06; UAT-RS-09 | ISOLATION | PROPOSED | Technical Operator |
+| P24-A18 | Incident reporting, defect severity and retest procedure | Incident capture, severity classification, escalation and retest workflow | Incident register (INC-001/INC-002), severity rules, escalation path and 6-step retest procedure defined; no executed incident or retest | uat-operator.md (Incident register template and Retest procedure); uat-researcher.md; uat-plan.md §1.3; uat-scenarios.csv; UAT-RS-01; UAT-RS-02; UAT-RS-03; UAT-RS-04; UAT-RS-05; UAT-RS-07; UAT-RS-08 | ISOLATION | PROPOSED | Technical Operator / Researcher |
+| P24-A19 | UAT evidence collection and sign-off templates | Evidence capture contract and sign-off templates with blank result/decision fields | Scenario CSV and journey templates have blank Actual/Evidence/Outcome/Defect/Retest; SO-01..SO-04 sign-off template blank; no fabricated feedback or signature | uat-scenarios.csv; uat-journeys.md (Run 6B result template and Sign-off template); uat-operator.md (Sign-off template SO-01..SO-04); validate-package.ts; UAT-RS-04; UAT-RS-06; UAT-RS-07; UAT-RS-08; UAT-RS-09 | ISOLATION | PROPOSED | Technical Operator |
+| P24-A20 | Traceability matrix covering P01-P24 | Full P01-P24 roadmap traceability with accurate OPEN/BLOCKED status | uat-roadmap-traceability.csv tracks P01..P24 with status and evidence, matching roadmap-trace.ts; uat-acceptance-matrix.csv tracks P24-A01..A20; validator and coverage tests enforce full coverage without approval claims | uat-roadmap-traceability.csv; uat-acceptance-matrix.csv (P24-A01..A20); validate-package.ts; coverage.ts; coverage.test.ts; UAT-RS-08 | ISOLATION | PROPOSED | H4 / M0 |
 
 Coverage: 20/20 (P24-A01..P24-A20); all rows are `PROPOSED`.
 
@@ -100,7 +100,7 @@ Coverage: 20/20 (P24-A01..P24-A20); all rows are `PROPOSED`.
 
 ## 5. Cross-audience offline journey matrix (J6-15..J6-20)
 
-See `uat-journeys.md`. All six journeys are `NOT_RUN_OFFLINE`; they specify Run 6B execution order, linked scenarios, expected result and evidence to capture.
+See `uat-journeys.md`. All six journeys are `NOT_RUN_OFFLINE`; they specify Run 6B execution order, linked scenarios, expected result and evidence to capture, plus per-journey blank Actual/Evidence/Outcome/Defect/Retest result templates and the blank `SO-01..SO-04` sign-off template.
 
 ## 6. Researcher and operator prerequisites
 
@@ -130,7 +130,7 @@ See `uat-journeys.md`. All six journeys are `NOT_RUN_OFFLINE`; they specify Run 
 ## 8. Offline validation and regeneration
 
 - Source of truth: `scripts/validation/uat/data/*.json`, `scripts/validation/uat/coverage.ts`, `scripts/validation/uat/roadmap-trace.ts`, `scripts/validation/uat/journeys.ts`.
-- Full P01-P24 roadmap traceability: `uat-roadmap-traceability.csv` (24 rows, no approval or execution claimed).
+- Full P01-P24 roadmap traceability: `uat-roadmap-traceability.csv` (24 rows generated from `roadmap-trace.ts`, no approval or execution claimed); `uat-acceptance-matrix.csv` holds P24-A01..A20 only.
 - `AI_PROVIDER_MODE=mock bun scripts/validation/uat/validate-package.ts` validates structure, A01-A20 coverage, audience isolation, synthetic markers and blank result columns.
 - `AI_PROVIDER_MODE=mock bun scripts/validation/uat/generate.ts` regenerates all H4 docs and CSVs, including `uat-roadmap-traceability.csv`.
 - `AI_PROVIDER_MODE=mock bun test tests/validation/uat` runs offline document, coverage, journey and validator tests.

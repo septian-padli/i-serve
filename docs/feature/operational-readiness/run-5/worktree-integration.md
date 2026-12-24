@@ -22,7 +22,7 @@
 
 ## Integration corrections and fix commits (parent)
 
-1. `73aff06d13501a6b114279913bf1e74f80427ef33269a17ac5f4865dd890c985` — fixed independent review findings I1/I2/I3: pinned browser engines and real Range assertion; playback idle re-arm and bounded mic retry/cancel; scheduler manifest classification; localized Dialog/Sheet/ErrorState and always-mounted C09 component; drill safety/sanitization; auth log/cooldown test integrity; ADR-108 and evidence updates.
+1. `73aff06d13501a6b114279913bf1e74f80427ef33269a17ac5f4865dd890c985` — fixed independent review findings I1/I2/I3: pinned browser engines and real Range assertion; playback idle re-arm and bounded mic retry/cancel; scheduler manifest classification; localized Dialog/Sheet/ErrorState and always-mounted C09 component; drill safety/sanitization; auth log/cooldown test integrity; ADR-109 and evidence updates.
 2. `52098453bf0ae667025337c22bf52684277160dfbd561f8f876a7c2582e431d0` — closed residual re-review findings: removed dead connection-epoch getter, captured stdout in auth log hygiene, wrapped drill CLI failures in a sanitized report, aligned resilience/UX docs.
 3. `0a02de476e7cd77c08d67a5deb2b20183537bbf45e319496b21b172e48ad2cac` — made the auth availability test independent of ambient fake Google fixtures (clears/restores `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` locally).
 4. `b7ea66514b3722a0a187e5a84b4edff4b9ace3f7983c58910661639164ff1ed8` — moved the self-contained cross-engine device matrix to `scripts/verification/run-5-device-compat.pw.ts` with its standalone config so the managed Playwright worker does not launch nested engines; reconciled scheduler inventory (248 manifest entries).

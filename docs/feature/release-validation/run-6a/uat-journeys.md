@@ -26,6 +26,10 @@
 - **Expected result:** RBAC ditegakkan di server; draft tidak bocor; konten published tampil lengkap dengan versi terikat.
 - **Evidence to capture in Run 6B:** HTTP status, tangkapan layar tanpa data pribadi, ID konten [UAT SYNTHETIC], catatan waktu.
 - **Participant limitation:** Synthetic accounts only; no real participant identity or credentials.
+- **Run 6B result template (blank until executed):**
+| Actual | Evidence | Outcome | Defect | Retest |
+| --- | --- | --- | --- | --- |
+|  |  |  |  |  |
 
 ### J6-16 — Meet the Guest normal, alternatif, izin mikrofon, dan pemulihan
 
@@ -40,6 +44,10 @@
 - **Expected result:** Satu hasil terminal per sesi; resolusi sah dicatat tanpa duplikasi; kegagalan audio/timeout tidak menghasilkan skor rekaan.
 - **Evidence to capture in Run 6B:** Session slug sintetis, status transisi, log aplikasi tanpa audio mentah, tangkapan layar pesan pemulihan.
 - **Participant limitation:** Synthetic sessions only; no permanent voice recordings or transcript persistence.
+- **Run 6B result template (blank until executed):**
+| Actual | Evidence | Outcome | Defect | Retest |
+| --- | --- | --- | --- | --- |
+|  |  |  |  |  |
 
 ### J6-17 — Catch the Point lima soal, jawaban campuran, dan eligibilitas kontekstual
 
@@ -54,6 +62,10 @@
 - **Expected result:** Kunci False tidak dianggap hilang; tidak ada penalti bicara untuk Boolean; kekurangan eligible gagal eksplisit tanpa paket parsial.
 - **Evidence to capture in Run 6B:** Session slug sintetis, status penilaian, pesan kegagalan kontekstual; tanpa kunci jawaban di klien.
 - **Participant limitation:** Synthetic answers only; P12 remains default OFF unless researcher approves mapping.
+- **Run 6B result template (blank until executed):**
+| Actual | Evidence | Outcome | Defect | Retest |
+| --- | --- | --- | --- | --- |
+|  |  |  |  |  |
 
 ### J6-18 — Vocab Focus, riwayat independen, dan isolasi antar akun
 
@@ -68,6 +80,10 @@
 - **Expected result:** Skor tiga aktivitas independen tanpa skor gabungan; hasil withheld/failed bukan nol akademik; akses lintas akun ditolak.
 - **Evidence to capture in Run 6B:** Session slug sintetis, status terminal, respons penolakan lintas akun; tanpa audio mentah.
 - **Participant limitation:** Synthetic references and accounts only; no aggregate academic score invented.
+- **Run 6B result template (blank until executed):**
+| Actual | Evidence | Outcome | Defect | Retest |
+| --- | --- | --- | --- | --- |
+|  |  |  |  |  |
 
 ### J6-19 — Kesiapan akademik, konfigurasi tersegel, bank konten, dan aset
 
@@ -83,6 +99,10 @@
 - **Expected result:** Konfigurasi tersegel tidak berubah; kunci tidak kanonik gagal tertutup; akun nonaktif ditolak server; tidak ada eskalasi peran atau ekspor tidak terotorisasi.
 - **Evidence to capture in Run 6B:** ID konfigurasi/versi, pesan kegagalan, status akun; tanpa data participant nyata.
 - **Participant limitation:** Synthetic content and accounts only; no real provider call.
+- **Run 6B result template (blank until executed):**
+| Actual | Evidence | Outcome | Defect | Retest |
+| --- | --- | --- | --- | --- |
+|  |  |  |  |  |
 
 ### J6-20 — Bilingual UI, aksesibilitas, dan serah terima Run 6B
 
@@ -94,7 +114,20 @@
   1. Uji bahasa ID/EN, latihan English, 320px, 200% zoom, Dark default/Light optional pada perangkat sesuai matriks P19.
   1. Lengkapi checklist perangkat fisik mobile/desktop di uat-operator.md dan uat-plan.md; verifikasi semua prasyarat UAT-RS-01..UAT-RS-09 sebelum eksekusi Run 6B.
   1. Catat insiden dengan severity dan jalur retest pada template uat-operator.md/uat-researcher.md; kumpulkan bukti kolom kosong tanpa tanda tangan rekaan.
-  1. Paket dikompilasi M0 ke `docs/feature/release-validation/run-6a/run-6b-prerequisites.md` bersama matriks P01-P24.
+  1. Serahkan paket ke M0 untuk kompilasi `docs/feature/release-validation/run-6a/run-6b-prerequisites.md` (M0-owned artifact) bersama matriks P01-P24.
 - **Expected result:** UI mengikuti locale tanpa mengubah latihan; checklist perangkat fisik dan alur insiden/evidence/sign-off siap pakai; gerbang akademik/privasi tetap OPEN/BLOCKED sampai disetujui pemilik.
-- **Evidence to capture in Run 6B:** Checklist perangkat fisik, template insiden dan sign-off, matriks prasyarat bertanda OPEN/BLOCKED, uat-acceptance-matrix.csv, tanpa tanda tangan rekaan.
+- **Evidence to capture in Run 6B:** Checklist perangkat fisik, template insiden dan sign-off, matriks prasyarat bertanda OPEN/BLOCKED, uat-roadmap-traceability.csv, tanpa tanda tangan rekaan.
 - **Participant limitation:** Synthetic UI content only; no participant feedback or signoff simulated.
+- **Run 6B result template (blank until executed):**
+| Actual | Evidence | Outcome | Defect | Retest |
+| --- | --- | --- | --- | --- |
+|  |  |  |  |  |
+
+## Sign-off template (blank until Run 6B)
+
+| Sign-off ID | Role | Evidence reference | Decision | Signature | Date |
+| --- | --- | --- | --- | --- | --- |
+| SO-01 | Technical Operator (environment readiness) | | | | |
+| SO-02 | Lecturer representative | | | | |
+| SO-03 | Researcher (academic / privacy gates) | | | | |
+| SO-04 | Student representative | | | | |
