@@ -8,6 +8,7 @@ import {
   versionFixtureConversationLimits,
 } from './seed-audio';
 import { seedBanners } from './seed-banners';
+import { seedLegalDocuments } from './seed-legal-documents';
 import { seedPracticeFixtures } from './seed-practice';
 import { seedAssessmentFixtures } from './seed-assessments';
 import { seedSyntheticOperations } from './seed-operations';
@@ -148,6 +149,7 @@ export async function seedFullLocalDatabase(
   });
   if (activities.issues.length) throw new Error(activities.issues.join('\n'));
   const banners = await seedBanners({ db, storage, lecturerId });
+  const legalSeed = await seedLegalDocuments(db, lecturerId);
   await assertPrimaryContent(db);
   const practice = await seedPracticeFixtures(db, { anchorAt });
   const assessments = await seedAssessmentFixtures(db, { anchorAt });
@@ -169,6 +171,7 @@ export async function seedFullLocalDatabase(
     audio,
     activityPublication: activities,
     banners,
+    legalDocuments: legalSeed,
     practice,
     assessments,
     operations,

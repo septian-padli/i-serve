@@ -14,7 +14,7 @@ TAILSCALE_BIN ?= $(shell command -v tailscale 2>/dev/null || echo /Applications/
 # Recursive (=) on purpose: resolved only when a Tailscale target uses it.
 TS_HOST ?= $(shell "$(TAILSCALE_BIN)" status --json 2>/dev/null | bun -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>{try{const j=JSON.parse(s);process.stdout.write((j.Self?.DNSName||"").replace(/\.$$/,""))}catch{}})')
 
-.PHONY: help dev dev\:net db-reset db-reset\:staging db-migrate db-seed db-seed-full db-seed-accounts db-seed-account db-seed-config db-seed-content db-seed-audio db-seed-banners db-seed-practice db-seed-assessments db-seed-statistics db-seed-operations db-seed-verify db-seed-summary garage-up garage-verify
+.PHONY: help dev dev\:net db-reset db-reset\:staging db-migrate db-seed db-seed-full db-seed-accounts db-seed-account db-seed-config db-seed-content db-seed-audio db-seed-banners db-seed-legal db-seed-practice db-seed-assessments db-seed-statistics db-seed-operations db-seed-verify db-seed-summary garage-up garage-verify
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_\\:-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -95,6 +95,8 @@ db-seed-audio: garage-up ## Persist per-question and vocabulary dummy audio to G
 
 db-seed-banners: garage-up ## Seed the three dashboard banners and images
 	bun run db:seed:banners:local
+db-seed-legal: ## Seed the bilingual default legal documents
+	$(LOCAL_MOCK_ENV) bun run db:seed:legal
 
 db-seed-practice: ## Seed deterministic synthetic practice history
 	$(LOCAL_MOCK_ENV) bun run db:seed:practice

@@ -461,6 +461,14 @@ erDiagram
         jsonb snapshot
         timestamptz created_at
     }
+    legal_documents {
+        text document_id PK
+        text locale PK
+        jsonb content
+        uuid updated_by FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
     learning_unit_versions o|--o{ learning_units : "published_version_id"
     learning_units ||--o{ learning_unit_versions : "unit_id"
     learning_units ||--o{ scenarios : "unit_id"
@@ -477,6 +485,7 @@ erDiagram
     user_profiles o|--o{ banners : "updated_by"
     banners ||--o{ banner_translations : "banner_id"
     user_profiles o|--o{ banner_audit_events : "actor_profile_id"
+    user_profiles o|--o{ legal_documents : "updated_by"
 ```
 
 #### `learning_units`
@@ -626,8 +635,20 @@ Explicit FK-backed references from rich-text content versions to R2 assets. **Ow
 
 **Cross-row / lifecycle rules:** Added explicitly to avoid unprotected JSON-only asset references. Material JSON uses asset IDs; service checks exact set equality with links in same transaction and locks owner. Seal freezes links. Repeated placement in rich text uses one link. Audio question/reference FKs are direct, not through this table.
 
+#### `legal_documents`
+Editable public Privacy Policy and Terms of Service content, one row per document and locale. **Ownership: application.**
+| Column        | PostgreSQL type | Null | Default / key / reference        | Meaning                                                |
+| ------------- | --------------- | ---- | -------------------------------- | ------------------------------------------------------ |
+| `document_id` | `text`          | NN   | PK                               | privacy or terms.                                      |
+| `locale`      | `text`          | NN   | PK                               | en or id.                                              |
+| `content`     | `jsonb`         | NN   | none                             | Material rich-text document; image nodes rejected.     |
+| `updated_by`  | `uuid`          | NN   | FK user_profiles.id / RESTRICT   | Lecturer who last saved this locale.                   |
+| `created_at`  | `timestamptz`   | NN   | now()                            | Server creation time.                                  |
+| `updated_at`  | `timestamptz`   | NN   | now()                            | Server-maintained modification time.                   |
+**Keys and constraints:** PK(document_id,locale).
+**Row checks:** document_id in (privacy,terms); locale in (en,id); content is a JSON object.
+**Cross-row / lifecycle rules:** Rows are written directly by an authorized Lecturer with no draft or version history. Missing or empty locale content falls back to the other locale at read time; both empty renders the public empty state. Images are rejected semantically by the API even though the shared Material schema permits image nodes. Migrations insert no rows; the full local seed (`scripts/database/seed-legal-documents.ts`, run by `make db-reset` and `make db-seed-full`) inserts the four bilingual draft baseline rows only when their `(document_id, locale)` key is missing, preserving Lecturer edits. `make db-seed-legal` runs only that stage.
 #### `banners`
-
 Global Student dashboard banner identity and editorial settings. **Ownership: application.**
 
 | Column                  | PostgreSQL type | Null | Default / key / reference            | Meaning                                                        |
@@ -2065,6 +2086,7 @@ The table below enumerates all direct and composite references, including cyclic
 | `banners(created_by)`                                                         | `user_profiles(id)`                                        | RESTRICT  | RESTRICT  |
 | `banners(updated_by)`                                                         | `user_profiles(id)`                                        | RESTRICT  | RESTRICT  |
 | `banner_translations(banner_id)`                                              | `banners(id)`                                              | CASCADE   | RESTRICT  |
+| `legal_documents(updated_by)`                                                 | `user_profiles(id)`                                        | RESTRICT  | RESTRICT  |
 | `banner_audit_events(actor_profile_id)`                                       | `user_profiles(id)`                                        | RESTRICT  | RESTRICT  |
 | `activity_configurations(scenario_id)`                                        | `scenarios(id)`                                            | RESTRICT  | RESTRICT  |
 | `activity_configurations(published_version_id)`                               | `activity_configuration_versions(id)`                      | RESTRICT  | RESTRICT  |
@@ -2460,7 +2482,7 @@ This additive migration is `drizzle/0016_steady_vivisector.sql`, with journal/sn
 
 ### Local full development dataset
 
-`make db-seed-full` seeds the local synthetic QA dataset without resetting; `make db-reset` confirms before dropping only `app`, `drizzle` and `pgboss`, then migrates, seeds and verifies. Full preflight requires the expected local Compose database/Garage, the local `iserve-dev-assets` bucket and the repository-supplied PCM WAV. The audio seeder creates one Garage object and asset row per question/reference, with actual file checksum, source-specific digest and dummy fixture metadata. It is not pronunciation evidence.
+`make db-seed-full` seeds the local synthetic QA dataset without resetting; `make db-reset` confirms before dropping only `app`, `drizzle` and `pgboss`, then migrates, seeds and verifies. Full preflight requires the expected local Compose database/Garage, the local `iserve-dev-assets` bucket and the repository-supplied PCM WAV. The audio seeder creates one Garage object and asset row per question/reference, with actual file checksum, source-specific digest and dummy fixture metadata. It is not pronunciation evidence. The legal-document seed writes the bilingual draft baseline rows for `privacy` and `terms` when absent and never overwrites edited content.
 
 The current Catch the Point lifecycle requires five accepted audio answers before a session can finish. Because the approved fixture policy forbids creating synthetic Student voice evidence, the requested completed/pending/withheld Catch the Point practice distribution cannot be represented. Full reset/seeding preflight fails before schema drop while this conflict remains. The partial local seeder modules are local-only; no staging or production workflow invokes them. See [full local seed table coverage](chore/full-local-database-seeder/table-coverage.md) and [dataset specification](chore/full-local-database-seeder/dataset-specification.md).
 

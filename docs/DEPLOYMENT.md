@@ -106,6 +106,8 @@ make db-reset
 
 `make db-seed-full` runs the same fixture stages without dropping schemas. Both commands are local-only, require mock provider modes, the `iserve-dev-assets` Garage bucket and the owner-supplied PCM WAV. Full seed accounts use `password123`; all history, scores, AI operation rows and placeholder audio are synthetic. The placeholder WAV is not correct pronunciation evidence. The full fixture path is not wired into staging deployment. `make db-seed-verify` checks database/storage state, and `make db-seed-summary` reports dynamic table coverage. See [full local seed specification](chore/full-local-database-seeder/dataset-specification.md) and [table coverage](chore/full-local-database-seeder/table-coverage.md).
 
+The full seed also inserts the bilingual draft baseline for the Privacy Policy and Terms of Service when those locale rows are absent. Reruns and resets after edits never overwrite existing legal content. To seed only those rows without another full seed, run `make db-seed-legal`; it is also idempotent per `(document, locale)`.
+
 To seed banners without resetting the database, or to start Garage alone:
 
 ```bash

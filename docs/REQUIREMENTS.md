@@ -76,6 +76,7 @@ Each row contains an implementation requirement and its minimum observable accep
 | FR-208 I | Permit free selection of available units and activities without prerequisites. | Student can select any published, enabled, valid activity without completing another unit first. |
 | FR-209 C | Support addition of units/scenarios via management features beyond the two initial implementations. | A Lecturer can add a new valid unit/scenario using existing activity types without a code change specific to that content. |
 | FR-210 P | Manage global Student dashboard banners. | Authorized Lecturer can create, edit, order, activate and delete up to five banners; the Student dashboard shows only active banners and hides the carousel when none are active. |
+| FR-211 I | Manage the public Privacy Policy and Terms of Service content. | Authorized Lecturer can edit and save bilingual rich-text content for each legal document; public pages show the saved content with locale fallback and an illustrated empty state when both locales are empty. |
 
 ### M03 — Meet the Guest & Role-Play (S1 §4.3; S7 Q15–19)
 

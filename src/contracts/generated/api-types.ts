@@ -1364,6 +1364,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/legal-documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read both language versions of one legal document
+         * @description Lecturer-only editor read. Returns whatever locales exist; absent locales are null. Empty content is valid and renders as the public empty state.
+         */
+        get: operations["getLegalDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/legal-documents/{documentId}/{locale}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save one language version of a legal document
+         * @description Full replacement of one locale's rich-text content. Lecturers write directly to the live public content; there is no draft or publication step. Image nodes are rejected semantically even though the shared Material schema allows them.
+         */
+        put: operations["saveLegalDocument"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions": {
         parameters: {
             query?: never;
@@ -3696,6 +3736,40 @@ export interface components {
             locales: {
                 en: components["schemas"]["BannerLocalizedText"];
                 id: components["schemas"]["BannerLocalizedText"];
+            };
+        };
+        /**
+         * LegalDocumentId
+         * @enum {string}
+         */
+        LegalDocumentId: "privacy" | "terms";
+        /**
+         * LegalDocumentLocale
+         * @enum {string}
+         */
+        LegalDocumentLocale: "en" | "id";
+        /**
+         * LegalDocumentWrite
+         * @description Full replacement for one locale of a legal document. Content uses the shared Material rich-text schema without image nodes.
+         */
+        LegalDocumentWrite: {
+            content: components["schemas"]["Material"];
+        };
+        /** LegalDocumentLocaleAdmin */
+        LegalDocumentLocaleAdmin: {
+            documentId: components["schemas"]["LegalDocumentId"];
+            locale: components["schemas"]["LegalDocumentLocale"];
+            content: components["schemas"]["Material"];
+            updatedBy: components["schemas"]["UuidV7"];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** LegalDocumentAdmin */
+        LegalDocumentAdmin: {
+            documentId: components["schemas"]["LegalDocumentId"];
+            locales: {
+                en: components["schemas"]["LegalDocumentLocaleAdmin"] | null;
+                id: components["schemas"]["LegalDocumentLocaleAdmin"] | null;
             };
         };
         /** AccessSnapshot */
@@ -7670,6 +7744,81 @@ export interface operations {
             412: components["responses"]["Problem"];
             /** @description If-Match required */
             428: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable */
+            503: components["responses"]["Problem"];
+        };
+    };
+    getLegalDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["schemas"]["LegalDocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Both locale states for the legal document */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalDocumentAdmin"];
+                };
+            };
+            /** @description Invalid document identifier */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive */
+            403: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable */
+            503: components["responses"]["Problem"];
+        };
+    };
+    saveLegalDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["schemas"]["LegalDocumentId"];
+                locale: components["schemas"]["LegalDocumentLocale"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegalDocumentWrite"];
+            };
+        };
+        responses: {
+            /** @description Saved legal document locale */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalDocumentLocaleAdmin"];
+                };
+            };
+            /** @description Malformed request or identifier */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden / inactive */
+            403: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
             /** @description Internal error */
             500: components["responses"]["Problem"];
             /** @description Dependency unavailable */

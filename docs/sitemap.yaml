@@ -69,6 +69,18 @@ public:
       layout: authentication
       purpose: Accept a valid authorized Lecturer invitation.
       sections: [invitation_acceptance, account_setup]
+    - id: privacy_policy
+      path: /privacy
+      title: Privacy Policy
+      layout: public
+      purpose: Publish the Lecturer-edited Privacy Policy rich-text content, with locale fallback and an illustrated empty state.
+      sections: [toc, content, related_legal]
+    - id: terms_of_service
+      path: /terms
+      title: Terms of Service
+      layout: public
+      purpose: Publish the Lecturer-edited Terms of Service rich-text content, with locale fallback and an illustrated empty state.
+      sections: [toc, content, related_legal]
 
 student:
   access: student
@@ -235,8 +247,20 @@ lecturer:
       path: /admin/settings
       title: Account Settings
       purpose: Manage personal account settings and preferences.
-      sections: [profile, preferences, security, sign_out]
+      sections: [profile, preferences, security, sign_out, legal_documents]
   detail_routes:
+    - id: lecturer_legal_privacy
+      path: /admin/settings/legal/privacy
+      parent: lecturer_settings
+      title: Edit Privacy Policy
+      purpose: Edit English and Indonesian Privacy Policy rich-text content; saving updates the public page directly.
+      sections: [locale_switch, editor, save]
+    - id: lecturer_legal_terms
+      path: /admin/settings/legal/terms
+      parent: lecturer_settings
+      title: Edit Terms of Service
+      purpose: Edit English and Indonesian Terms of Service rich-text content; saving updates the public page directly.
+      sections: [locale_switch, editor, save]
     - id: lecturer_unit_create
       path: /admin/learning/create
       parent: lecturer_learning

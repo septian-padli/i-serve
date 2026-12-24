@@ -34,6 +34,8 @@ tags:
   description: Results
 - name: statistics
   description: Statistics
+- name: legal
+  description: Legal
 - name: health
   description: Health
 paths:
@@ -165,6 +167,10 @@ paths:
     $ref: ./contracts/paths/banners.yaml#/paths/~1api~1v1~1banners~1{bannerId}
   /api/v1/banners/{bannerId}/image:
     $ref: ./contracts/paths/banners.yaml#/paths/~1api~1v1~1banners~1{bannerId}~1image
+  /api/v1/admin/legal-documents/{documentId}:
+    $ref: ./contracts/paths/legal.yaml#/paths/~1api~1v1~1admin~1legal-documents~1{documentId}
+  /api/v1/admin/legal-documents/{documentId}/{locale}:
+    $ref: ./contracts/paths/legal.yaml#/paths/~1api~1v1~1admin~1legal-documents~1{documentId}~1{locale}
   /api/v1/sessions:
     $ref: ./contracts/paths/sessions.yaml#/paths/~1api~1v1~1sessions
   /api/v1/sessions/{sessionSlug}:

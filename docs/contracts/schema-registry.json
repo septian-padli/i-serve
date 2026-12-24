@@ -168,6 +168,11 @@
     "urn:iserve:contract:1:BannerOrder": "schemas/banners/BannerOrder.schema.json",
     "urn:iserve:contract:1:BannerPublicList": "schemas/banners/BannerPublicList.schema.json",
     "urn:iserve:contract:1:BannerWrite": "schemas/banners/BannerWrite.schema.json",
+    "urn:iserve:contract:1:LegalDocumentId": "schemas/legal/LegalDocumentId.schema.json",
+    "urn:iserve:contract:1:LegalDocumentLocale": "schemas/legal/LegalDocumentLocale.schema.json",
+    "urn:iserve:contract:1:LegalDocumentWrite": "schemas/legal/LegalDocumentWrite.schema.json",
+    "urn:iserve:contract:1:LegalDocumentLocaleAdmin": "schemas/legal/LegalDocumentLocaleAdmin.schema.json",
+    "urn:iserve:contract:1:LegalDocumentAdmin": "schemas/legal/LegalDocumentAdmin.schema.json",
     "urn:iserve:contract:1:AccessSnapshot": "schemas/identity/AccessSnapshot.schema.json",
     "urn:iserve:contract:1:ResearchConsentDecision": "schemas/privacy/ResearchConsentDecision.schema.json",
     "urn:iserve:contract:1:ResearchConsentStatus": "schemas/privacy/ResearchConsentStatus.schema.json"

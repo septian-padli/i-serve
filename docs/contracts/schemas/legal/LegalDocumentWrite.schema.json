@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:LegalDocumentWrite",
+  "title": "LegalDocumentWrite",
+  "description": "Full replacement for one locale of a legal document. Content uses the shared Material rich-text schema without image nodes.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "content": {
+      "$ref": "urn:iserve:contract:1:Material"
+    }
+  },
+  "required": ["content"]
+}

@@ -507,6 +507,18 @@ export {
   type BannerWrite,
 } from './banners';
 export {
+  legalDocumentAdminSchema,
+  legalDocumentIdSchema,
+  legalDocumentLocaleAdminSchema,
+  legalDocumentLocaleSchema,
+  legalDocumentWriteSchema,
+  type LegalDocumentAdmin,
+  type LegalDocumentId,
+  type LegalDocumentLocale,
+  type LegalDocumentLocaleAdmin,
+  type LegalDocumentWrite,
+} from './legal';
+export {
   ACCESS_SNAPSHOT_SOURCE_ID,
   accessBannerSchema,
   accessCatalogSchema,

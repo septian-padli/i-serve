@@ -1379,7 +1379,18 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** Updated `useAuthorizedQuery` (`resolveAuthorizedValidationState` and resume listeners) in `src/lib/query/scoped-queries.ts` and unit tests in `src/lib/query/access-batch.test.ts`. No API contract, database schema, TTL policy, or server authorization change.
 - **References:** `src/lib/query/scoped-queries.ts`, `src/lib/query/access-batch.test.ts`.
 - **Supersedes / superseded by:** Refines the resume/focus behavior of `ADR-098` and `ADR-101`.
-
+### ADR-111 — Lecturer-editable legal documents with direct publication (`INTERNAL`)
+- **Date / owner:** 2026-12-24; project owner approved the legal-document editor decisions.
+- **Context:** Privacy Policy and Terms of Service were hardcoded bilingual draft templates in `src/features/legal/legal-copy.ts`, while `/admin/settings` already exposed an `extraSection` slot and the app already had a Tiptap rich-text editor plus safe rich-text renderer.
+- **Decision:**
+  1. Store legal content in `app.legal_documents` keyed by `(document_id, locale)` for `privacy|terms` and `en|id`; save directly without draft, publish, approval or version history.
+  2. Expose Lecturer-only `GET /api/v1/admin/legal-documents/{documentId}` and `PUT /api/v1/admin/legal-documents/{documentId}/{locale}`; public server pages read the service directly. Migrations insert no content. The full local seed (`scripts/database/seed-legal-documents.ts`, run by `make db-reset` and `make db-seed-full`) inserts the bilingual draft baseline rows only for missing `(document, locale)` pairs and never overwrites Lecturer edits; `make db-seed-legal` runs only that stage. Public pages remain on the empty state when no rows exist.
+  3. Render saved `Material` JSON through `RichTextContent`; disable images in the editor and reject image nodes server-side. Public pages keep the shell, localized title, server-updated timestamp, cross-links and back control, derive TOC links from headings, fall back to the other locale when one is empty, and show an inline SVG empty state when both are empty.
+  4. Provide separate Lecturer editor routes `/admin/settings/legal/privacy` and `/admin/settings/legal/terms` linked from one new card in `/admin/settings`.
+- **Rationale / alternatives:** Direct persistence matches the requested lightweight editorial workflow and avoids inventing approval or versioning rules for content still subject to research/legal confirmation. Reusing `Material` keeps one rich-text schema and renderer. Keeping public metadata in code and content in DB bounds the change while preserving the verified shell.
+- **Consequences:** Adds one database table/migration, one path contract file plus five canonical schemas, runtime DTOs/client, feature service/routes, editor UI, public-page reads and an idempotent local seeder wired into the full seed. Requirement FR-211 and its traceability entry are added. No images, drafts, versions or new approval workflow; seeded legal copy remains a draft baseline with named placeholders.
+- **References:** `docs/feature/legal-documents/`, `docs/contracts/paths/legal.yaml`, `src/features/legal/`, `src/app/(lecturer)/admin/settings/legal/`.
+- **Supersedes / superseded by:** Replaces the static legal body templates; leaves O-07 and content approval responsibilities unchanged. Amended 2026-12-24 to add the local legal-document seeder requested for `make db-reset`.
 ## 4. Future Decision Entry Template
 
 Use the next stable ADR ID; do not reuse or silently rewrite a superseded decision. Record dates and explicit approvals when known. Link the replacing record when a decision changes.

@@ -11,6 +11,7 @@ import {
   versionFixtureConversationLimits,
 } from './seed-audio';
 import { seedBanners } from './seed-banners';
+import { seedLegalDocuments } from './seed-legal-documents';
 import { seedPracticeFixtures } from './seed-practice';
 import { seedAssessmentFixtures } from './seed-assessments';
 import { seedStatistics } from './seed-statistics';
@@ -31,6 +32,7 @@ const STAGES = [
   'content',
   'audio',
   'banners',
+  'legal',
   'practice',
   'assessments',
   'statistics',
@@ -167,6 +169,11 @@ async function main(stage: (typeof STAGES)[number]): Promise<void> {
           null,
           2,
         ),
+      );
+    } else if (stage === 'legal') {
+      const lecturerId = await activeFixtureLecturerId(db);
+      console.log(
+        JSON.stringify(await seedLegalDocuments(db, lecturerId), null, 2),
       );
     } else if (stage === 'practice') {
       console.log(

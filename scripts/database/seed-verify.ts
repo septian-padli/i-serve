@@ -12,6 +12,7 @@ import {
   aiUsageRecords,
   aiConfigurationVersions,
   banners,
+  legalDocuments,
   learningAssets,
   learningUnits,
   practiceSessions,
@@ -22,6 +23,7 @@ import {
   vocabReferences,
 } from '../../src/infrastructure/database/schema';
 import { SEED_BANNERS } from './seed-banners';
+import { SEED_LEGAL_DOCUMENTS } from './seed-legal-documents';
 import { LOCAL_FIXTURE_ACCOUNTS } from './fixtures/accounts';
 import { buildPracticeFixtures } from './fixtures/practice-sessions';
 import { PRACTICE_OUTCOMES } from './fixtures/practice-sessions';
@@ -50,6 +52,17 @@ export interface SeedVerificationReport {
 
 function sha256(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
+}
+
+function isRichTextDocumentValue(value: unknown): boolean {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    'type' in value &&
+    value.type === 'doc' &&
+    'content' in value &&
+    Array.isArray(value.content)
+  );
 }
 
 export async function verifyFullLocalSeed(
@@ -379,6 +392,40 @@ export async function verifyFullLocalSeed(
       stored.contentType !== 'image/webp'
     ) {
       errors.push(`Garage banner object mismatch: ${asset.objectKey}`);
+    }
+  }
+
+  const legalRows = await db
+    .select({
+      documentId: legalDocuments.documentId,
+      locale: legalDocuments.locale,
+      content: legalDocuments.content,
+      updatedBy: legalDocuments.updatedBy,
+    })
+    .from(legalDocuments);
+  counts.legalDocuments = legalRows.length;
+  const expectedLegalKeys = SEED_LEGAL_DOCUMENTS.map(
+    (item) => `${item.documentId}:${item.locale}`,
+  ).sort();
+  const actualLegalKeys = legalRows
+    .map((row) => `${row.documentId}:${row.locale}`)
+    .sort();
+  const missingLegal = expectedLegalKeys.filter(
+    (key) => !actualLegalKeys.includes(key),
+  );
+  if (missingLegal.length) {
+    errors.push(`Missing seeded legal documents: ${missingLegal.join(', ')}`);
+  }
+  for (const row of legalRows) {
+    if (!isRichTextDocumentValue(row.content)) {
+      errors.push(
+        `Seeded legal document content is malformed: ${row.documentId}:${row.locale}`,
+      );
+    }
+    if (!row.updatedBy) {
+      errors.push(
+        `Seeded legal document has no updater: ${row.documentId}:${row.locale}`,
+      );
     }
   }
 

@@ -60,6 +60,8 @@ export interface RichTextEditorProps {
   onChange: (next: RichTextDocument) => void;
   locale?: UiLocale;
   resolveAssetUrl?: (assetId: string) => string | null;
+  /** When false, hides image actions and omits the image extension. */
+  allowImages?: boolean;
   className?: string;
   /**
    * Outer chrome of the editor frame. `card` renders the standalone bordered
@@ -344,12 +346,14 @@ function EditorToolbar({
   locale,
   onLink,
   onImage,
+  allowImages,
 }: {
   editor: Editor;
   disabled: boolean;
   locale: UiLocale;
   onLink: () => void;
   onImage: () => void;
+  allowImages: boolean;
 }) {
   const copy = getUiCopy(locale).patterns.richText;
   const clusterClass =
@@ -563,13 +567,15 @@ function EditorToolbar({
               >
                 <Table2 className="size-4" aria-hidden="true" />
               </ToolbarButton>
-              <ToolbarButton
-                label={copy.blockTypes.image}
-                disabled={disabled}
-                onClick={onImage}
-              >
-                <ImagePlus className="size-4" aria-hidden="true" />
-              </ToolbarButton>
+              {allowImages ? (
+                <ToolbarButton
+                  label={copy.blockTypes.image}
+                  disabled={disabled}
+                  onClick={onImage}
+                >
+                  <ImagePlus className="size-4" aria-hidden="true" />
+                </ToolbarButton>
+              ) : null}
             </div>
           </div>
         </div>
@@ -646,6 +652,7 @@ export function RichTextEditor({
   onChange,
   locale = 'en',
   resolveAssetUrl,
+  allowImages = true,
   className,
   surface = 'card',
 }: RichTextEditorProps) {
@@ -704,7 +711,7 @@ export function RichTextEditor({
             },
           },
         }),
-        ImageAsset,
+        ...(allowImages ? [ImageAsset] : []),
         Table.configure({ resizable: false, View: ScrollableTableView }),
         TableRow,
         TableHeader,
@@ -865,6 +872,7 @@ export function RichTextEditor({
                   locale={locale}
                   onLink={openLinkDialog}
                   onImage={openImageDialog}
+                  allowImages={allowImages}
                 />
                 <EditorContent
                   editor={editor}
@@ -930,6 +938,7 @@ export function RichTextEditor({
             ) : null}
           </div>
         </Dialog>
+        {allowImages ? (
         <Dialog
           open={imageOpen}
           onOpenChange={setImageOpen}
@@ -1007,6 +1016,7 @@ export function RichTextEditor({
             </div>
           </div>
         </Dialog>
+        ) : null}
       </>
       {description ? (
         <p

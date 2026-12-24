@@ -71,6 +71,20 @@ const EDITOR_MANIFEST_SUFFIXES = [
     '[scenarioSlug]',
     'page_client-reference-manifest.js',
   ),
+  join(
+    'admin',
+    'settings',
+    'legal',
+    'privacy',
+    'page_client-reference-manifest.js',
+  ),
+  join(
+    'admin',
+    'settings',
+    'legal',
+    'terms',
+    'page_client-reference-manifest.js',
+  ),
 ];
 
 export interface ChunkSource {

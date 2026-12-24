@@ -29,6 +29,7 @@
     "db:seed:content": "bun scripts/database/seed-stage.ts --content",
     "db:seed:audio": "AI_PROVIDER_MODE=mock AI_LIVE_MODE=mock AI_EVALUATOR_MODE=mock AI_SPEECH_MODE=mock AI_TTS_MODE=mock bun scripts/database/seed-stage.ts --audio",
     "db:seed:banners:local": "bun scripts/database/seed-stage.ts --banners",
+    "db:seed:legal": "bun scripts/database/seed-stage.ts --legal",
     "db:seed:practice": "AI_PROVIDER_MODE=mock AI_LIVE_MODE=mock AI_EVALUATOR_MODE=mock AI_SPEECH_MODE=mock AI_TTS_MODE=mock bun scripts/database/seed-stage.ts --practice",
     "db:seed:assessments": "AI_PROVIDER_MODE=mock AI_LIVE_MODE=mock AI_EVALUATOR_MODE=mock AI_SPEECH_MODE=mock AI_TTS_MODE=mock bun scripts/database/seed-stage.ts --assessments",
     "db:seed:statistics": "bun scripts/database/seed-stage.ts --statistics",
