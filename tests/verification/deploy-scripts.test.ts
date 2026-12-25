@@ -1322,3 +1322,385 @@ describe('workflow, template, and runtime health static safeguards', () => {
     expect(DEFAULT_WORKER_HEARTBEAT_FILE).toBe('/tmp/iserve-worker-heartbeat');
   });
 });
+
+const DB_RESET_SCRIPT = join(REPO_ROOT, 'deploy/scripts/db-reset-staging.sh');
+const DB_RESET_REMOTE_SCRIPT = join(
+  REPO_ROOT,
+  'deploy/scripts/db-reset-staging-remote.sh',
+);
+const FAKE_RESET_DOCKER_SOURCE = String.raw`#!/usr/bin/env bash
+printf 'docker %s\n' "$*" >> "$FAKE_DOCKER_LOG"
+if [[ "$1" == "image" && "$2" == "inspect" ]]; then
+  exit 0
+fi
+if [[ "$1" == "inspect" ]]; then
+  template="$3"
+  case "$template" in
+    *com.docker.compose.project*) printf 'iserve-staging\n' ;;
+    *com.docker.compose.service*) printf 'db\n' ;;
+    *Mounts*)
+      if [[ "$FAKE_BAD_MOUNT" == "1" ]]; then
+        printf '\n'
+      else
+        printf 'ok\n'
+      fi
+      ;;
+  esac
+  exit 0
+fi
+if [[ "$1" == "compose" ]]; then
+  args="$*"
+  case "$args" in
+    *"config --images"*)
+      printf 'dxflrs/garage:v2.6.0\n'
+      ;;
+    *"ps -q --status running worker"*)
+      if [[ "$FAKE_FAIL_WORKER_RUNNING" != "1" ]]; then
+        printf 'worker-123\n'
+      fi
+      ;;
+    *"ps -q worker"*)
+      if [[ "$FAKE_MISSING_WORKER" != "1" ]]; then
+        printf 'worker-123\n'
+      fi
+      ;;
+    *"ps -q db"*)
+      printf 'db-123\n'
+      ;;
+    *"staging-reset.ts --plan"*)
+      printf '%s\n' \
+        '{' \
+        '  "fingerprint": "0123456789abcdef01234567",' \
+        '  "display": "database=db:5432/iserve_staging; storage=s3 http://garage:3900 bucket=iserve-staging-assets",' \
+        '  "executable": true' \
+        '}'
+      ;;
+    *"staging-reset.ts --execute"*)
+      if [[ "$FAKE_FAIL_RESET" == "1" ]]; then
+        printf 'simulated reset failure\n' >&2
+        exit 1
+      fi
+      ;;
+  esac
+  exit 0
+fi
+exit 0
+`;
+const FAKE_HOSTNAME_SOURCE = String.raw`#!/usr/bin/env bash
+if [[ -n "$FAKE_HOSTNAME" ]]; then
+  printf '%s\n' "$FAKE_HOSTNAME"
+else
+  printf 'iserve\n'
+fi
+`;
+const FAKE_STAT_SOURCE = String.raw`#!/usr/bin/env bash
+if [[ -n "$FAKE_ENV_MODE" ]]; then
+  printf '%s\n' "$FAKE_ENV_MODE"
+else
+  printf '600\n'
+fi
+`;
+const FAKE_COMMAND_RECORDER = String.raw`#!/usr/bin/env bash
+printf '%s %s\n' "$0" "$*" >> "$FAKE_COMMAND_LOG"
+exit 0
+`;
+const FAKE_BACKUP_SOURCE = String.raw`#!/usr/bin/env bash
+printf 'backup %s\n' "$*" >> "$FAKE_BACKUP_LOG"
+printf 'BACKUP_OBJECT_KEY=db-backups/staging/20261225T000000Z.dump.enc\n'
+`;
+const FAKE_DRILL_SOURCE = String.raw`#!/usr/bin/env bash
+printf 'drill %s\n' "$*" >> "$FAKE_BACKUP_LOG"
+printf 'RESTORE_DRILL_PASS\n'
+`;
+interface ResetHarness extends Harness {
+  stagingDir: string;
+  remoteScript: string;
+  commandLog: string;
+  backupLog: string;
+}
+function createResetHarness(): ResetHarness {
+  const root = mkdtempSync(join(tmpdir(), 'iserve-reset-wrapper-test-'));
+  const bin = join(root, 'bin');
+  const stagingDir = join(root, 'staging');
+  const logPath = join(root, 'docker.log');
+  const backupLog = join(root, 'backup.log');
+  const commandLog = join(root, 'commands.log');
+  mkdirSync(bin);
+  mkdirSync(stagingDir);
+  mkdirSync(join(root, 'deploy/scripts'), { recursive: true });
+  writeFileSync(join(stagingDir, 'compose.yaml'), 'name: iserve-staging\n');
+  writeFileSync(join(stagingDir, '.env'), 'POSTGRES_PASSWORD=fake\n', {
+    mode: 0o600,
+  });
+  chmodSync(join(stagingDir, '.env'), 0o600);
+  const remoteText = readFileSync(DB_RESET_REMOTE_SCRIPT, 'utf8').replaceAll(
+    '/opt/iserve/staging',
+    stagingDir,
+  );
+  const remoteScript = join(root, 'db-reset-staging-remote.sh');
+  writeFileSync(remoteScript, remoteText);
+  writeFileSync(join(root, 'deploy/scripts/db-reset-staging-remote.sh'), remoteText);
+  writeExecutable(join(bin, 'docker'), FAKE_RESET_DOCKER_SOURCE);
+  writeExecutable(join(bin, 'hostname'), FAKE_HOSTNAME_SOURCE);
+  writeExecutable(join(bin, 'stat'), FAKE_STAT_SOURCE);
+  writeExecutable(join(bin, 'scp'), FAKE_COMMAND_RECORDER);
+  writeExecutable(join(bin, 'ssh'), FAKE_COMMAND_RECORDER);
+  return {
+    root,
+    bin,
+    logPath,
+    backupDir: root,
+    stagingDir,
+    remoteScript,
+    commandLog,
+    backupLog,
+    env: {
+      FAKE_DOCKER_LOG: logPath,
+      FAKE_BACKUP_LOG: backupLog,
+      FAKE_COMMAND_LOG: commandLog,
+    },
+    cleanup() {
+      rmSync(root, { recursive: true, force: true });
+    },
+  };
+}
+function runResetHarness(
+  harness: ResetHarness,
+  script: string,
+  extraEnv: Record<string, string> = {},
+): { status: number | null; stdout: string; stderr: string } {
+  const result = spawnSync('bash', [script], {
+    cwd: harness.root,
+    env: {
+      NODE_ENV: 'test',
+      PATH: `${harness.bin}:/usr/bin:/bin:/usr/sbin:/sbin`,
+      ...harness.env,
+      ...extraEnv,
+    },
+    encoding: 'utf8',
+  });
+  return {
+    status: result.status,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+  };
+}
+function logText(path: string): string {
+  return existsSync(path) ? readFileSync(path, 'utf8') : '';
+}
+function writeBackupFixtures(harness: ResetHarness): void {
+  writeFileSync(join(harness.stagingDir, 'backup-db.sh'), FAKE_BACKUP_SOURCE);
+  writeFileSync(
+    join(harness.stagingDir, 'restore-drill.sh'),
+    FAKE_DRILL_SOURCE,
+  );
+}
+
+describe('staging reset wrappers', () => {
+  test('disposable remote reset skips backup, propagates mode and clears evidence before restart', () => {
+    const harness = createResetHarness();
+    try {
+      const result = runResetHarness(harness, harness.remoteScript, {
+        STAGING_RESET_AUTHORIZED: '1',
+        STAGING_RESET_RECOVERY_MODE: 'disposable',
+        STORAGE_PURGE: '1',
+        FORCE: '1',
+      });
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain(
+        'Staging disposable reset: no database backup or restore point will be created.',
+      );
+      expect(result.stdout).not.toContain(
+        'Encrypted backup db-backups/staging/',
+      );
+      const dockerLog = logText(harness.logPath);
+      expect(dockerLog).toContain(
+        '-e STAGING_RESET_RECOVERY_MODE=disposable',
+      );
+      expect(dockerLog).toContain('STAGING_RESET_BACKUP_OBJECT_KEY=');
+      expect(dockerLog).toContain('STAGING_RESET_BACKUP_VERIFIED=');
+      expect(dockerLog).not.toContain('RESTORE_DRILL_PASS');
+      expect(logText(harness.backupLog)).toBe('');
+      const stopAt = dockerLog.indexOf('stop app realtime worker');
+      const resetAt = dockerLog.indexOf('staging-reset.ts --execute');
+      const evidenceAt = dockerLog.indexOf('worker bun -e');
+      const restartAt = dockerLog.indexOf(
+        'up -d --wait garage app realtime worker',
+      );
+      expect(stopAt).toBeGreaterThanOrEqual(0);
+      expect(resetAt).toBeGreaterThan(stopAt);
+      expect(evidenceAt).toBeGreaterThan(resetAt);
+      expect(restartAt).toBeGreaterThan(evidenceAt);
+    } finally {
+      harness.cleanup();
+    }
+  });
+
+  test('backup mode still requires real backup and restore-drill evidence', () => {
+    const harness = createResetHarness();
+    try {
+      const missing = runResetHarness(harness, harness.remoteScript, {
+        STAGING_RESET_AUTHORIZED: '1',
+        FORCE: '1',
+      });
+      expect(missing.status).not.toBe(0);
+      expect(missing.stderr).toContain('missing');
+      expect(missing.stderr).toContain('backup-db.sh');
+
+      writeBackupFixtures(harness);
+      const result = runResetHarness(harness, harness.remoteScript, {
+        STAGING_RESET_AUTHORIZED: '1',
+        STAGING_RESET_RECOVERY_MODE: 'backup',
+        FORCE: '1',
+      });
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain(
+        'Encrypted backup db-backups/staging/20261225T000000Z.dump.enc verified by restore drill.',
+      );
+      const backupLog = logText(harness.backupLog);
+      expect(backupLog).toContain('backup --env staging');
+      expect(backupLog).toContain(
+        'drill --env staging --key db-backups/staging/20261225T000000Z.dump.enc',
+      );
+      const dockerLog = logText(harness.logPath);
+      expect(dockerLog).toContain(
+        'STAGING_RESET_BACKUP_OBJECT_KEY=db-backups/staging/20261225T000000Z.dump.enc',
+      );
+      expect(dockerLog).toContain(
+        'STAGING_RESET_BACKUP_VERIFIED=RESTORE_DRILL_PASS',
+      );
+      expect(dockerLog).toContain(
+        '-e STAGING_RESET_RECOVERY_MODE=backup',
+      );
+    } finally {
+      harness.cleanup();
+    }
+  });
+
+  test.each(['', 'bogus'])(
+    'rejects invalid recovery mode %j before destructive Docker actions',
+    (mode) => {
+      const harness = createResetHarness();
+      try {
+        const result = runResetHarness(harness, harness.remoteScript, {
+          STAGING_RESET_AUTHORIZED: '1',
+          STAGING_RESET_RECOVERY_MODE: mode,
+          STORAGE_PURGE: '1',
+          FORCE: '1',
+        });
+        expect(result.status).not.toBe(0);
+        expect(result.stderr).toContain(
+          'STAGING_RESET_RECOVERY_MODE must be backup or disposable',
+        );
+        expect(logText(harness.logPath)).toBe('');
+      } finally {
+        harness.cleanup();
+      }
+    },
+  );
+
+  test('disposable mode requires explicit storage purge', () => {
+    const harness = createResetHarness();
+    try {
+      const result = runResetHarness(harness, harness.remoteScript, {
+        STAGING_RESET_AUTHORIZED: '1',
+        STAGING_RESET_RECOVERY_MODE: 'disposable',
+        STORAGE_PURGE: '0',
+        FORCE: '1',
+      });
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain(
+        'STAGING_RESET_RECOVERY_MODE=disposable requires STORAGE_PURGE=1',
+      );
+      expect(logText(harness.logPath)).toBe('');
+    } finally {
+      harness.cleanup();
+    }
+  });
+
+  test.each([
+    ['hostname', { FAKE_HOSTNAME: 'other-host' }, /unexpected host/],
+    ['worker mount', { FAKE_BAD_MOUNT: '1' }, /does not mount iserve-staging-tmp-evidence/],
+    ['missing worker', { FAKE_MISSING_WORKER: '1' }, /worker container is required/],
+  ])(
+    'disposable reset refuses %s mismatch before destructive actions',
+    (_label, extraEnv, pattern) => {
+      const harness = createResetHarness();
+      try {
+        const result = runResetHarness(harness, harness.remoteScript, {
+          STAGING_RESET_AUTHORIZED: '1',
+          STAGING_RESET_RECOVERY_MODE: 'disposable',
+          STORAGE_PURGE: '1',
+          FORCE: '1',
+          ...extraEnv,
+        });
+        expect(result.status).not.toBe(0);
+        expect(result.stderr).toMatch(pattern);
+        const dockerLog = logText(harness.logPath);
+        expect(dockerLog).not.toContain('stop app realtime worker');
+        expect(dockerLog).not.toContain('staging-reset.ts --execute');
+      } finally {
+        harness.cleanup();
+      }
+    },
+  );
+
+  test('reset failure stays nonzero and never runs cleanup or restart success path', () => {
+    const harness = createResetHarness();
+    try {
+      const result = runResetHarness(harness, harness.remoteScript, {
+        STAGING_RESET_AUTHORIZED: '1',
+        STAGING_RESET_RECOVERY_MODE: 'disposable',
+        STORAGE_PURGE: '1',
+        FORCE: '1',
+        FAKE_FAIL_RESET: '1',
+      });
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain(
+        'simulated reset failure',
+      );
+      const dockerLog = logText(harness.logPath);
+      expect(dockerLog).toContain('stop app realtime worker');
+      expect(dockerLog).not.toContain('worker bun -e');
+      expect(dockerLog).not.toContain(
+        'up -d --wait garage app realtime worker',
+      );
+      expect(result.stdout).not.toContain('Staging reset complete.');
+    } finally {
+      harness.cleanup();
+    }
+  });
+
+  test('local wrapper validates mode and forwards it over SSH', () => {
+    const harness = createResetHarness();
+    try {
+      const empty = runResetHarness(harness, DB_RESET_SCRIPT, {
+        STAGING_RESET_AUTHORIZED: '1',
+        STAGING_RESET_RECOVERY_MODE: '',
+        STORAGE_PURGE: '1',
+        FORCE: '1',
+      });
+      expect(empty.status).not.toBe(0);
+      expect(empty.stderr).toContain(
+        'STAGING_RESET_RECOVERY_MODE must be backup or disposable',
+      );
+      expect(logText(harness.commandLog)).toBe('');
+
+      const forwarded = runResetHarness(harness, DB_RESET_SCRIPT, {
+        STAGING_RESET_AUTHORIZED: '1',
+        STAGING_RESET_RECOVERY_MODE: 'disposable',
+        STORAGE_PURGE: '1',
+        FORCE: '1',
+      });
+      expect(forwarded.status).toBe(0);
+      const commands = logText(harness.commandLog);
+      expect(commands).toContain('scp -q deploy/scripts/db-reset-staging-remote.sh');
+      expect(commands).toContain("STAGING_RESET_RECOVERY_MODE='disposable'");
+      expect(commands).toContain("STORAGE_PURGE='1'");
+      expect(commands).toContain("FORCE='1'");
+    } finally {
+      harness.cleanup();
+    }
+  });
+});

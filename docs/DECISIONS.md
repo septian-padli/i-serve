@@ -1338,7 +1338,9 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** No DB schema/migration changes; one additive API contract extension (`VocabConfig.selectionPolicy.assessmentPolicy`) with regenerated OpenAPI bundle and api-types. Real-session scores remain withheld where academic policy is unapproved. Open researcher decisions are recorded in [academic-decisions.md](feature/conversation/run-3/academic-decisions.md). `R21-05` low watermark edge remains open with documented fix direction.
 - **References:** [run-3/README.md](feature/conversation/run-3/README.md), [run-3/report.md](feature/conversation/run-3/report.md), [run-3/acceptance.md](feature/conversation/run-3/acceptance.md), [run-3/academic-decisions.md](feature/conversation/run-3/academic-decisions.md), [run-3/worktree-integration.md](feature/conversation/run-3/worktree-integration.md), [run-3/review.md](feature/conversation/run-3/review.md), [src/features/activity/mixed-answer-assessment.ts](../src/features/activity/mixed-answer-assessment.ts), [src/features/vocab-focus/vocab-scoring.ts](../src/features/vocab-focus/vocab-scoring.ts), [src/features/calibration/oracle.ts](../src/features/calibration/oracle.ts), [src/features/learning-content/contextual-eligibility.ts](../src/features/learning-content/contextual-eligibility.ts).
 - **Supersedes / superseded by:** Refines ADR-084 mixed-modality withholding, ADR-087 synthetic-only vocab gate and ADR-106 offline boundary; does not approve real providers, researcher policy or supersede ADR-043/ADR-106 academic decisions.
+
 ### ADR-108 — Run 4 research consent ledger and offline privacy/export hardening (`INTERNAL`)
+
 - **Date / owner:** 2026-12-24; executed under owner-approved Run 4 task (P10/P11/P16/P17 plus Run 3.1 final acceptance) with strict offline boundary.
 - **Context:** O-07 remains OPEN, so real-participant processing and research export stay disabled by default. Run 3.1 gated real session creation only by `ISERVE_PRIVACY_APPROVED` and rubric approval, with no recorded consent decision, policy version or withdrawal traceability. Synthetic CSV export already enforced a server-side flag, synthetic-only filtering and a 5,000-row cap, but export audit metadata, explicit column allowlist export and selected boundary checks needed formalization. Student result and lecturer monitoring projections already existed and needed independent reconciliation coverage.
 - **Decision:**
@@ -1379,7 +1381,9 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** Updated `useAuthorizedQuery` (`resolveAuthorizedValidationState` and resume listeners) in `src/lib/query/scoped-queries.ts` and unit tests in `src/lib/query/access-batch.test.ts`. No API contract, database schema, TTL policy, or server authorization change.
 - **References:** `src/lib/query/scoped-queries.ts`, `src/lib/query/access-batch.test.ts`.
 - **Supersedes / superseded by:** Refines the resume/focus behavior of `ADR-098` and `ADR-101`.
+
 ### ADR-111 — Lecturer-editable legal documents with direct publication (`INTERNAL`)
+
 - **Date / owner:** 2026-12-24; project owner approved the legal-document editor decisions.
 - **Context:** Privacy Policy and Terms of Service were hardcoded bilingual draft templates in `src/features/legal/legal-copy.ts`, while `/admin/settings` already exposed an `extraSection` slot and the app already had a Tiptap rich-text editor plus safe rich-text renderer.
 - **Decision:**
@@ -1391,7 +1395,9 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** Adds one database table/migration, one path contract file plus five canonical schemas, runtime DTOs/client, feature service/routes, editor UI, public-page reads and an idempotent local seeder wired into the full seed. Requirement FR-211 and its traceability entry are added. No images, drafts, versions or new approval workflow; seeded legal copy reflects the current repository baseline and confirmed operator contact details without named placeholders, while final legal approval remains researcher-owned.
 - **References:** `docs/feature/legal-documents/`, `docs/contracts/paths/legal.yaml`, `src/features/legal/`, `src/app/(lecturer)/admin/settings/legal/`.
 - **Supersedes / superseded by:** Replaces the static legal body templates; leaves O-07 and content approval responsibilities unchanged. Amended 2026-12-24 to add the local legal-document seeder requested for `make db-reset`.
+
 ### ADR-112 — Unified application evidence policy, provider identity and result DTO boundary (`INTERNAL`)
+
 - **Date / owner:** 2026-12-24; executed under the owner-approved unified-application plan D01–D06 with offline-only scope.
 - **Context:** UA-02 needed one trusted decision source for practice creation, protected processing, result release, ordinary reporting and export. Provider usage rows previously recorded vendor names for mock adapters, deployment opt-ins were a single global boolean, and ordinary `ResultDetail.provenance.capabilities` exposed provider/model diagnostics. Client releases, academic policy and research export remain unapproved.
 - **Decision:**
@@ -1404,7 +1410,9 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** One additive migration (check constraint allowlist), one contract narrowing (`ResultProvenance`), regenerated OpenAPI bundle and api-types, and client deployment preflight requirements. Display labels derived from mutable titles are removed from ordinary screens; internal QA disclosure lives at entry/operator level.
 - **References:** docs/feature/unified-application/target-architecture.md, data-migration.md, provider-and-seeding.md, validation-plan.md, docs/DATABASE.md, docs/DEPLOYMENT.md.
 - **Supersedes / superseded by:** Refines ADR-108 export boundary without expanding research access; does not approve real providers, academic formulas or research export.
+
 ### ADR-113 — Offline enforcement of unified eligibility and consent refresh (`INTERNAL`)
+
 - **Date / owner:** 2026-12-25; implemented under the approved unified-application plan (offline scope only).
 - **Context:** Independent review found edge cases: consent withdrawal could leave persisted aggregates stale, processing policy was checked only before the whole assessment pipeline, strict deployment preflight accepted missing real credentials, and SQL reporting contradictions needed to match evidence-origin classification.
 - **Decision:**
@@ -1417,7 +1425,9 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** Consent POST may synchronously recompute affected statistics; changes to deployment privacy/consent policy environment or rubric approval still require operator recomputation of affected terminal sessions before staging reporting serves data (see docs/DEPLOYMENT.md). No live provider or research export approval is granted.
 - **References:** docs/feature/unified-application/post-execution.md, src/worker/handlers/assess-activity.ts, src/worker/handlers/assess-conversation.ts, src/features/policy/reporting-eligibility.ts, scripts/runtime/ai-deployment-preflight.ts.
 - **Supersedes / superseded by:** Supplements ADR-112; preserves ADR-108 export boundary and open privacy/academic gates.
+
 ### ADR-114 — Guarded staging initialization, paid-AI access policy and release hardening (`INTERNAL`)
+
 - **Date / owner:** 2026-12-25; implemented under owner-authorized Run 8.1 offline scope; staging execution and live providers remain unapproved.
 - **Context:** Run 8.0 found staging used an unset/local deployment profile, had no internal AI spending restriction, no verified backup/recovery activation, no safe reset/seed separation, incomplete learning-content provisioning, and a deploy script that could mutate `.env` before verification. Run 8.1 needed reusable operator workflows without weakening production/staging guards or fabricating academic content.
 - **Decision:**
@@ -1431,6 +1441,22 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** Public staging requires operator population of real credentials and QA profile slugs before live QA; privileged weak passwords remain an owner risk. Deployment workflow now gates staging with quality and pins reviewed action SHAs where available; `docker/login-action` remains mutable until an approved SHA is recorded. Live provider validity, off-host backup activation, physical device checks and participant research approval remain external gates.
 - **References:** docs/feature/release-validation/run-8-1/implementation-plan.md, docs/feature/release-validation/run-8-1/post-execution.md, scripts/database/staging-init.ts, scripts/database/staging-reset.ts, scripts/runtime/ai-deployment-preflight.ts, src/features/access/ai-access-policy.ts, deploy/scripts/deploy.sh, docs/DEPLOYMENT.md, docs/DATABASE.md.
 - **Supersedes / superseded by:** Refines ADR-112/113 offline enforcement and ADR-063 staging demo assumptions; does not approve live providers, academic policy, research export or staging deployment.
+
+### ADR-115 — Explicit disposable staging reset without database backup (`INTERNAL`)
+
+- **Date / owner:** 2026-12-25; owner explicitly approved erasing disposable staging data and assets without a database backup before fresh internal-QA initialization.
+- **Context:** Staging was an unowned legacy namespace with absent database and Garage ownership markers. Its legacy reset required a real backup and restore drill and accepted only verified live markers, so neither the default reset nor an ownership-safe clean deployment could proceed. The owner confirmed existing staging accounts, content, results and assets are disposable and requested no database backup or restore point.
+- **Decision:**
+  1. Add explicit `STAGING_RESET_RECOVERY_MODE=backup|disposable`; unset defaults to `backup` and retains ADR-114 backup, restore-drill, rehearsal and live-marker requirements unchanged. Empty or unknown values refuse.
+  2. `disposable` is permitted only on real staging (`NODE_ENV=production`, client profile, exact `db:5432/iserve_staging`), never in local rehearsal, and requires `STORAGE_PURGE=1`, the exact built-in Garage endpoint `http://garage:3900` and bucket `iserve-staging-assets`, explicit authorization, fingerprint confirmation and either matched live markers or genuinely absent paired database/storage markers.
+  3. Partial, malformed, mock, mismatched or unrelated nonempty markers still refuse before writes. The shared ownership parser remains authoritative; no command manufactures, stamps or clears markers to force progress.
+  4. Disposable mode skips `backup-db.sh` and `restore-drill.sh` and reports truthful unowned/owned prerequisites. It still clears markers, purges staging assets, drops only `app`, `drizzle` and `pgboss`, replays committed migrations, and preserves DB/Garage volumes. The remote wrapper also empties the worker's `iserve-staging-tmp-evidence` mount before writers restart.
+  5. Initialization remains separate through `staging-init.ts`; fresh QA passwords are generated and kept in a protected server file, and new account slugs replace the old AI allowlist.
+- **Rationale / alternatives:** An explicit enum and staging-only disposable policy supports the owner's no-backup decision without weakening the default guard, forging ownership, or bypassing orchestration with raw SQL. Keeping backup mode unchanged lets ordinary staging resets continue to require recovery evidence; accepting only truly absent paired markers covers the real legacy namespace without accepting dirty or partial state.
+- **Consequences:** Disposable mode permanently loses staging data and assets and provides no DB restore point. If reset or initialization fails, maintenance stays active; completed migration replay may retry `migrate.ts` once, while interrupted deletion or partial marker pairs require a separately approved recovery task. Public staging QA exposure remains gated by fresh initialization, the new slug allowlist and existing academic/privacy approvals.
+- **References:** docs/DEPLOYMENT.md, docs/DATABASE.md, scripts/database/staging-reset.ts, deploy/scripts/db-reset-staging.sh, deploy/scripts/db-reset-staging-remote.sh, tests/database/staging-reset.test.ts, tests/verification/deploy-scripts.test.ts, docs/feature/release-validation/run-8-1/post-execution.md.
+- **Supersedes / superseded by:** Adds a narrow staging-only exception to ADR-114's reset workflow; leaves ADR-114 default backup policy, deployment profile, paid-AI policy, initialization separation and academic/privacy gates intact.
+
 ## 4. Future Decision Entry Template
 
 Use the next stable ADR ID; do not reuse or silently rewrite a superseded decision. Record dates and explicit approvals when known. Link the replacing record when a decision changes.

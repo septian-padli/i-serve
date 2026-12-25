@@ -39,14 +39,18 @@ import {
  */
 
 export const STAGING_RESET_AUTHORIZED_ENV = 'STAGING_RESET_AUTHORIZED';
+export const STAGING_RESET_RECOVERY_MODE_ENV = 'STAGING_RESET_RECOVERY_MODE';
 export const STAGING_RESET_BACKUP_OBJECT_KEY_ENV =
   'STAGING_RESET_BACKUP_OBJECT_KEY';
 export const STAGING_RESET_BACKUP_VERIFIED_ENV =
   'STAGING_RESET_BACKUP_VERIFIED';
 export const STAGING_RESET_BACKUP_VERIFIED_TOKEN = 'RESTORE_DRILL_PASS';
 export const STAGING_RESET_STORAGE_PURGE_ENV = 'STAGING_RESET_STORAGE_PURGE';
+export type StagingResetRecoveryMode = 'backup' | 'disposable';
 const STAGING_BACKUP_KEY_PATTERN =
   /^db-backups\/staging\/[A-Za-z0-9._-]+\.dump\.enc$/;
+const DISPOSABLE_S3_ENDPOINT = 'http://garage:3900/';
+const DISPOSABLE_S3_BUCKET = 'iserve-staging-assets';
 
 export class StagingResetRefusal extends Error {
   constructor(message: string) {
@@ -59,7 +63,47 @@ function refusalMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function resolveRecoveryMode(env: SeedEnvironment): StagingResetRecoveryMode {
+  const raw = env[STAGING_RESET_RECOVERY_MODE_ENV];
+  if (raw === undefined) return 'backup';
+  if (raw === 'backup' || raw === 'disposable') return raw;
+  throw new StagingResetRefusal(
+    `${STAGING_RESET_RECOVERY_MODE_ENV} must be backup or disposable`,
+  );
+}
+
+function ownershipAllowsStoragePurge(
+  recoveryMode: StagingResetRecoveryMode,
+  ownership: OwnershipResolution,
+): boolean {
+  if (ownership.status === 'owned' && ownership.profile === 'live') return true;
+  return recoveryMode === 'disposable' && ownership.status === 'unowned';
+}
+
+function assertDisposableStorageTarget(
+  env: SeedEnvironment,
+  target: SeedProfileTarget,
+): void {
+  let endpointHref: string | null = null;
+  try {
+    endpointHref = new URL(env.S3_ENDPOINT ?? '').href;
+  } catch {
+    endpointHref = null;
+  }
+  if (
+    target.storage.driver !== 's3' ||
+    target.storage.endpoint !== 'http://garage:3900' ||
+    target.storage.bucket !== DISPOSABLE_S3_BUCKET ||
+    endpointHref !== DISPOSABLE_S3_ENDPOINT
+  ) {
+    throw new StagingResetRefusal(
+      `Staging disposable reset requires the built-in Garage endpoint ${DISPOSABLE_S3_ENDPOINT} and bucket ${DISPOSABLE_S3_BUCKET}`,
+    );
+  }
+}
+
 export interface StagingResetPrerequisites {
+  recoveryMode: StagingResetRecoveryMode;
   authorized: boolean;
   backupObjectKey: string | null;
   backupVerified: boolean;
@@ -114,6 +158,15 @@ export function evaluateStagingResetPlan(input: {
   const { env, databaseComment, storageMarker } = input;
   const localRehearsal = input.localRehearsal === true;
   const target = resolveStagingResetTarget(env, { localRehearsal });
+  const recoveryMode = resolveRecoveryMode(env);
+  if (recoveryMode === 'disposable') {
+    if (localRehearsal) {
+      throw new StagingResetRefusal(
+        'Staging disposable reset is not supported in local rehearsal',
+      );
+    }
+    assertDisposableStorageTarget(env, target);
+  }
   if (input.confirmFingerprint !== undefined) {
     assertStagingResetFingerprint(target, input.confirmFingerprint);
   }
@@ -123,35 +176,57 @@ export function evaluateStagingResetPlan(input: {
   } catch (error) {
     throw new StagingResetRefusal(refusalMessage(error));
   }
-  if (ownership.status !== 'owned' || ownership.profile !== 'live') {
+  const eligibleOwnership =
+    ownership.status === 'owned' && ownership.profile === 'live'
+      ? true
+      : recoveryMode === 'disposable' &&
+        ownership.status === 'unowned' &&
+        (databaseComment === null || databaseComment.trim() === '') &&
+        (storageMarker === null || storageMarker.trim() === '');
+  if (!eligibleOwnership) {
     throw new StagingResetRefusal(
-      'Staging reset requires verified live database and storage ownership markers; refusing unowned or mismatched target',
+      recoveryMode === 'backup'
+        ? 'Staging reset requires verified live database and storage ownership markers; refusing unowned or mismatched target'
+        : 'Staging disposable reset requires verified live database and storage ownership markers or genuinely absent paired markers; refusing unowned or mismatched target',
     );
   }
   const authorized = env[STAGING_RESET_AUTHORIZED_ENV] === '1';
-  const rawBackupKey = env[STAGING_RESET_BACKUP_OBJECT_KEY_ENV]?.trim() ?? '';
-  const backupObjectKey = STAGING_BACKUP_KEY_PATTERN.test(rawBackupKey)
-    ? rawBackupKey
-    : null;
-  const backupVerified =
-    env[STAGING_RESET_BACKUP_VERIFIED_ENV] ===
-    STAGING_RESET_BACKUP_VERIFIED_TOKEN;
+  let backupObjectKey: string | null = null;
+  let backupVerified = false;
+  if (recoveryMode === 'backup') {
+    const rawBackupKey = env[STAGING_RESET_BACKUP_OBJECT_KEY_ENV]?.trim() ?? '';
+    backupObjectKey = STAGING_BACKUP_KEY_PATTERN.test(rawBackupKey)
+      ? rawBackupKey
+      : null;
+    backupVerified =
+      env[STAGING_RESET_BACKUP_VERIFIED_ENV] ===
+      STAGING_RESET_BACKUP_VERIFIED_TOKEN;
+  }
   const storagePurgeRequested = env[STAGING_RESET_STORAGE_PURGE_ENV] === '1';
   const blockers: string[] = [];
   if (!authorized) {
     blockers.push(`authorization-missing:${STAGING_RESET_AUTHORIZED_ENV}=1`);
   }
-  if (!backupObjectKey) {
+  if (recoveryMode === 'backup') {
+    if (!backupObjectKey) {
+      blockers.push(
+        `backup-missing:${STAGING_RESET_BACKUP_OBJECT_KEY_ENV} must name db-backups/staging/*.dump.enc`,
+      );
+    }
+    if (!backupVerified) {
+      blockers.push(
+        `backup-unverified:${STAGING_RESET_BACKUP_VERIFIED_ENV}=${STAGING_RESET_BACKUP_VERIFIED_TOKEN}`,
+      );
+    }
+  } else if (!storagePurgeRequested) {
     blockers.push(
-      `backup-missing:${STAGING_RESET_BACKUP_OBJECT_KEY_ENV} must name db-backups/staging/*.dump.enc`,
+      `storage-purge-required:${STAGING_RESET_STORAGE_PURGE_ENV}=1`,
     );
   }
-  if (!backupVerified) {
-    blockers.push(
-      `backup-unverified:${STAGING_RESET_BACKUP_VERIFIED_ENV}=${STAGING_RESET_BACKUP_VERIFIED_TOKEN}`,
-    );
-  }
-  if (storagePurgeRequested && ownership.profile !== 'live') {
+  if (
+    storagePurgeRequested &&
+    !ownershipAllowsStoragePurge(recoveryMode, ownership)
+  ) {
     blockers.push('storage-purge-unverified:live ownership marker required');
   }
   if (storagePurgeRequested && localRehearsal) {
@@ -164,6 +239,7 @@ export function evaluateStagingResetPlan(input: {
     target,
     ownership,
     prerequisites: {
+      recoveryMode,
       authorized,
       backupObjectKey,
       backupVerified,
@@ -253,11 +329,13 @@ export async function runStagingReset(
   }
   if (plan.prerequisites.storagePurgeRequested) {
     if (
-      plan.ownership.status !== 'owned' ||
-      plan.ownership.profile !== 'live'
+      !ownershipAllowsStoragePurge(
+        plan.prerequisites.recoveryMode,
+        plan.ownership,
+      )
     ) {
       throw new StagingResetRefusal(
-        'Staging storage purge requires verified live ownership markers',
+        'Staging storage purge requires verified live ownership markers or explicit disposable legacy markers',
       );
     }
   }
