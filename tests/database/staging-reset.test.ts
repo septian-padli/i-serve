@@ -10,6 +10,7 @@ import {
   STAGING_RESET_BACKUP_OBJECT_KEY_ENV,
   STAGING_RESET_BACKUP_VERIFIED_ENV,
   STAGING_RESET_BACKUP_VERIFIED_TOKEN,
+  STAGING_RESET_RECOVERY_MODE_ENV,
   STAGING_RESET_STORAGE_PURGE_ENV,
   StagingResetRefusal,
   evaluateStagingResetPlan,
@@ -38,6 +39,19 @@ function resetEnv(
   overrides: Record<string, string | undefined> = {},
 ): SeedEnvironment {
   return { ...STAGING_ENV, ...overrides };
+}
+
+function disposableEnv(
+  overrides: Record<string, string | undefined> = {},
+): SeedEnvironment {
+  return {
+    ...STAGING_ENV,
+    [STAGING_RESET_RECOVERY_MODE_ENV]: 'disposable',
+    [STAGING_RESET_STORAGE_PURGE_ENV]: '1',
+    [STAGING_RESET_BACKUP_OBJECT_KEY_ENV]: undefined,
+    [STAGING_RESET_BACKUP_VERIFIED_ENV]: undefined,
+    ...overrides,
+  };
 }
 
 const LOCAL_REHEARSAL_ENV: SeedEnvironment = {
@@ -332,6 +346,330 @@ describe('staging reset guards', () => {
     });
     expect(JSON.stringify(plan)).not.toContain('secret-db-pass');
     expect(JSON.stringify(plan)).not.toContain('staging-secret-key');
+  });
+});
+
+describe('disposable staging reset recovery mode', () => {
+  test('succeeds without backup variables and accepts matched live markers', async () => {
+    const world = new FakeResetWorld();
+    const env = disposableEnv();
+    const report = await runStagingReset({
+      env,
+      confirmFingerprint: buildSeedTarget(env).fingerprint,
+      deps: {
+        store: world.store,
+        bucket: world.bucket,
+        purgeStorage: world.purgeStorage,
+        resetDatabase: world.resetDatabase,
+      },
+    });
+    expect(report.prerequisites).toEqual({
+      recoveryMode: 'disposable',
+      authorized: true,
+      backupObjectKey: null,
+      backupVerified: false,
+      storagePurgeRequested: true,
+    });
+    expect(report.ownership).toEqual({
+      status: 'owned',
+      profile: 'live',
+      database: 'live',
+      storage: 'live',
+    });
+    expect(report.storagePurge).toEqual({
+      requested: true,
+      executed: true,
+      deleted: 0,
+    });
+    expect(world.calls).toEqual([
+      'clear-database-marker',
+      'delete-storage-marker',
+      'purge-storage',
+      `reset-database:${env.DATABASE_URL}`,
+    ]);
+  });
+
+  test.each([
+    [null, null, 'unowned'],
+    ['', '   ', 'unowned'],
+    [
+      formatDatabaseOwnershipMarker('live'),
+      formatStorageOwnershipMarker('live'),
+      'owned',
+    ],
+  ])(
+    'accepts paired absent or matched live markers (%j, %j)',
+    async (databaseComment, storageMarker, status) => {
+      const world = new FakeResetWorld();
+      world.databaseComment = databaseComment;
+      world.storageMarker = storageMarker;
+      const env = disposableEnv();
+      const report = await runStagingReset({
+        env,
+        confirmFingerprint: buildSeedTarget(env).fingerprint,
+        deps: {
+          store: world.store,
+          bucket: world.bucket,
+          purgeStorage: world.purgeStorage,
+          resetDatabase: world.resetDatabase,
+        },
+      });
+      expect(report.ownership.status).toBe(status as 'owned' | 'unowned');
+      expect(report.prerequisites.backupObjectKey).toBeNull();
+      expect(report.prerequisites.backupVerified).toBe(false);
+      expect(world.calls).toContain('purge-storage');
+    },
+  );
+
+  test.each(['', 'bogus', ' backup'])(
+    'rejects invalid explicit recovery mode %j',
+    async (mode) => {
+      const world = new FakeResetWorld();
+      const env = resetEnv({ [STAGING_RESET_RECOVERY_MODE_ENV]: mode });
+      let caught: unknown;
+      try {
+        await runStagingReset({
+          env,
+          confirmFingerprint: buildSeedTarget(env).fingerprint,
+          deps: {
+            store: world.store,
+            bucket: world.bucket,
+            purgeStorage: world.purgeStorage,
+          },
+        });
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(StagingResetRefusal);
+      expect((caught as Error).message).toBe(
+        'STAGING_RESET_RECOVERY_MODE must be backup or disposable',
+      );
+      expect(world.calls).toEqual([]);
+    },
+  );
+
+  test.each([
+    [
+      { [STAGING_RESET_AUTHORIZED_ENV]: undefined },
+      /STAGING_RESET_AUTHORIZED=1/,
+    ],
+    [
+      { [STAGING_RESET_STORAGE_PURGE_ENV]: undefined },
+      /storage-purge-required/,
+    ],
+    [{ NODE_ENV: 'development' }, /NODE_ENV=production/],
+    [{ ISERVE_DEPLOYMENT_PROFILE: 'demo' }, /ISERVE_DEPLOYMENT_PROFILE=client/],
+    [
+      { DATABASE_URL: 'postgresql://u:p@db:5433/iserve_staging' },
+      /refuse target/,
+    ],
+    [{ S3_ENDPOINT: 'http://other:3900' }, /built-in Garage endpoint/],
+    [{ S3_ENDPOINT: 'http://garage:3900/other' }, /built-in Garage endpoint/],
+    [{ S3_BUCKET: 'iserve-other-assets' }, /built-in Garage endpoint/],
+  ])(
+    'disposable reset refuses missing guards or unsafe target (%j)',
+    async (overrides, pattern) => {
+      const world = new FakeResetWorld();
+      const env = disposableEnv(overrides);
+      let caught: unknown;
+      try {
+        await runStagingReset({
+          env,
+          confirmFingerprint: buildSeedTarget(env).fingerprint,
+          deps: {
+            store: world.store,
+            bucket: world.bucket,
+            purgeStorage: world.purgeStorage,
+          },
+        });
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(StagingResetRefusal);
+      expect((caught as Error).message).toMatch(pattern);
+      expect(world.calls).toEqual([]);
+    },
+  );
+
+  test('disposable reset requires matching explicit fingerprint', async () => {
+    const world = new FakeResetWorld();
+    const env = disposableEnv();
+    for (const confirmFingerprint of [undefined, '0'.repeat(24)]) {
+      let caught: unknown;
+      try {
+        await runStagingReset({
+          env,
+          confirmFingerprint,
+          deps: {
+            store: world.store,
+            bucket: world.bucket,
+            purgeStorage: world.purgeStorage,
+          },
+        });
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(StagingResetRefusal);
+      expect((caught as Error).message).toMatch(
+        /--confirm-fingerprint|Fingerprint mismatch/,
+      );
+    }
+    expect(world.calls).toEqual([]);
+  });
+
+  test('disposable reset never runs in local rehearsal', async () => {
+    const env = localResetEnv({
+      [STAGING_RESET_RECOVERY_MODE_ENV]: 'disposable',
+      [STAGING_RESET_STORAGE_PURGE_ENV]: '1',
+    });
+    const world = new FakeResetWorld();
+    let caught: unknown;
+    try {
+      await runStagingReset({
+        env,
+        localRehearsal: true,
+        confirmFingerprint: buildSeedTarget(env).fingerprint,
+        deps: {
+          store: world.store,
+          bucket: world.bucket,
+          purgeStorage: world.purgeStorage,
+        },
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(StagingResetRefusal);
+    expect((caught as Error).message).toMatch(
+      /not supported in local rehearsal/,
+    );
+    expect(world.calls).toEqual([]);
+  });
+
+  test.each([
+    [
+      formatDatabaseOwnershipMarker('live'),
+      formatStorageOwnershipMarker('mock'),
+      /mismatch/,
+    ],
+    [
+      formatDatabaseOwnershipMarker('mock'),
+      formatStorageOwnershipMarker('mock'),
+      /mock ownership marker/,
+    ],
+    [
+      formatDatabaseOwnershipMarker('live'),
+      null,
+      /Incomplete ownership markers/,
+    ],
+    [
+      null,
+      formatStorageOwnershipMarker('live'),
+      /Incomplete ownership markers/,
+    ],
+    [
+      'iserve.seed-owner/v1:bogus',
+      formatStorageOwnershipMarker('live'),
+      /unrecognized/,
+    ],
+    [null, 'not-valid-json', /unrecognized/],
+    [
+      'unrelated legacy database comment',
+      null,
+      /genuinely absent paired markers/,
+    ],
+  ])(
+    'disposable reset refuses invalid, partial, mock or non-absent markers',
+    async (databaseComment, storageMarker, pattern) => {
+      const world = new FakeResetWorld();
+      world.databaseComment = databaseComment;
+      world.storageMarker = storageMarker;
+      const env = disposableEnv();
+      let caught: unknown;
+      try {
+        await runStagingReset({
+          env,
+          confirmFingerprint: buildSeedTarget(env).fingerprint,
+          deps: {
+            store: world.store,
+            bucket: world.bucket,
+            purgeStorage: world.purgeStorage,
+          },
+        });
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(StagingResetRefusal);
+      expect((caught as Error).message).toMatch(pattern);
+      expect(world.databaseComment).toBe(databaseComment);
+      expect(world.storageMarker).toBe(storageMarker);
+      expect(world.calls).toEqual([]);
+    },
+  );
+
+  test('disposable reset refuses when purge implementation is unavailable', async () => {
+    const world = new FakeResetWorld();
+    const env = disposableEnv();
+    let caught: unknown;
+    try {
+      await runStagingReset({
+        env,
+        confirmFingerprint: buildSeedTarget(env).fingerprint,
+        deps: { store: world.store, bucket: world.bucket },
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(StagingResetRefusal);
+    expect((caught as Error).message).toMatch(/no purge implementation/);
+    expect(world.calls).toEqual([]);
+    expect(world.databaseComment).not.toBeNull();
+    expect(world.storageMarker).not.toBeNull();
+  });
+
+  test('disposable plan reports missing authorization without adding backup blockers', () => {
+    const plan = evaluateStagingResetPlan({
+      env: disposableEnv({ [STAGING_RESET_AUTHORIZED_ENV]: undefined }),
+      databaseComment: null,
+      storageMarker: null,
+    });
+    expect(plan.prerequisites).toEqual({
+      recoveryMode: 'disposable',
+      authorized: false,
+      backupObjectKey: null,
+      backupVerified: false,
+      storagePurgeRequested: true,
+    });
+    expect(plan.blockers).toEqual([
+      'authorization-missing:STAGING_RESET_AUTHORIZED=1',
+    ]);
+    expect(plan.executable).toBe(false);
+    expect(plan.ownership.status).toBe('unowned');
+  });
+
+  test('disposable reset fails closed when a marker persists after reset', async () => {
+    const world = new FakeResetWorld();
+    const bucket: StagingResetBucket = {
+      ...world.bucket,
+      readMarker: async () => formatStorageOwnershipMarker('live'),
+    };
+    const env = disposableEnv();
+    let caught: unknown;
+    try {
+      await runStagingReset({
+        env,
+        confirmFingerprint: buildSeedTarget(env).fingerprint,
+        deps: {
+          store: world.store,
+          bucket,
+          purgeStorage: world.purgeStorage,
+          resetDatabase: world.resetDatabase,
+        },
+      });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(StagingResetRefusal);
+    expect((caught as Error).message).toMatch(/marker verification failed/);
   });
 });
 
