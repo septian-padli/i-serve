@@ -7,6 +7,7 @@ import {
   activitySessionSchema,
   answerSubmissionSchema,
   problemSchema,
+  resultDetailSchema,
 } from '../../src/contracts/dto';
 import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
 import { runMigrations } from '../../scripts/database/migrate';
@@ -20,6 +21,8 @@ import {
   createDatabaseClient,
   type DatabaseClient,
 } from '../../src/infrastructure/database/client';
+import { getOwnResult } from '../../src/features/conversation/result-projection';
+import { getLecturerResultDetail } from '../../src/features/results/lecturer-results';
 import { createProfile } from '../database/helpers';
 import {
   createPublishedActivityFixture,
@@ -174,7 +177,6 @@ async function categoryFixture(
     replayLimit: extra.replayLimit ?? null,
     ...(extra.nonSynthetic
       ? {
-          synthetic: false,
           unitTitle: 'Non-synthetic Activity Unit',
           sourceReference: 'researcher-approved-rubric',
           approvedAt: '2026-01-01T00:00:00.000Z',
@@ -726,24 +728,7 @@ describe('B04 Catch the Point categorized flow', () => {
   });
 
   test('completes the five-slot session and withholds the unapproved final formula while keeping separated evidence', async () => {
-    const previousPrivacy = process.env.ISERVE_PRIVACY_APPROVED;
-    const previousConsentPolicy = process.env.RESEARCH_CONSENT_POLICY_VERSION;
-    const previousConsentPolicyEn = process.env.RESEARCH_CONSENT_POLICY_TEXT_EN;
-    const previousConsentPolicyId = process.env.RESEARCH_CONSENT_POLICY_TEXT_ID;
-    process.env.ISERVE_PRIVACY_APPROVED = 'true';
-    process.env.RESEARCH_CONSENT_POLICY_VERSION = 'test-consent-v1';
-    process.env.RESEARCH_CONSENT_POLICY_TEXT_EN = 'Approved EN test policy';
-    process.env.RESEARCH_CONSENT_POLICY_TEXT_ID = 'Kebijakan ID uji';
-    try {
-      await sql`
-        INSERT INTO app.research_consents (
-          subject_profile_id, policy_version, scope, decision, recorded_by
-        )
-        VALUES (
-          ${student1ProfileId}, 'test-consent-v1', 'protected_processing',
-          'granted', 'test:integration'
-        )
-      `;
+    {
       const fixture = await categoryFixture(5, { nonSynthetic: true });
       await completeConversation(fixture);
       const { response } = await createSession(
@@ -831,7 +816,6 @@ describe('B04 Catch the Point categorized flow', () => {
         expect(result.final_score).toBeNull();
         expect(result.score_details).toMatchObject({
           kind: 'activity_mixed_answer',
-          approvedForRealParticipants: false,
         });
         expect(result.score_details.withheldReason).toBe(
           'mixed_answer_final_formula_unapproved_v1',
@@ -848,111 +832,24 @@ describe('B04 Catch the Point categorized flow', () => {
           audioSlotCount: 4,
           assessedAudioSlotCount: 4,
         });
-      }
-    } finally {
-      if (previousPrivacy === undefined) {
-        delete process.env.ISERVE_PRIVACY_APPROVED;
-      } else {
-        process.env.ISERVE_PRIVACY_APPROVED = previousPrivacy;
-      }
-      if (previousConsentPolicy === undefined) {
-        delete process.env.RESEARCH_CONSENT_POLICY_VERSION;
-      } else {
-        process.env.RESEARCH_CONSENT_POLICY_VERSION = previousConsentPolicy;
-      }
-      if (previousConsentPolicyEn === undefined) {
-        delete process.env.RESEARCH_CONSENT_POLICY_TEXT_EN;
-      } else {
-        process.env.RESEARCH_CONSENT_POLICY_TEXT_EN = previousConsentPolicyEn;
-      }
-      if (previousConsentPolicyId === undefined) {
-        delete process.env.RESEARCH_CONSENT_POLICY_TEXT_ID;
-      } else {
-        process.env.RESEARCH_CONSENT_POLICY_TEXT_ID = previousConsentPolicyId;
+        const student = await getOwnResult(dbClient.db, {
+          studentId: student1ProfileId,
+          sessionSlug: slug,
+        });
+        const lecturer = await getLecturerResultDetail(dbClient.db, {
+          sessionSlug: slug,
+        });
+        expect(student.ok && lecturer.ok).toBe(true);
+        if (!student.ok || !lecturer.ok) return;
+        for (const detail of [student.result, lecturer.detail.result]) {
+          const parsed = resultDetailSchema.parse(detail);
+          expect(parsed.assessment?.finalScore).toBeNull();
+          expect(
+            parsed.activityQuestions?.map((q) => q.comprehensionResult),
+          ).toEqual(['correct', null, null, null, null]);
+        }
       }
     }
-  });
-  test('synthetic mixed session completes with provisional comprehension score and separated speaking evidence', async () => {
-    const fixture = await categoryFixture(5);
-    await completeConversation(fixture);
-    const { response } = await createSession(
-      fixture.unitSlug,
-      fixture.scenarioSlug,
-    );
-    const created = activitySessionSchema.parse(await response.json());
-    const slug = created.summary.status.sessionSlug;
-    let etag = response.headers.get('etag')!;
-    const booleanAnswer = await submitBoolean(slug, 1, etag, true);
-    expect(booleanAnswer.status).toBe(201);
-    etag = booleanAnswer.headers.get('etag')!;
-    for (const position of [2, 3, 4, 5]) {
-      const submitted = await submitAudio(slug, position, etag);
-      expect(submitted.status).toBe(201);
-      etag = submitted.headers.get('etag')!;
-    }
-    const finish = await finishRoute.POST(
-      new Request(`${BASE_URL}/api/v1/sessions/${slug}/finish`, {
-        method: 'POST',
-        headers: {
-          origin: BASE_URL,
-          cookie: student1Cookie,
-          'content-type': 'application/json',
-          'if-match': etag,
-        },
-        body: '{}',
-      }),
-      { params: Promise.resolve({ sessionSlug: slug }) },
-    );
-    expect(finish.status).toBe(202);
-    const { LocalFileEvidenceStore } =
-      await import('../../src/infrastructure/evidence/local-file-evidence-store');
-    const { MockAzureSpeechAdapter } =
-      await import('../../src/infrastructure/ai/speech/mock-azure-speech-adapter');
-    const { MockGeminiEvaluatorAdapter } =
-      await import('../../src/infrastructure/ai/evaluator/mock-gemini-evaluator-adapter');
-    const { processAssessActivityJob } =
-      await import('../../src/worker/handlers/assess-activity');
-    const [session] = (await sql`
-      SELECT id FROM app.practice_sessions WHERE slug = ${slug}
-    `) as Array<{ id: string }>;
-    const evidenceStore = new LocalFileEvidenceStore(tempEvidenceDir!);
-    const speechAdapter = new MockAzureSpeechAdapter();
-    const outcome = await processAssessActivityJob(
-      {
-        db: dbClient.db,
-        evidenceStore,
-        speechAdapter,
-        evaluatorAdapter: new MockGeminiEvaluatorAdapter(),
-      },
-      { sessionId: session.id },
-    );
-    expect(outcome.outcome).toBe('completed');
-    expect(speechAdapter.recordedCalls).toHaveLength(4);
-    expect(evidenceStore.hasSession(session.id)).toBe(false);
-    const [result] = (await sql`
-      SELECT status, final_score, cefr_level, score_details
-        FROM app.assessment_results
-       WHERE session_id = ${session.id}
-    `) as Array<{
-      status: string;
-      final_score: string | null;
-      cefr_level: string | null;
-      score_details: Record<string, unknown>;
-    }>;
-    expect(result.status).toBe('completed');
-    expect(result.final_score).toBe('100');
-    expect(result.cefr_level).toBeNull();
-    expect(result.score_details).toMatchObject({
-      kind: 'activity_mixed_answer',
-      synthetic: true,
-      provisionalSyntheticFinalScore: '100',
-      comprehension: {
-        status: 'scored',
-        correct: 1,
-        maxComprehensionPoints: 1,
-      },
-      speaking: { status: 'not_scored', assessedAudioSlotCount: 4 },
-    });
   });
 
   test('publishes a categorized draft only with per-category reviewed audio', async () => {

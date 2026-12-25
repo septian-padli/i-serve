@@ -35,7 +35,6 @@ import {
 import type { DomainFailure } from '../conversation/policy-gate';
 import { getOwnResult } from '../conversation/result-projection';
 import { buildSessionStatus } from '../conversation/session-read';
-import { reportingEligibilitySql } from '../policy/reporting-eligibility';
 import { createExportPseudonymizer } from './export-pseudonym';
 
 type AppDb = DatabaseClient['db'];
@@ -421,9 +420,7 @@ export async function listLecturerResults(
   const parsed = parseResultFilters(searchParams);
   if (!parsed.ok) return parsed;
   const { filters } = parsed;
-  const filterWhere = buildFilterConditions(filters);
-  const eligibility = reportingEligibilitySql();
-  const whereClause = filterWhere ? and(eligibility, filterWhere) : eligibility;
+  const whereClause = buildFilterConditions(filters);
   const sortCol = (() => {
     switch (filters.sort) {
       case 'updatedAt':
@@ -563,12 +560,7 @@ export async function getLecturerResultDetail(
     .from(practiceSessions)
     .innerJoin(userProfiles, eq(userProfiles.id, practiceSessions.studentId))
     .innerJoin(users, eq(users.id, userProfiles.authUserId))
-    .where(
-      and(
-        eq(practiceSessions.slug, params.sessionSlug),
-        reportingEligibilitySql(),
-      ),
-    )
+    .where(eq(practiceSessions.slug, params.sessionSlug))
     .limit(1);
 
   if (!owner) {
@@ -631,14 +623,9 @@ export async function exportLecturerResultsCsv(
   const parsed = parseResultFilters(searchParams);
   if (!parsed.ok) return parsed;
   const filterWhere = buildFilterConditions(parsed.filters);
-  // The QA preview CSV remains synthetic-only: participant rows can never
-  // enter even with permissive filters. Synthetic rows satisfy the eligibility
-  // predicate through its synthetic branch, which is exempt from participant
-  // consent, while contradictory provenance tuples are still excluded.
-  const syntheticOnly = and(
-    eq(practiceSessions.synthetic, true),
-    reportingEligibilitySql(),
-  );
+  // The preview CSV stays limited to seeded demonstration rows until the
+  // research dataset is approved (O-08); Student sessions never enter it.
+  const syntheticOnly = eq(practiceSessions.synthetic, true);
   const whereClause = filterWhere
     ? and(syntheticOnly, filterWhere)
     : syntheticOnly;

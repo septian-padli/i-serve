@@ -1236,8 +1236,8 @@ describe('workflow, template, and runtime health static safeguards', () => {
     expect(staging).toContain('AI_TTS_MODE=real');
     expect(staging).toContain('AI_ALLOW_SYNTHETIC_IN_PRODUCTION=false');
     expect(staging).toContain('S3_ACCESS_MODE=proxy');
-    expect(staging).toContain('ISERVE_AI_ACCESS_POLICY=internal_qa_only');
-    expect(staging).toContain('ISERVE_INTERNAL_QA_PROFILE_SLUGS=');
+    expect(staging).not.toContain('ISERVE_AI_ACCESS_POLICY');
+    expect(staging).not.toContain('ISERVE_INTERNAL_QA_PROFILE_SLUGS');
     expect(staging).not.toContain('ISERVE_DEPLOYMENT_PROFILE=demo');
     expect(staging).not.toContain('AI_PROVIDER_MODE=mock');
     expect(staging).toContain('CHANGE_ME');

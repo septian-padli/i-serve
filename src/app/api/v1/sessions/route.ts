@@ -1,4 +1,3 @@
-import { authorizeAiAccess } from '@/features/access/session-access';
 import { createActivitySession } from '@/features/activity/activity-lifecycle';
 import { createVocabSession } from '@/features/vocab-focus/vocab-lifecycle';
 import {
@@ -22,16 +21,6 @@ export async function POST(request: Request): Promise<Response> {
 
   const authResult = await requireStudentIdentity(request);
   if (!authResult.ok) return authResult.response;
-
-  // Every creation type on this route starts an AI-backed session. Restrict
-  // paid-AI access from the server-loaded profile before reading the body.
-  const aiAccess = authorizeAiAccess(
-    getServerEnvironment(),
-    authResult.identity.profile,
-  );
-  if (!aiAccess.ok) {
-    return domainFailureResponse(request, aiAccess.failure);
-  }
 
   const bodyResult = await readJsonObjectBody(request);
   if (!bodyResult.ok) return bodyResult.response;

@@ -10,8 +10,6 @@ import {
   getPublishedUnit,
   listPublishedUnits,
 } from '../../src/features/learning-content/student-catalog';
-import { assertConversationCreationAllowed } from '../../src/features/conversation/policy-gate';
-import { resolveSyntheticProvenance } from '../../src/features/conversation/synthetic-provenance';
 import {
   createDatabaseClient,
   type DatabaseClient,
@@ -361,42 +359,6 @@ describe('development content seed', () => {
         (SELECT count(*)::int FROM app.user_profiles) AS profiles
     `;
     expect(row).toEqual({ assets: 0, sessions: 0, profiles: 0 });
-  });
-
-  test('admits sessions only through registered server-owned synthetic provenance', async () => {
-    const [seeded] = await sql`
-      SELECT lu.published_version_id AS unit_version_id,
-             s.published_version_id AS scenario_version_id,
-             ac.published_version_id AS configuration_version_id,
-             acv.ai_configuration_version_id,
-             a.rubric_version_id
-        FROM app.learning_units lu
-        JOIN app.scenarios s ON s.unit_id = lu.id
-        JOIN app.activity_configurations ac
-          ON ac.scenario_id = s.id AND ac.activity_type = 'conversation'
-        JOIN app.activity_configuration_versions acv
-          ON acv.id = ac.published_version_id
-        JOIN app.ai_configuration_versions a ON a.id = acv.ai_configuration_version_id
-       WHERE lu.slug = 'handling-complaint'
-       LIMIT 1
-    `;
-    const provenance = await resolveSyntheticProvenance(client.db, {
-      activityType: 'conversation',
-      unitVersionId: seeded.unit_version_id,
-      scenarioVersionId: seeded.scenario_version_id,
-      configurationVersionId: seeded.configuration_version_id,
-      aiConfigurationVersionId: seeded.ai_configuration_version_id,
-      rubricVersionId: seeded.rubric_version_id,
-    });
-    const gate = assertConversationCreationAllowed({
-      provenance,
-      rubricApprovedAt: null,
-    });
-    expect(gate).toEqual({
-      ok: true,
-      synthetic: true,
-      provenanceStatus: 'authorized',
-    });
   });
 
   test('keeps Unit and Scenario versions sealed and untouched by a rerun', async () => {

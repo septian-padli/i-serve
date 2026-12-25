@@ -335,6 +335,8 @@ export const historicalQuestionSchema = z.strictObject({
   position: z.number().int().min(1).max(5),
   questionText: z.string().nullable(),
   acceptedSubmissionNo: z.number().int().min(1).nullable(),
+  /** True/false outcome once assessed; null for spoken or unassessed slots. */
+  comprehensionResult: z.enum(['correct', 'incorrect']).nullable(),
   submissions: z.array(answerSubmissionSchema),
 });
 

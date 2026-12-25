@@ -312,7 +312,7 @@ describe('M05 pg-boss assess-vocab worker E2E', () => {
     }
   });
 
-  test('withholds final aggregation for non-synthetic sessions even when mock attempts exist', async () => {
+  test('averages ordinary sessions and releases the score and feedback', async () => {
     const speechAdapter = new MockAzureSpeechAdapter();
     speechAdapter.enqueueScores(90, 90, 90);
     setSharedSpeechAssessmentAdapterForTest(speechAdapter);
@@ -342,7 +342,7 @@ describe('M05 pg-boss assess-vocab worker E2E', () => {
         { db: dbClient.db },
         { sessionId: direct.sessionId },
       );
-      expect(outcome.outcome).toBe('withheld');
+      expect(outcome.outcome).toBe('completed');
       const resultRes = await resultRoute.GET(
         new Request(`${BASE_URL}/api/v1/sessions/${slug}/result`, {
           headers: { cookie: studentCookie },
@@ -351,21 +351,21 @@ describe('M05 pg-boss assess-vocab worker E2E', () => {
       );
       expect(resultRes.status).toBe(200);
       const parsed = resultDetailSchema.parse(await resultRes.json());
-      expect(parsed.assessment?.status).toBe('withheld');
-      expect(parsed.assessment?.finalScore).toBeNull();
+      expect(parsed.assessment?.status).toBe('completed');
+      expect(parsed.assessment?.finalScore).toBe('90');
       const [resultRow] = (await sql`
         SELECT feedback_status, feedback
           FROM app.assessment_results
          WHERE session_id = ${direct.sessionId}
       `) as Array<{ feedback_status: string; feedback: string | null }>;
-      expect(resultRow?.feedback_status).toBe('not_applicable');
-      expect(resultRow?.feedback).toBeNull();
+      expect(resultRow?.feedback_status).toBe('completed');
+      expect(resultRow?.feedback).not.toBeNull();
       const [usageRow] = (await sql`
         SELECT count(*)::int AS count
           FROM app.ai_usage_records
          WHERE session_id = ${direct.sessionId}
       `) as Array<{ count: number }>;
-      expect(usageRow?.count).toBe(0);
+      expect(usageRow?.count).toBe(1);
     } finally {
       await dbClient.close();
       await closeDispatchBoss();

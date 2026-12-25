@@ -29,12 +29,10 @@ import {
   activityConfigurations,
   activityConfigurationVersions,
   activityQuestions,
-  aiConfigurationVersions,
   conversationConfigurations,
   learningUnits,
   practiceSessions,
   scenarios,
-  scenarioVersions,
   spokenActivityConfigurations,
   vocabConfigurations,
   vocabReferences,
@@ -49,7 +47,6 @@ import {
   evaluateActivityPublicationReadiness,
   validateAiConfigurationBinding,
 } from './readiness';
-import { carrySyntheticProvenanceOnPublish } from '../conversation/synthetic-provenance';
 import { type ActivityType } from './synthetic-ai-config';
 
 export type DbExecutor = Pick<
@@ -1548,7 +1545,7 @@ export async function publishActivityConfig(
               code: 'AI_CONFIGURATION_REQUIRED',
               path: 'configuration.aiConfigurationVersionId',
               message:
-                'Non-synthetic content requires an explicit sealed AI configuration version before publication; a synthetic bundle is only bound to explicitly labeled synthetic fixtures',
+                'An explicit sealed AI configuration version is required before publication',
             },
           ],
         },
@@ -1561,79 +1558,6 @@ export async function publishActivityConfig(
         sealedAt: new Date(),
       })
       .where(eq(activityConfigurationVersions.id, loaded.aggregate.draft.id));
-
-    const [unitParent] = await tx
-      .select({ publishedVersionId: learningUnits.publishedVersionId })
-      .from(scenarios)
-      .innerJoin(learningUnits, eq(learningUnits.id, scenarios.unitId))
-      .where(eq(scenarios.id, loaded.ids.scenarioId))
-      .limit(1);
-    const [scenarioVersion] = await tx
-      .select({ id: scenarioVersions.id, sealedAt: scenarioVersions.sealedAt })
-      .from(scenarioVersions)
-      .where(eq(scenarioVersions.scenarioId, loaded.ids.scenarioId))
-      .orderBy(desc(scenarioVersions.versionNo))
-      .limit(1);
-    const [draftVersion] = await tx
-      .select({
-        rubricVersionId: aiConfigurationVersions.rubricVersionId,
-      })
-      .from(activityConfigurationVersions)
-      .innerJoin(
-        aiConfigurationVersions,
-        eq(aiConfigurationVersions.id, aiConfigId),
-      )
-      .where(eq(activityConfigurationVersions.id, loaded.aggregate.draft.id))
-      .limit(1);
-    const previousPublishedId = loaded.aggregate.config.publishedVersionId;
-    if (
-      unitParent?.publishedVersionId &&
-      scenarioVersion?.sealedAt &&
-      draftVersion?.rubricVersionId &&
-      previousPublishedId
-    ) {
-      const [previousPublished] = await tx
-        .select({
-          aiConfigurationVersionId:
-            activityConfigurationVersions.aiConfigurationVersionId,
-        })
-        .from(activityConfigurationVersions)
-        .where(eq(activityConfigurationVersions.id, previousPublishedId))
-        .limit(1);
-      if (previousPublished?.aiConfigurationVersionId) {
-        const [previousBundle] = await tx
-          .select({ rubricVersionId: aiConfigurationVersions.rubricVersionId })
-          .from(aiConfigurationVersions)
-          .where(
-            eq(
-              aiConfigurationVersions.id,
-              previousPublished.aiConfigurationVersionId,
-            ),
-          )
-          .limit(1);
-        if (previousBundle?.rubricVersionId) {
-          await carrySyntheticProvenanceOnPublish(tx, {
-            previous: {
-              activityType,
-              unitVersionId: unitParent.publishedVersionId,
-              scenarioVersionId: scenarioVersion.id,
-              configurationVersionId: previousPublishedId,
-              aiConfigurationVersionId:
-                previousPublished.aiConfigurationVersionId,
-              rubricVersionId: previousBundle.rubricVersionId,
-            },
-            next: {
-              activityType,
-              unitVersionId: unitParent.publishedVersionId,
-              scenarioVersionId: scenarioVersion.id,
-              configurationVersionId: loaded.aggregate.draft.id,
-              aiConfigurationVersionId: aiConfigId,
-              rubricVersionId: draftVersion.rubricVersionId,
-            },
-          });
-        }
-      }
-    }
 
     await tx
       .update(activityConfigurations)

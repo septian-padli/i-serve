@@ -173,8 +173,6 @@
     "urn:iserve:contract:1:LegalDocumentWrite": "schemas/legal/LegalDocumentWrite.schema.json",
     "urn:iserve:contract:1:LegalDocumentLocaleAdmin": "schemas/legal/LegalDocumentLocaleAdmin.schema.json",
     "urn:iserve:contract:1:LegalDocumentAdmin": "schemas/legal/LegalDocumentAdmin.schema.json",
-    "urn:iserve:contract:1:AccessSnapshot": "schemas/identity/AccessSnapshot.schema.json",
-    "urn:iserve:contract:1:ResearchConsentDecision": "schemas/privacy/ResearchConsentDecision.schema.json",
-    "urn:iserve:contract:1:ResearchConsentStatus": "schemas/privacy/ResearchConsentStatus.schema.json"
+    "urn:iserve:contract:1:AccessSnapshot": "schemas/identity/AccessSnapshot.schema.json"
   }
 }

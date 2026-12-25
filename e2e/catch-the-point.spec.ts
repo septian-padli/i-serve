@@ -10,10 +10,6 @@ import {
   signIn,
   uniqueStudentEmail,
 } from './support/auth';
-import {
-  registerPublishedE2eProvenance,
-  withE2eDatabase,
-} from './support/seed-practice';
 
 const UNIT_SLUG = 'catch-the-point';
 const SCENARIO_SLUG = 'categorized-activity';
@@ -221,9 +217,6 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
       await activitySwitch.click();
     }
     await expect(activitySwitch).toBeChecked();
-    await withE2eDatabase((db) =>
-      registerPublishedE2eProvenance(db, UNIT_SLUG, SCENARIO_SLUG),
-    );
     await clearBrowserCookies(page);
     await page.context().grantPermissions(['microphone']);
     const studentEmail = uniqueStudentEmail();

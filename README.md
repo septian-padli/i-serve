@@ -77,7 +77,7 @@ cp .env.example .env
 chmod 600 .env
 ```
 
-Generate a local database password and an independent authentication secret (for example `openssl rand -hex 32`). Fill `POSTGRES_PASSWORD`, both PostgreSQL URLs and `BETTER_AUTH_SECRET`; keep database names and ports consistent with Compose. `BETTER_AUTH_URL` is the trusted origin, initially `http://localhost:3000`. Never commit these values. `ISERVE_INTERNAL_QA_DISCLOSURE` defaults to `false`; set it to `true` only for seeded demo/QA workspaces to show the bilingual EN/ID internal QA notice at `/login`.
+Generate a local database password and an independent authentication secret (for example `openssl rand -hex 32`). Fill `POSTGRES_PASSWORD`, both PostgreSQL URLs and `BETTER_AUTH_SECRET`; keep database names and ports consistent with Compose. `BETTER_AUTH_URL` is the trusted origin, initially `http://localhost:3000`. Never commit these values.
 
 ```sh
 docker compose up -d --wait postgres-dev postgres-test
@@ -90,29 +90,29 @@ Open `http://localhost:3000`. Migrations are replay-safe. The basic `bun run db:
 
 ### Commands
 
-| Purpose                            | Command                                                      |
-| ---------------------------------- | ------------------------------------------------------------ |
-| Development server                 | `bun run dev`                                                |
-| Full dev stack (one terminal)      | `make dev`                                                   |
-| Dev stack over Tailscale           | `make dev:net`                                               |
-| Production build / local server    | `bun run build` / `bun run start`                            |
-| Lint / strict types                | `bun run lint` / `bun run typecheck`                         |
-| Format changed files               | `bunx prettier --write <paths>`                              |
-| Migrations / development content   | `bun run db:migrate` / `bun run db:seed --dev`               |
-| Reset local DB and reseed          | `make db-reset` (`FORCE=1 make db-reset` skips confirmation) |
-| Full local QA seed without reset   | `make db-seed-full`                                          |
-| Verify and summarize full seed     | `make db-seed-verify` / `make db-seed-summary`               |
-| Isolated database tests            | `bun run db:test`                                            |
-| Contract verify / regression       | `bun run contracts:verify` / `bun run contracts:test`        |
-| Auth regression                    | `bun run auth:test`                                          |
-| First-Lecturer provisioning        | `bun run auth:bootstrap`                                     |
-| Reconcile missing Student profiles | `bun run auth:reconcile`                                     |
-| Test environment preflight         | `bun run test:preflight -- <unit|integration|e2e>`           |
-| Fast lightweight checks            | `bun run test:fast` or `bun run test:fast -- <eligible-test-path ...>` |
-| Broad non-E2E unit gate            | `bun run test:unit`                                          |
-| QA integration checks              | `bun run test:integration`                                   |
-| Browser E2E                        | `bun run test:e2e`                                           |
-| Build artifact verification        | `bun run build` then `bun run test:artifacts`                |
+| Purpose                            | Command                                                                       |
+| ---------------------------------- | ----------------------------------------------------------------------------- |
+| Development server                 | `bun run dev`                                                                 |
+| Full dev stack (one terminal)      | `make dev`                                                                    |
+| Dev stack over Tailscale           | `make dev:net`                                                                |
+| Production build / local server    | `bun run build` / `bun run start`                                             |
+| Lint / strict types                | `bun run lint` / `bun run typecheck`                                          |
+| Format changed files               | `bunx prettier --write <paths>`                                               |
+| Migrations / development content   | `bun run db:migrate` / `bun run db:seed --dev`                                |
+| Reset local DB and reseed          | `make db-reset` (`FORCE=1 make db-reset` skips confirmation)                  |
+| Full local QA seed without reset   | `make db-seed-full`                                                           |
+| Verify and summarize full seed     | `make db-seed-verify` / `make db-seed-summary`                                |
+| Isolated database tests            | `bun run db:test`                                                             |
+| Contract verify / regression       | `bun run contracts:verify` / `bun run contracts:test`                         |
+| Auth regression                    | `bun run auth:test`                                                           |
+| First-Lecturer provisioning        | `bun run auth:bootstrap`                                                      |
+| Reconcile missing Student profiles | `bun run auth:reconcile`                                                      |
+| Test environment preflight         | `bun run test:preflight -- <unit                                              | integration | e2e>` |
+| Fast lightweight checks            | `bun run test:fast` or `bun run test:fast -- <eligible-test-path ...>`        |
+| Broad non-E2E unit gate            | `bun run test:unit`                                                           |
+| QA integration checks              | `bun run test:integration`                                                    |
+| Browser E2E                        | `bun run test:e2e`                                                            |
+| Build artifact verification        | `bun run build` then `bun run test:artifacts`                                 |
 | Freeze evidence gate               | `bun run test:evidence -- run --baseline <ref> --candidate <ref> --out <dir>` |
 
 ### Isolated Worktree Development

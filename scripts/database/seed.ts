@@ -1,6 +1,5 @@
 import { eq } from 'drizzle-orm';
 import { resolveOrEnsureSyntheticAiConfig } from '../../src/features/learning-content/synthetic-ai-config';
-import { registerSyntheticProvenance } from '../../src/features/conversation/synthetic-provenance';
 import {
   createDatabaseClient,
   type DatabaseClient,
@@ -316,22 +315,13 @@ async function seedActivity(
     .update(activityConfigurations)
     .set({ enabled: true, publishedVersionId: version.id })
     .where(eq(activityConfigurations.id, configuration.id));
-  await registerSyntheticProvenance(tx, {
-    activityType,
-    unitVersionId: parent.unitVersionId,
-    scenarioVersionId: parent.scenarioVersionId,
-    configurationVersionId: version.id,
-    aiConfigurationVersionId,
-    rubricVersionId: bundle.rubricVersionId,
-    registeredBy: 'server:seed',
-  });
   report.publishedActivities += 1;
 }
 
 /**
  * Seeds one fixture Unit and its scenarios/activities inside the caller's
  * transaction. Exported so the staging internal-QA initializer reuses the same
- * persistence, sealing and provenance path instead of a second seed shape.
+ * persistence and sealing path instead of a second seed shape.
  */
 export async function seedUnit(
   tx: SeedTx,

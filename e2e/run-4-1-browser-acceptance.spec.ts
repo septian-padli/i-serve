@@ -24,7 +24,6 @@ import {
  * isolated E2E PostgreSQL database. No live AI, speech, TTS, OAuth, SMTP or
  * cloud service is used.
  */
-export const RUN_4_1_CONSENT_POLICY_VERSION = 'r41-browser-consent-v1';
 const PENDING_NOTICE =
   'Assessment is pending or still processing. No score has been computed.';
 const WITHHELD_NOTICE =
@@ -49,36 +48,7 @@ async function withSql<T>(work: (sql: SQL) => Promise<T>): Promise<T> {
   }
 }
 
-async function grantResearchConsent(email: string): Promise<void> {
-  await withSql(async (sql) => {
-    const rows = (await sql`
-      SELECT profile.id
-        FROM app.user_profiles AS profile
-        JOIN app.users AS auth_user ON auth_user.id = profile.auth_user_id
-       WHERE auth_user.email = ${email}
-         AND profile.role = 'student'
-       LIMIT 1
-    `) as Array<{ id: string }>;
-    expect(rows.length, `student profile missing for ${email}`).toBe(1);
-    await sql`
-      INSERT INTO app.research_consents (
-        subject_profile_id, policy_version, scope, decision, recorded_by
-      )
-      VALUES (
-        ${rows[0]!.id}, ${RUN_4_1_CONSENT_POLICY_VERSION},
-        'protected_processing', 'granted', 'e2e:run-4-1-consent-fixture'
-      )
-    `;
-  });
-}
-
-/**
- * Creates an isolated non-synthetic published Vocab Focus tuple. Because the
- * A09 real-participant scoring policy is intentionally unapproved, creation
- * succeeds (with a recorded consent) while the worker withholds any score.
- * The fixture has no registered synthetic provenance for its exact version
- * tuple, so `synthetic_provenance` resolves to `unknown`.
- */
+/** Creates an isolated published Vocab Focus tuple for ordinary sessions. */
 async function createRealParticipantVocabTuple(
   suffix: string,
 ): Promise<SessionTuple> {
@@ -95,7 +65,7 @@ async function createRealParticipantVocabTuple(
       VALUES (
         ${unitId}, 1, now(),
         ${`[LABELED FIXTURE] Real participant vocab ${suffix}`},
-        'Labeled non-synthetic browser consent fixture',
+        'Labeled non-synthetic browser fixture',
         '[{"key":"pronounce","text":"Pronounce reference phrases"}]'::jsonb,
         '{"schemaVersion":1,"type":"doc","content":[]}'::jsonb
       )
@@ -117,7 +87,7 @@ async function createRealParticipantVocabTuple(
       VALUES (
         ${scenarioId}, 1, now(),
         ${`[LABELED FIXTURE] Real participant vocab scenario ${suffix}`},
-        'Labeled non-synthetic browser consent fixture',
+        'Labeled non-synthetic browser fixture',
         '[{"key":"pronounce","text":"Pronounce reference phrases"}]'::jsonb,
         '{"publicContext":{"setting":"Synthetic hotel front desk","studentRole":"Guest Relations Agent","brief":"Practice reference pronunciation"},"facts":[],"notes":null}'::jsonb
       )
@@ -135,8 +105,8 @@ async function createRealParticipantVocabTuple(
          score_min, score_max)
       VALUES (
         'vocab_focus', ${`r41-real-vocab-rubric-${suffix}`}, 1,
-        ${`[LABELED FIXTURE] Rubric ${suffix}`}, 'browser-consent-fixture',
-        now(), now(), 'e2e:run-4-1-consent-fixture',
+        ${`[LABELED FIXTURE] Rubric ${suffix}`}, 'browser-fixture',
+        now(), now(), 'e2e:run-4-1-fixture',
         'r41-real-vocab-formula', '0', '100'
       )
       RETURNING id
@@ -412,12 +382,11 @@ test.describe.serial('RUN 4.1 dedicated browser acceptance', () => {
     )?.close();
   });
 
-  test('FA02/P05-A19: consented non-synthetic Vocab Focus is withheld with no fabricated score', async ({
+  test('FA02/P05-A19: Vocab Focus without any scored item is withheld with no fabricated score', async ({
     page,
   }) => {
     test.setTimeout(120_000);
     const email = await signInAsNewStudent(page);
-    await grantResearchConsent(email);
     const suffix = randomUUID().slice(0, 8);
     const tuple = await createRealParticipantVocabTuple(suffix);
     const slug = `ses-r41-real-${suffix}-${randomUUID().replaceAll('-', '')}`;
@@ -485,7 +454,9 @@ test.describe.serial('RUN 4.1 dedicated browser acceptance', () => {
     // pending assessment result; no final result is injected by the fixture.
     await enqueueAssessment('vocab', slug);
     const row = await waitForResultStatus(slug, ['withheld', 'completed']);
-    expect(row.status, 'non-synthetic vocab must be withheld').toBe('withheld');
+    expect(row.status, 'vocab without scored items must be withheld').toBe(
+      'withheld',
+    );
     expect(row.final_score).toBeNull();
     expect(row.synthetic).toBe(false);
     const dbRow = await withSql(async (sql) => {
@@ -510,11 +481,10 @@ test.describe.serial('RUN 4.1 dedicated browser acceptance', () => {
     });
     expect(dbRow.status).toBe('withheld');
     expect(dbRow.final_score).toBeNull();
-    expect(dbRow.feedback_status).toBe('not_applicable');
-    expect(dbRow.feedback).toBeNull();
+    expect(dbRow.feedback_status).toBe('completed');
     expect(dbRow.assessed_at).not.toBeNull();
     expect(dbRow.synthetic).toBe(false);
-    expect(dbRow.feedback_usage).toBe(0);
+    expect(dbRow.feedback_usage).toBe(1);
 
     // Browser result detail must reconcile with DB and show no fabricated score.
     await page.goto(`/app/history/${slug}`);
@@ -587,7 +557,6 @@ test.describe.serial('RUN 4.1 dedicated browser acceptance', () => {
   }) => {
     test.setTimeout(120_000);
     const email = await signInAsNewStudent(page);
-    await grantResearchConsent(email);
     const suffix = randomUUID().slice(0, 8);
     const tuple = await createRealParticipantVocabTuple(suffix);
     const slug = await createPendingRealVocabSession(

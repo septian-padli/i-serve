@@ -50,19 +50,6 @@ export async function createConversationSessionFixture(
           existing.ai_configuration_version_id as string,
       }
     : await createConversationActivity(sql, options.scenarioId);
-  const [provenance] = await sql`
-    SELECT 1 AS present
-      FROM app.synthetic_provenance sp
-      JOIN app.ai_configuration_versions aiv
-        ON aiv.id = sp.ai_configuration_version_id
-       AND aiv.rubric_version_id = sp.rubric_version_id
-     WHERE sp.activity_type = 'conversation'
-       AND sp.unit_version_id = ${options.unitVersionId}
-       AND sp.scenario_version_id = ${options.scenarioVersionId}
-       AND sp.configuration_version_id = ${conversation.versionId}
-       AND sp.ai_configuration_version_id = ${conversation.aiConfigurationVersionId}
-  `;
-  const synthetic = Boolean(provenance);
   const slug = `ses-${crypto.randomUUID().replaceAll('-', '').slice(0, 24)}`;
   const createdAt = new Date(
     Math.min(
@@ -85,7 +72,7 @@ export async function createConversationSessionFixture(
       ${conversation.aiConfigurationVersionId},
       ${`conv-${crypto.randomUUID()}`},
       ${interactionStatus}, ${endReason}, ${startedAt}, ${endedAt},
-      ${endedAt ?? startedAt}, ${createdAt}, ${createdAt}, ${synthetic}
+      ${endedAt ?? startedAt}, ${createdAt}, ${createdAt}, false
     )
     RETURNING id
   `;

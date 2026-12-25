@@ -257,11 +257,17 @@ describe('auth configuration', () => {
     expect(options.emailVerification?.sendOnSignUp).toBe(true);
     expect(options.emailVerification?.sendOnSignIn).toBe(false);
     expect(options.emailVerification?.autoSignInAfterVerification).toBe(false);
-    // Production keeps the native 5-per-minute path rule; the test runtime
-    // relaxes it so files sharing one process do not throttle each other.
-    expect(
-      options.rateLimit?.customRules?.['/send-verification-email'],
-    ).toBeDefined();
+    // ADR-119: no bucket shared between every caller on these paths, in any
+    // environment. Limits per email address live in `http.ts`.
+    for (const path of [
+      '/sign-in/email',
+      '/sign-up/email',
+      '/send-verification-email',
+      '/request-password-reset',
+      '/reset-password',
+    ]) {
+      expect(options.rateLimit?.customRules?.[path]).toBe(false);
+    }
   });
 
   test('isolates signed-in sessions from another cookie namespace', async () => {

@@ -18,7 +18,6 @@ import {
   createPublishedVocabFixture,
   type SealedVocabFixture,
 } from './helpers/sealed-vocab-fixture';
-import { createNonSyntheticVocabSession } from './helpers/real-vocab-session';
 import { markFixtureAccountVerified } from '../auth/support/verified-accounts';
 
 const BASE_URL = 'http://localhost:3000';
@@ -50,8 +49,6 @@ let student2Cookie = '';
 let fixture: SealedVocabFixture;
 let unresolvedPolicyFixture: SealedVocabFixture;
 let insufficientAudioFixture: SealedVocabFixture;
-let realParticipantFixture: SealedVocabFixture;
-let student1ProfileId = '';
 
 const password = 'Correct-Horse-Battery-9';
 
@@ -149,13 +146,6 @@ beforeAll(async () => {
     'Vocab Two',
   );
 
-  const [student1Profile] = (await sql`
-    SELECT up.id
-      FROM app.user_profiles up
-      JOIN app.users u ON u.id = up.auth_user_id
-     WHERE u.email = ${student1Email}
-  `) as Array<{ id: string }>;
-  student1ProfileId = student1Profile.id;
   const lecturer = await createProfile(sql, 'lecturer');
   fixture = await createPublishedVocabFixture(sql, {
     referenceCount: 5,
@@ -183,17 +173,6 @@ beforeAll(async () => {
     maxAcademicAttempts: null,
     referenceAudioEnabled: true,
     withAudioAssets: true,
-    lecturerProfileId: lecturer.profileId,
-  });
-  realParticipantFixture = await createPublishedVocabFixture(sql, {
-    referenceCount: 3,
-    itemCount: 2,
-    minimumScore: '80',
-    maxAcademicAttempts: 2,
-    referenceAudioEnabled: true,
-    withAudioAssets: true,
-    synthetic: false,
-    rubricApproved: true,
     lecturerProfileId: lecturer.profileId,
   });
 }, 30_000);
@@ -259,7 +238,7 @@ describe('M05 Vocab Focus REST lifecycle', () => {
       created.summary.status.sessionSlug,
     );
 
-    // Null minimum_score / max_academic_attempts fails closed on attempt submit
+    // Null minimum_score / max_academic_attempts fails closed before a session exists
     const policyRes = await sessionsRoute.POST(
       new Request(`${BASE_URL}/api/v1/sessions`, {
         method: 'POST',
@@ -276,149 +255,12 @@ describe('M05 Vocab Focus REST lifecycle', () => {
         }),
       }),
     );
-    expect(policyRes.status).toBe(201);
-    const policySlug = vocabSessionSchema.parse(await policyRes.json()).summary
-      .status.sessionSlug;
-    const policyEtag = policyRes.headers.get('etag')!;
-
-    const form = new FormData();
-    form.append('audio', makeAudioFile());
-    const rejectedSubmit = await attemptsRoute.POST(
-      new Request(
-        `${BASE_URL}/api/v1/sessions/${policySlug}/vocab-focus/items/1/attempts`,
-        {
-          method: 'POST',
-          headers: {
-            origin: BASE_URL,
-            cookie: student1Cookie,
-            'if-match': policyEtag,
-            'idempotency-key': `voc-nopol-sub-${crypto.randomUUID()}`,
-          },
-          body: form,
-        },
-      ),
-      { params: Promise.resolve({ sessionSlug: policySlug, position: '1' }) },
-    );
-    expect(rejectedSubmit.status).toBe(409);
-    expect(problemSchema.parse(await rejectedSubmit.json()).code).toBe(
+    expect(policyRes.status).toBe(409);
+    expect(problemSchema.parse(await policyRes.json()).code).toBe(
       'ACADEMIC_POLICY_REQUIRED',
     );
   });
 
-  test('fails closed for real-participant Vocab sessions even with privacy, rubric approval, and thresholds', async () => {
-    const previousPrivacy = process.env.ISERVE_PRIVACY_APPROVED;
-    const previousConsentPolicy = process.env.RESEARCH_CONSENT_POLICY_VERSION;
-    const previousConsentPolicyEn = process.env.RESEARCH_CONSENT_POLICY_TEXT_EN;
-    const previousConsentPolicyId = process.env.RESEARCH_CONSENT_POLICY_TEXT_ID;
-    process.env.ISERVE_PRIVACY_APPROVED = 'true';
-    process.env.RESEARCH_CONSENT_POLICY_VERSION = 'test-consent-v1';
-    process.env.RESEARCH_CONSENT_POLICY_TEXT_EN = 'Approved EN test policy';
-    process.env.RESEARCH_CONSENT_POLICY_TEXT_ID = 'Kebijakan ID uji';
-    const requestRealSession = () =>
-      sessionsRoute.POST(
-        new Request(`${BASE_URL}/api/v1/sessions`, {
-          method: 'POST',
-          headers: {
-            origin: BASE_URL,
-            cookie: student1Cookie,
-            'content-type': 'application/json',
-            'idempotency-key': `voc-real-policy-${crypto.randomUUID()}`,
-          },
-          body: JSON.stringify({
-            unitSlug: realParticipantFixture.unitSlug,
-            scenarioSlug: realParticipantFixture.scenarioSlug,
-            activityType: 'vocab_focus',
-          }),
-        }),
-      );
-    try {
-      const withoutConsent = await requestRealSession();
-      expect(withoutConsent.status).toBe(403);
-      expect(problemSchema.parse(await withoutConsent.json()).code).toBe(
-        'PRIVACY_APPROVAL_REQUIRED',
-      );
-      await sql`
-        INSERT INTO app.research_consents (
-          subject_profile_id, policy_version, scope, decision, recorded_by
-        )
-        VALUES (
-          ${student1ProfileId}, 'test-consent-v1', 'protected_processing',
-          'granted', 'test:integration'
-        )
-      `;
-      const response = await requestRealSession();
-      expect(response.status, await response.clone().text()).toBe(409);
-      expect(problemSchema.parse(await response.json()).code).toBe(
-        'ACADEMIC_POLICY_REQUIRED',
-      );
-      const sessions = (await sql`
-        SELECT count(*)::int AS count
-          FROM app.practice_sessions
-         WHERE scenario_version_id = ${realParticipantFixture.scenarioVersionId}
-      `) as Array<{ count: number }>;
-      expect(sessions[0].count).toBe(0);
-    } finally {
-      if (previousPrivacy === undefined) {
-        delete process.env.ISERVE_PRIVACY_APPROVED;
-      } else {
-        process.env.ISERVE_PRIVACY_APPROVED = previousPrivacy;
-      }
-      if (previousConsentPolicy === undefined) {
-        delete process.env.RESEARCH_CONSENT_POLICY_VERSION;
-      } else {
-        process.env.RESEARCH_CONSENT_POLICY_VERSION = previousConsentPolicy;
-      }
-      if (previousConsentPolicyEn === undefined) {
-        delete process.env.RESEARCH_CONSENT_POLICY_TEXT_EN;
-      } else {
-        process.env.RESEARCH_CONSENT_POLICY_TEXT_EN = previousConsentPolicyEn;
-      }
-      if (previousConsentPolicyId === undefined) {
-        delete process.env.RESEARCH_CONSENT_POLICY_TEXT_ID;
-      } else {
-        process.env.RESEARCH_CONSENT_POLICY_TEXT_ID = previousConsentPolicyId;
-      }
-    }
-  });
-  test('rechecks the scoring gate on direct submission before invoking a mock provider', async () => {
-    const direct = await createNonSyntheticVocabSession(sql, fixture, {
-      studentId: student1ProfileId,
-      itemCount: 2,
-    });
-    const adapter = new MockAzureSpeechAdapter();
-    setSharedSpeechAssessmentAdapterForTest(adapter);
-    const form = new FormData();
-    form.append('audio', makeAudioFile());
-    const res = await attemptsRoute.POST(
-      new Request(
-        `${BASE_URL}/api/v1/sessions/${direct.slug}/vocab-focus/items/1/attempts`,
-        {
-          method: 'POST',
-          headers: {
-            origin: BASE_URL,
-            cookie: student1Cookie,
-            'if-match': direct.etag,
-            'idempotency-key': `voc-bypass-attempt-${crypto.randomUUID()}`,
-          },
-          body: form,
-        },
-      ),
-      { params: Promise.resolve({ sessionSlug: direct.slug, position: '1' }) },
-    );
-    expect(res.status, await res.clone().text()).toBe(409);
-    expect(problemSchema.parse(await res.json()).code).toBe(
-      'ACADEMIC_POLICY_REQUIRED',
-    );
-    expect(adapter.recordedCalls).toHaveLength(0);
-    const attempts = (await sql`
-      SELECT count(*)::int AS count
-        FROM app.vocab_item_attempts via
-        JOIN app.vocab_session_items vsi ON vsi.id = via.item_id
-        JOIN app.practice_sessions ps ON ps.id = vsi.session_id
-       WHERE ps.slug = ${direct.slug}
-    `) as Array<{ count: number }>;
-    expect(attempts[0].count).toBe(0);
-  });
   test('enforces scoped audio, retry/pass/exhaustion rules, tech failure preservation, lookup, and finish', async () => {
     const adapter = new MockAzureSpeechAdapter();
     setSharedSpeechAssessmentAdapterForTest(adapter);

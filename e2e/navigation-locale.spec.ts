@@ -262,6 +262,26 @@ test.describe.serial('navigation, locale and page composition', () => {
       page.getByRole('heading', { level: 1, name: 'Nav Draft Unit' }),
     ).toBeVisible();
 
+    // An untouched page must not ask to discard changes.
+    await page
+      .getByRole('navigation', { name: 'Lecturer routes' })
+      .getByRole('link', { name: 'Learning', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/admin\/learning(\?|$)/);
+    const row = page.getByRole('row', { name: new RegExp(slug) });
+    await expect(row).toBeVisible();
+    await row.getByRole('link', { name: 'Manage unit' }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/admin/learning/${slug}(\\?locale=en)?$`),
+    );
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Nav Draft Unit' }),
+    ).toBeVisible();
+
+    // A real edit still does.
+    await page
+      .getByRole('textbox', { name: 'Unit title' })
+      .fill('Nav Draft Unit edited');
     await page
       .getByRole('navigation', { name: 'Lecturer routes' })
       .getByRole('link', { name: 'Learning', exact: true })
@@ -277,12 +297,7 @@ test.describe.serial('navigation, locale and page composition', () => {
       .getByRole('button', { name: 'Discard and leave', exact: true })
       .click();
     await expect(page).toHaveURL(/\/admin\/learning(\?|$)/);
-    const row = page.getByRole('row', { name: new RegExp(slug) });
-    await expect(row).toBeVisible();
     await row.getByRole('link', { name: 'Manage unit' }).click();
-    await expect(page).toHaveURL(
-      new RegExp(`/admin/learning/${slug}(\\?locale=en)?$`),
-    );
     await expect(
       page.getByRole('heading', { level: 1, name: 'Nav Draft Unit' }),
     ).toBeVisible();

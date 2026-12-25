@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import type { RichTextDocument } from '@/components/patterns/rich-text-types';
 import type { LegalDocumentLocaleAdmin } from '@/contracts/dto/legal';
+import { RegisterForm } from '@/features/auth-ui/register-form';
 import { LegalPage } from './legal-page';
 import { getLegalCopy } from './legal-copy';
 import {
@@ -190,5 +191,26 @@ describe('legal document content helpers', () => {
     };
     expect(containsImageNode(withImage)).toBe(true);
     expect(containsImageNode(sampleContent)).toBe(false);
+  });
+});
+
+describe('registration notice', () => {
+  test('links to the Privacy Policy without a checkbox in both locales', () => {
+    for (const [locale, label] of [
+      ['en', 'Privacy Policy'],
+      ['id', 'Kebijakan Privasi'],
+    ] as const) {
+      const html = renderToStaticMarkup(
+        <AppRouterContext.Provider value={routerStub}>
+          <RegisterForm
+            locale={locale}
+            onSubmit={async () => ({ ok: true }) as never}
+          />
+        </AppRouterContext.Provider>,
+      );
+      expect(html).toContain(`href="/privacy?locale=${locale}"`);
+      expect(html).toContain(label);
+      expect(html).not.toContain('type="checkbox"');
+    }
   });
 });

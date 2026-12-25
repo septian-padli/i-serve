@@ -28,11 +28,6 @@ import {
   effectiveCapabilityProvider,
   recordedProvider,
 } from '../../infrastructure/ai/provider-identity';
-import {
-  checkProcessingPolicy,
-  markAssessmentWithheldByPolicy,
-} from './assessment-policy';
-import { resolveSessionEvidencePolicy } from '../../features/policy/evidence-policy';
 
 type AppDb = DatabaseClient['db'];
 
@@ -362,46 +357,13 @@ export async function processAssessVocabJob(
 
   try {
     throwIfAborted(deps.signal);
-    const processingPolicy = await checkProcessingPolicy(
-      deps.db,
-      claimed.sessionId,
-    );
-    if (!processingPolicy.allowed) {
-      const marked = await markAssessmentWithheldByPolicy(
-        deps.db,
-        claimed,
-        processingPolicy.withholdReason,
-      );
-      if (!marked) {
-        logger.warn(
-          {
-            reason: 'STALE_CLAIM',
-            withholdReason: processingPolicy.withholdReason,
-          },
-          'Stale worker did not own the assessment outcome',
-        );
-        return { outcome: 'already_terminal', status: null };
-      }
-      await enqueueStatistics();
-      logger.info(
-        {
-          withholdReason: processingPolicy.withholdReason,
-          withheldPolicy: 'evidence-policy-v1',
-        },
-        'Language Boost assessment withheld by policy before processing',
-      );
-      return { outcome: 'withheld', resultId: claimed.resultId };
-    }
-
-    // Existing synthetic sessions without an explicit policy retain the
-    // provisional average aggregation; real sessions never aggregate.
-    const effectivePolicy: VocabAssessmentPolicy | null = claimed.synthetic
-      ? (claimed.policy ??
-        ({
-          aggregation: 'average',
-          roundingDecimals: 0,
-        } as VocabAssessmentPolicy))
-      : null;
+    // Configurations without an explicit policy aggregate by plain average.
+    const effectivePolicy =
+      claimed.policy ??
+      ({
+        aggregation: 'average',
+        roundingDecimals: 0,
+      } as VocabAssessmentPolicy);
 
     const itemRows = await deps.db
       .select({
@@ -481,12 +443,8 @@ export async function processAssessVocabJob(
       });
     }
 
-    // A09 owns the final aggregation policy. Until it is approved, only
-    // explicitly synthetic sessions receive the provisional mock aggregation;
-    // real-content sessions remain withheld rather than presenting an invented
-    // final score as academically valid.
     const finalScore =
-      claimed.synthetic && effectivePolicy && scorableValues.length > 0
+      scorableValues.length > 0
         ? aggregateVocabScores(scorableValues, effectivePolicy)
         : null;
 
@@ -495,62 +453,57 @@ export async function processAssessVocabJob(
     let feedbackText: string | null = null;
     let feedbackSucceeded = false;
 
-    // Real-participant sessions are withheld pending the approved A09 policy;
-    // they must not receive fabricated mock feedback or a provider provenance
-    // row until a real feedback integration exists.
-    if (claimed.synthetic) {
+    throwIfAborted(deps.signal);
+    const startedAt = new Date();
+    try {
+      const generated = await generateFeedback({
+        sessionId: claimed.sessionId,
+        finalScore,
+        items: summaries,
+        signal: deps.signal,
+      });
       throwIfAborted(deps.signal);
-      const startedAt = new Date();
-      try {
-        const generated = await generateFeedback({
-          sessionId: claimed.sessionId,
-          finalScore,
-          items: summaries,
-          signal: deps.signal,
-        });
-        throwIfAborted(deps.signal);
-        const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
-        const trimmed = generated.feedback.trim();
-        if (trimmed.length > 0) {
-          feedbackText = trimmed;
-          feedbackSucceeded = true;
-        }
-
-        await deps.db
-          .insert(aiUsageRecords)
-          .values({
-            sessionId: claimed.sessionId,
-            aiConfigurationVersionId: claimed.aiConfigurationVersionId,
-            operationKey: `vocab-feedback:${claimed.sessionId}:rev:${claimed.processingRevision}`,
-            capability: 'vocab_feedback',
-            provider: recordedProvider('google', generated.providerKind),
-            actualModel: generated.actualModel,
-            providerRequestId: generated.providerRequestId,
-            status: feedbackSucceeded ? 'succeeded' : 'failed',
-            startedAt,
-            endedAt,
-            usageMetrics: generated.usageMetrics,
-            failureCode: feedbackSucceeded ? null : 'EMPTY_FEEDBACK',
-          })
-          .onConflictDoNothing({ target: aiUsageRecords.operationKey });
-      } catch {
-        throwIfAborted(deps.signal);
-        const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
-        await deps.db
-          .insert(aiUsageRecords)
-          .values({
-            sessionId: claimed.sessionId,
-            aiConfigurationVersionId: claimed.aiConfigurationVersionId,
-            operationKey: `vocab-feedback:${claimed.sessionId}:rev:${claimed.processingRevision}`,
-            capability: 'vocab_feedback',
-            provider: effectiveCapabilityProvider('evaluator', 'google'),
-            status: 'failed',
-            startedAt,
-            endedAt,
-            failureCode: 'FEEDBACK_PROVIDER_ERROR',
-          })
-          .onConflictDoNothing({ target: aiUsageRecords.operationKey });
+      const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
+      const trimmed = generated.feedback.trim();
+      if (trimmed.length > 0) {
+        feedbackText = trimmed;
+        feedbackSucceeded = true;
       }
+
+      await deps.db
+        .insert(aiUsageRecords)
+        .values({
+          sessionId: claimed.sessionId,
+          aiConfigurationVersionId: claimed.aiConfigurationVersionId,
+          operationKey: `vocab-feedback:${claimed.sessionId}:rev:${claimed.processingRevision}`,
+          capability: 'vocab_feedback',
+          provider: recordedProvider('google', generated.providerKind),
+          actualModel: generated.actualModel,
+          providerRequestId: generated.providerRequestId,
+          status: feedbackSucceeded ? 'succeeded' : 'failed',
+          startedAt,
+          endedAt,
+          usageMetrics: generated.usageMetrics,
+          failureCode: feedbackSucceeded ? null : 'EMPTY_FEEDBACK',
+        })
+        .onConflictDoNothing({ target: aiUsageRecords.operationKey });
+    } catch {
+      throwIfAborted(deps.signal);
+      const endedAt = new Date(Math.max(Date.now(), startedAt.getTime()));
+      await deps.db
+        .insert(aiUsageRecords)
+        .values({
+          sessionId: claimed.sessionId,
+          aiConfigurationVersionId: claimed.aiConfigurationVersionId,
+          operationKey: `vocab-feedback:${claimed.sessionId}:rev:${claimed.processingRevision}`,
+          capability: 'vocab_feedback',
+          provider: effectiveCapabilityProvider('evaluator', 'google'),
+          status: 'failed',
+          startedAt,
+          endedAt,
+          failureCode: 'FEEDBACK_PROVIDER_ERROR',
+        })
+        .onConflictDoNothing({ target: aiUsageRecords.operationKey });
     }
 
     throwIfAborted(deps.signal);
@@ -579,34 +532,6 @@ export async function processAssessVocabJob(
       }
 
       throwIfAborted(deps.signal);
-      const policy = await resolveSessionEvidencePolicy(tx, claimed.sessionId);
-      const withholdReason = policy?.decision.processing.allowed
-        ? null
-        : (policy?.decision.processing.withholdReason ??
-          'provenance_unverified');
-      if (withholdReason) {
-        await tx
-          .update(assessmentResults)
-          .set({
-            status: 'withheld',
-            finalScore: null,
-            weightedMean: null,
-            cefrLevel: null,
-            feedbackStatus: 'not_applicable',
-            feedback: null,
-            feedbackLanguage: null,
-            scoreDetails: {
-              withheldReason: withholdReason,
-              withheldPolicy: 'evidence-policy-v1',
-            },
-            assessedAt: now,
-            ...terminalAssessmentStatisticsRevision,
-            feedbackAt: now,
-            failureCode: null,
-          })
-          .where(eq(assessmentResults.id, claimed.resultId));
-        return { kind: 'withheld' as const, reason: withholdReason };
-      }
 
       await tx
         .update(assessmentResults)
@@ -615,13 +540,8 @@ export async function processAssessVocabJob(
           finalScore,
           weightedMean: null,
           cefrLevel: null,
-          feedbackStatus: claimed.synthetic
-            ? feedbackSucceeded
-              ? 'completed'
-              : 'failed'
-            : 'not_applicable',
-          feedback:
-            claimed.synthetic && feedbackSucceeded ? feedbackText : null,
+          feedbackStatus: feedbackSucceeded ? 'completed' : 'failed',
+          feedback: feedbackText,
           feedbackLanguage: 'en',
           scoreDetails: {
             kind: 'vocab_focus',
@@ -646,17 +566,6 @@ export async function processAssessVocabJob(
     }
 
     await enqueueStatistics();
-
-    if (commitOutcome.kind === 'withheld') {
-      logger.info(
-        {
-          withholdReason: commitOutcome.reason,
-          withheldPolicy: 'evidence-policy-v1',
-        },
-        'Language Boost assessment withheld by policy at commit',
-      );
-      return { outcome: 'withheld', resultId: claimed.resultId };
-    }
 
     logger.info(
       {

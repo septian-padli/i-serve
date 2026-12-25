@@ -11,6 +11,7 @@ export interface AuthCopy {
     unexpectedError: string;
     cooldownTitle: string;
     cooldownBody: string;
+    tooManyRequests: string;
     googleAction: string;
     googleUnavailableNote: string;
     orDivider: string;
@@ -57,6 +58,7 @@ export interface AuthCopy {
     noAccountPrompt: string;
     registerLinkLabel: string;
     errorBannerTitle: string;
+    tooManyAttempts: (minutes: number) => string;
   };
   register: {
     title: string;
@@ -68,6 +70,8 @@ export interface AuthCopy {
     passwordHelper: string;
     submitLabel: string;
     submittingLabel: string;
+    consentNotice: string;
+    privacyLinkLabel: string;
     hasAccountPrompt: string;
     loginLinkLabel: string;
     errorBannerTitle: string;
@@ -204,11 +208,6 @@ export interface AuthCopy {
     errorTitle: string;
     genericError: string;
   };
-  internalQa: {
-    title: string;
-    bodyEn: string;
-    bodyId: string;
-  };
   shell: {
     backToLanding: string;
     footerNote: string;
@@ -238,6 +237,7 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       cooldownTitle: 'Please wait before trying again',
       cooldownBody:
         'A reset link was requested for this email recently. Wait a minute before requesting another one.',
+      tooManyRequests: 'Too many requests. Wait a moment, then try again.',
       lecturerInviteLabel: 'Lecturer invitation',
       lecturerInviteUnavailableNote:
         'Lecturer accounts are created internally.',
@@ -294,6 +294,8 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       noAccountPrompt: 'New Student?',
       registerLinkLabel: 'Create a Student account',
       errorBannerTitle: 'Sign-in failed',
+      tooManyAttempts: (minutes) =>
+        `Too many failed attempts for this email. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, or choose “Forgot password?” to reset your password.`,
     },
     register: {
       title: 'Create Student account',
@@ -308,6 +310,9 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
         'Use 8 to 128 characters. Choose a password you do not reuse elsewhere.',
       submitLabel: 'Create Student account',
       submittingLabel: 'Creating account...',
+      consentNotice:
+        'By creating an account, you agree that your voice and practice results are processed as described in the',
+      privacyLinkLabel: 'Privacy Policy',
       hasAccountPrompt: 'Already have an account?',
       loginLinkLabel: 'Sign in',
       errorBannerTitle: 'Registration failed',
@@ -495,13 +500,6 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       genericError:
         'Unable to create the account right now. Please check your details and try again.',
     },
-    internalQa: {
-      title: 'Internal QA workspace · Ruang kerja QA internal',
-      bodyEn:
-        'This workspace contains practice and quality-assurance data for internal review. It is not certified evidence.',
-      bodyId:
-        'Ruang kerja ini berisi data latihan dan jaminan mutu untuk tinjauan internal. Data ini bukan bukti tersertifikasi.',
-    },
     shell: {
       backToLanding: 'Back to home',
       footerNote:
@@ -536,6 +534,8 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       cooldownTitle: 'Tunggu sebentar sebelum mencoba lagi',
       cooldownBody:
         'Tautan reset baru saja diminta untuk email ini. Tunggu satu menit sebelum meminta tautan lain.',
+      tooManyRequests:
+        'Terlalu banyak permintaan. Tunggu sebentar, lalu coba lagi.',
       lecturerInviteLabel: 'Undangan dosen',
       lecturerInviteUnavailableNote:
         'Akun Dosen dibuat melalui proses internal.',
@@ -592,6 +592,8 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       noAccountPrompt: 'Mahasiswa baru?',
       registerLinkLabel: 'Buat akun Mahasiswa',
       errorBannerTitle: 'Gagal masuk',
+      tooManyAttempts: (minutes) =>
+        `Terlalu banyak percobaan gagal untuk email ini. Coba lagi dalam ${minutes} menit, atau pilih “Lupa kata sandi?” untuk mengatur ulang kata sandi.`,
     },
     register: {
       title: 'Buat akun Mahasiswa',
@@ -606,6 +608,9 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
         'Gunakan 8 hingga 128 karakter. Pilih kata sandi yang tidak Anda pakai di layanan lain.',
       submitLabel: 'Buat akun Mahasiswa',
       submittingLabel: 'Membuat akun...',
+      consentNotice:
+        'Dengan membuat akun, Anda setuju suara dan hasil latihan Anda diproses sesuai',
+      privacyLinkLabel: 'Kebijakan Privasi',
       hasAccountPrompt: 'Sudah memiliki akun?',
       loginLinkLabel: 'Masuk',
       errorBannerTitle: 'Registrasi gagal',
@@ -794,13 +799,6 @@ const AUTH_COPY: Record<UiLocale, AuthCopy> = {
       errorTitle: 'Akun Dosen gagal dibuat',
       genericError:
         'Akun belum dapat dibuat saat ini. Periksa kembali isian Anda lalu coba lagi.',
-    },
-    internalQa: {
-      title: 'Internal QA workspace · Ruang kerja QA internal',
-      bodyEn:
-        'This workspace contains practice and quality-assurance data for internal review. It is not certified evidence.',
-      bodyId:
-        'Ruang kerja ini berisi data latihan dan jaminan mutu untuk tinjauan internal. Data ini bukan bukti tersertifikasi.',
     },
     shell: {
       backToLanding: 'Kembali ke beranda',

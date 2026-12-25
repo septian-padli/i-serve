@@ -9,8 +9,8 @@ export interface DirectVocabSession {
 }
 
 /**
- * Inserts a directly constructed non-synthetic Vocab session for boundary tests
- * where normal creation is intentionally blocked by the A09 policy gate.
+ * Inserts a directly constructed ordinary Vocab session without going through
+ * the REST creation route.
  */
 export async function createNonSyntheticVocabSession(
   sql: SQL,
@@ -70,9 +70,8 @@ export async function createNonSyntheticVocabSession(
 }
 
 /**
- * Seeds historical assessed attempts directly for a non-synthetic session so a
- * worker withholding regression can exercise legacy/mock evidence without
- * bypassing the live submission policy gate.
+ * Seeds assessed attempts directly so worker tests can exercise aggregation
+ * without calling a speech provider.
  */
 export async function seedLegacyAssessedAttempts(
   sql: SQL,

@@ -3,6 +3,7 @@ import { getAuthCopy } from '../../src/features/auth-ui/auth-copy';
 import {
   registrationUnavailableError,
   resendOutcomeForStatus,
+  signInLimitedError,
 } from '../../src/features/auth-ui/status-mapping';
 
 const EN_UNAVAILABLE =
@@ -35,5 +36,29 @@ describe('email service unavailable copy', () => {
     expect(registrationUnavailableError(503, copy)).toBe(ID_UNAVAILABLE);
     expect(registrationUnavailableError(422, copy)).toBeNull();
     expect(registrationUnavailableError(200, copy)).toBeNull();
+    expect(registrationUnavailableError(429, copy)).toBe(
+      copy.common.tooManyRequests,
+    );
+  });
+
+  test('separates an account limit from an ingress limit on sign-in', async () => {
+    const copy = getAuthCopy('id');
+    const limited = Response.json(
+      { code: 'RATE_LIMITED' },
+      { status: 429, headers: { 'retry-after': '661' } },
+    );
+    expect(await signInLimitedError(limited, copy)).toBe(
+      copy.login.tooManyAttempts(12),
+    );
+    const ingress = new Response('<html>slow down</html>', {
+      status: 429,
+      headers: { 'retry-after': '10' },
+    });
+    expect(await signInLimitedError(ingress, copy)).toBe(
+      copy.common.tooManyRequests,
+    );
+    expect(
+      await signInLimitedError(new Response(null, { status: 401 }), copy),
+    ).toBeNull();
   });
 });

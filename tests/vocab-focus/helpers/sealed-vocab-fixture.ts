@@ -1,6 +1,4 @@
 import type { SQL } from 'bun';
-import { createDatabaseFacade } from '../../../src/infrastructure/database/client';
-import { registerSyntheticProvenance } from '../../../src/features/conversation/synthetic-provenance';
 import { getAssetStorage } from '../../../src/infrastructure/storage';
 import { expectedVocabAudioSourceDigest } from '../../../src/features/learning-content/vocab-eligibility';
 import { SUPPLIED_CEFR_CRITERIA } from '../../conversation/helpers/sealed-fixture';
@@ -266,17 +264,6 @@ export async function createPublishedVocabFixture(
        SET enabled = true, published_version_id = ${configVersion.id}
      WHERE id = ${activity.id}
   `;
-  if (options.synthetic !== false) {
-    await registerSyntheticProvenance(createDatabaseFacade(sql), {
-      activityType: 'vocab_focus',
-      unitVersionId: unitVersion.id,
-      scenarioVersionId: scenarioVersion.id,
-      configurationVersionId: configVersion.id,
-      aiConfigurationVersionId: aiBundle.id,
-      rubricVersionId: rubricVersion.id,
-      registeredBy: 'server:test-fixture',
-    });
-  }
   return {
     unitId: unit.id,
     unitSlug,

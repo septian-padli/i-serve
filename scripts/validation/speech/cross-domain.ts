@@ -3,10 +3,7 @@ import {
   type RubricCriterionSpec,
 } from '../../../src/features/conversation/scoring';
 import { enforceSpeechPronunciationPolicy } from '../../../src/features/conversation/judgment-validator';
-import {
-  assertVocabScoringAllowed,
-  classifyVocabItemOutcome,
-} from '../../../src/features/vocab-focus/vocab-scoring';
+import { classifyVocabItemOutcome } from '../../../src/features/vocab-focus/vocab-scoring';
 import {
   evaluateMixedAnswerAssessment,
   type ComprehensionSlotInput,
@@ -133,15 +130,6 @@ export async function checkCrossDomainJourneys(): Promise<CrossDomainEvidence> {
     },
   ];
   const mixed = evaluateMixedAnswerAssessment({
-    synthetic: true,
-    policyCheck: {
-      provenance: {
-        status: 'authorized',
-        synthetic: true,
-        rowId: FIXED_ATTEMPT_ID,
-      },
-      rubricApprovedAt: null,
-    },
     interactionStatus: 'completed',
     endReason: null,
     slots,
@@ -158,7 +146,7 @@ export async function checkCrossDomainJourneys(): Promise<CrossDomainEvidence> {
       ? 'J6-02 PASS_OFFLINE: P05 mixed-answer comprehension scored separately from non-scored speaking slot'
       : 'J6-02 FAIL: mixed-answer speech boundary violated';
 
-  // J6-03: scripted Vocab request + real P05 policy gate rejects real-participant scoring.
+  // J6-03: scripted Vocab request + the P05 DTO view agree.
   const scripted = await assessWithFixture('valid-nested', {
     assessmentMode: 'scripted',
     referenceText: 'Could I have the bill, please?',
@@ -166,20 +154,14 @@ export async function checkCrossDomainJourneys(): Promise<CrossDomainEvidence> {
     segmentNo: 2,
   });
   const assessment = scripted.fetch.calls[0].assessmentHeader;
-  const realVocabGate = assertVocabScoringAllowed({ synthetic: false });
-  const syntheticVocabGate = assertVocabScoringAllowed({ synthetic: true });
   const scriptedOk =
     scripted.result.evidence.status === 'valid' &&
     speechView(scripted.result.evidence) &&
     assessment !== null &&
     assessment.ReferenceText === 'Could I have the bill, please?' &&
-    assessment.GradingSystem === 'HundredMark' &&
-    !realVocabGate.ok &&
-    realVocabGate.failure.code === 'ACADEMIC_POLICY_REQUIRED' &&
-    syntheticVocabGate.ok &&
-    syntheticVocabGate.provisional === true;
+    assessment.GradingSystem === 'HundredMark';
   const j6_03 = scriptedOk
-    ? 'J6-03 PASS_OFFLINE: scripted header + P05 DTO view conform; real Vocab scoring blocked until O-06 approval'
+    ? 'J6-03 PASS_OFFLINE: scripted header + P05 DTO view conform'
     : 'J6-03 FAIL: scripted pronunciation or P05 policy contract violated';
 
   // J6-04: technical failure cannot produce a learner rating or billed usage.

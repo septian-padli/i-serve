@@ -1,14 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { sessionCreateSchema } from '../../src/contracts/dto';
-import {
-  evaluateEvidencePolicy,
-  type EvidencePolicyInput,
-} from '../../src/features/policy/evidence-policy';
 import { createConversationSession } from '../../src/features/conversation/session-lifecycle';
 import { createActivitySession } from '../../src/features/activity/activity-lifecycle';
 import { createVocabSession } from '../../src/features/vocab-focus/vocab-lifecycle';
-
-const UNKNOWN = { status: 'unknown', synthetic: false } as const;
 
 function untouchableDb(): { db: never; touched: () => boolean } {
   let touched = false;
@@ -22,21 +16,6 @@ function untouchableDb(): { db: never; touched: () => boolean } {
     },
   ) as never;
   return { db, touched: () => touched };
-}
-
-function legacyInput(
-  overrides: Partial<EvidencePolicyInput> = {},
-): EvidencePolicyInput {
-  return {
-    provenance: UNKNOWN,
-    sessionSynthetic: false,
-    rubricApproved: true,
-    privacyApproved: true,
-    consent: { state: 'missing', recorded: false },
-    providers: [],
-    assessmentStatus: 'pending',
-    ...overrides,
-  };
 }
 
 describe('session creation binding', () => {
@@ -115,42 +94,5 @@ describe('session creation binding', () => {
       }
       expect(touched()).toBe(false);
     }
-  });
-});
-
-describe('legacy replay decision table', () => {
-  test('non-synthetic legacy record with no consent or provider usage stays excluded for review', () => {
-    const decision = evaluateEvidencePolicy(legacyInput());
-    expect(decision.origin).toBe('legacy_unknown');
-    expect(decision.processing).toEqual({
-      allowed: false,
-      withholdReason: 'consent_required',
-    });
-    expect(decision.reporting).toEqual({
-      scope: 'excluded',
-      eligible: false,
-      requiresReview: true,
-      reason: 'consent_required',
-    });
-    expect(decision.result.scoreReleasable).toBe(false);
-    expect(decision.export.qaPreviewEligible).toBe(false);
-    expect(decision.export.researchEligible).toBe(false);
-  });
-
-  test('synthetic legacy record without provenance remains internal QA for review and is not research eligible', () => {
-    const decision = evaluateEvidencePolicy(
-      legacyInput({ sessionSynthetic: true, assessmentStatus: 'completed' }),
-    );
-    expect(decision.origin).toBe('legacy_unknown');
-    expect(decision.processing.allowed).toBe(true);
-    expect(decision.reporting).toEqual({
-      scope: 'internal_qa',
-      eligible: true,
-      requiresReview: true,
-      reason: 'legacy_review_required',
-    });
-    expect(decision.result.scoreReleasable).toBe(true);
-    expect(decision.export.qaPreviewEligible).toBe(true);
-    expect(decision.export.researchEligible).toBe(false);
   });
 });

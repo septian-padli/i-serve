@@ -511,6 +511,7 @@ function historicalQuestions(
       // O-05/ACT-05 stays OPEN: historical question text is unavailable,
       // even though the in-session practice UI displays the bank question.
       questionText: null,
+      comprehensionResult: null,
       acceptedSubmissionNo: accepted ? 1 : null,
       submissions: accepted
         ? [

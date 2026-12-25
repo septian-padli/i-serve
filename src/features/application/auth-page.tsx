@@ -9,7 +9,6 @@ import {
   CheckEmailPanel,
   ForgotPasswordForm,
   getAuthCopy,
-  InternalQaNotice,
   InvitePanel,
   LoginForm,
   RegisterForm,
@@ -17,6 +16,7 @@ import {
   VerificationRequiredPanel,
   VerifyEmailPanel,
   registrationUnavailableError,
+  signInLimitedError,
   type AuthSubmitResult,
   type LoginFormValues,
   type RecoveryFormValues,
@@ -52,8 +52,6 @@ export interface AuthPageProps {
   guidedLinkAvailable?: boolean;
   /** `google` only while the visitor asked to connect Google to an existing account. */
   linkIntent?: 'google' | null;
-  /** Show the bilingual internal QA disclosure for seeded QA workspaces. */
-  internalQaDisclosure?: boolean;
 }
 
 const FLOW_PATHS: Record<AuthPageMode, string> = {
@@ -99,7 +97,6 @@ export function AuthPage({
   googleOAuthAvailable = false,
   guidedLinkAvailable = false,
   linkIntent = null,
-  internalQaDisclosure = false,
 }: AuthPageProps) {
   const copy = getAuthCopy(locale);
   const router = useRouter();
@@ -189,6 +186,8 @@ export function AuthPage({
     });
 
     if (!response.ok) {
+      const limited = await signInLimitedError(response, getAuthCopy(locale));
+      if (limited) return { ok: false, error: limited };
       if (response.status === 403) {
         const body = await response
           .clone()
@@ -372,11 +371,6 @@ export function AuthPage({
       illustration={mode === 'register' ? 'registration' : 'auth'}
     >
       <DocumentLanguage locale={locale} />
-      {internalQaDisclosure ? (
-        <div className="mb-4">
-          <InternalQaNotice locale={locale} />
-        </div>
-      ) : null}
       {mode === 'verify-email' ? (
         <VerifyEmailPanel
           locale={locale}

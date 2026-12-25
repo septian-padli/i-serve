@@ -6,7 +6,6 @@ import {
 } from '../../scripts/runtime/ai-deployment-preflight';
 
 const REAL_MATRIX = {
-  ISERVE_AI_ACCESS_POLICY: 'internal_qa_only',
   AI_PROVIDER_MODE: 'real',
   GEMINI_API_KEY: 'test-gemini-key',
   GEMINI_LIVE_MODEL: 'test-live-model',
@@ -69,7 +68,6 @@ describe('evaluateDeploymentAiPreflight', () => {
   test('client profile rejects the synthetic production opt-in even with a real matrix', () => {
     const result = evaluateDeploymentAiPreflight({
       ISERVE_DEPLOYMENT_PROFILE: 'client',
-      ISERVE_AI_ACCESS_POLICY: 'open',
       AI_PROVIDER_MODE: 'real',
       AI_ALLOW_SYNTHETIC_IN_PRODUCTION: 'true',
     });
@@ -82,7 +80,6 @@ describe('evaluateDeploymentAiPreflight', () => {
   test('client profile rejects mock global mode and an omitted global mode defaulting to mock', () => {
     const explicit = evaluateDeploymentAiPreflight({
       ISERVE_DEPLOYMENT_PROFILE: 'client',
-      ISERVE_AI_ACCESS_POLICY: 'open',
       AI_PROVIDER_MODE: 'mock',
     });
     expect(explicit.ok).toBe(false);
@@ -92,7 +89,6 @@ describe('evaluateDeploymentAiPreflight', () => {
 
     const omitted = evaluateDeploymentAiPreflight({
       ISERVE_DEPLOYMENT_PROFILE: 'client',
-      ISERVE_AI_ACCESS_POLICY: 'open',
     });
     expect(omitted.ok).toBe(false);
     expect(omitted.issues).toEqual([
@@ -117,7 +113,6 @@ describe('evaluateDeploymentAiPreflight', () => {
   test('client profile aggregates every synthetic source without printing values', () => {
     const result = evaluateDeploymentAiPreflight({
       ISERVE_DEPLOYMENT_PROFILE: 'client',
-      ISERVE_AI_ACCESS_POLICY: 'open',
       AI_PROVIDER_MODE: 'mock',
       AI_ALLOW_SYNTHETIC_IN_PRODUCTION: 'true',
       AI_EVALUATOR_MODE: 'mock',
@@ -136,7 +131,6 @@ describe('evaluateDeploymentAiPreflight', () => {
           ...(profile === undefined
             ? {}
             : { ISERVE_DEPLOYMENT_PROFILE: profile }),
-          ISERVE_AI_ACCESS_POLICY: 'open',
           AI_PROVIDER_MODE: 'mock',
           AI_ALLOW_SYNTHETIC_IN_PRODUCTION: 'true',
         },
@@ -163,7 +157,6 @@ describe('evaluateDeploymentAiPreflight', () => {
     const result = evaluateDeploymentAiPreflight(
       {
         ISERVE_DEPLOYMENT_PROFILE: 'client',
-        ISERVE_AI_ACCESS_POLICY: 'open',
         AI_PROVIDER_MODE: 'real',
       },
       { productionTarget: true },
@@ -183,81 +176,15 @@ describe('evaluateDeploymentAiPreflight', () => {
     }
   });
 
-  test('requires an explicit access policy for client and production targets', () => {
-    for (const source of [
-      {
+  test('ignores the retired QA access variables left in an environment file', () => {
+    expect(
+      evaluateDeploymentAiPreflight({
         ISERVE_DEPLOYMENT_PROFILE: 'client',
         ...REAL_MATRIX,
-        ISERVE_AI_ACCESS_POLICY: '',
-      },
-      {
-        ISERVE_DEPLOYMENT_PROFILE: 'client',
-        ...REAL_MATRIX,
-        ISERVE_AI_ACCESS_POLICY: '   ',
-      },
-      {
-        ISERVE_DEPLOYMENT_PROFILE: 'local',
-        ...REAL_MATRIX,
-        ISERVE_AI_ACCESS_POLICY: '',
-      },
-    ]) {
-      const result = evaluateDeploymentAiPreflight(source, {
-        productionTarget: source.ISERVE_DEPLOYMENT_PROFILE === 'local',
-      });
-      expect(result.ok).toBe(false);
-      expect(result.issues).toEqual([
-        'ISERVE_AI_ACCESS_POLICY must be open or internal_qa_only for client/production deployments',
-      ]);
-    }
-    for (const policy of ['open', 'internal_qa_only'] as const) {
-      expect(
-        evaluateDeploymentAiPreflight({
-          ISERVE_DEPLOYMENT_PROFILE: 'client',
-          ...REAL_MATRIX,
-          ISERVE_AI_ACCESS_POLICY: policy,
-        }).ok,
-      ).toBe(true);
-      expect(
-        evaluateDeploymentAiPreflight(
-          {
-            ISERVE_DEPLOYMENT_PROFILE: 'local',
-            ...REAL_MATRIX,
-            ISERVE_AI_ACCESS_POLICY: policy,
-          },
-          { productionTarget: true },
-        ).ok,
-      ).toBe(true);
-    }
-  });
-
-  test('rejects an invalid access policy or allowlist slug format', () => {
-    const invalidPolicy = evaluateDeploymentAiPreflight({
-      ISERVE_DEPLOYMENT_PROFILE: 'client',
-      ...REAL_MATRIX,
-      ISERVE_AI_ACCESS_POLICY: 'everyone',
-    });
-    expect(invalidPolicy.ok).toBe(false);
-    expect(invalidPolicy.issues).toEqual([
-      'ISERVE_AI_ACCESS_POLICY must be open or internal_qa_only',
-    ]);
-
-    const invalidSlugs = evaluateDeploymentAiPreflight({
-      ISERVE_DEPLOYMENT_PROFILE: 'client',
-      ...REAL_MATRIX,
-      ISERVE_INTERNAL_QA_PROFILE_SLUGS: 'usr-ok,not-a-slug',
-    });
-    expect(invalidSlugs.ok).toBe(false);
-    expect(invalidSlugs.issues).toEqual([
-      'ISERVE_INTERNAL_QA_PROFILE_SLUGS must contain comma-separated usr-... profile slugs',
-    ]);
-
-    const validSlugs = evaluateDeploymentAiPreflight({
-      ISERVE_DEPLOYMENT_PROFILE: 'client',
-      ...REAL_MATRIX,
-      ISERVE_INTERNAL_QA_PROFILE_SLUGS:
-        'usr-AbCdEfGhIjKlMnOpQrStUv, usr-ZyXwVuTsRqPoNmLkJiHgFe',
-    });
-    expect(validSlugs.ok).toBe(true);
+        ISERVE_AI_ACCESS_POLICY: 'internal_qa_only',
+        ISERVE_INTERNAL_QA_PROFILE_SLUGS: 'not-a-slug',
+      }),
+    ).toMatchObject({ ok: true, issues: [] });
   });
 
   test('--require-profile client rejects missing, local, demo and ci profiles', () => {
@@ -304,7 +231,6 @@ describe('parseDeploymentEnvFile', () => {
         '',
         'ISERVE_DEPLOYMENT_PROFILE="client" # trailing comment',
         "export AI_PROVIDER_MODE='real' # trailing comment",
-        'ISERVE_AI_ACCESS_POLICY=open',
         'AI_SPEECH_MODE=mock # trailing comment',
         'GEMINI_API_KEY=secret-value',
         'malformed line',
@@ -314,7 +240,6 @@ describe('parseDeploymentEnvFile', () => {
     expect(parsed).toEqual({
       ISERVE_DEPLOYMENT_PROFILE: 'client',
       AI_PROVIDER_MODE: 'real',
-      ISERVE_AI_ACCESS_POLICY: 'open',
       AI_SPEECH_MODE: 'mock',
       GEMINI_API_KEY: 'secret-value',
     });

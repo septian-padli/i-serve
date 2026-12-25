@@ -26,7 +26,6 @@ import {
   type StatusCounts,
 } from '../../contracts/dto';
 import type { DomainFailure } from '../conversation/policy-gate';
-import { reportingEligibilitySql } from '../policy/reporting-eligibility';
 
 type AppDb = DatabaseClient['db'];
 
@@ -308,7 +307,6 @@ async function queryGroupedAggregateSources(
   calculatedAt: Date;
   appliedRevision: number;
 }> {
-  const eligibility = reportingEligibilitySql();
   const rows = (await db.execute(sql`
     WITH source AS MATERIALIZED (
       SELECT
@@ -336,13 +334,11 @@ async function queryGroupedAggregateSources(
         ON ar.session_id = ps.id
       LEFT JOIN app.rubric_versions rv
         ON rv.id = ar.rubric_version_id
-      WHERE ps.id IN (SELECT id FROM app.practice_sessions WHERE ${eligibility})
-        AND (
-          ps.student_id = ${target.studentId}
-          OR luv.unit_id = ${target.unitId}
-          OR sv.scenario_id = ${target.scenarioId}
-          OR ps.activity_type = ${target.activityType}
-        )
+      WHERE
+        ps.student_id = ${target.studentId}
+        OR luv.unit_id = ${target.unitId}
+        OR sv.scenario_id = ${target.scenarioId}
+        OR ps.activity_type = ${target.activityType}
     ),
     grouped AS (
       SELECT

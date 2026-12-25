@@ -16,12 +16,32 @@ export function resendOutcomeForStatus(status: number): ResendOutcome {
 }
 
 /**
- * Returns the service-unavailable copy for a 503 registration response,
- * `null` for every other status so the caller keeps its existing message.
+ * Returns the wait message for a refused sign-in. Only the application answers
+ * with `RATE_LIMITED`, which means this email reached its wrong-password limit;
+ * any other 429 comes from the ingress and says nothing about the account.
+ */
+export async function signInLimitedError(
+  response: Response,
+  copy: AuthCopy,
+): Promise<string | null> {
+  if (response.status !== 429) return null;
+  const body = (await response.json().catch(() => null)) as {
+    code?: unknown;
+  } | null;
+  const seconds = Number(response.headers.get('retry-after'));
+  return body?.code === 'RATE_LIMITED' && seconds > 0
+    ? copy.login.tooManyAttempts(Math.ceil(seconds / 60))
+    : copy.common.tooManyRequests;
+}
+
+/**
+ * Returns the copy for a 503 or an ingress 429 registration response, `null`
+ * for every other status so the caller keeps its existing message.
  */
 export function registrationUnavailableError(
   status: number,
   copy: AuthCopy,
 ): string | null {
+  if (status === 429) return copy.common.tooManyRequests;
   return status === 503 ? copy.checkEmail.serviceUnavailable : null;
 }

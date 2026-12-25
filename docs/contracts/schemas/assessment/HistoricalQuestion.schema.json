@@ -31,6 +31,18 @@
         }
       ]
     },
+    "comprehensionResult": {
+      "description": "True/false outcome once the session is assessed; null for spoken or unassessed slots.",
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": ["correct", "incorrect"]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "submissions": {
       "type": "array",
       "items": {
@@ -42,6 +54,7 @@
     "position",
     "questionText",
     "acceptedSubmissionNo",
+    "comprehensionResult",
     "submissions"
   ]
 }

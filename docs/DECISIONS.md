@@ -753,7 +753,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Rationale / alternatives:** Seeding through the existing guard keeps one code path and one policy instead of a staging-only script. Extending `--dev` to accept a remote host was rejected because that guard is what keeps the local fixtures off any non-loopback database. Seed-on-start was rejected: it would silently overwrite editorial work and couple content to container lifecycle. Keeping banners empty and documented as a manual step was rejected because the public demo has no owner on call after each reset.
 - **Consequences:** Staging shows the three synthetic demonstration banners after every reset. They are labelled demo content, so they must never be treated as client-approved editorial copy, and they carry the same fixed UUIDs as development. A reset run without `ASSET_STORAGE_DRIVER=s3` fails before writing banners rather than leaving broken image links. The staging Garage bucket keeps one object set per seed, and the orphan-object gap in `ADR-046` is unchanged.
 - **References:** [DEPLOYMENT.md](DEPLOYMENT.md) `Staging database reset`, [guard.ts](../scripts/database/guard.ts), [seed-banners.ts](../scripts/database/seed-banners.ts), [db-reset-staging-remote.sh](../deploy/scripts/db-reset-staging-remote.sh), [tests/database/seed-banners.test.ts](../tests/database/seed-banners.test.ts), [feature record](feature/staging-banner-seed/post-execution.md).
-- **Supersedes / superseded by:** Refines `ADR-046` clause 5 (development-only seed) and `ADR-063` (staging demo content).
+- **Supersedes / superseded by:** Refines `ADR-046` clause 5 (development-only seed) and `ADR-063` (staging demo content). Clause 3 is superseded by `ADR-117`.
 
 ### ADR-066 — Academic Seed Baseline for Unit 2 and Unit 5 (`INTERNAL`)
 
@@ -826,7 +826,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Rationale / alternatives:** Trusting `X-Forwarded-For` was rejected because Next Route Handlers expose no peer socket, so a left-most value can be forged. Enabling `cf-connecting-ip` by default was rejected because it would collapse every caller into one bucket if the origin is reachable directly. A database-backed limiter was rejected for the pilot because it adds a write path to every unauthenticated request; the in-memory limitation is already recorded in `ADR-047`.
 - **Consequences:** Without the trusted header every caller shares one bucket, which is coarse but spoof-proof. Malformed trusted values fall back to the shared bucket rather than becoming a distinct key. Per-process counters reset on restart and are not a distributed guarantee; `O-09` stays `OPEN` for a shared store, trusted-proxy verification and multi-instance operation. Enabling `cf-connecting-ip` requires an operator check that the origin cannot be reached directly.
 - **References:** [client-ip.ts](../src/infrastructure/auth/client-ip.ts), [request-limit.ts](../src/infrastructure/auth/request-limit.ts), [cooldown.ts](../src/infrastructure/auth/cooldown.ts), [auth/index.ts](../src/infrastructure/auth/index.ts), [auth-client-ip.test.ts](../tests/infrastructure/auth-client-ip.test.ts), [auth-rate-limit.test.ts](../tests/infrastructure/auth-rate-limit.test.ts), [DEPLOYMENT.md](DEPLOYMENT.md).
-- **Supersedes / superseded by:** Refines `ADR-047`, `ADR-053`, `ADR-054` and `ADR-062`; does not resolve `O-09`.
+- **Supersedes / superseded by:** Refines `ADR-047`, `ADR-053`, `ADR-054` and `ADR-062`; does not resolve `O-09`. Clause 4 is refined by `ADR-119`.
 
 ### ADR-071 — Client-Approved Activity Display Names (`ACCEPTED` / `INTERNAL`)
 
@@ -1407,9 +1407,9 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
   4. **Deployment profile:** `ISERVE_DEPLOYMENT_PROFILE=client` rejects every synthetic capability regardless of `AI_ALLOW_SYNTHETIC_IN_PRODUCTION`; `demo`, `ci` and `local` retain isolated deterministic operation. Staging demo sets `demo`; production template sets `client`.
   5. **Ordinary result DTO boundary:** `ResultProvenance` keeps academic version pins (`rubricLabel`, `rubricVersion`, `aiConfigurationVersion`) and removes provider/model diagnostics. Provider/model attribution remains internal in usage records and operator health capabilities.
 - **Rationale / alternatives:** A single boolean or a new eligibility table would duplicate trusted sources and risk drift. Tightening the existing synthetic-only CSV boundary was deferred to a reviewed successor and remains isolated; participant research export stays disabled. Removing capability diagnostics from ordinary result DTOs avoids leaking provider internals without losing internal provenance.
-- **Consequences:** One additive migration (check constraint allowlist), one contract narrowing (`ResultProvenance`), regenerated OpenAPI bundle and api-types, and client deployment preflight requirements. Display labels derived from mutable titles are removed from ordinary screens; internal QA disclosure lives at entry/operator level.
+- **Consequences:** One additive migration (check constraint allowlist), one contract narrowing (`ResultProvenance`), regenerated OpenAPI bundle and api-types, and client deployment preflight requirements. Display labels derived from mutable titles are removed from ordinary screens; internal QA disclosure lives at entry/operator level. Amended 2026-12-25: the internal QA entry disclosure and `ISERVE_INTERNAL_QA_DISCLOSURE` flag are retired by ADR-116.
 - **References:** docs/feature/unified-application/target-architecture.md, data-migration.md, provider-and-seeding.md, validation-plan.md, docs/DATABASE.md, docs/DEPLOYMENT.md.
-- **Supersedes / superseded by:** Refines ADR-108 export boundary without expanding research access; does not approve real providers, academic formulas or research export.
+- **Supersedes / superseded by:** Refines ADR-108 export boundary without expanding research access; does not approve real providers, academic formulas or research export. Clauses 1–2 are superseded by `ADR-118`.
 
 ### ADR-113 — Offline enforcement of unified eligibility and consent refresh (`INTERNAL`)
 
@@ -1424,7 +1424,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Rationale / alternatives:** Reusing the existing ledger, persisted aggregate tables, worker claim guards and deployment preflight avoids new tables or services. Read-time aggregation would add query cost and cross-surface duplication.
 - **Consequences:** Consent POST may synchronously recompute affected statistics; changes to deployment privacy/consent policy environment or rubric approval still require operator recomputation of affected terminal sessions before staging reporting serves data (see docs/DEPLOYMENT.md). No live provider or research export approval is granted.
 - **References:** docs/feature/unified-application/post-execution.md, src/worker/handlers/assess-activity.ts, src/worker/handlers/assess-conversation.ts, src/features/policy/reporting-eligibility.ts, scripts/runtime/ai-deployment-preflight.ts.
-- **Supersedes / superseded by:** Supplements ADR-112; preserves ADR-108 export boundary and open privacy/academic gates.
+- **Supersedes / superseded by:** Supplements ADR-112; preserves ADR-108 export boundary and open privacy/academic gates. Clauses 1, 2 and 5 are superseded by `ADR-118`.
 
 ### ADR-114 — Guarded staging initialization, paid-AI access policy and release hardening (`INTERNAL`)
 
@@ -1440,7 +1440,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Rationale / alternatives:** Reusing existing seed modules, evidence policy, pg-boss worker and storage abstractions avoids a parallel pipeline. Making initialization/reset explicit prevents deploy-time data loss; server-side slug allowlisting avoids client flags/email-pattern privilege grants and protects provider spending without disabling self-registration.
 - **Consequences:** Public staging requires operator population of real credentials and QA profile slugs before live QA; privileged weak passwords remain an owner risk. Deployment workflow now gates staging with quality and pins reviewed action SHAs where available; `docker/login-action` remains mutable until an approved SHA is recorded. Live provider validity, off-host backup activation, physical device checks and participant research approval remain external gates.
 - **References:** docs/feature/release-validation/run-8-1/implementation-plan.md, docs/feature/release-validation/run-8-1/post-execution.md, scripts/database/staging-init.ts, scripts/database/staging-reset.ts, scripts/runtime/ai-deployment-preflight.ts, src/features/access/ai-access-policy.ts, deploy/scripts/deploy.sh, docs/DEPLOYMENT.md, docs/DATABASE.md.
-- **Supersedes / superseded by:** Refines ADR-112/113 offline enforcement and ADR-063 staging demo assumptions; does not approve live providers, academic policy, research export or staging deployment.
+- **Supersedes / superseded by:** Refines ADR-112/113 offline enforcement and ADR-063 staging demo assumptions; does not approve live providers, academic policy, research export or staging deployment. Clause 2 is superseded by `ADR-118`.
 
 ### ADR-115 — Explicit disposable staging reset without database backup (`INTERNAL`)
 
@@ -1456,6 +1456,58 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** Disposable mode permanently loses staging data and assets and provides no DB restore point. If reset or initialization fails, maintenance stays active; completed migration replay may retry `migrate.ts` once, while interrupted deletion or partial marker pairs require a separately approved recovery task. Public staging QA exposure remains gated by fresh initialization, the new slug allowlist and existing academic/privacy approvals.
 - **References:** docs/DEPLOYMENT.md, docs/DATABASE.md, scripts/database/staging-reset.ts, deploy/scripts/db-reset-staging.sh, deploy/scripts/db-reset-staging-remote.sh, tests/database/staging-reset.test.ts, tests/verification/deploy-scripts.test.ts, docs/feature/release-validation/run-8-1/post-execution.md.
 - **Supersedes / superseded by:** Adds a narrow staging-only exception to ADR-114's reset workflow; leaves ADR-114 default backup policy, deployment profile, paid-AI policy, initialization separation and academic/privacy gates intact.
+
+### ADR-116 — Retire internal QA entry disclosure flag (`INTERNAL`)
+
+- **Date / owner:** 2026-12-25; owner requested removing the internal QA workspace notice on `dev`.
+- **Context:** ADR-112 introduced `ISERVE_INTERNAL_QA_DISCLOSURE` to show a bilingual internal QA notice at `/login`. The owner asked to remove that flag and notice on `dev`; ordinary screens already omit per-record fixture labels, and AI access remains gated by `ISERVE_AI_ACCESS_POLICY` and `ISERVE_INTERNAL_QA_PROFILE_SLUGS`.
+- **Decision:** Remove the `ISERVE_INTERNAL_QA_DISCLOSURE` environment flag, the `/login` notice component and copy, login page wiring, and disclosure-only unit coverage. Update login-entry E2E coverage to assert the notice stays absent. Remove the flag from `.env.example` and `deploy/staging/.env.example`; keep paid-AI policy, allowlist, evidence policy and operator health visibility unchanged.
+- **Rationale / alternatives:** Removing the render path and config avoids a disabled dead flag and stale template setting. Keeping the notice as a hardcoded element would not satisfy the request and would add UI the owner no longer wants.
+- **Consequences:** `/login` no longer renders an internal QA notice in any environment. Existing `ISERVE_INTERNAL_QA_DISCLOSURE` values in deployed `.env` files are ignored as unknown keys and should be removed during routine operator cleanup. No academic, privacy, authorization or AI access rule changes.
+- **References:** `src/features/application/auth-page.tsx`, `src/app/(public)/login/page.tsx`, `src/infrastructure/config/env.ts`, `src/features/auth-ui/auth-copy.ts`, `e2e/unified-qa-disclosure.spec.ts`, `docs/DEPLOYMENT.md`.
+- **Supersedes / superseded by:** Retires the entry-disclosure portion of ADR-112; preserves ADR-112 result boundary, ADR-114 paid-AI policy and ADR-115 staging reset rules.
+
+### ADR-117 — Staging Initialization Seeds the Demonstration Banners (`INTERNAL`)
+
+- **Date / owner:** 2026-12-25; owner approved after a staging reset and initialization left the Student dashboard carousel empty.
+- **Context:** `ADR-065` seeded the three demonstration banners from the staging reset. The later split of reset (never seeds) and guarded initialization removed that step without moving it, so no workflow created banners.
+- **Decision:** `staging-init.ts --execute` calls the existing `seedBanners` after accounts, legal documents and shared content, with the QA Lecturer as owner. The seed runs only while `app.banners` is empty; `--plan` reports the planned banner inserts. Reset still seeds nothing.
+- **Rationale / alternatives:** Reusing the idempotent seed keeps one banner definition. Seeding from the reset was rejected because reset clears data only; a manual `seed-banners.ts --staging` step was rejected because it is easy to miss.
+- **Consequences:** A fresh initialization yields the three labelled demo banners in the staging Garage bucket. Deleting every banner and rerunning initialization recreates them; any remaining banner prevents this. Takes effect on staging after the next image deployment. Production stays unseeded.
+- **References:** [DEPLOYMENT.md](DEPLOYMENT.md) `Staging profile and guarded initialization`, [staging-init.ts](../scripts/database/staging-init.ts), [seed-banners.ts](../scripts/database/seed-banners.ts), [tests/database/staging-init.test.ts](../tests/database/staging-init.test.ts).
+- **Supersedes / superseded by:** Supersedes `ADR-065` clause 3; its other clauses stand.
+
+### ADR-118 — Open Practice to Every Active Student (`INTERNAL`)
+
+- **Date / owner:** 2026-12-25; requested by the project owner. The owner confirmed that the researcher agreed to releasing scores without in-app rubric approval and without an in-app consent step. That confirmation was relayed by the owner; no written researcher record is stored in the repository.
+- **Context:** Session creation, scoring and reporting required registered synthetic provenance, or an approved rubric plus recorded consent, and staging also limited AI use to listed QA profiles. None of these could be managed from the dashboard. Editing and republishing content created versions without provenance, so ordinary Students, and even QA accounts, could not start activities the Lecturer had published.
+- **Decision:**
+  1. **Provenance:** The application no longer reads or writes `synthetic_provenance`. New sessions store `synthetic = false`; existing flags are not relabeled.
+  2. **Rubric:** An AI configuration must still pin an existing, sealed rubric with criteria. `approved_at` no longer gates sessions, scoring or reporting, and no provisional label is shown.
+  3. **Consent:** The consent API, the Settings section, the worker rechecks and `ISERVE_PRIVACY_APPROVED` / `RESEARCH_CONSENT_POLICY_*` are removed. The registration page states that creating an account accepts processing as described in the linked Privacy Policy, without a checkbox.
+  4. **AI access:** `ISERVE_AI_ACCESS_POLICY` and `ISERVE_INTERNAL_QA_PROFILE_SLUGS` are removed. Authentication, role and active account status are still enforced on the server.
+  5. **Catch the Point:** Sessions that contain a True/False question return a correct/incorrect result per question and no final score, until the researcher supplies a formula. `HistoricalQuestion` gains the required nullable field `comprehensionResult`.
+  6. **Language Boost:** The session score is the plain average of the selected item pronunciation scores. A Lecturer-set item count, minimum score and attempt limit are required before a session can start.
+- **Rationale / alternatives:** Registering provenance on every publish would have kept a hidden gate on ordinary content. Adding approval screens was rejected by the owner as outside the application's scope. The earlier True/False formula was not reused because categorized packages hold one True/False question, so it could only yield 0 or 100.
+- **Consequences:** Any registered active Student can use paid AI, and the application has no per-Student usage cap; provider budget limits are an operator task. Previously withheld results stay withheld. Stored statistics need one recomputation after deployment ([DEPLOYMENT.md](DEPLOYMENT.md)). `synthetic_provenance` and `research_consents` stay in the database unused so rollback remains safe; dropping them needs a separate migration. CSV export stays limited to `synthetic = true` rows, so new sessions are not exported (`O-08`). Academic validation under `O-03`, `O-05` and `O-06`, and retention under `O-07`, remain open; the application no longer enforces them.
+- **References:** [implementation plan](feature/open-practice-access/implementation-plan.md), [post-execution](feature/open-practice-access/post-execution.md), [tests/integration/ordinary-student-activities.test.ts](../tests/integration/ordinary-student-activities.test.ts).
+- **Supersedes / superseded by:** Supersedes ADR-112 clauses 1–2, ADR-113 clauses 1, 2 and 5, ADR-114 clause 2, and the real-participant withholding in `ADR-072` / `ADR-087`. ADR-112 clauses 3–5, the remaining ADR-113 / ADR-114 clauses, `ADR-108` and `ADR-115` stand.
+
+### ADR-119 — Per-Account Sign-In Limit Instead of Shared Auth Buckets (`INTERNAL`)
+
+- **Date / owner:** 2026-12-25; approved by the project owner in-session.
+- **Context:** Without a trusted client address, Better Auth keeps one bucket per path for every caller: three sign-ins or sign-ups per ten seconds and five verification or recovery mails per minute. A class signing in together blocked itself. Limiting by address does not help, because a class usually shares one public address.
+- **Decision:**
+  1. The library limiter is off for `/sign-in/email`, `/sign-up/email`, `/send-verification-email`, `/request-password-reset` and `/reset-password`. Other paths keep their rules.
+  2. Sign-in allows ten wrong passwords per lower-cased email address in a fixed fifteen-minute window, then answers `429 RATE_LIMITED` with `Retry-After`. A slot is reserved before the password is checked and returned unless the answer is 401. Unknown addresses behave the same.
+  3. A successful sign-in or completed password reset clears the count. Refused attempts never extend the window. Google sign-in is unaffected.
+  4. The 60-second cooldown per email address on verification resend and recovery requests stays.
+  5. Volume limits per client address belong to the ingress and are configured by the project owner.
+  6. The shared database pool grows from 10 to 40 connections. Bun 1.3.14 runs plain queries inside other open transactions, or stalls, when concurrent work exceeds the pool. The former sign-up limit hid this.
+- **Rationale / alternatives:** Removing every limit was rejected because one password could then be guessed without bound. A database-backed counter was rejected for the pilot, consistent with `ADR-070`.
+- **Consequences:** Someone can deliberately lock an address for up to fifteen minutes; a password reset ends it. Counters are per process, reset on restart, and hold 10,000 addresses with oldest-entry eviction. The pool size lowers the driver risk but does not remove it: more than 40 concurrent operations can still fail. A driver-only reproduction passed on Bun 1.4.5, so a runtime upgrade is the durable fix and needs its own decision. All processes together must stay below PostgreSQL's 100 connections.
+- **References:** [cooldown.ts](../src/infrastructure/auth/cooldown.ts), [http.ts](../src/infrastructure/auth/http.ts), [database.ts](../src/infrastructure/auth/database.ts), [sign-in-limit.test.ts](../tests/auth/sign-in-limit.test.ts), [DEPLOYMENT.md](DEPLOYMENT.md).
+- **Supersedes / superseded by:** Supersedes the native per-path limits in `ADR-053` clause 7 and `ADR-054` clause 6, and refines `ADR-070` clause 4.
 
 ## 4. Future Decision Entry Template
 

@@ -12,7 +12,6 @@ import {
   computeConversationScore,
   type RubricCriterionSpec,
 } from '../../features/conversation/scoring';
-import { resolveSyntheticProvenance } from '../../features/conversation/synthetic-provenance';
 import {
   evaluateMixedAnswerAssessment,
   type ComprehensionSlotInput,
@@ -42,7 +41,6 @@ import {
   assessmentResults,
   learningUnitVersions,
   rubricCriteria,
-  rubricVersions,
   scenarioVersions,
   speechAssessments,
   temporaryEvidenceRefs,
@@ -61,13 +59,6 @@ import {
 } from '../../features/statistics/statistics-service';
 import { purgeSessionEvidence } from './cleanup-evidence';
 import { DEFAULT_ASSESSMENT_STALE_CLAIM_MS } from './assess-conversation';
-import {
-  assertProcessingPolicyAllowed,
-  checkProcessingPolicy,
-  markAssessmentWithheldByPolicy,
-  ProcessingPolicyRevokedError,
-} from './assessment-policy';
-import { resolveSessionEvidencePolicy } from '../../features/policy/evidence-policy';
 import {
   effectiveCapabilityProvider,
   recordedProvider,
@@ -138,7 +129,6 @@ interface ClaimedActivityContext {
   scenarioTitle: string;
   scenarioContext: Record<string, unknown>;
   unitTitle: string;
-  rubricApprovedAt: Date | null;
   synthetic: boolean;
   interactionStatus: string;
   endReason: string | null;
@@ -263,14 +253,6 @@ async function claimActivityAssessmentJob(
       .where(eq(learningUnitVersions.id, row.unit_version_id))
       .limit(1);
 
-    const [rubricVersion] = await tx
-      .select({
-        approvedAt: rubricVersions.approvedAt,
-      })
-      .from(rubricVersions)
-      .where(eq(rubricVersions.id, row.rubric_version_id))
-      .limit(1);
-
     // Every selected question slot must belong to this session's pinned
     // published configuration version; accepted answers are the only ones
     // that count, missing/unanswered slots stay missing.
@@ -353,7 +335,6 @@ async function claimActivityAssessmentJob(
           unknown
         >,
         unitTitle: unitVersion?.title ?? '',
-        rubricApprovedAt: rubricVersion?.approvedAt ?? null,
         synthetic: row.synthetic,
         interactionStatus: row.interaction_status,
         endReason: row.end_reason,
@@ -565,7 +546,6 @@ async function assessActivityAnswers(
     const pcmBytes = concatUint8Arrays(segment.pcmChunks, segment.byteSize);
 
     throwIfAborted(deps.signal);
-    await assertProcessingPolicyAllowed(deps.db, claimed.sessionId);
     throwIfAborted(deps.signal);
     try {
       const callResult = await deps.speechAdapter.assessSegment({
@@ -784,7 +764,6 @@ async function runBoundedActivityEvaluation(
       const startedAtMs = clock();
       const startedAt = new Date(startedAtMs);
 
-      await assertProcessingPolicyAllowed(deps.db, claimed.sessionId);
       throwIfAborted(deps.signal);
       let callResult: EvaluatorCallResult;
       try {
@@ -967,38 +946,6 @@ export async function processAssessActivityJob(
 
   try {
     throwIfAborted(deps.signal);
-    const processingPolicy = await checkProcessingPolicy(
-      deps.db,
-      claimed.sessionId,
-    );
-    if (!processingPolicy.allowed) {
-      const marked = await markAssessmentWithheldByPolicy(
-        deps.db,
-        claimed,
-        processingPolicy.withholdReason,
-      );
-      if (!marked) {
-        logger.warn(
-          {
-            reason: 'STALE_CLAIM',
-            withholdReason: processingPolicy.withholdReason,
-          },
-          'Stale worker did not own the assessment outcome',
-        );
-        return { outcome: 'already_terminal', status: null };
-      }
-      shouldPurgeEvidence = true;
-      await enqueueStatistics();
-      logger.info(
-        {
-          withholdReason: processingPolicy.withholdReason,
-          withheldPolicy: 'evidence-policy-v1',
-        },
-        'Activity assessment withheld by policy before processing',
-      );
-      return { outcome: 'withheld', resultId: claimed.resultId };
-    }
-
     if (claimed.criteria.length === 0) {
       const marked = await markActivityAssessmentFailed(
         deps.db,
@@ -1063,169 +1010,31 @@ export async function processAssessActivityJob(
           throwIfAborted(deps.signal);
         }
       }
-      const provenance = await resolveSyntheticProvenance(deps.db, {
-        activityType: 'activity',
-        unitVersionId: claimed.unitVersionId,
-        scenarioVersionId: claimed.scenarioVersionId,
-        configurationVersionId: claimed.configurationVersionId,
-        aiConfigurationVersionId: claimed.aiConfigurationVersionId,
-        rubricVersionId: claimed.rubricVersionId,
-      });
       throwIfAborted(deps.signal);
       const finalResult = evaluateMixedAnswerAssessment({
-        synthetic: claimed.synthetic,
-        policyCheck: { provenance, rubricApprovedAt: claimed.rubricApprovedAt },
         interactionStatus: claimed.interactionStatus,
         endReason: claimed.endReason,
         slots: slotInputs,
         speechEvidenceCount: claimed.speechEvidenceCount,
       });
-      const postProcessingPolicy = await checkProcessingPolicy(
-        deps.db,
-        claimed.sessionId,
-      );
-      if (!postProcessingPolicy.allowed) {
-        const marked = await markAssessmentWithheldByPolicy(
-          deps.db,
-          claimed,
-          postProcessingPolicy.withholdReason,
-        );
-        if (!marked) {
-          return { outcome: 'already_terminal', status: null };
-        }
-        shouldPurgeEvidence = true;
-        await enqueueStatistics();
-        logger.info(
-          {
-            withholdReason: postProcessingPolicy.withholdReason,
-            withheldPolicy: 'evidence-policy-v1',
-          },
-          'Activity assessment withheld by policy before commit',
-        );
-        return { outcome: 'withheld', resultId: claimed.resultId };
-      }
-      if (finalResult.kind === 'withheld') {
-        throwIfAborted(deps.signal);
-        const marked = await markActivityAssessmentWithheld(
-          deps.db,
-          claimed,
-          finalResult,
-        );
-        if (!marked) {
-          return { outcome: 'already_terminal', status: null };
-        }
-        // Withheld is terminal: purge temporary evidence and refresh
-        // statistics just like other terminal outcomes.
-        shouldPurgeEvidence = true;
-        await enqueueStatistics();
-        logger.info(
-          { reason: finalResult.reason },
-          'Mixed-answer activity assessment withheld',
-        );
-        return { outcome: 'withheld', resultId: claimed.resultId };
-      }
-
       throwIfAborted(deps.signal);
-      const mixedOutcome = await deps.db.transaction(async (tx) => {
-        throwIfAborted(deps.signal);
-        await tx.execute(
-          sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
-        );
-        const locked = await tx.execute<{
-          assessed_at: Date | null;
-          processing_revision: number | string;
-        }>(sql`
-          SELECT assessed_at, processing_revision
-            FROM app.assessment_results
-           WHERE id = ${claimed.resultId}
-           FOR UPDATE
-        `);
-        const current = locked[0];
-        if (
-          !current ||
-          current.assessed_at !== null ||
-          Number(current.processing_revision) !== claimed.processingRevision
-        ) {
-          return { kind: 'stale' as const };
-        }
-        throwIfAborted(deps.signal);
-        const policy = await resolveSessionEvidencePolicy(
-          tx,
-          claimed.sessionId,
-        );
-        const withholdReason = policy?.decision.processing.allowed
-          ? null
-          : (policy?.decision.processing.withholdReason ??
-            'provenance_unverified');
-        if (withholdReason) {
-          const now = new Date();
-          await tx
-            .update(assessmentResults)
-            .set({
-              status: 'withheld',
-              finalScore: null,
-              weightedMean: null,
-              cefrLevel: null,
-              feedbackStatus: 'not_applicable',
-              feedback: null,
-              feedbackLanguage: null,
-              assessedAt: now,
-              ...terminalAssessmentStatisticsRevision,
-              feedbackAt: now,
-              failureCode: null,
-              scoreDetails: {
-                withheldReason: withholdReason,
-                withheldPolicy: 'evidence-policy-v1',
-              },
-            })
-            .where(eq(assessmentResults.id, claimed.resultId));
-          return { kind: 'withheld' as const, reason: withholdReason };
-        }
-        const now = new Date();
-        await tx
-          .update(assessmentResults)
-          .set({
-            status: 'completed',
-            finalScore: finalResult.finalScore,
-            weightedMean: finalResult.weightedMean,
-            cefrLevel: null,
-            feedbackStatus: 'not_applicable',
-            feedback: null,
-            feedbackLanguage: null,
-            assessedAt: now,
-            ...terminalAssessmentStatisticsRevision,
-            feedbackAt: now,
-            scoreDetails: finalResult.scoreDetails,
-            failureCode: null,
-          })
-          .where(eq(assessmentResults.id, claimed.resultId));
-        return { kind: 'committed' as const };
-      });
-
-      if (mixedOutcome.kind === 'stale') {
+      const marked = await markActivityAssessmentWithheld(
+        deps.db,
+        claimed,
+        finalResult,
+      );
+      if (!marked) {
         return { outcome: 'already_terminal', status: null };
       }
+      // Withheld is terminal: purge temporary evidence and refresh
+      // statistics just like other terminal outcomes.
       shouldPurgeEvidence = true;
       await enqueueStatistics();
-      if (mixedOutcome.kind === 'withheld') {
-        logger.info(
-          {
-            withholdReason: mixedOutcome.reason,
-            withheldPolicy: 'evidence-policy-v1',
-          },
-          'Activity mixed-answer assessment withheld by policy at commit',
-        );
-        return { outcome: 'withheld', resultId: claimed.resultId };
-      }
       logger.info(
-        { policyId: finalResult.scoreDetails.policyId },
-        'Synthetic-only provisional mixed-answer assessment committed',
+        { reason: finalResult.reason },
+        'Mixed-answer activity assessment withheld',
       );
-      return {
-        outcome: 'completed',
-        resultId: claimed.resultId,
-        cefrLevel: '',
-      };
+      return { outcome: 'withheld', resultId: claimed.resultId };
     }
 
     const evidence = await deps.evidenceStore.loadSessionEvidence(
@@ -1337,35 +1146,6 @@ export async function processAssessActivityJob(
       }
 
       throwIfAborted(deps.signal);
-      const policy = await resolveSessionEvidencePolicy(tx, claimed.sessionId);
-      const withholdReason = policy?.decision.processing.allowed
-        ? null
-        : (policy?.decision.processing.withholdReason ??
-          'provenance_unverified');
-      if (withholdReason) {
-        const now = new Date();
-        await tx
-          .update(assessmentResults)
-          .set({
-            status: 'withheld',
-            finalScore: null,
-            weightedMean: null,
-            cefrLevel: null,
-            feedbackStatus: 'not_applicable',
-            feedback: null,
-            feedbackLanguage: null,
-            assessedAt: now,
-            ...terminalAssessmentStatisticsRevision,
-            feedbackAt: now,
-            failureCode: null,
-            scoreDetails: {
-              withheldReason: withholdReason,
-              withheldPolicy: 'evidence-policy-v1',
-            },
-          })
-          .where(eq(assessmentResults.id, claimed.resultId));
-        return { kind: 'withheld' as const, reason: withholdReason };
-      }
 
       await tx.insert(assessmentDimensionResults).values(
         scoreOutcome.dimensionScores.map((dim) => ({
@@ -1414,17 +1194,6 @@ export async function processAssessActivityJob(
 
     await enqueueStatistics();
 
-    if (commitOutcome.kind === 'withheld') {
-      logger.info(
-        {
-          withholdReason: commitOutcome.reason,
-          withheldPolicy: 'evidence-policy-v1',
-        },
-        'Activity assessment withheld by policy at commit',
-      );
-      return { outcome: 'withheld', resultId: claimed.resultId };
-    }
-
     logger.info(
       {
         status: scoreOutcome.status,
@@ -1443,30 +1212,6 @@ export async function processAssessActivityJob(
     };
   } catch (error) {
     clearInterval(claimHeartbeat);
-    if (error instanceof ProcessingPolicyRevokedError) {
-      const marked = await markAssessmentWithheldByPolicy(
-        deps.db,
-        claimed,
-        error.withholdReason,
-      );
-      if (!marked) {
-        logger.warn(
-          { reason: 'STALE_CLAIM', withholdReason: error.withholdReason },
-          'Stale worker did not own the assessment outcome',
-        );
-        return { outcome: 'already_terminal', status: null };
-      }
-      shouldPurgeEvidence = true;
-      await enqueueStatistics();
-      logger.info(
-        {
-          withholdReason: error.withholdReason,
-          withheldPolicy: 'evidence-policy-v1',
-        },
-        'Activity assessment withheld by policy before provider call',
-      );
-      return { outcome: 'withheld', resultId: claimed.resultId };
-    }
     try {
       await deps.db
         .update(assessmentResults)

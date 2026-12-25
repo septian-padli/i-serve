@@ -44,13 +44,13 @@ operations:
       capability: password recovery request,
       libraryClient: requestPasswordReset,
       requirements: [FR-106],
-      guard: 'Generic 200 for known and unknown addresses; 60-second per-address in-memory cooldown plus native per-path rate limit; Brevo delivery through the shared Mailer; 30-minute single-use token; no secrets in logs.',
+      guard: 'Generic 200 for known and unknown addresses; 60-second per-address in-memory cooldown; Brevo delivery through the shared Mailer; 30-minute single-use token; no secrets in logs.',
     }
   - {
       capability: password reset,
       libraryClient: resetPassword,
       requirements: [FR-106],
-      guard: 'Generic response; native per-path rate limit; 30-minute single-use token consumed once; revoke every session for the user; inactive account stays inactive; no secrets in logs.',
+      guard: 'Generic response; 30-minute single-use token consumed once; revoke every session for the user; inactive account stays inactive; no secrets in logs.',
     }
   - {
       capability: password change and session management,

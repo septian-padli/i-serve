@@ -12,6 +12,7 @@ import { ensureStudentProfile } from '../../features/identity/profile';
 import { sendSignInMethodChangeEmail } from '../../features/account-security/mailer';
 import { sendEmailVerificationEmail } from '../../features/email-verification/mailer';
 import { sendPasswordResetEmail } from '../../features/password-recovery/mailer';
+import { clearLoginFailures } from './cooldown';
 import { closeAuthDatabase, getAuthDb } from './database';
 import { isAuthoritativeGoogleEmail } from './google-identity';
 
@@ -88,6 +89,8 @@ function createAuth(): AuthService {
       disableSignUp: false,
       resetPasswordTokenExpiresIn: 60 * 30,
       revokeSessionsOnPasswordReset: AUTH_SESSION_POLICY.revokeOnPasswordReset,
+      // The address owner just proved access, so end any sign-in lockout.
+      onPasswordReset: async ({ user }) => clearLoginFailures(user.email),
       sendResetPassword: async ({ user, token }) => {
         await sendPasswordResetEmail({
           userId: user.id,
@@ -141,39 +144,15 @@ function createAuth(): AuthService {
       max: 100,
       customRules: {
         '/ok': { window: 10, max: 2 },
-        '/send-verification-email': { window: 60, max: 5 },
-        /**
-         * `bun test tests/auth` runs every file in one process, so the library's
-         * default `/sign-up` and `/sign-in` rule (3 per 10 seconds) throttles
-         * unrelated tests that create fixture accounts, producing a flaky 429.
-         * Relax only the HTTP throttle under `NODE_ENV=test`; production and
-         * development keep the library defaults, and the limiter mechanism is
-         * still exercised by the `/ok` rule above and the forwarded-header test.
-         */
-        ...(process.env.NODE_ENV === 'test'
-          ? {
-              '/sign-up/email': { window: 10, max: 1_000 },
-              '/sign-in/email': { window: 10, max: 1_000 },
-              // The resend suite clears its own 60-second cooldown between
-              // tests; the per-path throttle would otherwise accumulate across
-              // files sharing one process. Production keeps 5 per minute.
-              '/send-verification-email': { window: 10, max: 1_000 },
-            }
-          : {}),
-        '/request-password-reset': { window: 60, max: 5 },
-        '/reset-password': { window: 60, max: 10 },
-        /**
-         * Recovery paths share one process-wide per-path bucket across every
-         * test file, so the same `NODE_ENV=test` relaxation keeps the recovery
-         * suite from throttling itself. Production and development keep the
-         * 5/10 per 60 seconds rules above.
-         */
-        ...(process.env.NODE_ENV === 'test'
-          ? {
-              '/request-password-reset': { window: 10, max: 1_000 },
-              '/reset-password': { window: 10, max: 1_000 },
-            }
-          : {}),
+        // These paths would share one bucket between every caller, so a class
+        // signing in together would block itself (ADR-119). `http.ts` limits
+        // wrong passwords and mail delivery per email address instead; volume
+        // limits per client address belong to the ingress.
+        '/sign-in/email': false,
+        '/sign-up/email': false,
+        '/send-verification-email': false,
+        '/request-password-reset': false,
+        '/reset-password': false,
       },
     },
     trustedOrigins: [environment.BETTER_AUTH_URL],

@@ -48,6 +48,7 @@ export function consumeAuthCooldown(
 export function resetAuthCooldowns(): void {
   entries.clear();
   buckets.clear();
+  loginBuckets.clear();
 }
 
 export interface AuthRateLimitPolicy {
@@ -63,8 +64,13 @@ interface RateLimitBucket {
 }
 
 const buckets = new Map<string, RateLimitBucket>();
+// Separate store: a flood of sign-in addresses must not evict other buckets.
+const loginBuckets = new Map<string, RateLimitBucket>();
 
-function pruneRateLimitBuckets(now: number): void {
+function pruneRateLimitBuckets(
+  buckets: Map<string, RateLimitBucket>,
+  now: number,
+): void {
   if (buckets.size < MAX_ENTRIES) return;
   for (const [existingKey, bucket] of buckets) {
     if (now - bucket.windowStart >= bucket.windowMs) {
@@ -98,7 +104,7 @@ export function consumeAuthRateLimit(
     key.length > MAX_KEY_LENGTH ? key.slice(0, MAX_KEY_LENGTH) : key;
   const existing = buckets.get(boundedKey);
   if (!existing || now - existing.windowStart >= policy.windowMs) {
-    pruneRateLimitBuckets(now);
+    pruneRateLimitBuckets(buckets, now);
     buckets.set(boundedKey, {
       windowStart: now,
       windowMs: policy.windowMs,
@@ -109,4 +115,66 @@ export function consumeAuthRateLimit(
   if (existing.count >= policy.max) return false;
   existing.count += 1;
   return true;
+}
+
+/** Wrong passwords admitted per email address inside one fixed window. */
+export const LOGIN_FAILURE_POLICY: AuthRateLimitPolicy = {
+  max: 10,
+  windowMs: 15 * 60_000,
+};
+
+function loginKey(email: string): string {
+  return email.toLowerCase().slice(0, MAX_KEY_LENGTH);
+}
+
+export type LoginAttempt =
+  | { allowed: false; retryAfterSeconds: number }
+  | {
+      allowed: true;
+      /** Returns the reserved slot when the password was not wrong. */
+      release: () => void;
+    };
+
+/**
+ * Reserves one wrong-password slot for `email` before the password is checked,
+ * so parallel guesses cannot pass the limit together. The window starts at the
+ * first reservation and is never extended by later or refused attempts.
+ */
+export function beginLoginAttempt(
+  email: string,
+  now: number = Date.now(),
+): LoginAttempt {
+  const { max, windowMs } = LOGIN_FAILURE_POLICY;
+  const key = loginKey(email);
+  let bucket = loginBuckets.get(key);
+  if (!bucket || now - bucket.windowStart >= windowMs) {
+    loginBuckets.delete(key);
+    pruneRateLimitBuckets(loginBuckets, now);
+    bucket = { windowStart: now, windowMs, count: 0 };
+    loginBuckets.set(key, bucket);
+  }
+  if (bucket.count >= max) {
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.ceil(
+        (bucket.windowStart + windowMs - now) / 1000,
+      ),
+    };
+  }
+  bucket.count += 1;
+  const reserved = bucket;
+  return {
+    allowed: true,
+    release: () => {
+      reserved.count -= 1;
+      if (reserved.count === 0 && loginBuckets.get(key) === reserved) {
+        loginBuckets.delete(key);
+      }
+    },
+  };
+}
+
+/** Forgets wrong passwords after a successful sign-in or password reset. */
+export function clearLoginFailures(email: string): void {
+  loginBuckets.delete(loginKey(email));
 }

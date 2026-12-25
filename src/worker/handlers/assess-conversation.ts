@@ -57,13 +57,6 @@ import {
   terminalAssessmentStatisticsRevision,
 } from '../../features/statistics/statistics-service';
 import { purgeSessionEvidence } from './cleanup-evidence';
-import {
-  assertProcessingPolicyAllowed,
-  checkProcessingPolicy,
-  markAssessmentWithheldByPolicy,
-  ProcessingPolicyRevokedError,
-} from './assessment-policy';
-import { resolveSessionEvidencePolicy } from '../../features/policy/evidence-policy';
 
 type AppDb = DatabaseClient['db'];
 
@@ -447,7 +440,6 @@ async function assessSpeechSegments(
     const pcmBytes = concatUint8Arrays(segment.pcmChunks, segment.byteSize);
 
     throwIfAborted(deps.signal);
-    await assertProcessingPolicyAllowed(deps.db, claimed.sessionId);
     throwIfAborted(deps.signal);
     let callResult: SpeechAssessmentCallResult;
     try {
@@ -644,7 +636,6 @@ async function runBoundedEvaluation(
       const startedAtMs = clock();
       const startedAt = new Date(startedAtMs);
 
-      await assertProcessingPolicyAllowed(deps.db, claimed.sessionId);
       throwIfAborted(deps.signal);
       let callResult: EvaluatorCallResult;
       try {
@@ -827,38 +818,6 @@ export async function processAssessConversationJob(
 
   try {
     throwIfAborted(deps.signal);
-    const processingPolicy = await checkProcessingPolicy(
-      deps.db,
-      claimed.sessionId,
-    );
-    if (!processingPolicy.allowed) {
-      const marked = await markAssessmentWithheldByPolicy(
-        deps.db,
-        claimed,
-        processingPolicy.withholdReason,
-      );
-      if (!marked) {
-        logger.warn(
-          {
-            reason: 'STALE_CLAIM',
-            withholdReason: processingPolicy.withholdReason,
-          },
-          'Stale worker did not own the assessment outcome',
-        );
-        return { outcome: 'already_terminal', status: null };
-      }
-      shouldPurgeEvidence = true;
-      await enqueueStatistics();
-      logger.info(
-        {
-          withholdReason: processingPolicy.withholdReason,
-          withheldPolicy: 'evidence-policy-v1',
-        },
-        'Conversation assessment withheld by policy before processing',
-      );
-      return { outcome: 'withheld', resultId: claimed.resultId };
-    }
-
     const evidence = await deps.evidenceStore.loadSessionEvidence(
       claimed.sessionId,
     );
@@ -1000,35 +959,6 @@ export async function processAssessConversationJob(
       }
 
       throwIfAborted(deps.signal);
-      const policy = await resolveSessionEvidencePolicy(tx, claimed.sessionId);
-      const withholdReason = policy?.decision.processing.allowed
-        ? null
-        : (policy?.decision.processing.withholdReason ??
-          'provenance_unverified');
-      if (withholdReason) {
-        const now = new Date();
-        await tx
-          .update(assessmentResults)
-          .set({
-            status: 'withheld',
-            finalScore: null,
-            weightedMean: null,
-            cefrLevel: null,
-            feedbackStatus: 'not_applicable',
-            feedback: null,
-            feedbackLanguage: null,
-            assessedAt: now,
-            ...terminalAssessmentStatisticsRevision,
-            feedbackAt: now,
-            failureCode: null,
-            scoreDetails: {
-              withheldReason: withholdReason,
-              withheldPolicy: 'evidence-policy-v1',
-            },
-          })
-          .where(eq(assessmentResults.id, claimed.resultId));
-        return { kind: 'withheld' as const, reason: withholdReason };
-      }
 
       await tx.insert(assessmentDimensionResults).values(
         scoreOutcome.dimensionScores.map((dim) => ({
@@ -1076,17 +1006,6 @@ export async function processAssessConversationJob(
 
     await enqueueStatistics();
 
-    if (commitOutcome.kind === 'withheld') {
-      logger.info(
-        {
-          withholdReason: commitOutcome.reason,
-          withheldPolicy: 'evidence-policy-v1',
-        },
-        'Conversation assessment withheld by policy at commit',
-      );
-      return { outcome: 'withheld', resultId: claimed.resultId };
-    }
-
     logger.info(
       {
         status: scoreOutcome.status,
@@ -1105,30 +1024,6 @@ export async function processAssessConversationJob(
     };
   } catch (error) {
     clearInterval(claimHeartbeat);
-    if (error instanceof ProcessingPolicyRevokedError) {
-      const marked = await markAssessmentWithheldByPolicy(
-        deps.db,
-        claimed,
-        error.withholdReason,
-      );
-      if (!marked) {
-        logger.warn(
-          { reason: 'STALE_CLAIM', withholdReason: error.withholdReason },
-          'Stale worker did not own the assessment outcome',
-        );
-        return { outcome: 'already_terminal', status: null };
-      }
-      shouldPurgeEvidence = true;
-      await enqueueStatistics();
-      logger.info(
-        {
-          withholdReason: error.withholdReason,
-          withheldPolicy: 'evidence-policy-v1',
-        },
-        'Conversation assessment withheld by policy before provider call',
-      );
-      return { outcome: 'withheld', resultId: claimed.resultId };
-    }
     try {
       await deps.db
         .update(assessmentResults)

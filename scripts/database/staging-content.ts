@@ -3,8 +3,6 @@ import {
   QUESTION_CATEGORY_QUORUM,
   type Material,
 } from '../../src/contracts/dto';
-import { resolveSyntheticProvenance } from '../../src/features/conversation/synthetic-provenance';
-import { assertConversationCreationAllowed } from '../../src/features/conversation/policy-gate';
 import {
   CATEGORY_ORDER,
   hasReviewedQuestionAudio,
@@ -379,11 +377,6 @@ export interface StagingQaActivityEvidence {
   publishedVersionSealed: boolean;
   targetVersionSealed: boolean;
   syntheticMarker: boolean;
-  syntheticProvenance:
-    'authorized' | 'unknown' | 'contradictory' | 'not_applicable';
-  syntheticContent: boolean;
-  policyGateAllowsSyntheticSession: boolean | null;
-  rubricApproved: boolean;
   questionBankMode: string | null;
   catalogDiscoverable: boolean;
   readinessIssues: ReadinessIssue[];
@@ -401,12 +394,6 @@ export interface StagingQaQaReadiness {
   reasons: string[];
 }
 
-export interface StagingQaParticipantReadiness {
-  runnable: false;
-  state: 'withheld';
-  reasons: string[];
-}
-
 export interface StagingQaActivityReadinessRow {
   unitSlug: string;
   unitTitle: string | null;
@@ -416,7 +403,6 @@ export interface StagingQaActivityReadinessRow {
   availableContent: StagingQaAvailableContent;
   missingPrerequisites: string[];
   qaReadiness: StagingQaQaReadiness;
-  participantReadiness: StagingQaParticipantReadiness;
   evidence: StagingQaActivityEvidence;
   errors: string[];
 }
@@ -623,8 +609,6 @@ interface RubricState {
   aiSealed: boolean;
   rubricVersionId: string | null;
   rubricSealed: boolean;
-  rubricApproved: boolean;
-  rubricApprovedAt: Date | null;
 }
 
 async function loadRubricState(
@@ -637,8 +621,6 @@ async function loadRubricState(
       aiSealed: false,
       rubricVersionId: null,
       rubricSealed: false,
-      rubricApproved: false,
-      rubricApprovedAt: null,
     };
   }
   const [ai] = await db
@@ -655,8 +637,6 @@ async function loadRubricState(
       aiSealed: false,
       rubricVersionId: null,
       rubricSealed: false,
-      rubricApproved: false,
-      rubricApprovedAt: null,
     };
   }
   const [rubric] = ai.rubricVersionId
@@ -664,7 +644,6 @@ async function loadRubricState(
         .select({
           id: rubricVersions.id,
           sealedAt: rubricVersions.sealedAt,
-          approvedAt: rubricVersions.approvedAt,
         })
         .from(rubricVersions)
         .where(eq(rubricVersions.id, ai.rubricVersionId))
@@ -675,8 +654,6 @@ async function loadRubricState(
     aiSealed: Boolean(ai.sealedAt),
     rubricVersionId: rubric?.id ?? ai.rubricVersionId,
     rubricSealed: Boolean(rubric?.sealedAt),
-    rubricApproved: Boolean(rubric?.approvedAt),
-    rubricApprovedAt: rubric?.approvedAt ?? null,
   };
 }
 
@@ -715,16 +692,6 @@ async function linkedAssetIssues(
 ): Promise<string[]> {
   const ids = await findUnreadyLinkedAssetIds(db, owner);
   return ids.map((id) => `${ownerLabel} has unready linked asset ${id}`);
-}
-
-function participantReasonsFor(rubricApproved: boolean): string[] {
-  const reasons = new Set<string>(STAGING_QA_OPEN_POLICY_IDS);
-  if (!rubricApproved) reasons.add('rubric_not_approved');
-  if (process.env.ISERVE_PRIVACY_APPROVED !== 'true') {
-    reasons.add('privacy_not_approved');
-  }
-  reasons.add('research_consent_required');
-  return [...reasons];
 }
 
 const EXPECTED_ACTIVITY_DRAFT_BLOCKERS = new Set([
@@ -969,10 +936,6 @@ async function evaluateActivityReadinessRow(
     publishedVersionSealed: Boolean(publishedVersion?.sealedAt),
     targetVersionSealed: Boolean(targetVersion?.sealedAt),
     syntheticMarker: ctx.syntheticMarker,
-    syntheticProvenance: 'not_applicable',
-    syntheticContent: false,
-    policyGateAllowsSyntheticSession: null,
-    rubricApproved: false,
     questionBankMode: ctx.existingQuestionBankMode,
     catalogDiscoverable: ctx.catalogDiscoverable,
     readinessIssues: ctx.existingIssues,
@@ -997,7 +960,6 @@ async function evaluateActivityReadinessRow(
 
   let qaReasons: string[] = [];
   let qaState: StagingQaQaReadiness['state'] = 'missing';
-  let rubricApproved = false;
 
   if (activityType === 'conversation') {
     if (!config) missingPrerequisites.add('configuration_missing');
@@ -1077,8 +1039,6 @@ async function evaluateActivityReadinessRow(
       targetVersion?.aiConfigurationVersionId ??
       null;
     const rubricState = await loadRubricState(db, aiConfigurationVersionId);
-    rubricApproved = rubricState.rubricApproved;
-    evidence.rubricApproved = rubricApproved;
 
     let aiBindingValid = false;
     if (publishedVersion) {
@@ -1101,52 +1061,18 @@ async function evaluateActivityReadinessRow(
       }
     }
 
-    let syntheticContent = false;
-    let provenanceStatus: StagingQaActivityEvidence['syntheticProvenance'] =
-      'unknown';
-    let policyGateAllowsSyntheticSession: boolean | null = null;
     if (
-      unitVersionId &&
-      scenarioVersionId &&
-      publishedVersion?.sealedAt &&
-      publishedVersion.aiConfigurationVersionId &&
-      rubricState.rubricVersionId &&
-      rubricState.rubricSealed
+      !unitVersionId ||
+      !scenarioVersionId ||
+      !publishedVersion?.sealedAt ||
+      !publishedVersion.aiConfigurationVersionId ||
+      !rubricState.rubricVersionId ||
+      !rubricState.rubricSealed
     ) {
-      const provenance = await resolveSyntheticProvenance(db, {
-        activityType: 'conversation',
-        unitVersionId,
-        scenarioVersionId,
-        configurationVersionId: publishedVersion.id,
-        aiConfigurationVersionId: publishedVersion.aiConfigurationVersionId,
-        rubricVersionId: rubricState.rubricVersionId,
-      });
-      provenanceStatus = provenance.status;
-      syntheticContent =
-        provenance.status === 'authorized' && provenance.synthetic;
-      const gate = assertConversationCreationAllowed({
-        provenance,
-        rubricApprovedAt: rubricState.rubricApprovedAt,
-      });
-      policyGateAllowsSyntheticSession = gate.ok && gate.synthetic;
-      if (!gate.ok) {
-        errors.push(
-          `${rowLabel} fails synthetic policy gate: ${gate.failure.code} — ${gate.failure.detail}`,
-        );
-      } else if (!gate.synthetic) {
-        errors.push(
-          `${rowLabel} synthetic provenance is not authorized for synthetic QA sessions`,
-        );
-      }
-    } else {
       errors.push(
-        `${rowLabel} lacks the sealed unit/scenario/configuration/AI/rubric tuple required for synthetic provenance`,
+        `${rowLabel} lacks the sealed unit/scenario/configuration/AI/rubric versions required to start a session`,
       );
     }
-    evidence.syntheticProvenance = provenanceStatus;
-    evidence.syntheticContent = syntheticContent;
-    evidence.policyGateAllowsSyntheticSession =
-      policyGateAllowsSyntheticSession;
 
     if (!conversationRow) {
       errors.push(`${rowLabel} subtype configuration is missing`);
@@ -1198,18 +1124,9 @@ async function evaluateActivityReadinessRow(
     ) {
       qaReasons.push('ai_configuration_invalid');
     }
-    if (provenanceStatus !== 'authorized' || !syntheticContent) {
-      qaReasons.push('synthetic_provenance_missing');
-    }
-    if (policyGateAllowsSyntheticSession === false) {
-      qaReasons.push('synthetic_policy_gate_rejected');
-    }
     if (!ctx.catalogDiscoverable) qaReasons.push('catalog_not_discoverable');
     if (!ctx.syntheticMarker) qaReasons.push('missing_synthetic_label');
 
-    if (!syntheticContent) {
-      missingPrerequisites.add('missing_synthetic_provenance');
-    }
     if (conversationRow) {
       for (const issue of convIssues) {
         missingPrerequisites.add(issue.code.toLowerCase());
@@ -1371,14 +1288,6 @@ async function evaluateActivityReadinessRow(
     if (audioAssetErrors.length > 0) {
       missingPrerequisites.add('unready_audio_asset');
     }
-    if (targetVersion && spoken) {
-      const rubricState = await loadRubricState(
-        db,
-        targetVersion.aiConfigurationVersionId,
-      );
-      rubricApproved = rubricState.rubricApproved;
-      evidence.rubricApproved = rubricApproved;
-    }
     qaReasons = [];
     if (!config) qaReasons.push('configuration_missing');
     else if (!targetVersion) qaReasons.push('version_missing');
@@ -1504,14 +1413,6 @@ async function evaluateActivityReadinessRow(
     if (audioAssetErrors.length > 0) {
       missingPrerequisites.add('unready_audio_asset');
     }
-    if (targetVersion && vocabRow) {
-      const rubricState = await loadRubricState(
-        db,
-        targetVersion.aiConfigurationVersionId,
-      );
-      rubricApproved = rubricState.rubricApproved;
-      evidence.rubricApproved = rubricApproved;
-    }
     qaReasons = [];
     if (!config) qaReasons.push('configuration_missing');
     else if (!targetVersion) qaReasons.push('version_missing');
@@ -1543,11 +1444,6 @@ async function evaluateActivityReadinessRow(
     state: qaState,
     reasons: qaReasons,
   };
-  const participantReadiness: StagingQaParticipantReadiness = {
-    runnable: false,
-    state: 'withheld',
-    reasons: participantReasonsFor(rubricApproved),
-  };
 
   return {
     unitSlug: unitSpec.slug,
@@ -1558,7 +1454,6 @@ async function evaluateActivityReadinessRow(
     availableContent,
     missingPrerequisites: [...missingPrerequisites],
     qaReadiness,
-    participantReadiness,
     evidence,
     errors: [...new Set(errors)],
   };
@@ -1876,35 +1771,6 @@ async function inspectExistingUnit(
                   message:
                     'Published Conversation AI bundle has no sealed rubric version.',
                 });
-              } else if (
-                unitVersion &&
-                scenario.publishedVersionId &&
-                unitVersion.unitId === unit.id
-              ) {
-                const provenance = await resolveSyntheticProvenance(db, {
-                  activityType: 'conversation',
-                  unitVersionId: unitVersion.id,
-                  scenarioVersionId: scenario.publishedVersionId,
-                  configurationVersionId: publishedVersion.id,
-                  aiConfigurationVersionId: aiId,
-                  rubricVersionId: rubricState.rubricVersionId,
-                });
-                if (
-                  provenance.status !== 'authorized' ||
-                  !provenance.synthetic
-                ) {
-                  conflict({
-                    scenarioSlug: scenarioSpec.slug,
-                    activityType,
-                    code:
-                      provenance.status === 'contradictory'
-                        ? 'SYNTHETIC_PROVENANCE_CONTRADICTORY'
-                        : 'SYNTHETIC_PROVENANCE_MISSING',
-                    path: `units.${spec.slug}.scenarios.${scenarioSpec.slug}.activities.conversation`,
-                    message:
-                      'Published Conversation lacks authorized server-owned synthetic provenance for its exact sealed version tuple.',
-                  });
-                }
               }
             }
           }
@@ -2011,8 +1877,8 @@ async function inspectExistingUnit(
 /**
  * Evaluates every expected Unit/Scenario/Activity for the internal-QA staging
  * profile. DB existence alone is never treated as Student-openable: catalog
- * projection, published/ sealed pointers, configuration validity, synthetic
- * provenance and the conversation policy gate all participate.
+ * projection, published/sealed pointers and configuration validity all
+ * participate.
  */
 export async function evaluateStagingQaContentReadiness(
   db: DbClient,
@@ -2604,8 +2470,7 @@ export async function previewStagingQaContentInitialization(
  * Reuses the authoritative Unit 2 / Unit 5 fixture path without generating
  * practice history, assessment history, analytics, consent, banners or
  * approved participant records. Sealed conversation versions are published
- * with server-owned synthetic provenance by `seedUnit`; Catch the Point and
- * Vocab Focus stay draft until their academic/audio prerequisites are
+ * by `seedUnit`; Catch the Point and Vocab Focus stay draft until their academic/audio prerequisites are
  * approved. Existing complete Units are preserved; partial/corrupt existing
  * content blocks with a structured conflict instead of being overwritten.
  */

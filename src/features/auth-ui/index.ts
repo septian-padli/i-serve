@@ -7,7 +7,6 @@ export {
   AuthOAuthNotice,
   type AuthOAuthNoticeProps,
 } from './auth-oauth-notice';
-export { InternalQaNotice } from './internal-qa-notice';
 export {
   AuthUnavailablePanel,
   type AuthUnavailablePanelProps,
@@ -43,6 +42,7 @@ export { classifyAuthLinkToken, type AuthLinkTokenState } from './token-state';
 export { getAuthCopy, type AuthCopy } from './auth-copy';
 export {
   registrationUnavailableError,
+  signInLimitedError,
   resendOutcomeForStatus,
   type ResendOutcome,
 } from './status-mapping';

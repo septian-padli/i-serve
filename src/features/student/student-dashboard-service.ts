@@ -26,7 +26,6 @@ import {
 } from '../../contracts/dto';
 import type { DomainFailure } from '../conversation/policy-gate';
 import { buildSessionStatus } from '../conversation/session-read';
-import { reportingEligibilitySql } from '../policy/reporting-eligibility';
 import { projectRowToStatisticsView } from '../statistics/statistics-service';
 
 type AppDb = DatabaseClient['db'];
@@ -139,7 +138,6 @@ export async function getStudentDashboard(
   }
   const projectionSlugs = projectionRequest.slugs;
   const calculatedAt = new Date().toISOString();
-  const reportingEligibility = reportingEligibilitySql();
   const result = await db.transaction(async (tx) => {
     await tx.execute(sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ`);
 
@@ -504,7 +502,6 @@ export async function getStudentDashboard(
         FROM app.practice_sessions ps
         LEFT JOIN app.assessment_results ar ON ar.session_id = ps.id
        WHERE ps.student_id = ${studentId}
-         AND ps.id IN (SELECT id FROM app.practice_sessions WHERE ${reportingEligibility})
     `);
     const sessionCount = Number(outcomeRow?.session_count ?? 0);
     const scoredCount = Number(outcomeRow?.scored_count ?? 0);

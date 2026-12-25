@@ -217,11 +217,23 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
       ),
       'utf8',
     );
-    const rows = parseClassificationCsv(csvText);
-    expect(rows).toHaveLength(233);
+    const allRows = parseClassificationCsv(csvText);
+    expect(allRows).toHaveLength(233);
+    // Removed with the gates they covered (ADR-118); the CSV is a historical
+    // snapshot and keeps their rows.
+    const retiredFiles = new Set([
+      'tests/conversation/policy-gate.test.ts',
+      'tests/privacy/consent-api-db.test.ts',
+      'tests/privacy/research-consent-lifecycle.test.ts',
+      'tests/privacy/research-consent-subject.test.ts',
+      'tests/privacy/research-consent.test.ts',
+    ]);
+    const rows = allRows.filter(
+      (row) => !retiredFiles.has(row.file_path ?? ''),
+    );
     const csvFiles = rows.map((row) => row.file_path ?? '');
-    expect(new Set(csvFiles).size).toBe(233);
-    expect(MANIFEST).toHaveLength(306);
+    expect(new Set(csvFiles).size).toBe(228);
+    expect(MANIFEST).toHaveLength(298);
     const lifecycleDrift: Record<string, true> = {
       'tests/test-env/locking-concurrency.test.ts': true,
       'tests/test-env/runner-shutdown.test.ts': true,
@@ -261,11 +273,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         row.mutable_global_state === 'true',
       );
       expect(entry.fixtureProfile).toBe(row.fixture_profile);
-      expect(entry.compatibleLane).toBe(
-        file === 'tests/privacy/research-consent-subject.test.ts'
-          ? 'pure'
-          : row.compatible_lane,
-      );
+      expect(entry.compatibleLane).toBe(row.compatible_lane);
     }
     for (const file of Object.keys(lifecycleDrift)) {
       const row = rows.find((item) => item.file_path === file);
@@ -309,19 +317,16 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         'tests/infrastructure/ai/evaluator/gemini-evaluator-adapter-retry.test.ts',
         'tests/infrastructure/deploy-ai-preflight.test.ts',
         'tests/infrastructure/provider-identity.test.ts',
+        'tests/auth/sign-in-limit.test.ts',
+        'tests/integration/ordinary-student-activities.test.ts',
         'src/lib/query/keys.test.ts',
         'tests/assessment/scoring-parity.test.ts',
         'tests/assessment/withheld-outcomes.test.ts',
         'tests/database/seed-profile-guard.test.ts',
         'tests/database/seed-profile.test.ts',
-        'tests/policy/ai-access-policy.test.ts',
-        'tests/policy/ai-qa-provenance.test.ts',
         'tests/policy/legacy-policy.test.ts',
-        'tests/privacy/worker-consent-policy.test.ts',
-        'tests/results/reporting-eligibility.test.ts',
         'tests/learning-content/p12-contextual-eligibility.test.ts',
         'tests/legal/legal-documents-api.test.ts',
-        'tests/policy/evidence-policy.test.ts',
         'tests/realtime/run-5-resilience.test.ts',
         'tests/run-3-residuals/r21-01-02-abort-stale.test.ts',
         'tests/run-3-residuals/r21-03-04-withheld-statistics.test.ts',
@@ -360,7 +365,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
 
   test('current repository inventory reconciles without drift or marker contradictions', () => {
     const reconciliation = reconcileManifest();
-    expect(reconciliation.discovered).toHaveLength(306);
+    expect(reconciliation.discovered).toHaveLength(298);
     expect(reconciliation.unknown).toEqual([]);
     expect(reconciliation.stale).toEqual([]);
     expect(reconciliation.duplicateFiles).toEqual([]);
@@ -397,7 +402,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     ).toBe(true);
   });
 
-  test('46 non-DB non-fast pure/component files route to a slot backend', () => {
+  test('45 non-DB non-fast pure/component files route to a slot backend', () => {
     const routed = MANIFEST.filter(
       (entry) =>
         entry.backend !== 'fast' &&
@@ -411,8 +416,8 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
       routed.filter(
         ({ file }) => !SCHEDULER_TEST_FILES.some((path) => path === file),
       ),
-    ).toHaveLength(46);
-    expect(routed).toHaveLength(46 + SCHEDULER_TEST_FILES.length);
+    ).toHaveLength(45);
+    expect(routed).toHaveLength(45 + SCHEDULER_TEST_FILES.length);
     expect(routed.every((entry) => entry.needsSlot)).toBe(true);
     expect(
       routed.every(

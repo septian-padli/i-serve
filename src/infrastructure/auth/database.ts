@@ -9,8 +9,17 @@ import { getServerEnvironment } from '../config/env';
  */
 let client: DatabaseClient | null = null;
 
+/**
+ * Bun 1.3.14 mixes plain queries into open transactions, or stalls, once
+ * concurrent work exceeds the pool (default 10). Keep room for a full class;
+ * connections open on demand and PostgreSQL allows 100 in total (ADR-119).
+ */
+const DATABASE_POOL_MAX = 40;
+
 export function getAuthDatabase(): DatabaseClient {
-  client ??= createDatabaseClient(getServerEnvironment().DATABASE_URL);
+  client ??= createDatabaseClient(getServerEnvironment().DATABASE_URL, {
+    max: DATABASE_POOL_MAX,
+  });
   return client;
 }
 
