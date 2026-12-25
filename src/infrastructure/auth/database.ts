@@ -2,25 +2,37 @@ import { createDatabaseClient, type DatabaseClient } from '../database/client';
 import { getServerEnvironment } from '../config/env';
 
 /**
+ * Bun 1.3.14 mixes plain queries into open transactions, or stalls, once
+ * concurrent work exceeds the pool, so the web process keeps room for a full
+ * class. The driver opens the whole pool on first use, and PostgreSQL allows
+ * 100 connections across every process (ADR-119).
+ */
+const WEB_POOL_MAX = 40;
+
+/** Pool size for the worker and realtime processes. */
+export const BACKGROUND_POOL_MAX = 10;
+
+/**
+ * Next.js bundles this module more than once, so the client lives on
+ * `globalThis`: a module variable would open one full pool per copy.
+ */
+const globalForDatabase = globalThis as typeof globalThis & {
+  __iserveAuthDatabase?: DatabaseClient;
+};
+
+/**
  * Lazily created shared connection pool for authentication and identity reads.
  *
  * The pool is created on first use so build tooling can import route modules
- * without requiring runtime secrets. Call `closeAuthDatabase` on shutdown.
+ * without requiring runtime secrets. The first caller sets its size. Call
+ * `closeAuthDatabase` on shutdown.
  */
-let client: DatabaseClient | null = null;
-
-/**
- * Bun 1.3.14 mixes plain queries into open transactions, or stalls, once
- * concurrent work exceeds the pool (default 10). Keep room for a full class;
- * connections open on demand and PostgreSQL allows 100 in total (ADR-119).
- */
-const DATABASE_POOL_MAX = 40;
-
-export function getAuthDatabase(): DatabaseClient {
-  client ??= createDatabaseClient(getServerEnvironment().DATABASE_URL, {
-    max: DATABASE_POOL_MAX,
-  });
-  return client;
+export function getAuthDatabase(max = WEB_POOL_MAX): DatabaseClient {
+  globalForDatabase.__iserveAuthDatabase ??= createDatabaseClient(
+    getServerEnvironment().DATABASE_URL,
+    { max },
+  );
+  return globalForDatabase.__iserveAuthDatabase;
 }
 
 export function getAuthDb(): DatabaseClient['db'] {
@@ -32,8 +44,9 @@ export function getAuthSql(): DatabaseClient['sql'] {
 }
 
 export async function closeAuthDatabase(): Promise<void> {
+  const client = globalForDatabase.__iserveAuthDatabase;
   if (client) {
     await client.close();
-    client = null;
+    globalForDatabase.__iserveAuthDatabase = undefined;
   }
 }

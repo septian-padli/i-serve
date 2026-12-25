@@ -1,7 +1,8 @@
 import { getAiAdapters } from '../../src/infrastructure/ai/runtime';
 import {
+  BACKGROUND_POOL_MAX,
   closeAuthDatabase,
-  getAuthDb,
+  getAuthDatabase,
   getAuthSql,
 } from '../../src/infrastructure/auth/database';
 import { getServerEnvironment } from '../../src/infrastructure/config/env';
@@ -36,7 +37,7 @@ async function main() {
     }
   }
 
-  const db = getAuthDb();
+  const db = getAuthDatabase(BACKGROUND_POOL_MAX).db;
   const ticketStore = new PostgresTicketStore(db);
   const evidenceStore = getSharedEvidenceStore();
   const liveAdapter = getAiAdapters().live;

@@ -1,8 +1,9 @@
 import { createGeminiVocabFeedbackGenerator } from '../../src/infrastructure/ai/evaluator/gemini-vocab-feedback';
 import { getAiAdapters } from '../../src/infrastructure/ai/runtime';
 import {
+  BACKGROUND_POOL_MAX,
   closeAuthDatabase,
-  getAuthDb,
+  getAuthDatabase,
   getAuthSql,
 } from '../../src/infrastructure/auth/database';
 import { getServerEnvironment } from '../../src/infrastructure/config/env';
@@ -25,7 +26,7 @@ resetWorkerHeartbeat(DEFAULT_WORKER_HEARTBEAT_FILE);
 
 async function main() {
   const environment = getServerEnvironment();
-  const db = getAuthDb();
+  const db = getAuthDatabase(BACKGROUND_POOL_MAX).db;
   // The worker owns queue registration; startQueueBoss registers them behind
   // the database advisory lock, and createConversationWorker re-verifies.
   const boss = await startQueueBoss(getAuthSql(), {
