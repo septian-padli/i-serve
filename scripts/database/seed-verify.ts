@@ -12,6 +12,7 @@ import {
   aiUsageRecords,
   aiConfigurationVersions,
   banners,
+  legalDocuments,
   learningAssets,
   learningUnits,
   practiceSessions,
@@ -22,6 +23,7 @@ import {
   vocabReferences,
 } from '../../src/infrastructure/database/schema';
 import { SEED_BANNERS } from './seed-banners';
+import { SEED_LEGAL_DOCUMENTS } from './seed-legal-documents';
 import { LOCAL_FIXTURE_ACCOUNTS } from './fixtures/accounts';
 import { buildPracticeFixtures } from './fixtures/practice-sessions';
 import { PRACTICE_OUTCOMES } from './fixtures/practice-sessions';
@@ -50,6 +52,17 @@ export interface SeedVerificationReport {
 
 function sha256(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
+}
+
+function isRichTextDocumentValue(value: unknown): boolean {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    'type' in value &&
+    value.type === 'doc' &&
+    'content' in value &&
+    Array.isArray(value.content)
+  );
 }
 
 export async function verifyFullLocalSeed(
@@ -340,12 +353,81 @@ export async function verifyFullLocalSeed(
 
   const bannerIds = SEED_BANNERS.map((banner) => banner.bannerId);
   const bannerRows = await db
-    .select({ id: banners.id })
+    .select({ id: banners.id, imageAssetId: banners.imageAssetId })
     .from(banners)
     .where(inArray(banners.id, bannerIds));
   counts.banners = bannerRows.length;
+  counts.bannerAssets = 0;
   if (bannerRows.length !== 3)
     errors.push(`Expected three seeded banners; found ${bannerRows.length}`);
+  for (const banner of bannerRows) {
+    if (!banner.imageAssetId) {
+      errors.push(`Missing image asset for seeded banner: ${banner.id}`);
+      continue;
+    }
+    const [asset] = await db
+      .select()
+      .from(learningAssets)
+      .where(eq(learningAssets.id, banner.imageAssetId))
+      .limit(1);
+    if (!asset) {
+      errors.push(`Missing banner learning asset ${banner.imageAssetId}`);
+      continue;
+    }
+    counts.bannerAssets += 1;
+    if (
+      asset.kind !== 'image' ||
+      asset.contentType !== 'image/webp' ||
+      asset.state !== 'ready'
+    ) {
+      errors.push(`Banner asset metadata mismatch: ${asset.id}`);
+      continue;
+    }
+    const stored = await storage.getStoredObject(asset.objectKey);
+    if (
+      !stored ||
+      stored.bytes.byteLength !== asset.byteSize ||
+      sha256(stored.bytes) !== asset.sha256 ||
+      stored.sha256 !== asset.sha256 ||
+      stored.contentType !== 'image/webp'
+    ) {
+      errors.push(`Garage banner object mismatch: ${asset.objectKey}`);
+    }
+  }
+
+  const legalRows = await db
+    .select({
+      documentId: legalDocuments.documentId,
+      locale: legalDocuments.locale,
+      content: legalDocuments.content,
+      updatedBy: legalDocuments.updatedBy,
+    })
+    .from(legalDocuments);
+  counts.legalDocuments = legalRows.length;
+  const expectedLegalKeys = SEED_LEGAL_DOCUMENTS.map(
+    (item) => `${item.documentId}:${item.locale}`,
+  ).sort();
+  const actualLegalKeys = legalRows
+    .map((row) => `${row.documentId}:${row.locale}`)
+    .sort();
+  const missingLegal = expectedLegalKeys.filter(
+    (key) => !actualLegalKeys.includes(key),
+  );
+  if (missingLegal.length) {
+    errors.push(`Missing seeded legal documents: ${missingLegal.join(', ')}`);
+  }
+  for (const row of legalRows) {
+    if (!isRichTextDocumentValue(row.content)) {
+      errors.push(
+        `Seeded legal document content is malformed: ${row.documentId}:${row.locale}`,
+      );
+    }
+    if (!row.updatedBy) {
+      errors.push(
+        `Seeded legal document has no updater: ${row.documentId}:${row.locale}`,
+      );
+    }
+  }
 
   const fixtureSessions = await db
     .select({

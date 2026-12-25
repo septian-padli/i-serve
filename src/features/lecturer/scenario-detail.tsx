@@ -18,11 +18,14 @@ import type {
 } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { useQueryClient } from '@tanstack/react-query';
+import { invalidateTargets } from '@/lib/query/invalidation';
 import {
   ApiProblemError,
   m02Client,
 } from '@/features/learning-content/api-client';
 import { m06Client } from '@/features/results/api-client';
+import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
 import {
   ConfirmDialog,
   ErrorState,
@@ -43,12 +46,85 @@ import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
 import { ScenarioActivityTab } from './scenario-activity-tab';
 import { ScenarioConversationTab } from './scenario-conversation-tab';
 import { ScenarioVocabTab } from './scenario-vocab-tab';
-import { ActionFeedbackAlert, ReadinessPanel } from './shared';
+import { ReadinessPanel, useUnsavedNavigationGuard } from './shared';
 
+const TAB_ACTIVITY_TYPE: Partial<
+  Record<string, ConfigManagement['activityType']>
+> = {
+  conversation: 'conversation',
+  activity: 'activity',
+  vocab: 'vocab_focus',
+};
+type ConfigEntry = { config: ConfigManagement | null; etag: string | null };
+interface TabData {
+  activityType: ConfigManagement['activityType'];
+  entry: ConfigEntry;
+  nextQuestions?: Question[];
+  nextVocab?: VocabReference[];
+}
+async function fetchAllQuestions(
+  unitSlug: string,
+  scenarioSlug: string,
+): Promise<Question[]> {
+  try {
+    const nextQuestions: Question[] = [];
+    let pageNo = 1;
+    let total = 0;
+    for (;;) {
+      const qPage = await m02Client.listQuestions(unitSlug, scenarioSlug, {
+        page: pageNo,
+        pageSize: 100,
+        sort: 'position',
+        direction: 'asc',
+      });
+      nextQuestions.push(...qPage.data.items);
+      total = Number(qPage.data.pagination.total);
+      if (nextQuestions.length >= total || qPage.data.items.length === 0) {
+        break;
+      }
+      pageNo += 1;
+    }
+    return nextQuestions;
+  } catch {
+    return [];
+  }
+}
+async function fetchAllVocab(
+  unitSlug: string,
+  scenarioSlug: string,
+): Promise<VocabReference[]> {
+  try {
+    const nextVocab: VocabReference[] = [];
+    let pageNo = 1;
+    let total = 0;
+    for (;;) {
+      const vPage = await m02Client.listVocabReferences(
+        unitSlug,
+        scenarioSlug,
+        {
+          page: pageNo,
+          pageSize: 100,
+          sort: 'position',
+          direction: 'asc',
+        },
+      );
+      nextVocab.push(...vPage.data.items);
+      total = Number(vPage.data.pagination.total);
+      if (nextVocab.length >= total || vPage.data.items.length === 0) {
+        break;
+      }
+      pageNo += 1;
+    }
+    return nextVocab;
+  } catch {
+    return [];
+  }
+}
 const ACTIVITY_ORDER: ReadonlyArray<ConfigManagement['activityType']> = [
   'conversation',
   'activity',
@@ -63,7 +139,8 @@ export function ScenarioDetail({
   scenarioSlug: string;
 }) {
   const router = useRouter();
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
+  const queryClient = useQueryClient();
   const copy = getLecturerCopy(locale);
   const [statistics, setStatistics] = React.useState<StatisticsView | null>(
     null,
@@ -111,8 +188,6 @@ export function ScenarioDetail({
     createEmptyMaterialDocument(),
   );
 
-  const [feedback, setFeedback] = React.useState<string | null>(null);
-  const [actionError, setActionError] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [activityDirty, setActivityDirty] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState('overview');
@@ -120,127 +195,232 @@ export function ScenarioDetail({
   const [statusConfirm, setStatusConfirm] = React.useState<
     'published' | 'unpublish' | 'discard' | 'delete' | null
   >(null);
-
-  const syncForm = React.useCallback((sc: ScenarioManagement) => {
-    const active = sc.draft?.content ?? sc.published?.content;
-    if (!active) return;
-    setTitle(active.title);
-    setSummary(active.summary ?? '');
-    setBaseContext(active.context);
-    setBriefContext(
-      active.context.publicContext.brief ??
-        active.context.publicContext.setting ??
-        '',
-    );
-    setObjectives([...active.objectives]);
-    setMaterials(
-      (active.materials as RichTextDocument | null) ??
-        createEmptyMaterialDocument(),
-    );
-  }, []);
-
-  const fetchScenarioBundle = React.useCallback(async () => {
-    const [unitRes, scenarioRes, readinessRes, configList] = await Promise.all([
-      m02Client.getUnit(unitSlug),
-      m02Client.getScenario(unitSlug, scenarioSlug),
-      m02Client.checkScenarioReadiness(unitSlug, scenarioSlug),
-      m02Client.listActivityConfigs(unitSlug, scenarioSlug),
-    ]);
-
-    const nextConfigs: Record<
-      ConfigManagement['activityType'],
-      { config: ConfigManagement | null; etag: string | null }
-    > = {
-      conversation: { config: null, etag: null },
-      activity: { config: null, etag: null },
-      vocab_focus: { config: null, etag: null },
-    };
-
-    await Promise.all(
-      configList.items.map(async (item) => {
-        try {
-          const detail = await m02Client.getActivityConfig(
-            unitSlug,
-            scenarioSlug,
-            item.activityType,
-          );
-          nextConfigs[item.activityType] = {
-            config: detail.data,
-            etag: detail.etag,
-          };
-        } catch {
-          nextConfigs[item.activityType] = { config: item, etag: null };
-        }
+  const [baselineSnapshot, setBaselineSnapshot] = React.useState('');
+  const overviewSnapshot = React.useMemo(
+    () =>
+      JSON.stringify({
+        title,
+        summary,
+        briefContext,
+        baseContext,
+        objectives,
+        newObjective,
+        materials,
       }),
-    );
+    [
+      title,
+      summary,
+      briefContext,
+      baseContext,
+      objectives,
+      newObjective,
+      materials,
+    ],
+  );
+  const overviewDirty =
+    loadState === 'ready' &&
+    baselineSnapshot.length > 0 &&
+    overviewSnapshot !== baselineSnapshot;
+  const overviewDirtyRef = React.useRef(false);
+  React.useEffect(() => {
+    overviewDirtyRef.current = overviewDirty;
+  }, [overviewDirty]);
+  const { pendingHref, setPendingHref, confirmLeave } =
+    useUnsavedNavigationGuard(overviewDirty, (href) => router.push(href));
 
-    let nextQuestions: Question[] = [];
-    if (nextConfigs.activity.config) {
-      try {
-        const qPage = await m02Client.listQuestions(unitSlug, scenarioSlug, {
-          page: 1,
-          pageSize: 100,
-        });
-        nextQuestions = qPage.data.items;
-      } catch {
-        nextQuestions = [];
-      }
-    }
+  const [tabError, setTabError] = React.useState<string | null>(null);
+  const [tabReloadKey, setTabReloadKey] = React.useState(0);
+  const [loadedTabs, setLoadedTabs] = React.useState<ReadonlySet<string>>(
+    () => new Set(['overview']),
+  );
 
-    let nextVocab: VocabReference[] = [];
-    if (nextConfigs.vocab_focus.config) {
+  const fetchTabData = React.useCallback(
+    async (tab: string): Promise<TabData | null> => {
+      const activityType = TAB_ACTIVITY_TYPE[tab];
+      if (!activityType) return null;
+      let entry: ConfigEntry = { config: null, etag: null };
       try {
-        const vPage = await m02Client.listVocabReferences(
+        const detail = await m02Client.getActivityConfig(
           unitSlug,
           scenarioSlug,
-          { page: 1, pageSize: 100 },
+          activityType,
         );
-        nextVocab = vPage.data.items;
-      } catch {
-        nextVocab = [];
+        entry = { config: detail.data, etag: detail.etag };
+      } catch (err) {
+        if (err instanceof ApiProblemError && err.status === 404) {
+          entry = { config: null, etag: null };
+        } else {
+          throw err;
+        }
       }
+      const nextQuestions: Question[] | undefined =
+        activityType === 'activity' && entry.config
+          ? await fetchAllQuestions(unitSlug, scenarioSlug)
+          : undefined;
+      const nextVocab: VocabReference[] | undefined =
+        activityType === 'vocab_focus' && entry.config
+          ? await fetchAllVocab(unitSlug, scenarioSlug)
+          : undefined;
+      return { activityType, entry, nextQuestions, nextVocab };
+    },
+    [scenarioSlug, unitSlug],
+  );
+  const applyTabData = React.useCallback((data: TabData) => {
+    setConfigsByType((prev) => ({
+      ...prev,
+      [data.activityType]: data.entry,
+    }));
+    if (data.nextQuestions !== undefined) {
+      setQuestions(data.nextQuestions);
     }
+    if (data.nextVocab !== undefined) {
+      setVocabReferences(data.nextVocab);
+    }
+  }, []);
 
-    return {
-      unitRes,
-      scenarioRes,
-      readinessRes,
-      nextConfigs,
-      nextQuestions,
-      nextVocab,
-    };
-  }, [scenarioSlug, unitSlug]);
+  const syncForm = React.useCallback(
+    (sc: ScenarioManagement) => {
+      const active = sc.draft?.content ?? sc.published?.content;
+      if (!active) return;
+      const nextBrief =
+        active.context.publicContext.brief ??
+        active.context.publicContext.setting ??
+        '';
+      const nextMaterials =
+        (active.materials as RichTextDocument | null) ??
+        createEmptyMaterialDocument();
+      setTitle(active.title);
+      setSummary(active.summary ?? '');
+      setBaseContext(active.context);
+      setBriefContext(nextBrief);
+      setObjectives([...active.objectives]);
+      setMaterials(nextMaterials);
+      setBaselineSnapshot(
+        JSON.stringify({
+          title: active.title,
+          summary: active.summary ?? '',
+          briefContext: nextBrief,
+          baseContext: active.context,
+          objectives: [...active.objectives],
+          newObjective: '',
+          materials: nextMaterials,
+        }),
+      );
+    },
+    [
+      setBaseContext,
+      setBaselineSnapshot,
+      setBriefContext,
+      setMaterials,
+      setObjectives,
+      setSummary,
+      setTitle,
+    ],
+  );
 
-  const refreshAll = React.useCallback(async () => {
-    try {
-      const bundle = await fetchScenarioBundle();
-      setUnit(bundle.unitRes.data);
-      setScenario(bundle.scenarioRes.data);
-      setScenarioEtag(bundle.scenarioRes.etag ?? '');
-      setReadiness(bundle.readinessRes);
-      setConfigsByType(bundle.nextConfigs);
-      setQuestions(bundle.nextQuestions);
-      setVocabReferences(bundle.nextVocab);
-      syncForm(bundle.scenarioRes.data);
-      setLoadState('ready');
-    } catch (err) {
-      if (
-        err instanceof ApiProblemError &&
-        (err.status === 404 || err.status === 400)
-      ) {
-        setLoadState('not_found');
-      } else {
-        setLoadState('error');
+  const fetchScenarioBundle = React.useCallback(
+    async (tab: string) => {
+      const [unitRes, scenarioRes, readinessRes, configList] =
+        await Promise.all([
+          m02Client.getUnit(unitSlug),
+          m02Client.getScenario(unitSlug, scenarioSlug),
+          m02Client.checkScenarioReadiness(unitSlug, scenarioSlug),
+          m02Client.listActivityConfigs(unitSlug, scenarioSlug),
+        ]);
+
+      const nextConfigs: Record<
+        ConfigManagement['activityType'],
+        { config: ConfigManagement | null; etag: string | null }
+      > = {
+        conversation: { config: null, etag: null },
+        activity: { config: null, etag: null },
+        vocab_focus: { config: null, etag: null },
+      };
+      for (const item of configList.items) {
+        nextConfigs[item.activityType] = { config: item, etag: null };
       }
-    }
-  }, [fetchScenarioBundle, syncForm]);
+
+      let nextQuestions: Question[] = [];
+      let nextVocab: VocabReference[] = [];
+      const tabData = await fetchTabData(tab);
+      if (tabData) {
+        nextConfigs[tabData.activityType] = tabData.entry;
+        if (tabData.nextQuestions !== undefined) {
+          nextQuestions = tabData.nextQuestions;
+        }
+        if (tabData.nextVocab !== undefined) {
+          nextVocab = tabData.nextVocab;
+        }
+      }
+
+      return {
+        unitRes,
+        scenarioRes,
+        readinessRes,
+        nextConfigs,
+        nextQuestions,
+        nextVocab,
+      };
+    },
+    [fetchTabData, scenarioSlug, unitSlug],
+  );
+
+  const refreshAll = React.useCallback(
+    async (options?: { forceSync?: boolean }) => {
+      try {
+        const bundle = await fetchScenarioBundle(activeTab);
+        setUnit(bundle.unitRes.data);
+        setScenario(bundle.scenarioRes.data);
+        setScenarioEtag(bundle.scenarioRes.etag ?? '');
+        setReadiness(bundle.readinessRes);
+        setConfigsByType(bundle.nextConfigs);
+        setQuestions(bundle.nextQuestions);
+        setVocabReferences(bundle.nextVocab);
+        setLoadedTabs(new Set(['overview', activeTab]));
+        setTabError(null);
+        if (options?.forceSync || !overviewDirtyRef.current) {
+          syncForm(bundle.scenarioRes.data);
+        }
+        setLoadState('ready');
+      } catch (err) {
+        if (
+          err instanceof ApiProblemError &&
+          (err.status === 404 || err.status === 400)
+        ) {
+          setLoadState('not_found');
+        } else {
+          setLoadState('error');
+        }
+      }
+    },
+    [activeTab, fetchScenarioBundle, syncForm],
+  );
+
+  const invalidateScenarioCaches = React.useCallback(
+    () =>
+      invalidateTargets(
+        queryClient,
+        { profileSlug: profile.slug, role: 'lecturer' },
+        [{ resource: 'lecturer-scenario', unitSlug, scenarioSlug }],
+      ),
+    [queryClient, profile.slug, unitSlug, scenarioSlug],
+  );
+
+  // Tab editors call this only after an authoritative server read/write (or a
+  // stale-version refresh), so dependent scoped caches are refreshed there.
+  const refreshAfterMutation = React.useCallback(async () => {
+    await refreshAll();
+    await invalidateScenarioCaches();
+  }, [refreshAll, invalidateScenarioCaches]);
 
   React.useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
-        const bundle = await fetchScenarioBundle();
+        const bundle = await fetchScenarioBundle('overview');
         if (cancelled) return;
+        setLoadedTabs(new Set(['overview']));
+        setTabError(null);
         setUnit(bundle.unitRes.data);
         setScenario(bundle.scenarioRes.data);
         setScenarioEtag(bundle.scenarioRes.etag ?? '');
@@ -267,6 +447,34 @@ export function ScenarioDetail({
       cancelled = true;
     };
   }, [fetchScenarioBundle, syncForm]);
+  React.useEffect(() => {
+    if (loadState !== 'ready') return;
+    if (activeTab === 'overview' || loadedTabs.has(activeTab)) {
+      return;
+    }
+    let cancelled = false;
+    void fetchTabData(activeTab)
+      .then((data) => {
+        if (cancelled) return;
+        if (data) applyTabData(data);
+        setLoadedTabs((prev) => new Set(prev).add(activeTab));
+        setTabError(null);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setTabError(activeTab);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeTab,
+    applyTabData,
+    fetchTabData,
+    loadState,
+    loadedTabs,
+    tabReloadKey,
+  ]);
   React.useEffect(() => {
     let cancelled = false;
     m06Client
@@ -335,10 +543,8 @@ export function ScenarioDetail({
 
   const handleSaveOverview = async (event: React.FormEvent) => {
     event.preventDefault();
-    setFeedback(null);
-    setActionError(null);
     if (!title.trim()) {
-      setActionError(copy.scenarioCreate.validationTitleRequired);
+      toast.error(copy.scenarioCreate.validationTitleRequired);
       return;
     }
 
@@ -361,10 +567,22 @@ export function ScenarioDetail({
         context: nextContext,
         materials: materials as Material,
       });
-      await refreshAll();
-      setFeedback(copy.common.savedFeedback);
+      await refreshAll({ forceSync: true });
+      await invalidateScenarioCaches();
+      toast.success(copy.common.savedFeedback);
     } catch (err) {
-      setActionError(
+      if (err instanceof ApiProblemError && err.status === 412) {
+        // Stale precondition: refresh the authoritative scenario ETag without
+        // resetting the lecturer's dirty overview draft.
+        const fresh = await m02Client
+          .getScenario(unitSlug, scenarioSlug)
+          .catch(() => null);
+        if (fresh) {
+          setScenario(fresh.data);
+          setScenarioEtag(fresh.etag ?? '');
+        }
+      }
+      toast.error(
         err instanceof Error
           ? `${copy.common.errorPrefix}: ${err.message}`
           : copy.common.errorPrefix,
@@ -378,11 +596,9 @@ export function ScenarioDetail({
     activityType: ConfigManagement['activityType'],
     nextAvailable: boolean,
   ) => {
-    setFeedback(null);
-    setActionError(null);
     const entry = configsByType[activityType];
-    if (!entry.config || !entry.etag) {
-      setActionError(
+    if (!entry.config) {
+      toast.error(
         locale === 'id'
           ? 'Konfigurasi aktivitas belum dibuat.'
           : 'Activity configuration has not been created yet.',
@@ -391,17 +607,35 @@ export function ScenarioDetail({
     }
     setBusy(true);
     try {
+      const etag =
+        entry.etag ??
+        (
+          await m02Client.getActivityConfig(
+            unitSlug,
+            scenarioSlug,
+            activityType,
+          )
+        ).etag;
+      if (!etag) {
+        toast.error(
+          locale === 'id'
+            ? 'Konfigurasi aktivitas belum dibuat.'
+            : 'Activity configuration has not been created yet.',
+        );
+        return;
+      }
       await m02Client.setActivityAvailability(
         unitSlug,
         scenarioSlug,
         activityType,
-        entry.etag,
+        etag,
         { enabled: nextAvailable },
       );
       await refreshAll();
-      setFeedback(copy.common.statusUpdatedFeedback);
+      await invalidateScenarioCaches();
+      toast.success(copy.common.statusUpdatedFeedback);
     } catch (err) {
-      setActionError(
+      toast.error(
         err instanceof Error
           ? `${copy.common.errorPrefix}: ${err.message}`
           : copy.common.errorPrefix,
@@ -412,8 +646,6 @@ export function ScenarioDetail({
   };
 
   const handleConfirmStatus = async () => {
-    setFeedback(null);
-    setActionError(null);
     const action = statusConfirm;
     setStatusConfirm(null);
     if (!action || !scenario) return;
@@ -422,6 +654,7 @@ export function ScenarioDetail({
     try {
       if (action === 'delete') {
         await m02Client.deleteScenario(unitSlug, scenarioSlug, scenarioEtag);
+        await invalidateScenarioCaches();
         router.push(localeHref(`/admin/learning/${unitSlug}`, locale));
         return;
       }
@@ -431,23 +664,26 @@ export function ScenarioDetail({
           scenarioSlug,
           scenarioEtag,
         );
-        await refreshAll();
-        setFeedback(copy.common.deletedFeedback);
+        await refreshAll({ forceSync: true });
+        await invalidateScenarioCaches();
+        toast.success(copy.common.deletedFeedback);
         return;
       }
       if (action === 'published') {
         await m02Client.publishScenario(unitSlug, scenarioSlug, scenarioEtag);
         await refreshAll();
-        setFeedback(copy.common.statusUpdatedFeedback);
+        await invalidateScenarioCaches();
+        toast.success(copy.common.statusUpdatedFeedback);
         return;
       }
       if (action === 'unpublish') {
         await m02Client.unpublishScenario(unitSlug, scenarioSlug, scenarioEtag);
         await refreshAll();
-        setFeedback(copy.common.statusUpdatedFeedback);
+        await invalidateScenarioCaches();
+        toast.success(copy.common.statusUpdatedFeedback);
       }
     } catch (err) {
-      setActionError(
+      toast.error(
         err instanceof Error
           ? `${copy.common.errorPrefix}: ${err.message}`
           : copy.common.errorPrefix,
@@ -472,6 +708,7 @@ export function ScenarioDetail({
           title={copy.learning.errorTitle}
           description={copy.learning.errorDescription}
           onRetry={() => void refreshAll()}
+          locale={locale}
         />
       </div>
     );
@@ -500,8 +737,9 @@ export function ScenarioDetail({
     );
   }
 
-  const unitTitle =
-    unit.draft?.content.title ?? unit.published?.content.title ?? unit.slug;
+  const unitTitle = splitSyntheticTitle(
+    unit.draft?.content.title ?? unit.published?.content.title ?? unit.slug,
+  );
   const activeScenario = scenario.draft ?? scenario.published;
   const hasDraft = scenario.draft !== null;
   const isPublished = scenario.status === 'published';
@@ -510,222 +748,239 @@ export function ScenarioDetail({
   );
   const canDeleteScenario = !scenario.slugLocked && !isPublished && !hasConfigs;
   const canDiscardDraft = hasDraft && scenario.published !== null;
+  const hasLifecycleActions =
+    hasDraft || isPublished || canDiscardDraft || canDeleteScenario;
 
   const eligibleQuestionCount = questions.filter((q) => q.eligible).length;
   const eligibleVocabCount = vocabReferences.filter((r) => r.eligible).length;
-
+  const guardTabContent = (tab: string, content: React.ReactNode) => {
+    if (tab === 'overview') return content;
+    if (tabError === tab) {
+      return (
+        <ErrorState
+          title={copy.common.errorPrefix}
+          description={
+            locale === 'id'
+              ? 'Gagal memuat data tab aktif.'
+              : 'Failed to load active tab data.'
+          }
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setTabError(null);
+                setTabReloadKey((key) => key + 1);
+              }}
+            >
+              {locale === 'id' ? 'Coba lagi' : 'Retry'}
+            </Button>
+          }
+        />
+      );
+    }
+    if (loadState === 'ready' && !loadedTabs.has(tab)) {
+      return <LoadingState label={copy.learning.loadingLabel} />;
+    }
+    return content;
+  };
   const tabItems: TabItem[] = [
     {
       id: 'overview',
       label: copy.scenarioDetail.tabs.overview,
       content: (
         <div className="space-y-6">
-          <div className="grid gap-6 xl:grid-cols-5 xl:items-start">
-            <form
-              onSubmit={handleSaveOverview}
-              className="min-w-0 space-y-6 xl:col-span-3"
-            >
-              <SectionCard title={copy.scenarioDetail.overview.metadataTitle}>
-                <div className="space-y-4">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <FormField
-                      id="sc-overview-title"
-                      label={copy.scenarioDetail.overview.titleLabel}
-                      required
-                      requiredText={
-                        locale === 'id' ? 'Wajib diisi' : 'Required'
-                      }
-                    >
-                      {(fieldProps) => (
-                        <Input
-                          {...fieldProps}
-                          value={title}
-                          onChange={(event) => setTitle(event.target.value)}
-                        />
-                      )}
-                    </FormField>
+          <SectionCard
+            title={copy.scenarioDetail.availabilityTitle}
+            description={copy.scenarioDetail.availabilityDescription}
+          >
+            <div className="grid divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
+              {ACTIVITY_ORDER.map((activityType) => {
+                const cfg = configsByType[activityType].config;
+                const actReadiness = readiness.activities.find(
+                  (a) => a.activityType === activityType,
+                );
+                const isAvailable = Boolean(cfg?.enabled && cfg?.published);
+                const isPublishedCfg = Boolean(cfg?.published);
 
-                    <FormField
-                      id="sc-overview-summary"
-                      label={copy.scenarioDetail.overview.summaryLabel}
-                    >
-                      {(fieldProps) => (
-                        <Input
-                          {...fieldProps}
-                          value={summary}
-                          onChange={(event) => setSummary(event.target.value)}
-                        />
-                      )}
-                    </FormField>
-                  </div>
-
-                  <FormField
-                    id="sc-overview-context"
-                    label={copy.scenarioDetail.overview.contextLabel}
+                return (
+                  <div
+                    key={activityType}
+                    className="py-4 first:pt-0 last:pb-0 md:px-5 md:py-0 md:first:pl-0 md:last:pr-0"
                   >
-                    {(fieldProps) => (
-                      <Textarea
-                        {...fieldProps}
-                        rows={4}
-                        value={briefContext}
-                        onChange={(event) =>
-                          setBriefContext(event.target.value)
-                        }
-                      />
-                    )}
-                  </FormField>
+                    <Switch
+                      id={`avail-${activityType}`}
+                      label={copy.scenarioDetail.activityLabels[activityType]}
+                      description={
+                        isAvailable
+                          ? copy.scenarioDetail.availabilityEnabled
+                          : isPublishedCfg
+                            ? copy.scenarioDetail.availabilityDisabled
+                            : (actReadiness?.issues[0]?.message ??
+                              (locale === 'id'
+                                ? 'Terbitkan konfigurasi terlebih dahulu sebelum mengaktifkan.'
+                                : 'Publish configuration before enabling.'))
+                      }
+                      checked={isAvailable}
+                      disabled={busy || activityDirty || !isPublishedCfg}
+                      onCheckedChange={(checked) =>
+                        void handleToggleAvailability(activityType, checked)
+                      }
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </SectionCard>
 
-                  <div className="space-y-3 border-t border-border pt-5">
-                    <h3 className="text-sm font-semibold text-foreground">
-                      {copy.scenarioDetail.overview.objectivesTitle}
-                    </h3>
-                    {objectives.map((objective, idx) => (
-                      <div
-                        key={objective.key}
-                        className="flex items-start gap-2"
+          <form onSubmit={handleSaveOverview} className="space-y-6">
+            <SectionCard title={copy.scenarioDetail.overview.metadataTitle}>
+              <div className="space-y-4">
+                <FormField
+                  id="sc-overview-title"
+                  label={copy.scenarioDetail.overview.titleLabel}
+                  required
+                  requiredText={locale === 'id' ? 'Wajib diisi' : 'Required'}
+                >
+                  {(fieldProps) => (
+                    <Input
+                      {...fieldProps}
+                      value={title}
+                      onChange={(event) => setTitle(event.target.value)}
+                    />
+                  )}
+                </FormField>
+
+                <FormField
+                  id="sc-overview-summary"
+                  label={copy.scenarioDetail.overview.summaryLabel}
+                >
+                  {(fieldProps) => (
+                    <Textarea
+                      {...fieldProps}
+                      rows={2}
+                      value={summary}
+                      onChange={(event) => setSummary(event.target.value)}
+                    />
+                  )}
+                </FormField>
+
+                <FormField
+                  id="sc-overview-context"
+                  label={copy.scenarioDetail.overview.contextLabel}
+                >
+                  {(fieldProps) => (
+                    <Textarea
+                      {...fieldProps}
+                      rows={4}
+                      value={briefContext}
+                      onChange={(event) => setBriefContext(event.target.value)}
+                    />
+                  )}
+                </FormField>
+
+                <div className="space-y-3 border-t border-border pt-5">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    {copy.scenarioDetail.overview.objectivesTitle}
+                  </h3>
+                  {objectives.map((objective, idx) => (
+                    <div key={objective.key} className="flex items-start gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="w-5 shrink-0 pt-3 text-right text-xs font-medium tabular-nums text-muted-foreground"
                       >
-                        <span
-                          aria-hidden="true"
-                          className="w-5 shrink-0 pt-3 text-right text-xs font-medium tabular-nums text-muted-foreground"
-                        >
-                          {idx + 1}
-                        </span>
-                        <Input
-                          className="min-w-0 flex-1"
-                          aria-label={`${copy.scenarioDetail.overview.objectivesTitle} ${idx + 1}`}
-                          value={objective.text}
-                          onChange={(event) =>
-                            setObjectives((prev) =>
-                              prev.map((item) =>
-                                item.key === objective.key
-                                  ? { ...item, text: event.target.value }
-                                  : item,
-                              ),
-                            )
-                          }
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`${copy.common.removeItem} ${idx + 1}`}
-                          className="shrink-0 text-muted-foreground hover:text-destructive-subtle-foreground"
-                          onClick={() =>
-                            setObjectives((prev) =>
-                              prev.filter((item) => item.key !== objective.key),
-                            )
-                          }
-                        >
-                          <Trash2 className="size-4" aria-hidden="true" />
-                        </Button>
-                      </div>
-                    ))}
-                    <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
-                      <Input
-                        className="min-w-0 flex-1"
-                        aria-label={copy.scenarioCreate.objectivePlaceholder}
-                        value={newObjective}
+                        {idx + 1}
+                      </span>
+                      <Textarea
+                        rows={2}
+                        className="min-h-11 min-w-0 flex-1 resize-y"
+                        aria-label={`${copy.scenarioDetail.overview.objectivesTitle} ${idx + 1}`}
+                        value={objective.text}
                         onChange={(event) =>
-                          setNewObjective(event.target.value)
+                          setObjectives((prev) =>
+                            prev.map((item) =>
+                              item.key === objective.key
+                                ? { ...item, text: event.target.value }
+                                : item,
+                            ),
+                          )
                         }
-                        placeholder={copy.scenarioCreate.objectivePlaceholder}
                       />
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="destructive-outline"
+                        size="icon"
+                        aria-label={`${copy.common.removeItem} ${idx + 1}`}
                         className="shrink-0"
-                        onClick={() => {
-                          const trimmed = newObjective.trim();
-                          if (!trimmed) return;
-                          setObjectives((prev) => [
-                            ...prev,
-                            {
-                              key: `sc-obj-${prev.length + 1}-${Date.now().toString(36)}`,
-                              text: trimmed,
-                            },
-                          ]);
-                          setNewObjective('');
-                        }}
+                        onClick={() =>
+                          setObjectives((prev) =>
+                            prev.filter((item) => item.key !== objective.key),
+                          )
+                        }
                       >
-                        <Plus className="size-4" aria-hidden="true" />
-                        <span>{copy.scenarioCreate.addObjective}</span>
+                        <Trash2 className="size-4" aria-hidden="true" />
                       </Button>
                     </div>
-                  </div>
-
-                  <RichTextEditor
-                    id="sc-overview-notes"
-                    label={copy.scenarioDetail.overview.notesLabel}
-                    value={materials}
-                    onChange={setMaterials}
-                    resolveAssetUrl={(assetId) =>
-                      `/api/v1/assets/${assetId}/mock-content`
-                    }
-                    locale={locale}
-                    surface="inline"
-                  />
-
-                  <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
+                  ))}
+                  <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
+                    <Input
+                      className="min-w-0 flex-1"
+                      aria-label={copy.scenarioCreate.objectivePlaceholder}
+                      value={newObjective}
+                      onChange={(event) => setNewObjective(event.target.value)}
+                      placeholder={copy.scenarioCreate.objectivePlaceholder}
+                    />
                     <Button
-                      type="submit"
-                      disabled={busy}
-                      className="w-full sm:w-auto"
+                      type="button"
+                      variant="outline"
+                      className="shrink-0"
+                      onClick={() => {
+                        const trimmed = newObjective.trim();
+                        if (!trimmed) return;
+                        setObjectives((prev) => [
+                          ...prev,
+                          {
+                            key: `sc-obj-${prev.length + 1}-${Date.now().toString(36)}`,
+                            text: trimmed,
+                          },
+                        ]);
+                        setNewObjective('');
+                      }}
                     >
-                      {hasDraft
-                        ? copy.common.saveDraft
-                        : locale === 'id'
-                          ? 'Simpan sebagai draf baru'
-                          : 'Save as new draft'}
+                      <Plus className="size-4" aria-hidden="true" />
+                      <span>{copy.scenarioCreate.addObjective}</span>
                     </Button>
                   </div>
                 </div>
-              </SectionCard>
-            </form>
 
-            <SectionCard
-              title={copy.scenarioDetail.availabilityTitle}
-              description={copy.scenarioDetail.availabilityDescription}
-              className="min-w-0 xl:col-span-2"
-            >
-              <div className="divide-y divide-border">
-                {ACTIVITY_ORDER.map((activityType) => {
-                  const cfg = configsByType[activityType].config;
-                  const actReadiness = readiness.activities.find(
-                    (a) => a.activityType === activityType,
-                  );
-                  const isAvailable = Boolean(cfg?.enabled && cfg?.published);
-                  const isPublishedCfg = Boolean(cfg?.published);
+                <RichTextEditor
+                  id="sc-overview-notes"
+                  label={copy.scenarioDetail.overview.notesLabel}
+                  value={materials}
+                  onChange={setMaterials}
+                  resolveAssetUrl={(assetId) =>
+                    `/api/v1/assets/${assetId}/mock-content`
+                  }
+                  locale={locale}
+                  surface="inline"
+                />
 
-                  return (
-                    <div
-                      key={activityType}
-                      className="py-4 first:pt-0 last:pb-0"
-                    >
-                      <Switch
-                        id={`avail-${activityType}`}
-                        label={copy.scenarioDetail.activityLabels[activityType]}
-                        description={
-                          isAvailable
-                            ? copy.scenarioDetail.availabilityEnabled
-                            : isPublishedCfg
-                              ? copy.scenarioDetail.availabilityDisabled
-                              : (actReadiness?.issues[0]?.message ??
-                                (locale === 'id'
-                                  ? 'Terbitkan konfigurasi terlebih dahulu sebelum mengaktifkan.'
-                                  : 'Publish configuration before enabling.'))
-                        }
-                        checked={isAvailable}
-                        disabled={busy || activityDirty || !isPublishedCfg}
-                        onCheckedChange={(checked) =>
-                          void handleToggleAvailability(activityType, checked)
-                        }
-                      />
-                    </div>
-                  );
-                })}
+                <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
+                  <Button
+                    type="submit"
+                    disabled={busy}
+                    className="w-full sm:w-auto"
+                  >
+                    {hasDraft
+                      ? copy.common.saveDraft
+                      : locale === 'id'
+                        ? 'Simpan sebagai draf baru'
+                        : 'Save as new draft'}
+                  </Button>
+                </div>
               </div>
             </SectionCard>
-          </div>
+          </form>
 
           <SectionCard
             title={copy.scenarioDetail.overview.statsTitle}
@@ -739,7 +994,8 @@ export function ScenarioDetail({
     {
       id: 'conversation',
       label: copy.scenarioDetail.tabs.conversation,
-      content: (
+      content: guardTabContent(
+        'conversation',
         <ScenarioConversationTab
           key={`conv-${configsByType.conversation.etag ?? 'none'}`}
           unitSlug={unitSlug}
@@ -747,16 +1003,10 @@ export function ScenarioDetail({
           configManagement={configsByType.conversation.config}
           configEtag={configsByType.conversation.etag}
           locale={locale}
-          onRefresh={refreshAll}
-          onSuccess={(msg) => {
-            setActionError(null);
-            setFeedback(msg);
-          }}
-          onError={(msg) => {
-            setFeedback(null);
-            setActionError(msg);
-          }}
-        />
+          onRefresh={refreshAfterMutation}
+          onSuccess={(msg) => toast.success(msg)}
+          onError={(msg) => toast.error(msg)}
+        />,
       ),
     },
     {
@@ -776,7 +1026,8 @@ export function ScenarioDetail({
           showIcon={false}
         />
       ),
-      content: (
+      content: guardTabContent(
+        'activity',
         <ScenarioActivityTab
           key="act"
           unitSlug={unitSlug}
@@ -792,17 +1043,11 @@ export function ScenarioDetail({
               ) ?? null,
           }}
           locale={locale}
-          onRefresh={refreshAll}
-          onSuccess={(msg) => {
-            setActionError(null);
-            setFeedback(msg);
-          }}
-          onError={(msg) => {
-            setFeedback(null);
-            setActionError(msg);
-          }}
+          onRefresh={refreshAfterMutation}
+          onSuccess={(msg) => toast.success(msg)}
+          onError={(msg) => toast.error(msg)}
           onDirtyChange={setActivityDirty}
-        />
+        />,
       ),
     },
     {
@@ -816,7 +1061,8 @@ export function ScenarioDetail({
           showIcon={false}
         />
       ),
-      content: (
+      content: guardTabContent(
+        'vocab',
         <ScenarioVocabTab
           key={`vocab-${configsByType.vocab_focus.etag ?? 'none'}`}
           unitSlug={unitSlug}
@@ -825,16 +1071,10 @@ export function ScenarioDetail({
           configEtag={configsByType.vocab_focus.etag}
           initialReferences={vocabReferences}
           locale={locale}
-          onRefresh={refreshAll}
-          onSuccess={(msg) => {
-            setActionError(null);
-            setFeedback(msg);
-          }}
-          onError={(msg) => {
-            setFeedback(null);
-            setActionError(msg);
-          }}
-        />
+          onRefresh={refreshAfterMutation}
+          onSuccess={(msg) => toast.success(msg)}
+          onError={(msg) => toast.error(msg)}
+        />,
       ),
     },
   ];
@@ -842,7 +1082,9 @@ export function ScenarioDetail({
   return (
     <div className="space-y-6">
       <PageHeader
-        title={activeScenario?.content.title ?? scenario.slug}
+        title={splitSyntheticTitle(
+          activeScenario?.content.title ?? scenario.slug,
+        )}
         description={activeScenario?.content.summary ?? undefined}
         backLink={{
           label: unitTitle,
@@ -858,73 +1100,86 @@ export function ScenarioDetail({
             label: unitTitle,
             href: localeHref(`/admin/learning/${unit.slug}`, locale),
           },
-          { label: activeScenario?.content.title ?? scenario.slug },
+          {
+            label: splitSyntheticTitle(
+              activeScenario?.content.title ?? scenario.slug,
+            ),
+          },
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
-        status={<StatusBadge status={scenario.status} locale={locale} />}
-        actions={
-          <div
-            role="group"
-            aria-label={copy.learning.columns.status}
-            className="flex flex-wrap items-center gap-2"
-          >
-            {hasDraft ? (
-              <Button
-                type="button"
-                size="sm"
-                disabled={busy || !readiness.ready || activityDirty}
-                title={
-                  activityDirty
-                    ? locale === 'id'
-                      ? 'Simpan atau buang perubahan bank soal sebelum menerbitkan.'
-                      : 'Save or discard Question Bank edits before publishing.'
-                    : undefined
-                }
-                onClick={() => setStatusConfirm('published')}
-              >
-                {copy.common.publishSynthetic}
-              </Button>
-            ) : null}
-            {isPublished ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => setStatusConfirm('unpublish')}
-              >
-                {copy.common.unpublishSynthetic}
-              </Button>
-            ) : null}
-            {canDiscardDraft ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => setStatusConfirm('discard')}
-              >
-                {locale === 'id' ? 'Buang draf' : 'Discard draft'}
-              </Button>
-            ) : null}
-            {canDeleteScenario ? (
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                disabled={busy}
-                onClick={() => setStatusConfirm('delete')}
-              >
-                {copy.common.deleteDraft}
-              </Button>
-            ) : null}
-          </div>
-        }
       />
 
-      <ActionFeedbackAlert feedback={feedback} error={actionError} />
-
-      <ReadinessPanel report={readiness} locale={locale} />
+      <ReadinessPanel
+        report={readiness}
+        locale={locale}
+        isPublished={isPublished}
+        hasDraft={hasDraft}
+        actions={
+          hasLifecycleActions ? (
+            <div
+              role="group"
+              aria-label={copy.learning.columns.status}
+              className="flex w-full flex-wrap items-center gap-2 sm:w-auto"
+            >
+              {hasDraft ? (
+                <Button
+                  type="button"
+                  size="default"
+                  className="flex-1 sm:flex-initial"
+                  disabled={busy || !readiness.ready || activityDirty}
+                  title={
+                    activityDirty
+                      ? locale === 'id'
+                        ? 'Simpan atau buang perubahan bank soal sebelum menerbitkan.'
+                        : 'Save or discard Question Bank edits before publishing.'
+                      : undefined
+                  }
+                  onClick={() => setStatusConfirm('published')}
+                >
+                  {copy.common.publishSynthetic}
+                </Button>
+              ) : null}
+              {isPublished ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="default"
+                  className="flex-1 sm:flex-initial"
+                  disabled={busy}
+                  onClick={() => setStatusConfirm('unpublish')}
+                >
+                  {copy.common.unpublishSynthetic}
+                </Button>
+              ) : null}
+              {canDiscardDraft ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="default"
+                  className="flex-1 sm:flex-initial"
+                  disabled={busy}
+                  onClick={() => setStatusConfirm('discard')}
+                >
+                  {locale === 'id' ? 'Buang draf' : 'Discard draft'}
+                </Button>
+              ) : null}
+              {canDeleteScenario ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  className="flex-1 sm:flex-initial"
+                  disabled={busy}
+                  onClick={() => setStatusConfirm('delete')}
+                >
+                  <Trash2 aria-hidden="true" />
+                  <span>{copy.common.deleteDraft}</span>
+                </Button>
+              ) : null}
+            </div>
+          ) : undefined
+        }
+      />
 
       <Tabs
         items={tabItems}
@@ -997,6 +1252,11 @@ export function ScenarioDetail({
                   : 'Unpublished draft changes will be discarded.'
                 : copy.unitDetail.unpublishConfirmDescription
         }
+        confirmIcon={
+          statusConfirm === 'delete' || statusConfirm === 'discard' ? (
+            <Trash2 aria-hidden="true" />
+          ) : undefined
+        }
         variant={
           statusConfirm === 'delete' || statusConfirm === 'discard'
             ? 'destructive'
@@ -1004,6 +1264,19 @@ export function ScenarioDetail({
         }
         locale={locale}
         onConfirm={() => void handleConfirmStatus()}
+      />
+      <ConfirmDialog
+        open={pendingHref !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingHref(null);
+        }}
+        title={copy.common.unsavedTitle}
+        description={copy.common.unsavedDescription}
+        confirmLabel={copy.common.leaveWithoutSaving}
+        cancelLabel={copy.common.stayAndEdit}
+        variant="destructive"
+        locale={locale}
+        onConfirm={confirmLeave}
       />
     </div>
   );

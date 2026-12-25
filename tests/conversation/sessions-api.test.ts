@@ -367,6 +367,40 @@ describe('conversation REST session lifecycle', () => {
     expect(problemSchema.parse(await conflict.json()).code).toBe(
       'IDEMPOTENCY_CONFLICT',
     );
+
+    // Concurrent first-use requests with the same key (duplicate tab or
+    // retried submission) must serialize and return one committed session.
+    const concurrentKey = `idem-concurrent-${crypto.randomUUID()}`;
+    const concurrentResponses = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        sessionsRoute.POST(
+          new Request(`${BASE_URL}/api/v1/sessions`, {
+            method: 'POST',
+            headers: {
+              origin: BASE_URL,
+              cookie: student1Cookie,
+              'content-type': 'application/json',
+              'idempotency-key': concurrentKey,
+            },
+            body: JSON.stringify(payload),
+          }),
+        ),
+      ),
+    );
+    const concurrentSlugs = new Set<string>();
+    for (const response of concurrentResponses) {
+      expect(response.status).toBe(201);
+      const parsed = conversationSessionSchema.parse(await response.json());
+      concurrentSlugs.add(parsed.summary.status.sessionSlug);
+    }
+    expect(concurrentSlugs.size).toBe(1);
+    const concurrentRows = (await sql`
+      SELECT COUNT(*)::int AS count
+        FROM app.practice_sessions
+       WHERE student_id = ${student1ProfileId}
+         AND creation_key = ${concurrentKey}
+    `) as Array<{ count: number }>;
+    expect(concurrentRows[0]?.count).toBe(1);
   });
 
   test('enforces ownership (IDOR -> 404), ETag If-Match (428/412), finish idempotency, and ticket consumption', async () => {
@@ -414,7 +448,10 @@ describe('conversation REST session lifecycle', () => {
     expect(ticketRes.status).toBe(200);
     expect(ticketRes.headers.get('cache-control')).toBe('no-store');
     const ticket = connectionTicketSchema.parse(await ticketRes.json());
-    expect(ticket.url).toBe(`ws://localhost:3000/ws/v1/conversation/${slug}`);
+    const realtimeBase =
+      process.env.REALTIME_PUBLIC_URL?.trim().replace(/\/+$/, '') ||
+      'ws://localhost:3000';
+    expect(ticket.url).toBe(`${realtimeBase}/ws/v1/conversation/${slug}`);
 
     const student1SessionRow = await sql`
       SELECT id FROM app.sessions WHERE "userId" = (
@@ -897,13 +934,12 @@ describe('conversation REST session lifecycle', () => {
     expect(result.speechMetrics).toHaveLength(1);
     expect(result.activityQuestions).toEqual([]);
     expect(result.vocabItems).toEqual([]);
-    expect(result.provenance?.capabilities).toEqual([
-      {
-        capability: 'evaluation',
-        provider: 'google',
-        model: 'synthetic-evaluator-model',
-      },
-    ]);
+    expect(result.provenance).toEqual({
+      rubricLabel: expect.any(String),
+      rubricVersion: expect.any(Number),
+      aiConfigurationVersion: expect.any(Number),
+    });
+    expect('capabilities' in (result.provenance ?? {})).toBe(false);
     expect(student2ProfileId).toBeString();
   });
 });

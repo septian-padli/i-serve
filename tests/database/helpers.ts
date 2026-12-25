@@ -30,12 +30,11 @@ export function createSql(): SQL {
   return new SQL(databaseUrl(), { max: 2 });
 }
 
-/** Drops both managed schemas and replays every migration twice. */
+/** Drops managed schemas and applies every migration once. */
 export async function resetAndMigrate(sql: SQL): Promise<void> {
   await sql`DROP SCHEMA IF EXISTS app CASCADE`;
   await sql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
   await sql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
-  await runMigrations(databaseUrl());
   await runMigrations(databaseUrl());
 }
 
@@ -107,8 +106,16 @@ export async function createSealedAiBundle(
     INSERT INTO app.rubric_versions
       (activity_type, rubric_key, version_no, label, sealed_at)
     VALUES (${activityType}, ${`synthetic-${activityType}-rubric-${suffix}`}, 1,
-            '[SYNTHETIC] Rubric fixture', now())
+            '[SYNTHETIC] Rubric fixture', NULL)
     RETURNING id
+  `;
+  await sql`
+    INSERT INTO app.rubric_criteria
+      (rubric_version_id, criterion_key, label, position, required, rating_min, rating_max, rating_step, weight)
+    VALUES (${rubric.id}, 'delivery', 'Delivery', 1, true, 1, 6, 1, 1)
+  `;
+  await sql`
+    UPDATE app.rubric_versions SET sealed_at = now() WHERE id = ${rubric.id}
   `;
   const digest = new Bun.CryptoHasher('sha256')
     .update(`bundle-${suffix}`)

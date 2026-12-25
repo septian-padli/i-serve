@@ -1,0 +1,9 @@
+
+/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/src/contracts/generated/api-types.ts
+  0:0  warning  File ignored because of a matching ignore pattern. Use "--no-ignore" to disable file ignore settings or use "--no-warn-ignored" to suppress this warning
+
+/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/src/features/student/activity-practice.tsx
+  367:6  warning  React Hook React.useEffect has missing dependencies: 'copy.activity.resumeNoticeBody' and 'copy.activity.resumeNoticeTitle'. Either include them or remove the dependency array  react-hooks/exhaustive-deps
+
+✖ 2 problems (0 errors, 2 warnings)
+

@@ -141,11 +141,47 @@ const lecturerDashboardSample = {
   unitStatistics: [],
   studentStatistics: [],
   recentActivities: [],
+  dailyActivityTrend: [
+    {
+      date: '2026-12-11',
+      totalSessions: '1',
+      conversationSessions: '1',
+      activitySessions: '0',
+      vocabFocusSessions: '0',
+      completedInteractions: '1',
+    },
+  ],
+  cefrDistribution: [
+    {
+      cefrLevel: 'B1',
+      totalCount: '1',
+      conversationCount: '1',
+      activityCount: '0',
+      vocabFocusCount: '0',
+    },
+  ],
+  workspaceSummary: {
+    activeStudents: '1',
+    inactiveStudents: '0',
+    activeLecturers: '1',
+    pendingInvitations: '0',
+    publishedUnits: '1',
+    draftUnits: '0',
+    publishedScenarios: '1',
+    draftScenarios: '0',
+    activeBanners: '1',
+    totalBanners: '1',
+  },
   tableLimits: {
     unitStatistics: { returnedCount: '0', totalCount: '0', truncated: false },
     studentStatistics: {
       returnedCount: '0',
       totalCount: '0',
+      truncated: false,
+    },
+    dailyActivityTrend: {
+      returnedCount: '1',
+      totalCount: '1',
       truncated: false,
     },
   },
@@ -386,6 +422,25 @@ export const resultsStatsAuthoredCases: DtoParityCase[] = [
     },
     expectedValid: false,
     note: 'lecturer dashboard reporting timezone must be UTC',
+    origin: 'tests/contracts authored case',
+  },
+  {
+    dto: 'lecturerDashboard',
+    schemaId: LECTURER_DASHBOARD_SOURCE_ID,
+    data: {
+      ...lecturerDashboardSample,
+      cefrDistribution: [
+        {
+          cefrLevel: 'C3',
+          totalCount: '1',
+          conversationCount: '1',
+          activityCount: '0',
+          vocabFocusCount: '0',
+        },
+      ],
+    },
+    expectedValid: false,
+    note: 'lecturer dashboard CEFR distribution must use A1..C2 levels',
     origin: 'tests/contracts authored case',
   },
 ];

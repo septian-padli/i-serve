@@ -325,6 +325,36 @@ export class GeminiTtsGenerator implements TtsGeneratorPort {
     return this.config.model;
   }
 
+  identity(input: TtsSynthesisInput) {
+    return {
+      provider: GEMINI_TTS_PROVIDER,
+      model: this.config.model,
+      voiceKey: input.voiceKey ?? DEFAULT_TTS_VOICE_KEY,
+      locale: 'en-US',
+      format: GEMINI_TTS_WAV_MIME,
+      revision: 'gemini-tts-interactions-v1',
+      settings: {
+        endpoint: GEMINI_TTS_ENDPOINT,
+        model: this.config.model,
+        voice: this.config.voice,
+        input: [
+          {
+            type: 'user_input',
+            content: [{ type: 'text' }],
+          },
+        ],
+        response_format: {
+          type: 'audio',
+          mime_type: GEMINI_TTS_WAV_MIME,
+        },
+        generation_config: {
+          speech_config: [{ voice: this.config.voice }],
+        },
+        output: 'pcm-wav',
+      },
+    };
+  }
+
   constructor(
     private readonly config: GeminiTtsAdapterConfig,
     dependencies: GeminiTtsDependencies = {},

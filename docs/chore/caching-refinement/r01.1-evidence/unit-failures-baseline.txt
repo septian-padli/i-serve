@@ -1,0 +1,56 @@
+(fail) (unnamed)
+(fail) (unnamed)
+(fail) (unnamed)
+(fail) (unnamed)
+(fail) (unnamed)
+(fail) (unnamed)
+(fail) (unnamed)
+(fail) (unnamed)
+(fail) (unnamed)
+(fail) (unnamed)
+(fail) BannerRepeaterItem > uses tighter sub-panel padding on small viewports when expanded
+(fail) CON-01 realtime gateway upgrade, handshake, and epoch security > rejects bad origin, missing cookie, wrong owner, missing subprotocol, pre-hello binary, ticket replay, format mismatch, and timeout
+(fail) CON-02 voice streaming, barge-in, sequencing, objectives, timers, and recovery > enforces oversized frame close (1009), out-of-order close (1002), inactivity timer, reconnect recovery, and mid-session revocation
+(fail) CON-02 voice streaming, barge-in, sequencing, objectives, timers, and recovery > runs AI initiator greeting, barge-in flush, duplicate frame suppression, objective progress, and manual finish
+(fail) CON-02 voice streaming, barge-in, sequencing, objectives, timers, and recovery > supports WS cancel with evidence purge, connectionEpoch takeover supersede, and maxDurationMs hard limit
+(fail) Google start > derives the callback from server configuration and rejects unknown fields
+(fail) Lecturer User Management (/api/v1/users/**) > deactivating student revokes active sessions and preserves history; reactivating restores access
+(fail) M02 Activity Configs, Question Bank (FR-207), Vocab References & Assets API > FR-207 activity 5-question reviewed audio gate, mock TTS idempotency, auto-fork, and vocab focus
+(fail) M02 Activity Configs, Question Bank (FR-207), Vocab References & Assets API > asset upload, completion, linking, access authorization, and reference delete guard
+(fail) POST /api/auth/change-password > changes password in-session and authenticates with new password
+(fail) POST /api/auth/change-password > rejects unauthenticated callers and wrong current passwords
+(fail) Phase 3 pg-boss assessment worker & E2E pipeline > persists Azure technical_failed and insufficient speech statuses cleanly without violating DB CHECK constraints
+(fail) Phase 3 pg-boss assessment worker & E2E pipeline > retries malformed evaluator output cleanly (recovery + exhaustion) and handles expired evidence safely
+(fail) Phase 3 pg-boss assessment worker & E2E pipeline > runs REST -> WS -> pg-boss worker -> GET /status & GET /result cleanly and enforces idempotency + evidence purge
+(fail) Phase 3 pg-boss assessment worker & E2E pipeline > sweeps orphaned expired evidence and enforces Pino redaction on sensitive fields
+(fail) Phase 3 pg-boss assessment worker & E2E pipeline > withholds score/CEFR on NE dimension without imputing and purges evidence
+(fail) Select UI component > FilterBar uses two-column grid on tablet when multiple filters are present
+(fail) authorization guards > denies an inactive account even with a valid session
+(fail) authorization guards > denies the wrong role and allows the matching role
+(fail) authorization guards > rejects a revoked session
+(fail) authorization guards > rejects an expired session
+(fail) delivery failure > keeps registration generic and never logs the token
+(fail) explicit Google linking > builds a PKCE authorization URL bound to the authenticated identity
+(fail) login, logout and native handler boundary > blocks unapproved identity mutation endpoints
+(fail) login, logout and native handler boundary > logs in and invalidates the session on logout
+(fail) password recovery request > Student and Lecturer receive one bilingual mail and a generic response
+(fail) password recovery request > uses only the same-origin app link and ignores redirectTo
+(fail) public registration boundaries > ignores a client-supplied role and invitation token
+(fail) send-verification-email > answers 200 generically for an already-verified address without sending mail
+(fail) send-verification-email > rejects a signed-in verified account without sending another mail
+(fail) send-verification-email > sends a resend for a signed-in account that became unverified
+(fail) send-verification-email > sends one confirmation mail for an unverified account
+(fail) send-verification-email > suppresses a second resend for the same normalized address inside 60s
+(fail) student registration > creates an unverified account, sends one confirmation mail, and issues no session
+(fail) student registration and canonical profile > accepts a valid optional image and preserves it in Profile
+(fail) student registration and canonical profile > registers an active Student and ignores forged role/status
+(fail) student registration and canonical profile > rejects duplicate email without a second profile
+(fail) student registration and canonical profile > serves canonical Profile with no-store, request id and strong ETag
+(fail) student routes SSR rendering and boundaries > renders S01-S09 valid and invalid slug views in EN and ID
+(fail) verification email honesty > a rejecting transport surfaces on resend and never leaks its error
+(fail) verification email honesty > keeps the working happy paths and blocks the unverified account
+(fail) verification email honesty > sign-up answers the same 503 for an existing address
+(fail) verification tokens > marks the account verified, keeps no session, and unblocks sign-in
+(fail) verification tokens > rejects a garbage token without changing state
+(fail) verification tokens > rejects an expired token without changing state
+(fail) verification tokens > replays an already-verified token idempotently

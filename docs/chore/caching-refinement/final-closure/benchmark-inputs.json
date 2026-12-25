@@ -1,0 +1,1310 @@
+{
+  "schemaVersion": 2,
+  "acceptanceContractVersion": "fh06.1-v1",
+  "provenance": {
+    "generatedAt": "2026-12-22T21:34:16.995Z",
+    "worktreeHead": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+    "note": "FH-19/20 versioned semantic manifest derived from the FH-18 matched paired R04 aggregate (B vs F); historical targets preserved with D01 owner dispositions and original FIX failures as HISTORICAL_ONLY.",
+    "baselineCommit": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+    "candidateCommit": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+    "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+    "ownerDecisions": [
+      {
+        "id": "D01",
+        "decision": "Split historical-only records from mandatory acceptance checks; preserve every original FAIL, metric, threshold and provenance."
+      },
+      {
+        "id": "D02",
+        "decision": "Authorization GET: candidate <= baseline PASS, > baseline FAIL. SQL calls: candidate <= baseline PASS, 0% < increase <= 5% INVESTIGATE, increase > 5% FAIL. Required INVESTIGATE blocks strict PASS until resolved with evidence and owner-approved disposition."
+      }
+    ]
+  },
+  "currentCandidate": {
+    "sha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+    "measured": true,
+    "measuredSha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+    "comparability": "COMPARABLE",
+    "rationale": "Frozen candidate F measured against pinned baseline B in one exclusive matched R04 run; fixture parity and cohort identity verified."
+  },
+  "historicalTargets": [
+    {
+      "id": "cold_catalog_sql",
+      "label": "Cold catalog SQL calls (R02 vs R01.1 baseline)",
+      "group": "original_optimization",
+      "phase": "R02",
+      "origin": "original_target",
+      "thresholdMinReduction": 0.5,
+      "thresholdSource": "R02 coldTotalSql gate: mean reduction >= 50% vs matched baseline catalog step",
+      "comparability": "PARTIALLY_COMPARABLE",
+      "comparabilityRationale": "Metric definition, journey, fixture scale and SQL boundary match; sample counts and baseline app state differ across phases (W04). Matched pair baseline/candidate are be204f5 and b35f9b7.",
+      "scope": {
+        "journey": "student_catalog_flow",
+        "condition": "cold",
+        "step": "catalog",
+        "metric": "sqlCalls",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "sha": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+        "evidencePath": "docs/chore/caching-refinement/r02-evidence/aggregate.json",
+        "pointer": "/r02HardGates/coldTotalSql/beforeMean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "cold",
+          "step": "catalog",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "sha": "b35f9b764c818d0c3bd4a04d93f38e48dca669759320247f39acdba75c281c8e",
+        "evidencePath": "docs/chore/caching-refinement/r02-evidence/aggregate.json",
+        "pointer": "/r02HardGates/coldTotalSql/afterMean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "cold",
+          "step": "catalog",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "classification": "REQUIRED",
+      "classificationRationale": "Historical original optimization target with original verdict preserved; remains REQUIRED until any mandatory comparability decision is resolved.",
+      "originalVerdict": "PASS",
+      "ownerDisposition": {
+        "outcome": "ACCEPTED",
+        "decision": "FH-07–FH-12 D01",
+        "evidence": "docs/chore/caching-refinement/fh07-12/04-historical-disposition.md (D01) and original phase closure evidence"
+      }
+    },
+    {
+      "id": "warm_catalog_access_get",
+      "label": "Warm catalog access GET (R01.1)",
+      "group": "original_optimization",
+      "phase": "R01.1",
+      "origin": "original_target",
+      "thresholdMinReduction": 0.5,
+      "thresholdSource": "R01.1 prompt section 8 hard numeric gate: (baseline - candidate) / baseline >= 0.50",
+      "comparability": "PARTIALLY_COMPARABLE",
+      "comparabilityRationale": "Matched R01.1 pair 74dd355 -> be204f5 shares harness, fixture, journey and metric definition; cross-phase sample scope differs (W04).",
+      "scope": {
+        "journey": "student_catalog_flow",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "json_access",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "sha": "74dd355723b949800d36c5097caa067c4a63d4406b40945c0d134fdb787f0749",
+        "evidencePath": "docs/chore/caching-refinement/r01.1-evidence/aggregate.json",
+        "pointer": "/hardGates/0/baselineAccessGetMean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "sha": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+        "evidencePath": "docs/chore/caching-refinement/r01.1-evidence/aggregate.json",
+        "pointer": "/hardGates/0/candidateAccessGetMean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "classification": "REQUIRED",
+      "classificationRationale": "Historical original optimization target with original verdict preserved; remains REQUIRED until any mandatory comparability decision is resolved.",
+      "originalVerdict": "PASS",
+      "ownerDisposition": {
+        "outcome": "ACCEPTED",
+        "decision": "FH-07–FH-12 D01",
+        "evidence": "docs/chore/caching-refinement/fh07-12/04-historical-disposition.md (D01) and original phase closure evidence"
+      }
+    },
+    {
+      "id": "warm_catalog_sql",
+      "label": "Warm catalog SQL calls (R01.1)",
+      "group": "original_optimization",
+      "phase": "R01.1",
+      "origin": "original_target",
+      "thresholdMinReduction": 0.3,
+      "thresholdSource": "R01.1 prompt section 8 hard numeric gate: (baseline - candidate) / baseline >= 0.30",
+      "comparability": "PARTIALLY_COMPARABLE",
+      "comparabilityRationale": "Matched R01.1 pair shares harness, fixture and SQL counting boundary; cross-phase sample scope differs (W04).",
+      "scope": {
+        "journey": "student_catalog_flow",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "sqlCalls",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "sha": "74dd355723b949800d36c5097caa067c4a63d4406b40945c0d134fdb787f0749",
+        "evidencePath": "docs/chore/caching-refinement/r01.1-evidence/aggregate.json",
+        "pointer": "/hardGates/0/baselineSqlCallsMean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "sha": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+        "evidencePath": "docs/chore/caching-refinement/r01.1-evidence/aggregate.json",
+        "pointer": "/hardGates/0/candidateSqlCallsMean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "classification": "REQUIRED",
+      "classificationRationale": "Historical original optimization target with original verdict preserved; remains REQUIRED until any mandatory comparability decision is resolved.",
+      "originalVerdict": "PASS",
+      "ownerDisposition": {
+        "outcome": "ACCEPTED",
+        "decision": "FH-07–FH-12 D01",
+        "evidence": "docs/chore/caching-refinement/fh07-12/04-historical-disposition.md (D01) and original phase closure evidence"
+      }
+    },
+    {
+      "id": "warm_practice_access_get",
+      "label": "Warm practice access GET (R01.1)",
+      "group": "original_optimization",
+      "phase": "R01.1",
+      "origin": "original_target",
+      "thresholdMinReduction": 0.5,
+      "thresholdSource": "R01.1 prompt section 8 hard numeric gate: (baseline - candidate) / baseline >= 0.50",
+      "comparability": "PARTIALLY_COMPARABLE",
+      "comparabilityRationale": "Matched R01.1 pair shares harness, fixture, journey and metric definition; cross-phase sample scope differs (W04).",
+      "scope": {
+        "journey": "student_practice_reuse",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "json_access",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "sha": "74dd355723b949800d36c5097caa067c4a63d4406b40945c0d134fdb787f0749",
+        "evidencePath": "docs/chore/caching-refinement/r01.1-evidence/aggregate.json",
+        "pointer": "/hardGates/1/baselineAccessGetMean",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "sha": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+        "evidencePath": "docs/chore/caching-refinement/r01.1-evidence/aggregate.json",
+        "pointer": "/hardGates/1/candidateAccessGetMean",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "classification": "REQUIRED",
+      "classificationRationale": "Historical original optimization target with original verdict preserved; remains REQUIRED until any mandatory comparability decision is resolved.",
+      "originalVerdict": "PASS",
+      "ownerDisposition": {
+        "outcome": "ACCEPTED",
+        "decision": "FH-07–FH-12 D01",
+        "evidence": "docs/chore/caching-refinement/fh07-12/04-historical-disposition.md (D01) and original phase closure evidence"
+      }
+    },
+    {
+      "id": "warm_practice_sql",
+      "label": "Warm practice SQL calls (R01.1)",
+      "group": "original_optimization",
+      "phase": "R01.1",
+      "origin": "original_target",
+      "thresholdMinReduction": 0.3,
+      "thresholdSource": "R01.1 prompt section 8 hard numeric gate: (baseline - candidate) / baseline >= 0.30",
+      "comparability": "PARTIALLY_COMPARABLE",
+      "comparabilityRationale": "Matched R01.1 pair shares harness, fixture and SQL counting boundary; cross-phase sample scope differs (W04).",
+      "scope": {
+        "journey": "student_practice_reuse",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "sqlCalls",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "sha": "74dd355723b949800d36c5097caa067c4a63d4406b40945c0d134fdb787f0749",
+        "evidencePath": "docs/chore/caching-refinement/r01.1-evidence/aggregate.json",
+        "pointer": "/hardGates/1/baselineSqlCallsMean",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "sha": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+        "evidencePath": "docs/chore/caching-refinement/r01.1-evidence/aggregate.json",
+        "pointer": "/hardGates/1/candidateSqlCallsMean",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "classification": "REQUIRED",
+      "classificationRationale": "Historical original optimization target with original verdict preserved; remains REQUIRED until any mandatory comparability decision is resolved.",
+      "originalVerdict": "PASS",
+      "ownerDisposition": {
+        "outcome": "ACCEPTED",
+        "decision": "FH-07–FH-12 D01",
+        "evidence": "docs/chore/caching-refinement/fh07-12/04-historical-disposition.md (D01) and original phase closure evidence"
+      }
+    },
+    {
+      "id": "fix_cold_catalog_sql",
+      "label": "FIX cold catalog SQL baseline-reset recheck",
+      "group": "FIX-12",
+      "phase": "FIX",
+      "origin": "baseline_reset_recheck",
+      "thresholdMinReduction": 0.5,
+      "thresholdSource": "R02 coldTotalSql gate inherited by FIX aggregate",
+      "comparability": "PARTIALLY_COMPARABLE",
+      "comparabilityRationale": "FIX baseline d5abe91 already contains R01.1/R02 optimizations; 31 -> 31 is an already-optimized baseline recheck, not an R02 regression (W04).",
+      "originalVerdict": "FAIL",
+      "scope": {
+        "journey": "student_catalog_flow",
+        "condition": "cold",
+        "step": "catalog",
+        "metric": "sqlCalls",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "sha": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+        "evidencePath": "docs/chore/caching-refinement/fix-final/benchmark/aggregate.json",
+        "pointer": "/r04HardGates/coldTotalSql/beforeMean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "cold",
+          "step": "catalog",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "sha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+        "evidencePath": "docs/chore/caching-refinement/fix-final/benchmark/aggregate.json",
+        "pointer": "/r04HardGates/coldTotalSql/afterMean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "cold",
+          "step": "catalog",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "classification": "HISTORICAL_ONLY",
+      "classificationRationale": "FH-06.1 verified repeated reduction requirement: applies original threshold to an already optimized FIX baseline; historical FAIL preserved and non-blocking; underlying measurements retained in performanceRegressionChecks."
+    },
+    {
+      "id": "fix_warm_catalog_access_get",
+      "label": "FIX warm catalog access GET baseline-reset recheck",
+      "group": "FIX-12",
+      "phase": "FIX",
+      "origin": "baseline_reset_recheck",
+      "thresholdMinReduction": 0.5,
+      "thresholdSource": "R01.1 50% access GET gate inherited by FIX aggregate",
+      "comparability": "PARTIALLY_COMPARABLE",
+      "comparabilityRationale": "FIX baseline already contains R01.1; 5 -> 5 is an already-optimized baseline recheck, not an R01.1 regression (W04).",
+      "originalVerdict": "FAIL",
+      "scope": {
+        "journey": "student_catalog_flow",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "json_access",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "sha": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+        "evidencePath": "docs/chore/caching-refinement/fix-final/benchmark/aggregate.json",
+        "pointer": "/hardGates/0/baselineAccessGetMean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "sha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+        "evidencePath": "docs/chore/caching-refinement/fix-final/benchmark/aggregate.json",
+        "pointer": "/hardGates/0/candidateAccessGetMean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "classification": "HISTORICAL_ONLY",
+      "classificationRationale": "FH-06.1 verified repeated reduction requirement: applies original threshold to an already optimized FIX baseline; historical FAIL preserved and non-blocking; underlying measurements retained in performanceRegressionChecks."
+    },
+    {
+      "id": "fix_warm_catalog_sql",
+      "label": "FIX warm catalog SQL baseline-reset recheck",
+      "group": "FIX-12",
+      "phase": "FIX",
+      "origin": "baseline_reset_recheck",
+      "thresholdMinReduction": 0.3,
+      "thresholdSource": "R01.1 30% SQL gate inherited by FIX aggregate",
+      "comparability": "PARTIALLY_COMPARABLE",
+      "comparabilityRationale": "FIX baseline already contains R01.1; 39 -> 39 is an already-optimized baseline recheck (W04).",
+      "originalVerdict": "FAIL",
+      "scope": {
+        "journey": "student_catalog_flow",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "sqlCalls",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "sha": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+        "evidencePath": "docs/chore/caching-refinement/fix-final/benchmark/aggregate.json",
+        "pointer": "/hardGates/0/baselineSqlCallsMean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "sha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+        "evidencePath": "docs/chore/caching-refinement/fix-final/benchmark/aggregate.json",
+        "pointer": "/hardGates/0/candidateSqlCallsMean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "classification": "HISTORICAL_ONLY",
+      "classificationRationale": "FH-06.1 verified repeated reduction requirement: applies original threshold to an already optimized FIX baseline; historical FAIL preserved and non-blocking; underlying measurements retained in performanceRegressionChecks."
+    },
+    {
+      "id": "fix_warm_practice_access_get",
+      "label": "FIX warm practice access GET baseline-reset recheck",
+      "group": "FIX-12",
+      "phase": "FIX",
+      "origin": "baseline_reset_recheck",
+      "thresholdMinReduction": 0.5,
+      "thresholdSource": "R01.1 50% access GET gate inherited by FIX aggregate",
+      "comparability": "PARTIALLY_COMPARABLE",
+      "comparabilityRationale": "FIX baseline already contains R01.1; 5 -> 5 is an already-optimized baseline recheck (W04).",
+      "originalVerdict": "FAIL",
+      "scope": {
+        "journey": "student_practice_reuse",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "json_access",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "sha": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+        "evidencePath": "docs/chore/caching-refinement/fix-final/benchmark/aggregate.json",
+        "pointer": "/hardGates/1/baselineAccessGetMean",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "sha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+        "evidencePath": "docs/chore/caching-refinement/fix-final/benchmark/aggregate.json",
+        "pointer": "/hardGates/1/candidateAccessGetMean",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "classification": "HISTORICAL_ONLY",
+      "classificationRationale": "FH-06.1 verified repeated reduction requirement: applies original threshold to an already optimized FIX baseline; historical FAIL preserved and non-blocking; underlying measurements retained in performanceRegressionChecks."
+    },
+    {
+      "id": "fix_warm_practice_sql",
+      "label": "FIX warm practice SQL baseline-reset recheck",
+      "group": "FIX-12",
+      "phase": "FIX",
+      "origin": "baseline_reset_recheck",
+      "thresholdMinReduction": 0.3,
+      "thresholdSource": "R01.1 30% SQL gate inherited by FIX aggregate",
+      "comparability": "PARTIALLY_COMPARABLE",
+      "comparabilityRationale": "FIX baseline already contains R01.1; 43 -> 43 is an already-optimized baseline recheck (W04).",
+      "originalVerdict": "FAIL",
+      "scope": {
+        "journey": "student_practice_reuse",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "sqlCalls",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "sha": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b",
+        "evidencePath": "docs/chore/caching-refinement/fix-final/benchmark/aggregate.json",
+        "pointer": "/hardGates/1/baselineSqlCallsMean",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "sha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+        "evidencePath": "docs/chore/caching-refinement/fix-final/benchmark/aggregate.json",
+        "pointer": "/hardGates/1/candidateSqlCallsMean",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "classification": "HISTORICAL_ONLY",
+      "classificationRationale": "FH-06.1 verified repeated reduction requirement: applies original threshold to an already optimized FIX baseline; historical FAIL preserved and non-blocking; underlying measurements retained in performanceRegressionChecks."
+    }
+  ],
+  "performanceRegressionChecks": [
+    {
+      "id": "warm_catalog_content_ready_p50",
+      "label": "warm_catalog_content_ready_p50",
+      "scope": {
+        "journey": "student_catalog_flow",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "contentReadyMs",
+        "percentile": "p50"
+      },
+      "baseline": {
+        "role": "baseline",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_catalog_flow|warm/before/contentReadyMs/p50",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "contentReadyMs",
+          "percentile": "p50"
+        }
+      },
+      "candidate": {
+        "role": "current-candidate",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_catalog_flow|warm/after/contentReadyMs/p50",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "contentReadyMs",
+          "percentile": "p50"
+        }
+      },
+      "policy": {
+        "kind": "max-increase",
+        "maxIncreasePct": 10,
+        "investigateMaxIncreasePct": null,
+        "onExceed": "INVESTIGATE",
+        "source": "docs/chore/caching-refinement/r02-closure.md:51 latency investigate >10% p50"
+      }
+    },
+    {
+      "id": "warm_catalog_content_ready_p95",
+      "label": "warm_catalog_content_ready_p95",
+      "scope": {
+        "journey": "student_catalog_flow",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "contentReadyMs",
+        "percentile": "p95"
+      },
+      "baseline": {
+        "role": "baseline",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_catalog_flow|warm/before/contentReadyMs/p95",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "contentReadyMs",
+          "percentile": "p95"
+        }
+      },
+      "candidate": {
+        "role": "current-candidate",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_catalog_flow|warm/after/contentReadyMs/p95",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "contentReadyMs",
+          "percentile": "p95"
+        }
+      },
+      "policy": {
+        "kind": "max-increase",
+        "maxIncreasePct": 15,
+        "investigateMaxIncreasePct": null,
+        "onExceed": "INVESTIGATE",
+        "source": "docs/chore/caching-refinement/r02-closure.md:51 latency investigate >15% p95"
+      }
+    },
+    {
+      "id": "warm_practice_content_ready_p50",
+      "label": "warm_practice_content_ready_p50",
+      "scope": {
+        "journey": "student_practice_reuse",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "contentReadyMs",
+        "percentile": "p50"
+      },
+      "baseline": {
+        "role": "baseline",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_practice_reuse|warm/before/contentReadyMs/p50",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "contentReadyMs",
+          "percentile": "p50"
+        }
+      },
+      "candidate": {
+        "role": "current-candidate",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_practice_reuse|warm/after/contentReadyMs/p50",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "contentReadyMs",
+          "percentile": "p50"
+        }
+      },
+      "policy": {
+        "kind": "max-increase",
+        "maxIncreasePct": 10,
+        "investigateMaxIncreasePct": null,
+        "onExceed": "INVESTIGATE",
+        "source": "docs/chore/caching-refinement/r02-closure.md:51 latency investigate >10% p50"
+      }
+    },
+    {
+      "id": "warm_practice_content_ready_p95",
+      "label": "warm_practice_content_ready_p95",
+      "scope": {
+        "journey": "student_practice_reuse",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "contentReadyMs",
+        "percentile": "p95"
+      },
+      "baseline": {
+        "role": "baseline",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_practice_reuse|warm/before/contentReadyMs/p95",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "contentReadyMs",
+          "percentile": "p95"
+        }
+      },
+      "candidate": {
+        "role": "current-candidate",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_practice_reuse|warm/after/contentReadyMs/p95",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "contentReadyMs",
+          "percentile": "p95"
+        }
+      },
+      "policy": {
+        "kind": "max-increase",
+        "maxIncreasePct": 15,
+        "investigateMaxIncreasePct": null,
+        "onExceed": "INVESTIGATE",
+        "source": "docs/chore/caching-refinement/r02-closure.md:51 latency investigate >15% p95"
+      }
+    },
+    {
+      "id": "warm_catalog_sql_unchanged",
+      "label": "warm_catalog_sql_unchanged",
+      "scope": {
+        "journey": "student_catalog_flow",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "sqlCalls",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "role": "baseline",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_catalog_flow|warm/before/sqlCalls/mean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "role": "current-candidate",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_catalog_flow|warm/after/sqlCalls/mean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "policy": {
+        "kind": "sql-calls",
+        "maxIncreasePct": null,
+        "investigateMaxIncreasePct": 5,
+        "onExceed": "FAIL",
+        "source": "FH-06 owner decision D02: SQL calls increase >0% and <=5% INVESTIGATE, >5% FAIL, candidate <= baseline PASS"
+      }
+    },
+    {
+      "id": "warm_catalog_access_get_unchanged",
+      "label": "warm_catalog_access_get_unchanged",
+      "scope": {
+        "journey": "student_catalog_flow",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "json_access",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "role": "baseline",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_catalog_flow|warm/before/counts/json_access/mean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "role": "current-candidate",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_catalog_flow|warm/after/counts/json_access/mean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "policy": {
+        "kind": "authorization-get",
+        "maxIncreasePct": null,
+        "investigateMaxIncreasePct": null,
+        "onExceed": "FAIL",
+        "source": "FH-06 owner decision D02: authorization GET candidate <= baseline PASS, candidate > baseline FAIL"
+      }
+    },
+    {
+      "id": "regression_cold_catalog_sql",
+      "label": "regression_cold_catalog_sql",
+      "scope": {
+        "journey": "student_catalog_flow",
+        "condition": "cold",
+        "step": "catalog",
+        "metric": "sqlCalls",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "role": "baseline",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/r04HardGates/coldTotalSql/beforeMean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "cold",
+          "step": "catalog",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "role": "current-candidate",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/r04HardGates/coldTotalSql/afterMean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "cold",
+          "step": "catalog",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "policy": {
+        "kind": "sql-calls",
+        "maxIncreasePct": null,
+        "investigateMaxIncreasePct": 5,
+        "onExceed": "FAIL",
+        "source": "FH-06 owner decision D02: SQL calls increase >0% and <=5% INVESTIGATE, >5% FAIL, candidate <= baseline PASS"
+      }
+    },
+    {
+      "id": "regression_warm_catalog_access_get",
+      "label": "regression_warm_catalog_access_get",
+      "scope": {
+        "journey": "student_catalog_flow",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "json_access",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "role": "baseline",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_catalog_flow|warm/before/counts/json_access/mean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "role": "current-candidate",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_catalog_flow|warm/after/counts/json_access/mean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "policy": {
+        "kind": "authorization-get",
+        "maxIncreasePct": null,
+        "investigateMaxIncreasePct": null,
+        "onExceed": "FAIL",
+        "source": "FH-06 owner decision D02: authorization GET candidate <= baseline PASS, candidate > baseline FAIL"
+      }
+    },
+    {
+      "id": "regression_warm_catalog_sql",
+      "label": "regression_warm_catalog_sql",
+      "scope": {
+        "journey": "student_catalog_flow",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "sqlCalls",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "role": "baseline",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_catalog_flow|warm/before/sqlCalls/mean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "role": "current-candidate",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_catalog_flow|warm/after/sqlCalls/mean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "policy": {
+        "kind": "sql-calls",
+        "maxIncreasePct": null,
+        "investigateMaxIncreasePct": 5,
+        "onExceed": "FAIL",
+        "source": "FH-06 owner decision D02: SQL calls increase >0% and <=5% INVESTIGATE, >5% FAIL, candidate <= baseline PASS"
+      }
+    },
+    {
+      "id": "regression_warm_practice_access_get",
+      "label": "regression_warm_practice_access_get",
+      "scope": {
+        "journey": "student_practice_reuse",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "json_access",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "role": "baseline",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_practice_reuse|warm/before/counts/json_access/mean",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "role": "current-candidate",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_practice_reuse|warm/after/counts/json_access/mean",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "policy": {
+        "kind": "authorization-get",
+        "maxIncreasePct": null,
+        "investigateMaxIncreasePct": null,
+        "onExceed": "FAIL",
+        "source": "FH-06 owner decision D02: authorization GET candidate <= baseline PASS, candidate > baseline FAIL"
+      }
+    },
+    {
+      "id": "regression_warm_practice_sql",
+      "label": "regression_warm_practice_sql",
+      "scope": {
+        "journey": "student_practice_reuse",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "sqlCalls",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "role": "baseline",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_practice_reuse|warm/before/sqlCalls/mean",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "role": "current-candidate",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_practice_reuse|warm/after/sqlCalls/mean",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "policy": {
+        "kind": "sql-calls",
+        "maxIncreasePct": null,
+        "investigateMaxIncreasePct": 5,
+        "onExceed": "FAIL",
+        "source": "FH-06 owner decision D02: SQL calls increase >0% and <=5% INVESTIGATE, >5% FAIL, candidate <= baseline PASS"
+      }
+    },
+    {
+      "id": "regression_fix_cold_catalog_sql",
+      "label": "regression_fix_cold_catalog_sql",
+      "scope": {
+        "journey": "student_catalog_flow",
+        "condition": "cold",
+        "step": "catalog",
+        "metric": "sqlCalls",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "role": "baseline",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/r04HardGates/coldTotalSql/beforeMean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "cold",
+          "step": "catalog",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "role": "current-candidate",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/r04HardGates/coldTotalSql/afterMean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "cold",
+          "step": "catalog",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "policy": {
+        "kind": "sql-calls",
+        "maxIncreasePct": null,
+        "investigateMaxIncreasePct": 5,
+        "onExceed": "FAIL",
+        "source": "FH-06 owner decision D02: SQL calls increase >0% and <=5% INVESTIGATE, >5% FAIL, candidate <= baseline PASS"
+      }
+    },
+    {
+      "id": "regression_fix_warm_catalog_access_get",
+      "label": "regression_fix_warm_catalog_access_get",
+      "scope": {
+        "journey": "student_catalog_flow",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "json_access",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "role": "baseline",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_catalog_flow|warm/before/counts/json_access/mean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "role": "current-candidate",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_catalog_flow|warm/after/counts/json_access/mean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "policy": {
+        "kind": "authorization-get",
+        "maxIncreasePct": null,
+        "investigateMaxIncreasePct": null,
+        "onExceed": "FAIL",
+        "source": "FH-06 owner decision D02: authorization GET candidate <= baseline PASS, candidate > baseline FAIL"
+      }
+    },
+    {
+      "id": "regression_fix_warm_catalog_sql",
+      "label": "regression_fix_warm_catalog_sql",
+      "scope": {
+        "journey": "student_catalog_flow",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "sqlCalls",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "role": "baseline",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_catalog_flow|warm/before/sqlCalls/mean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "role": "current-candidate",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_catalog_flow|warm/after/sqlCalls/mean",
+        "scope": {
+          "journey": "student_catalog_flow",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "policy": {
+        "kind": "sql-calls",
+        "maxIncreasePct": null,
+        "investigateMaxIncreasePct": 5,
+        "onExceed": "FAIL",
+        "source": "FH-06 owner decision D02: SQL calls increase >0% and <=5% INVESTIGATE, >5% FAIL, candidate <= baseline PASS"
+      }
+    },
+    {
+      "id": "regression_fix_warm_practice_access_get",
+      "label": "regression_fix_warm_practice_access_get",
+      "scope": {
+        "journey": "student_practice_reuse",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "json_access",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "role": "baseline",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_practice_reuse|warm/before/counts/json_access/mean",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "role": "current-candidate",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_practice_reuse|warm/after/counts/json_access/mean",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "json_access",
+          "aggregation": "mean"
+        }
+      },
+      "policy": {
+        "kind": "authorization-get",
+        "maxIncreasePct": null,
+        "investigateMaxIncreasePct": null,
+        "onExceed": "FAIL",
+        "source": "FH-06 owner decision D02: authorization GET candidate <= baseline PASS, candidate > baseline FAIL"
+      }
+    },
+    {
+      "id": "regression_fix_warm_practice_sql",
+      "label": "regression_fix_warm_practice_sql",
+      "scope": {
+        "journey": "student_practice_reuse",
+        "condition": "warm",
+        "step": "journey_total",
+        "metric": "sqlCalls",
+        "aggregation": "mean"
+      },
+      "baseline": {
+        "role": "baseline",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_practice_reuse|warm/before/sqlCalls/mean",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "candidate": {
+        "role": "current-candidate",
+        "cohort": "r04-cohort-v1:350224569426e7c1a63b018d5927ccc057da094a2951a3d5b58c2b033b5c1123",
+        "sha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7",
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/mainJourneyTotals/student_practice_reuse|warm/after/sqlCalls/mean",
+        "scope": {
+          "journey": "student_practice_reuse",
+          "condition": "warm",
+          "step": "journey_total",
+          "metric": "sqlCalls",
+          "aggregation": "mean"
+        }
+      },
+      "policy": {
+        "kind": "sql-calls",
+        "maxIncreasePct": null,
+        "investigateMaxIncreasePct": 5,
+        "onExceed": "FAIL",
+        "source": "FH-06 owner decision D02: SQL calls increase >0% and <=5% INVESTIGATE, >5% FAIL, candidate <= baseline PASS"
+      }
+    }
+  ],
+  "evidenceIntegrity": {
+    "required": true,
+    "checksumManifest": {
+      "path": "docs/chore/caching-refinement/fix-final/evidence.sha256"
+    },
+    "artifacts": [
+      {
+        "path": "docs/chore/caching-refinement/r01.1-evidence/aggregate.json",
+        "expectedSha256": "ce603b623d322dea78f7eb80a6b04deeb200c7636a97aaccb5d5297dcd7b8e57"
+      },
+      {
+        "path": "docs/chore/caching-refinement/r02-evidence/aggregate.json",
+        "expectedSha256": "e6a39df5af496c27139d59c4cc9d6301a2754fa4c179fa995f86a8942ecd31c1"
+      },
+      {
+        "path": "docs/chore/caching-refinement/fix-final/benchmark/aggregate.json",
+        "expectedSha256": "1458928471a2e8f8409543d02b2f7bf5b0044393018210a429d4115ef90b7dea"
+      },
+      {
+        "path": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "expectedSha256": "553d3c34707ce61d1c4ce503d4652ebc3f4af2c2e435e9b3a38b0b6bdabd428f"
+      }
+    ],
+    "shaBindings": [
+      {
+        "evidencePath": "docs/chore/caching-refinement/r01.1-evidence/aggregate.json",
+        "pointer": "/metadata/before/commit",
+        "expectedSha": "74dd355723b949800d36c5097caa067c4a63d4406b40945c0d134fdb787f0749"
+      },
+      {
+        "evidencePath": "docs/chore/caching-refinement/r01.1-evidence/aggregate.json",
+        "pointer": "/metadata/after/commit",
+        "expectedSha": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23"
+      },
+      {
+        "evidencePath": "docs/chore/caching-refinement/r02-evidence/aggregate.json",
+        "pointer": "/metadata/before/commit",
+        "expectedSha": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23"
+      },
+      {
+        "evidencePath": "docs/chore/caching-refinement/r02-evidence/aggregate.json",
+        "pointer": "/metadata/after/commit",
+        "expectedSha": "b35f9b764c818d0c3bd4a04d93f38e48dca669759320247f39acdba75c281c8e"
+      },
+      {
+        "evidencePath": "docs/chore/caching-refinement/fix-final/benchmark/aggregate.json",
+        "pointer": "/metadata/before/commit",
+        "expectedSha": "d5abe91229a2bccb200deaacb865c32d217745f0edc074edb98eae4d99a9264b"
+      },
+      {
+        "evidencePath": "docs/chore/caching-refinement/fix-final/benchmark/aggregate.json",
+        "pointer": "/metadata/after/commit",
+        "expectedSha": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac"
+      },
+      {
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/metadata/before/commit",
+        "expectedSha": "bb7e2dfb25b02f5c36bab3b7a589f350fd605182a1c42e0f6c40fa7e7009c59f"
+      },
+      {
+        "evidencePath": "docs/chore/caching-refinement/final-closure/evidence/aggregate.json",
+        "pointer": "/metadata/after/commit",
+        "expectedSha": "13d7f482a89a69a1d98a39a5a5c85d5d588d8d8c2d3df109d67428c60dd8d1c7"
+      }
+    ]
+  }
+}

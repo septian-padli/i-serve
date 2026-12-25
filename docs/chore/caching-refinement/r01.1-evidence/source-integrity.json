@@ -1,0 +1,85 @@
+{
+  "generatedAt": "2026-12-20T12:17:25.421Z",
+  "snapshots": {
+    "before": {
+      "ref": "74dd355723b949800d36c5097caa067c4a63d4406b40945c0d134fdb787f0749",
+      "head": "74dd355723b949800d36c5097caa067c4a63d4406b40945c0d134fdb787f0749",
+      "trackedStatus": "",
+      "trackedDiffAgainstRef": "",
+      "lockfileSha256": "2640af9116199d29e823642530d97f2899ba0df4605b79004735a63fbdc942ae",
+      "packageJsonSha256": "3be58175131f035229ce630c526e809950ee833c7f1b1d68a678cd1783bc6c7a",
+      "buildId": "IrJjrAl0CmUd__BFk2IAw",
+      "note": "Next build regenerates the tracked next-env.d.ts type reference; it was restored to the commit version before this integrity check. Built .next artifacts remain."
+    },
+    "after": {
+      "ref": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+      "head": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+      "trackedStatus": "",
+      "trackedDiffAgainstRef": "",
+      "lockfileSha256": "2640af9116199d29e823642530d97f2899ba0df4605b79004735a63fbdc942ae",
+      "packageJsonSha256": "3be58175131f035229ce630c526e809950ee833c7f1b1d68a678cd1783bc6c7a",
+      "buildId": "7aCUZw0v6tTEIMgNCyprm",
+      "note": "Next build regenerates the tracked next-env.d.ts type reference; it was restored to the commit version before this integrity check. Built .next artifacts remain."
+    }
+  },
+  "main": {
+    "branch": "caching-refinement",
+    "head": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+    "trackedDiffAgainstAfterRef": "docs/chore/caching-refinement/ISE-PROMPT-MASTER-R01-CLOSURE.md",
+    "trackedDiffAgainstBeforeRefStat": "src/app/api/v1/me/access/route.ts           |   7 +\n src/features/access/access-service.ts       | 293 +++++----\n src/features/student/history-list.tsx       |   8 +-\n src/features/student/learning-catalog.tsx   |  30 +-\n src/features/student/result-detail-view.tsx |  19 +-\n src/lib/query/access-batch-context.test.ts  |  32 +\n src/lib/query/access-batch-context.ts       |  26 +\n src/lib/query/access-batch.test.ts          | 682 ++++++++++++++++++++\n src/lib/query/access-batch.ts               | 939 ++++++++++++++++++++++++++++\n src/lib/query/access-client.ts              |  61 +-\n src/lib/query/access-validation-context.ts  |  33 +\n src/lib/query/protected-query-provider.tsx  |  70 ++-\n src/lib/query/scoped-queries.ts             | 102 ++-\n 13 files changed, 2087 insertions(+), 215 deletions(-)",
+    "statusPorcelain": "D docs/chore/caching-refinement/ISE-PROMPT-MASTER-R01-CLOSURE.md\n?? docs/chore/caching-refinement/ISE-PROMPT-MASTER-R01.1-AUTHORIZATION-PERFORMANCE-HARDENING.md\n?? docs/chore/caching-refinement/r01.1-evidence/",
+    "allowedUntrackedPrefixes": [
+      "docs/chore/caching-refinement/",
+      "scripts/benchmark/r01.1/"
+    ]
+  },
+  "harnessScriptHashes": {
+    "r0/README.md": "1738d80837b9a77c5b1d49de6703516a5e9a0153f2289f27dcf8db41e9fff0a0",
+    "r0/aggregate.ts": "b375b7281cad47c919300239e27048b027fdb0243e4b6a657f1ea793be431c4e",
+    "r0/build-snapshot.ts": "7124f545d21db3d45b7a76b9933db9722b9a433ca4b1edd34cad6d1aade84715",
+    "r0/ensure-postgres.ts": "973c9ff7718a813ecd701a6fbd58424196142d290d27752a383dd73d030dddcf",
+    "r0/init-db.ts": "fb2c0578f19da9e93292ae484d34050beb22c0359fc1278e0deddffb0aa0b4ed",
+    "r0/lib.ts": "21325a497cbb8eee4d6a5de4ac04a3caa5cb66b0f0dd36f18fb323c1f3003830",
+    "r0/measure.ts": "3fd161562a03b130984b7a80e4a4d4b34bfb180f829ac203a6994b1b08b66c30",
+    "r0/run-benchmark.ts": "dc383776ceeb91dc71db766ab6f5a23d0e9eebe6492d8e3547bcb502969e660a",
+    "r0/run-snapshot.ts": "b387b5381919881bc13bb05523740971279babe0101643a77f8d8f46219f49f6",
+    "r0/seed-fixtures.ts": "4bc0e3ab8721953914f062eaa1c9e90f65ad152a4b2269aa40582ebe809078ec",
+    "r0/server-process.ts": "46b72e2947053218f54e9c83ebbcfd11804eec99a58346a7b0d1efc6f5ca9afc",
+    "r0/verify-fixtures.ts": "96e34eebcf9cb2af83039961ff4d157f33b3dbf45cf44366ffd823ec893b4d1c",
+    "r0/verify-integrity.ts": "5de388ae42e18e1ba8412681d2b9944fda5217516d2ed2e24ae58d716e54780b",
+    "r01/README.md": "512f473dd19185ed73dacc2cc2c1e12a5974018ea07902979a87e3a8021c9949",
+    "r01/aggregate.ts": "e41489b6dff7684276bd1392e1accef5bbffba8a2994cd44ce5eeab21970a49e",
+    "r01/build-snapshot.ts": "95490b8bd861c726becac930ad51ee97c0a0117e778267fc23ff1e24786db787",
+    "r01/ensure-postgres.ts": "02243fa1423eff049a8231f2e4332b60ed13f30e5a798a0561f3caf6dbddc713",
+    "r01/init-db.ts": "487cebcd9bf3289b24ed7f9950b9adb676cb6f93bbebd549645afd91623faea8",
+    "r01/lib.ts": "28864256d074c4dec9989d78bdaf59508f45b20e68b291de7c19d140a7a04bf8",
+    "r01/measure.ts": "76ab50ac41547f0c9da162e81397cbd8dd381c83eae4fdf44263056211b75d65",
+    "r01/run-benchmark.ts": "63c264abb8d99edff5b6e49ff0cdcea1c0c433827aa17e4131b06030b4687613",
+    "r01/run-snapshot.ts": "998976ac1e396d84d7c2f3d37ed261e77013309dfa54b5a1598786997da57864",
+    "r01/seed-fixtures.ts": "8c8030d40623059d18d8b62ed0447c9f87279ca4ae17995b4876ef2e60906658",
+    "r01/server-process.ts": "ac4845da5320b4f4b752957fbdc5badb852f40153badcac1cb9da33122f056af",
+    "r01/targeted.ts": "2fb19e5d92ca726356da303ede91f158187ae3bc71549aec1c1b3097f13ceb81",
+    "r01/verify-fixtures.ts": "2b579a5475e48489b716d9e69086d91d7b60d73063f02c42be35f7ec3e05f2cb",
+    "r01/verify-integrity.ts": "5845b3bacb66fc81b85295e4c26043bd90fc096d9ef7967e7f145ddabf090f2f",
+    "r01.1/README.md": "c4d154db657336a81b287723bb19a14391b112060703320ccb0a748ee1c199fc",
+    "r01.1/aggregate.ts": "f5875dd77f03310f6cd94d0abb2108735e6987d5c7ea70c0b250c1e740a3d4b1",
+    "r01.1/build-snapshot.ts": "2a51282b4fa32052ff95595cfe22187454ce9b8c81a1d10084767b7faccf2b31",
+    "r01.1/ensure-postgres.ts": "d9d2a4e90f231436a71c7fc798490ab2a6a35dacc78b218b9c31a079d56946d2",
+    "r01.1/init-db.ts": "036008fca1a6f17a54fc9f31cd238a19f863c6ed37b5849c565afe9786a3514f",
+    "r01.1/lib.ts": "dce9d27407575f956f0aa6dc3a5a7bcba96990aeeedc45b9b0397e5add2ba6f2",
+    "r01.1/measure.ts": "d1db1cb2c3cb71982f0de9c03695eb8a5c00b1500f55d12299af86b6ecbec02a",
+    "r01.1/run-benchmark.ts": "24f51e167dc8485caac8a24aa5927a6c8ffccf57ced7bab6b6cd89b78f32a572",
+    "r01.1/run-snapshot.ts": "0c629c646c023b42ec2c1bf797683683ef1efc4bb0f891da7a5b6de232a94471",
+    "r01.1/seed-fixtures.ts": "dbba852770681629af5caf62cc81dd87f196298394f339a3c380af36488af2c6",
+    "r01.1/server-process.ts": "cf145163e499c8c3493048b6c7b732056cefaf2b103f4cb287d1458ffd2e2c31",
+    "r01.1/targeted.ts": "9d2ea3fd427488cdd363a999c50e114711c35bcc29036105df7bb456827c5cd7",
+    "r01.1/verify-fixtures.ts": "000a485badc90ab6587613299343f3a70b9653a64e8bfec39ee6c5c694964328",
+    "r01.1/verify-integrity.ts": "c606ad6c904213fe8695f927c735ea6172bab8d5b94032d634c97726cddb8103"
+  },
+  "historical": {
+    "checked": 67,
+    "mismatches": [],
+    "missing": []
+  },
+  "verdict": "application source and pinned dependency files unchanged in both snapshots"
+}

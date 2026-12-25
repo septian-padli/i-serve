@@ -90,11 +90,30 @@ export function PublicShell({
       </Container>
 
       <footer className="border-t border-border bg-card">
-        <Container className="flex flex-col gap-2 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <p className="font-medium text-foreground">
-            {copy.brand.codename} ({copy.brand.moduleName})
-          </p>
-          <p>{footerNote ?? copy.brand.academicNote}</p>
+        <Container className="flex flex-col gap-3 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+            <p className="font-medium text-foreground">
+              {copy.brand.codename} ({copy.brand.moduleName})
+            </p>
+            <p>{footerNote ?? copy.brand.academicNote}</p>
+          </div>
+          <nav
+            aria-label={copy.legal.navLabel}
+            className="flex flex-wrap items-center gap-x-4 gap-y-1"
+          >
+            <Link
+              href={`/privacy?locale=${locale}`}
+              className="inline-flex min-h-9 items-center text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {copy.legal.privacyPolicy}
+            </Link>
+            <Link
+              href={`/terms?locale=${locale}`}
+              className="inline-flex min-h-9 items-center text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {copy.legal.termsOfService}
+            </Link>
+          </nav>
         </Container>
       </footer>
     </div>

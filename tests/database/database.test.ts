@@ -65,8 +65,10 @@ const EXPECTED_TABLES = [
   'learning_unit_versions',
   'learning_units',
   'lecturer_invitations',
+  'legal_documents',
   'practice_sessions',
   'realtime_connection_tickets',
+  'research_consents',
   'rubric_criteria',
   'rubric_versions',
   'scenario_statistics',
@@ -78,6 +80,7 @@ const EXPECTED_TABLES = [
   'student_activity_statistics',
   'student_statistics',
   'student_unit_statistics',
+  'synthetic_provenance',
   'temporary_evidence_refs',
   'unit_statistics',
   'user_profiles',
@@ -159,14 +162,14 @@ const conversationFixture = async () => {
 };
 
 describe('migration and catalog', () => {
-  test('applies 50 tables including four Better Auth-managed tables', async () => {
+  test('applies catalog tables including four Better Auth-managed tables', async () => {
     const rows = await sql`
       SELECT table_name FROM information_schema.tables
        WHERE table_schema = 'app' ORDER BY table_name
     `;
     const names = rows.map((row: { table_name: string }) => row.table_name);
     expect(names).toEqual(EXPECTED_TABLES);
-    expect(names).toHaveLength(50);
+    expect(names).toHaveLength(EXPECTED_TABLES.length);
   });
 
   test('replaying migrations is a no-op', async () => {

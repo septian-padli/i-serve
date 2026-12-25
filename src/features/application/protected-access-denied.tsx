@@ -17,6 +17,7 @@ import { DocumentLanguage } from './document-language';
 import { localeHref, resolveLocale } from './locale';
 import { WORKSPACE_PATH } from './workspace';
 import { SkipLink } from '@/components/layout/skip-link';
+import { publishSessionEnded } from '@/lib/query/cache-sync';
 
 export function ProtectedAccessDenied({
   locale: fallbackLocale,
@@ -59,6 +60,7 @@ export function ProtectedAccessDenied({
         setSignOutFailed(true);
         return;
       }
+      publishSessionEnded();
       window.location.assign(localeHref('/login', locale));
     } catch {
       setSignOutFailed(true);
@@ -171,6 +173,11 @@ export function ProtectedAccessDenied({
                 : 'Your account does not have access to this page.'}
           </p>
         </div>
+        {signOutFailed ? (
+          <Alert variant="destructive">
+            {authCopy.verificationRequired.signOutFailure}
+          </Alert>
+        ) : null}
         <div className="flex flex-wrap items-center gap-3 pt-1">
           {workspaceHref ? (
             <Link
@@ -190,6 +197,16 @@ export function ProtectedAccessDenied({
           >
             {locale === 'id' ? 'Kembali ke halaman masuk' : 'Return to sign in'}
           </Link>
+          {status === 403 ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={signOut}
+              disabled={signingOut}
+            >
+              {authCopy.verificationRequired.signOutAction}
+            </Button>
+          ) : null}
         </div>
       </main>
     </>

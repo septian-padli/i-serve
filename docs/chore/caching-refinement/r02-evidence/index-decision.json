@@ -1,0 +1,40 @@
+{
+  "generatedAt": "2026-12-20T15:10:00Z",
+  "decision": "no-additive-index",
+  "migrationAdded": false,
+  "rationale": "The page-scoped card query already uses existing published/version/scenario/activity-configuration indexes and returns only the bounded selected page with one SQL statement. EXPLAIN (ANALYZE, BUFFERS) at 6, 100 and 1000 units shows no temporary I/O or read regression; the single query executes in 0.10-2.58 ms across contexts. Adding an index was not proven necessary and was deliberately omitted (no schema change).",
+  "scales": {
+    "6": {
+      "database": "iserve_e2e_r02_before_test",
+      "contexts": [
+        {"id": "default", "baselineStatements": 2, "candidateStatements": 1, "baselineMs": 0.425, "candidateMs": 0.989, "candidateActualRows": 6, "candidateTempReadBlocks": 0},
+        {"id": "search", "baselineStatements": 2, "candidateStatements": 1, "baselineMs": 0.101, "candidateMs": 0.427, "candidateActualRows": 2, "candidateTempReadBlocks": 0},
+        {"id": "deep_page", "baselineStatements": 2, "candidateStatements": 1, "baselineMs": 0.054, "candidateMs": 0.125, "candidateActualRows": 1, "candidateTempReadBlocks": 0},
+        {"id": "empty", "baselineStatements": 2, "candidateStatements": 1, "baselineMs": 0.046, "candidateMs": 0.101, "candidateActualRows": 1, "candidateTempReadBlocks": 0}
+      ]
+    },
+    "100": {
+      "database": "iserve_e2e_r02_scale100_test",
+      "eligibleUnits": 63,
+      "checksum": "e6d82f37c20de07de3dcdc839253ca54d48c418757495b6fed6a4cbe40e38bf8",
+      "contexts": [
+        {"id": "default", "baselineStatements": 2, "candidateStatements": 1, "baselineMs": 0.478, "candidateMs": 0.798, "candidateActualRows": 6, "candidateTempReadBlocks": 0},
+        {"id": "search", "baselineStatements": 2, "candidateStatements": 1, "baselineMs": 0.263, "candidateMs": 1.562, "candidateActualRows": 6, "candidateTempReadBlocks": 0},
+        {"id": "deep_page", "baselineStatements": 2, "candidateStatements": 1, "baselineMs": 0.253, "candidateMs": 0.619, "candidateActualRows": 6, "candidateTempReadBlocks": 0},
+        {"id": "empty", "baselineStatements": 2, "candidateStatements": 1, "baselineMs": 0.228, "candidateMs": 0.287, "candidateActualRows": 1, "candidateTempReadBlocks": 0}
+      ]
+    },
+    "1000": {
+      "database": "iserve_e2e_r02_scale1000_test",
+      "eligibleUnits": 603,
+      "checksum": "c546282093ac8ffeab76444c3ac1fb67d0ecee53b6e4e4d6c7ff5242fafb5c6e",
+      "contexts": [
+        {"id": "default", "baselineStatements": 2, "candidateStatements": 1, "baselineMs": 3.85, "candidateMs": 2.189, "candidateActualRows": 6, "candidateTempReadBlocks": 0},
+        {"id": "search", "baselineStatements": 2, "candidateStatements": 1, "baselineMs": 2.498, "candidateMs": 2.004, "candidateActualRows": 6, "candidateTempReadBlocks": 0},
+        {"id": "deep_page", "baselineStatements": 2, "candidateStatements": 1, "baselineMs": 2.384, "candidateMs": 2.58, "candidateActualRows": 6, "candidateTempReadBlocks": 0},
+        {"id": "empty", "baselineStatements": 2, "candidateStatements": 1, "baselineMs": 2.483, "candidateMs": 1.5, "candidateActualRows": 1, "candidateTempReadBlocks": 0}
+      ]
+    }
+  },
+  "artifacts": ["query-plans.json", "query-plans-6.json", "query-plans-100.json", "query-plans-1000.json", "scale-fixture-100.json", "scale-fixture-1000.json"]
+}

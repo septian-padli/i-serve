@@ -1,0 +1,34 @@
+# 06 — Post-R09 Final Validation Plan
+
+> Date: 2026-12-22 | **No deferred commands were executed in this session.**
+
+## Gate matrix
+
+| Gate | Existing evidence | Evidence SHA | Relevant changed inputs | Reuse classification | Required revalidation | Exact proposed command after R09 | Resource needs | Dependencies/order | Acceptance condition | Blocking? |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Focused changed tests (cache-sync/logout, legacy tests, evaluator) | This session: 15 evaluator + 7 cache-sync + 23 fast tests pass | `385941f`, `1e007c66`, `5330da5`, `f73ea6b545` | New sign-out marker code/tests, evaluator | Current session only | Re-run on final candidate if touched | `bun run test:fast -- src/features/application/protected-access-denied.test.tsx src/features/student/student-views.test.tsx src/features/lecturer/banner-repeater-item.test.tsx src/components/ui/select.test.tsx` and `bun --config=bunfig.fast.toml --no-env-file test --parallel=1 --no-orphans scripts/benchmark/caching-closure/evaluate.test.ts` and `bun --config=bunfig.fast.toml --no-env-file test --parallel=1 --no-orphans src/lib/query/cache-sync.test.ts` | Low CPU, no DB | First; before heavy suites | All pass, 0 fail | Informational once full unit runs |
+| Full unit (includes fast) | `fix-final` full-unit parity (`1482→1510 pass`, 61 fail parity) | `d5abe91`/`5fe008a` | App source + test infra + merge | REVALIDATION_REQUIRED | Yes, after R09 | `bun run test:unit` | High CPU, DB-free runner (QA DB for integration separately) | After R09 integration; no need to also run `test:fast` | No new failure IDs vs final baseline; parity recorded | Blocking |
+| Typecheck | `fix-final/verification/typecheck.log` clean | `5fe008a` | App source, scripts, tests | REVALIDATION_REQUIRED | Yes | `bun run typecheck` | Medium CPU | Before build | Exit 0 | Blocking |
+| Contracts | contract drift 2/0 | `5fe008a` | Contract files/harness | REVALIDATION_REQUIRED | Yes | `bun run contracts:verify` | Low CPU | Parallel with typecheck/lint if CPU allows | Exit 0 | Blocking |
+| Lint | Targeted changed files clean this session; historical full lint had pre-existing failures | `5fe008a` | Changed source/tests/evaluator | Partial | Full lint at final gate | `bun run lint` (or `bunx eslint <changed files>` for targeted iteration) | Medium CPU | Parallel with typecheck if CPU allows | 0 errors on changed files; document pre-existing | Blocking for changed files |
+| Build + artifact check | Production build `production-build-after.log` | `5fe008a` | App source + Next config | REVALIDATION_REQUIRED | Yes | `bun run build && bun run test:artifacts` | High CPU/disk | After typecheck | Build succeeds; artifact boundaries pass | Blocking |
+| Integration | `integration.log` 62 pass/2 skip/0 fail | `5fe008a` | DB/persistence/test infra | REVALIDATION_REQUIRED | Yes | `bun run test:integration` | QA DB container; serial | After R09; isolated QA DB only | 0 fail; no new failures | Blocking |
+| Auth/security tests | Historical auth suite baseline parity | `5fe008a` | Auth/cache-sync code | REVALIDATION_REQUIRED | Yes | `bun run auth:test` | QA DB/loopback | Same infra window as integration | 0 fail | Blocking |
+| E2E targeted journeys | Security/caching/catalog 30 pass; lecturer 6; journeys 12/2 pre-existing | `5fe008a` | UI/cache/auth/E2E infra | REVALIDATION_REQUIRED | Yes, relevant specs | `bun run test:e2e -- e2e/r01-caching.spec.ts e2e/student-journeys.spec.ts e2e/lecturer-isolated.spec.ts` (use configured slots t1/t2 only after R09) | Browser + app + DB + storage; highest; serial | After build/typecheck; coordinate with other worktree | All relevant tests pass; only documented pre-existing failures | Blocking |
+| Benchmark (paired current vs final baseline) | R01.1/R02/FIX aggregates | `5fe008a` | App source/harness/deps | REVALIDATION_REQUIRED | Yes, one paired run | Follow `scripts/benchmark/r04/README.md` with `R04_CANDIDATE_REF=<final-sha>`; note current script reads `R08_REPS` at `run-benchmark.ts:392`, so set `R08_REPS=30` (or fix typo first) plus `R04_EXTRA_COLD=30`/`R04_TARGETED_REPS=5`; then `bun scripts/benchmark/r04/aggregate.ts` | Heavy: Docker Postgres + production builds + Chromium; serial | After R09; exclusive local resource window | Harness records 0 failed observations; aggregate generated; SHAs match final candidate | Blocking for performance claim |
+| Semantic gate | This session `benchmark-evaluation.json` (historical only) | `5330da5` | New benchmark evidence | Current evaluator | Update `benchmark-inputs.json` currentCandidate/refs, re-run | `bun scripts/benchmark/caching-closure/evaluate.ts --input docs/chore/caching-refinement/final-housekeeping/benchmark-inputs.json --json-out docs/chore/caching-refinement/final-housekeeping/benchmark-evaluation.json` | Low CPU, no DB/network | After new benchmark evidence exists | `evidenceIntegrity PASS`; no false-positive PASS; unresolved policy explicit | Blocking for strict PASS |
+| Evidence gate (`test:evidence`) | MISSING (artifacts removed) | `d5abe91→5fe008a` claimed | Whole candidate | MISSING | Yes, final freeze | `bun run test:evidence -- run --baseline <baseline-sha> --candidate <final-sha> --out <dir>` then `bun run test:evidence -- check --dir <dir> --candidate <final-sha> --baseline <baseline-sha> --head` | Heavy full-unit + benchmark + artifacts | After benchmark/build/unit; final gate | PASS with `--head`; manifest and logs retained | Blocking |
+| Residual fixes (post-R09) | Banner management redundant GET; R04 `R08_REPS` typo; `r05-evidence` aggregate missing | This audit | Localized | Not changed | Decide after R09 | Targeted patch + request-count regression test; fix env-name/README mismatch; add R05 aggregate or mark unverified | Low/medium | Before final strict closure | Defect removed or explicitly accepted | Informational / owner decision |
+
+## Overlap and ordering rules
+
+- Do **not** run `test:fast` and then `test:unit` for the same files; `test:unit` covers the broader non-E2E scope. Use `test:fast` only for quick iteration.
+- `typecheck`, `contracts:verify`, and targeted lint can be grouped in one static-check pass.
+- `build` must precede `test:artifacts` and E2E; benchmark production snapshots must be built from the frozen candidate refs.
+- Integration/auth share the isolated QA database stack; run them serial in one infrastructure window and tear down after.
+- Benchmark and E2E are exclusive heavy-resource phases; do not overlap with another worktree's heavy work.
+- Final evidence gate runs after benchmark/build/unit/E2E so it can bind the final candidate and `--head`.
+
+## Explicitly not run in this pre-closure session
+
+`test:unit`, `test:integration`, `auth:test`, `test:e2e`, `build`, `test:artifacts`, `typecheck`, full `lint`, benchmarks, evidence gate, DB migrations/seeds, Docker/Garage/SMTP services, or any full-suite runner.

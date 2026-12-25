@@ -3,6 +3,7 @@ import { ExternalLink, ImageIcon } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
+import { HorizontalOverflowTrack } from './horizontal-overflow-track';
 import {
   isSafeHttpsHref,
   type RichTextDocument,
@@ -16,6 +17,8 @@ export interface RichTextContentProps {
   resolveAssetUrl?: (assetId: string) => string | null;
   baseHeadingLevel?: 2 | 3;
   locale?: UiLocale;
+  /** Optional ids assigned to heading nodes in render order. */
+  headingIds?: readonly string[];
   className?: string;
 }
 
@@ -95,6 +98,8 @@ function renderNode(
     externalLinkCue: string;
     assetPlaceholderLabel: string;
     tableLabel: string;
+    headingIds?: readonly string[];
+    headingCursor: { value: number };
   },
 ): React.ReactNode {
   const children = node.content?.map((child, index) =>
@@ -123,13 +128,26 @@ function renderNode(
       );
 
     case 'heading': {
+      let headingId: string | undefined;
+      if (options.headingIds) {
+        headingId = options.headingIds[options.headingCursor.value];
+        options.headingCursor.value += 1;
+      }
       const requested = node.attrs?.level ?? 1;
       const mappedLevel = Math.min(
         6,
         Math.max(2, options.baseHeadingLevel + requested - 1),
       ) as 2 | 3 | 4 | 5 | 6;
       const HeadingTag = `h${mappedLevel}` as const;
-      return <HeadingTag key={key}>{children}</HeadingTag>;
+      return (
+        <HeadingTag
+          key={key}
+          id={headingId}
+          className={headingId ? 'scroll-mt-24' : undefined}
+        >
+          {children}
+        </HeadingTag>
+      );
     }
 
     case 'bulletList':
@@ -164,18 +182,19 @@ function renderNode(
       const headerRows = firstRowHasHeader ? rows.slice(0, 1) : [];
       const bodyRows = firstRowHasHeader ? rows.slice(1) : rows;
       return (
-        <div
+        <HorizontalOverflowTrack
           key={key}
-          tabIndex={0}
           role="region"
-          aria-label={options.tableLabel}
-          className="my-4 overflow-x-auto rounded-md border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          ariaLabel={options.tableLabel}
+          tabIndex={0}
+          className="rich-text-table-frame my-4 bg-card shadow-none"
+          scrollerClassName="p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <table className="w-full border-collapse text-left text-sm">
             {headerRows.length > 0 ? <thead>{headerRows}</thead> : null}
             <tbody>{bodyRows}</tbody>
           </table>
-        </div>
+        </HorizontalOverflowTrack>
       );
     }
 
@@ -278,10 +297,12 @@ export function RichTextContent({
   resolveAssetUrl,
   baseHeadingLevel = 2,
   locale = 'en',
+  headingIds,
   className,
 }: RichTextContentProps) {
   const copy = getUiCopy(locale).patterns.richText;
   const contentNodes = document?.content ?? [];
+  const headingCursor = { value: 0 };
 
   if (!document || contentNodes.length === 0) {
     return (
@@ -292,7 +313,7 @@ export function RichTextContent({
   }
 
   return (
-    <div className={cn('rich-text-prose', className)}>
+    <div className={cn('rich-text-prose min-w-0 w-full', className)}>
       {contentNodes.map((node, index) =>
         renderNode(node, `rt-${index}`, {
           baseHeadingLevel,
@@ -300,6 +321,8 @@ export function RichTextContent({
           externalLinkCue: copy.externalLinkCue,
           assetPlaceholderLabel: copy.assetPlaceholderLabel,
           tableLabel: copy.blockTypes.table,
+          headingIds,
+          headingCursor,
         }),
       )}
     </div>

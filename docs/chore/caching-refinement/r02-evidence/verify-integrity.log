@@ -1,0 +1,36 @@
+{
+  "verdict": "application source and pinned dependency files unchanged in both snapshots",
+  "snapshots": {
+    "before": {
+      "ref": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+      "head": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+      "trackedStatus": "",
+      "trackedDiffAgainstRef": "",
+      "lockfileSha256": "2640af9116199d29e823642530d97f2899ba0df4605b79004735a63fbdc942ae",
+      "packageJsonSha256": "3be58175131f035229ce630c526e809950ee833c7f1b1d68a678cd1783bc6c7a",
+      "buildId": "2FW1Ghww0zXnZ9DEoPwfh",
+      "note": "Next build regenerates the tracked next-env.d.ts type reference; it was restored to the commit version before this integrity check. Built .next artifacts remain."
+    },
+    "after": {
+      "ref": "b35f9b764c818d0c3bd4a04d93f38e48dca669759320247f39acdba75c281c8e",
+      "head": "b35f9b764c818d0c3bd4a04d93f38e48dca669759320247f39acdba75c281c8e",
+      "trackedStatus": "",
+      "trackedDiffAgainstRef": "",
+      "lockfileSha256": "2640af9116199d29e823642530d97f2899ba0df4605b79004735a63fbdc942ae",
+      "packageJsonSha256": "3be58175131f035229ce630c526e809950ee833c7f1b1d68a678cd1783bc6c7a",
+      "buildId": "xgEDnL_s8XOfVVrhSC6DR",
+      "note": "Next build regenerates the tracked next-env.d.ts type reference; it was restored to the commit version before this integrity check. Built .next artifacts remain."
+    }
+  },
+  "main": {
+    "branch": "caching-refinement",
+    "head": "b35f9b764c818d0c3bd4a04d93f38e48dca669759320247f39acdba75c281c8e",
+    "trackedDiffAgainstAfterRef": "",
+    "trackedDiffAgainstBeforeRefStat": "src/app/api/v1/learning/units/route.ts            |  19 +-\n src/app/api/v1/me/access/route.ts                 |  20 +-\n src/contracts/dto/access.ts                       |  14 +-\n src/contracts/dto/index.ts                        |   8 +\n src/contracts/dto/learning.ts                     |  23 +-\n src/contracts/generated/api-types.ts              |  28 +-\n src/features/access/access-service.ts             |  31 +-\n src/features/learning-content/api-client.ts       |  17 +\n src/features/learning-content/catalog-query.ts    | 128 +++++++\n src/features/learning-content/catalog-revision.ts |  42 +++\n src/features/learning-content/student-catalog.ts  | 381 +++++++++++++++-----\n src/features/student/learning-catalog.test.tsx    | 408 ++++++++++++++++++++++\n src/features/student/learning-catalog.tsx         | 344 ++++++++++++------\n src/features/student/student-views.test.tsx       |  57 ++-\n src/features/student/unit-cache.test.ts           | 103 ++----\n src/features/student/unit-cache.ts                |  46 +--\n src/lib/query/access-batch.ts                     | 164 +++++++--\n src/lib/query/access-client.ts                    |  17 +-\n src/lib/query/foundation.test.ts                  |  71 +++-\n src/lib/query/keys.ts                             |  84 ++---\n src/lib/query/query-client.test.ts                |  47 ++-\n src/lib/query/scoped-queries.ts                   |  57 ++-\n 22 files changed, 1652 insertions(+), 457 deletions(-)",
+    "statusPorcelain": "?? docs/chore/caching-refinement/r02-evidence/access-batching-after.json\n?? docs/chore/caching-refinement/r02-evidence/access-batching-before.json\n?? docs/chore/caching-refinement/r02-evidence/aggregate.json\n?? docs/chore/caching-refinement/r02-evidence/dev-server-pause.json\n?? docs/chore/caching-refinement/r02-evidence/dev-server-restore.json\n?? docs/chore/caching-refinement/r02-evidence/endpoint-totals-after.csv\n?? docs/chore/caching-refinement/r02-evidence/endpoint-totals-before.csv\n?? docs/chore/caching-refinement/r02-evidence/environment.json\n?? docs/chore/caching-refinement/r02-evidence/fixture-parity.json\n?? docs/chore/caching-refinement/r02-evidence/latency-recheck/\n?? docs/chore/caching-refinement/r02-evidence/measurement-execution.json\n?? docs/chore/caching-refinement/r02-evidence/measurement-run-after.json\n?? docs/chore/caching-refinement/r02-evidence/measurement-run-before.json\n?? docs/chore/caching-refinement/r02-evidence/raw-observations-after.csv\n?? docs/chore/caching-refinement/r02-evidence/raw-observations-before.csv\n?? docs/chore/caching-refinement/r02-evidence/raw-system-after.csv\n?? docs/chore/caching-refinement/r02-evidence/raw-system-before.csv\n?? docs/chore/caching-refinement/r02-evidence/targeted-scenarios-after.json\n?? task.md",
+    "allowedUntrackedPrefixes": [
+      "docs/chore/caching-refinement/",
+      "scripts/benchmark/r02/"
+    ]
+  }
+}

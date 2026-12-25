@@ -8,6 +8,7 @@ import type { UiLocale } from '@/lib/ui/types';
 import type { InvitationPreview, Profile } from '@/contracts/dto';
 import { profileSchema } from '@/contracts/dto/profile';
 import { localeHref } from '@/features/application/locale';
+import { publishSessionEnded } from '@/lib/query/cache-sync';
 import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
 import {
   ApiProblemError,
@@ -286,6 +287,7 @@ export function InvitePanel({
     } catch {
       // Navigate to sign-in regardless; the login page enforces a fresh session.
     }
+    publishSessionEnded();
     window.location.assign(loginHref);
   };
 

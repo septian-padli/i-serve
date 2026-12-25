@@ -1,0 +1,47 @@
+{
+  "generatedAt": "2026-12-20T17:20:25.435Z",
+  "scenarios": {
+    "signedReadUrlReuse": {
+      "cycles": 15,
+      "before": {
+        "accessValidationCalls": 15,
+        "signerCalls": 15,
+        "browserUrlChecks": 15
+      },
+      "after": {
+        "accessValidationCalls": 15,
+        "signerCalls": 1,
+        "browserUrlChecks": 15,
+        "signerCallsAvoided": 14,
+        "medianValidationAndResolverMs": 0.0029
+      },
+      "notes": [
+        "Validation is performed on every cycle; only URL signing is cached.",
+        "No signed URL is written to disk, logs, or cross-account cache."
+      ]
+    },
+    "referenceTtsReuse": {
+      "cycles": 15,
+      "before": {
+        "synthesizeCalls": 15
+      },
+      "after": {
+        "synthesizeCalls": 1,
+        "synthesizeCallsAvoided": 14,
+        "outputBytes": 3244,
+        "sourceDigest": "3556e5f37d9fed4b1c18a3bc4da2af957d6dcee719afead537127be907ad4036",
+        "crossUnitMisses": 15,
+        "medianFingerprintCheckMs": 0.02
+      },
+      "notes": [
+        "Uses the deterministic mock TTS generator; no paid provider was called.",
+        "Provider duration, cost, and live storage GET/HEAD/range are not observed here.",
+        "Integration coverage in audio-generation-pipeline.test.ts proves one usage row and one synthesis for approved same-unit reuse."
+      ]
+    }
+  },
+  "limitations": [
+    "Local mock only. No CDN, real object storage range accounting, or paid provider invocation.",
+    "Storage byte/range and browser network time are covered by existing mock-content route tests, not this micro-benchmark."
+  ]
+}

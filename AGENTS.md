@@ -25,6 +25,15 @@ Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for project orientation and the so
 - Use targeted searches and bounded reads; do not scan the repository or all documentation by default.
 - A placeholder, missing specification or unverified assumption is not an approval.
 
+## Agent Tooling
+
+Use the project-local agent tools in every session:
+
+- **RTK**: prefix shell commands with `rtk` so output is filtered before it reaches context. Use `rtk proxy <cmd>` only when raw output is needed for debugging. See [RTK.md](RTK.md).
+- **Caveman**: load the `caveman` skill from `.agents/skills/caveman/SKILL.md` when terse caveman chat mode is requested or active. Keep code, comments, commits and docs normal.
+- **Ponytail**: load the `ponytail` skill from `.agents/skills/ponytail/SKILL.md` for coding tasks. Prefer the smallest change that fully solves the task.
+- **CodeGraph**: the project index lives in `.codegraph/`. Use the `codegraph_explore` MCP tool or `codegraph explore "<question>"` before grep/find when locating or understanding code.
+
 ## Authority and Autonomy
 
 - Follow the user's task within approved scope and constraints.
@@ -60,9 +69,20 @@ Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for project orientation and the so
 ## Verification
 
 - Verify proportionally to risk: changed behavior and directly affected dependencies first.
-- Documentation-only changes require consistency and link checks, not application tests.
+- Documentation-only changes require content, link and static consistency checks, not application tests.
+- Small isolated code changes use the smallest relevant targeted tests. Lightweight frontend or utility tests may use `bun run test:fast -- <eligible-test-path>`; run the complete `bun run test:fast` only when broader lightweight regression coverage is warranted.
+- API, database or persistence changes use focused `test:integration`, `db:test`, `auth:test` or equivalent database-backed coverage. Never substitute `test:fast` for persistence-dependent behavior.
+- Authentication, authorization and other security-sensitive changes expand focused integration/security coverage according to impact. Browser-specific changes run the relevant Playwright `test:e2e` journeys. Shared foundational or contract changes expand scope according to dependency impact and uncertainty.
+- Bundle-boundary or shader/Three.js isolation changes verify the existing production build with `bun run build` then `bun run test:artifacts`; this standalone check does not start Playwright, the app server, realtime, database or global fixtures.
+- `bun run test:fast` is an additive infrastructure-free allowlist (no PostgreSQL, Docker, Garage, SMTP stub, server, Playwright, production build, real credentials or external network). `test:unit` retains its broader non-E2E scope. Fast-suite success is not full regression success.
+- `bun run test:auto -- [--plan] [--auto-start] [--max-workers <1..24>] [--wait-timeout <ms>] <paths...>` is the additive managed scheduler for explicit test selections. Use `--plan` to inspect normalized selection, exclusions, weights and commands without leases, slot probes or spawns. Ready `t1`/`t2` slots (`bun run test:env:status t1|t2`, `bun run test:env:doctor`) are required for DB/E2E work; `--auto-start` only starts an owned missing slot through the public lifecycle command and never enables Garage. The default policy is two managed workers and ten weight units; explicit `--max-workers` may lower or raise the operative cap within the hard 24-worker/24-weight host-global ceilings, and pressure or an unavailable probe lowers admission to one. Fast-only work stays slot-free; DB work uses one mutable invocation per slot; E2E is serialized; lifecycle, artifact and Docker scopes are exclusive. Unknown or excluded files fail closed; failures are reported per unit without retries or silent drops. Managed runs must not replace CI or required release gates. Direct legacy commands remain available as the fallback and are outside scheduler admission, so their concurrency is not covered by the host-global cap. Keep Garage lazy, stop run-owned servers/browsers/SMTP, remove disposable databases, and leave slots ready and unleased through the existing `test:env:*` lifecycle commands.
+- `test:preflight` is a standalone diagnostic; do not run it before `test:unit`, `test:integration` or `test:e2e`, because those wrappers already run preflight.
+- `test:evidence` is for approved freeze, baseline-comparison or regression-evidence milestones only, not routine agent loops.
+- Group related edits before validation; do not run every available test command by default, automatically follow sufficient targeted tests with `test:fast`, rerun identical commands on unchanged inputs without reason, or repeat overlapping selections. Do not run full regression after every small edit. Escalate scope when behavior, dependencies or risk justify it, and retain full regression gates for release/freeze milestones.
 - Leave broader regression, full suites and repository-wide audits to the applicable CI, staging or release gate unless task risk requires earlier execution.
 - Use available repository tooling. Report checks actually run and relevant checks not run; never claim unverified success.
+
+See [Test Strategy](docs/TEST_STRATEGY.md) §9.1 for the full testing-decision matrix.
 
 ## Git and Collaboration
 
@@ -95,3 +115,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+@RTK.md

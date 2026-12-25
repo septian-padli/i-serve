@@ -797,8 +797,34 @@
   letter-spacing: 0.012em;
 }
 
+.landing-footer__legal-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1.25rem;
+}
+
 .landing-footer__legal-copy {
   color: var(--night-soft);
+}
+
+.landing-footer__legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
+
+.landing-footer__legal-link {
+  color: var(--night-muted);
+  text-underline-offset: 4px;
+  transition: color 160ms ease;
+}
+
+.landing-footer__legal-link:hover,
+.landing-footer__legal-link:focus-visible {
+  color: var(--night-ink);
+  text-decoration: underline;
 }
 
 .landing-footer__top {

@@ -1,0 +1,448 @@
+[WebServer] Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer]       at warnOnDeactivatedColors (internal:tty:33:24)
+[WebServer]       at getColorDepth (internal:tty:42:39)
+[WebServer]       at shouldColorize (internal:util/colors:14:109)
+[WebServer]       at refresh (internal:util/colors:18:31)
+[WebServer]       at internal:util/colors (internal:util/colors:24:16)
+[WebServer]       at internal:assert/assertion_error (internal:assert/assertion_error:2:187)
+[WebServer]       at loadAssertionError (node:assert:28:96)
+[WebServer] 
+
+[WebServer] Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer]       at warnOnDeactivatedColors (internal:tty:33:24)
+[WebServer]       at getColorDepth (internal:tty:42:39)
+[WebServer]       at shouldColorize (internal:util/colors:14:109)
+[WebServer]       at refresh (internal:util/colors:18:31)
+[WebServer]       at internal:util/colors (internal:util/colors:24:16)
+[WebServer]       at internal:assert/assertion_error (internal:assert/assertion_error:2:187)
+[WebServer]       at loadAssertionError (node:assert:28:96)
+[WebServer]       at get (node:assert:70:30)
+[WebServer]       at node:assert (node:assert:588:29)
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/node_modules/sonic-boom/index.js:8:7)
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/node_modules/pino/lib/tools.js:8:7)
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/node_modules/pino/lib/levels.js:12:15)
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/node_modules/pino/lib/proto.js:39:3)
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/node_modules/pino/pino.js:8:7)
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[root-of-the-server]__055nddkm0jeat._.js:1:2392)
+[WebServer]       at externalRequire (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:867:15)
+[WebServer]       at module evaluation (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[root-of-the-server]__055nddkm0jeat._.js:1:2366)
+[WebServer]       at instantiateModule (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:1094:9)
+[WebServer]       at getOrInstantiateModuleFromParent (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:1111:48)
+[WebServer]       at esmImport (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:479:20)
+[WebServer]       at module evaluation (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:561:11219)
+[WebServer]       at instantiateModule (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:1094:9)
+[WebServer]       at getOrInstantiateModuleFromParent (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:1111:48)
+[WebServer]       at esmImport (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:479:20)
+[WebServer]       at module evaluation (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:482:49631)
+[WebServer]       at instantiateModule (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:1094:9)
+[WebServer]       at getOrInstantiateModuleFromParent (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:1111:48)
+[WebServer]       at esmImport (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:479:20)
+[WebServer]       at module evaluation (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_1cexgfaro_78_._.js:1:6621)
+[WebServer]       at instantiateModule (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:1094:9)
+[WebServer]       at getOrInstantiateModuleFromParent (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:1111:48)
+[WebServer]       at commonJsRequire (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/[turbopack]_runtime.js:500:12)
+[WebServer] 
+
+[WebServer] 2026-12-20T19:09:57.084Z WARN [Better Auth]: Rate limiting could not determine a client IP and is falling back to a single shared per-path bucket. Ensure your runtime forwards a trusted client IP header, then set `advanced.ipAddress.ipAddressHeaders` or `advanced.ipAddress.trustedProxies` so the address can be resolved.
+
+[WebServer] 2026-12-20T19:09:57.167Z WARN [Better Auth]: User not found
+
+[WebServer] 2026-12-20T19:09:57.252Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+
+[WebServer] 2026-12-20T19:09:57.644Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+
+[WebServer] 2026-12-20T19:09:57.783Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+
+
+Running 51 tests using 1 worker
+
+Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+      at warnOnDeactivatedColors (internal:tty:33:24)
+      at getColorDepth (internal:tty:42:39)
+      at shouldColorize (internal:util/colors:14:109)
+      at refresh (internal:util/colors:18:31)
+      at internal:util/colors (internal:util/colors:24:16)
+      at internal:assert/assertion_error (internal:assert/assertion_error:2:187)
+      at loadAssertionError (node:assert:28:96)
+
+
+[1/51] [chromium] › e2e/audio-player.spec.ts:204:3 › Shared AudioPlayer verification & cross-browser matrix › variants, DataTable safety, playback coordination, restrictions, themes, localization, and responsive viewports
+[2/51] [chromium] › e2e/audio-player.spec.ts:474:5 › Shared AudioPlayer verification & cross-browser matrix › cross-browser engine check: firefox-desktop
+[3/51] [chromium] › e2e/audio-player.spec.ts:474:5 › Shared AudioPlayer verification & cross-browser matrix › cross-browser engine check: android-chrome
+[4/51] [chromium] › e2e/audio-player.spec.ts:474:5 › Shared AudioPlayer verification & cross-browser matrix › cross-browser engine check: webkit-desktop
+[5/51] [chromium] › e2e/audio-player.spec.ts:474:5 › Shared AudioPlayer verification & cross-browser matrix › cross-browser engine check: iphone-safari-webkit
+[6/51] [chromium] › e2e/audio-player.spec.ts:474:5 › Shared AudioPlayer verification & cross-browser matrix › cross-browser engine check: ipad-safari-webkit
+  1) [chromium] › e2e/audio-player.spec.ts:474:5 › Shared AudioPlayer verification & cross-browser matrix › cross-browser engine check: ipad-safari-webkit 
+
+    Test timeout of 60000ms exceeded.
+
+    Error Context: test-results/audio-player-Shared-AudioP-dbfc7-ne-check-ipad-safari-webkit-chromium/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/audio-player-Shared-AudioP-dbfc7-ne-check-ipad-safari-webkit-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/audio-player-Shared-AudioP-dbfc7-ne-check-ipad-safari-webkit-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+      at warnOnDeactivatedColors (internal:tty:33:24)
+      at getColorDepth (internal:tty:42:39)
+      at shouldColorize (internal:util/colors:14:109)
+      at refresh (internal:util/colors:18:31)
+      at internal:util/colors (internal:util/colors:24:16)
+      at internal:assert/assertion_error (internal:assert/assertion_error:2:187)
+      at loadAssertionError (node:assert:28:96)
+
+
+[7/51] [chromium] › e2e/audio-player.spec.ts:576:3 › Shared AudioPlayer verification & cross-browser matrix › live application Lecturer & Student feature integration screenshots and layout check
+[WebServer] 2026-12-20T19:11:30.386Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+
+  2) [chromium] › e2e/audio-player.spec.ts:576:3 › Shared AudioPlayer verification & cross-browser matrix › live application Lecturer & Student feature integration screenshots and layout check 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: 'Question 1 of 5' })
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: 'Question 1 of 5' }) with timeout 10000ms
+      - waiting for getByRole('heading', { name: 'Question 1 of 5' })
+
+
+      640 |     await expect(
+      641 |       page.getByRole('heading', { name: 'Question 1 of 5' }),
+    > 642 |     ).toBeVisible();
+          |       ^
+      643 |     await page.getByRole('button', { name: 'Play question audio' }).click();
+      644 |     await expect(
+      645 |       page.locator('main [data-audio-player-type="standard"]').first(),
+        at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/e2e/audio-player.spec.ts:642:7)
+        at processTicksAndRejections (native:7:39)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/audio-player-Shared-AudioP-4db74-creenshots-and-layout-check-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/audio-player-Shared-AudioP-4db74-creenshots-and-layout-check-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/audio-player-Shared-AudioP-4db74-creenshots-and-layout-check-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/audio-player-Shared-AudioP-4db74-creenshots-and-layout-check-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+      at warnOnDeactivatedColors (internal:tty:33:24)
+      at getColorDepth (internal:tty:42:39)
+      at shouldColorize (internal:util/colors:14:109)
+      at refresh (internal:util/colors:18:31)
+      at internal:util/colors (internal:util/colors:24:16)
+      at internal:assert/assertion_error (internal:assert/assertion_error:2:187)
+      at loadAssertionError (node:assert:28:96)
+
+
+[8/51] [chromium] › e2e/auth-guards.spec.ts:52:3 › authentication and authorization boundary › anonymous visitors are redirected before any protected content renders
+[9/51] [chromium] › e2e/auth-guards.spec.ts:74:3 › authentication and authorization boundary › a real Student registration yields a real session and Student content
+[WebServer] 2026-12-20T19:11:43.086Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+
+[10/51] [chromium] › e2e/auth-guards.spec.ts:84:3 › authentication and authorization boundary › a signed-in Student sees the dashboard entry and loses the auth screens
+[11/51] [chromium] › e2e/auth-guards.spec.ts:109:3 › authentication and authorization boundary › Student sessions are denied every Lecturer route, including deep routes
+[12/51] [chromium] › e2e/auth-guards.spec.ts:132:3 › authentication and authorization boundary › the real Lecturer session is denied every Student route
+[13/51] [chromium] › e2e/auth-guards.spec.ts:156:3 › authentication and authorization boundary › a signed-in Lecturer sees the Lecturer dashboard entry and cannot open auth screens
+[14/51] [chromium] › e2e/auth-guards.spec.ts:175:3 › authentication and authorization boundary › an inactive Student is denied even with a valid session and recovers when reactivated
+[15/51] [chromium] › e2e/auth-guards.spec.ts:197:3 › authentication and authorization boundary › a valid auth identity without an application profile fails closed
+[WebServer] 2026-12-20T19:11:48.124Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+
+[16/51] [chromium] › e2e/lecturer-journeys.spec.ts:45:3 › Lecturer content and configuration journeys › creates a draft unit, blocks publication until objective exists, then publishes it
+[17/51] [chromium] › e2e/lecturer-journeys.spec.ts:105:3 › Lecturer content and configuration journeys › creates and deletes another draft unit through the real form
+[18/51] [chromium] › e2e/lecturer-journeys.spec.ts:130:3 › Lecturer content and configuration journeys › configures a scenario: five distinct questions, vocab, conversation and publication readiness
+[19/51] [chromium] › e2e/lecturer-journeys.spec.ts:325:3 › Lecturer content and configuration journeys › Lecturer result views keep created and pending outcomes distinct
+[20/51] [chromium] › e2e/lecturer-journeys.spec.ts:364:3 › Lecturer content and configuration journeys › invitation management remains available alongside implemented controls
+[21/51] [chromium] › e2e/lecturer-journeys.spec.ts:401:3 › Lecturer content and configuration journeys › invalid Lecturer slugs render honest not-found states
+[22/51] [chromium] › e2e/r01-access-api.spec.ts:7:3 › R01 fresh access validation API › rejects unauthenticated access validation requests
+[23/51] [chromium] › e2e/r01-access-api.spec.ts:16:3 › R01 fresh access validation API › validates scope and returns opaque unit/result availability only
+[24/51] [chromium] › e2e/r01-caching.spec.ts:55:3 › R01 cached reads and fresh authorization › warm student navigation reuses data and runs mandatory access validation
+  3) [chromium] › e2e/r01-caching.spec.ts:55:3 › R01 cached reads and fresh authorization › warm student navigation reuses data and runs mandatory access validation 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByText('4 of 4 available activities completed', { exact: true })
+    Expected: visible
+    Timeout: 10000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByText('4 of 4 available activities completed', { exact: true }) with timeout 10000ms
+      - waiting for getByText('4 of 4 available activities completed', { exact: true })
+
+
+      67 |         exact: true,
+      68 |       }),
+    > 69 |     ).toBeVisible();
+         |       ^
+      70 |
+      71 |     const dataGets: string[] = [];
+      72 |     const accessGets: string[] = [];
+        at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/e2e/r01-caching.spec.ts:69:7)
+        at processTicksAndRejections (native:7:39)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/r01-caching-R01-cached-rea-f49b4-mandatory-access-validation-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/r01-caching-R01-cached-rea-f49b4-mandatory-access-validation-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/r01-caching-R01-cached-rea-f49b4-mandatory-access-validation-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/r01-caching-R01-cached-rea-f49b4-mandatory-access-validation-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+[25/51] [chromium] › e2e/r01-caching.spec.ts:104:3 › R01 cached reads and fresh authorization › validation failure hides cached restricted content and recovers without data refetch
+[26/51] [chromium] › e2e/r01-caching.spec.ts:143:3 › R01 cached reads and fresh authorization › logout and account switch never leak the previous account cache
+[27/51] [chromium] › e2e/r01-caching.spec.ts:172:3 › R01 cached reads and fresh authorization › lecturer availability change invalidates the warm student unit revision
+Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+      at warnOnDeactivatedColors (internal:tty:33:24)
+      at getColorDepth (internal:tty:42:39)
+      at shouldColorize (internal:util/colors:14:109)
+      at refresh (internal:util/colors:18:31)
+      at internal:util/colors (internal:util/colors:24:16)
+      at internal:assert/assertion_error (internal:assert/assertion_error:2:187)
+      at loadAssertionError (node:assert:28:96)
+
+
+[28/51] [chromium] › e2e/r02-catalog.spec.ts:164:3 › R02 catalog card projection › cold catalog renders six meaningful cards from the card endpoint only
+[29/51] [chromium] › e2e/r02-catalog.spec.ts:199:3 › R02 catalog card projection › first unit opens detail once, then back and revisit reuse it
+[30/51] [chromium] › e2e/r02-catalog.spec.ts:258:3 › R02 catalog card projection › warm fresh catalog issues zero data GETs after fresh access validation
+[31/51] [chromium] › e2e/r02-catalog.spec.ts:282:3 › R02 catalog search and filters › fast typing debounces, cancels stale requests and resets the page
+[32/51] [chromium] › e2e/r02-catalog.spec.ts:306:3 › R02 catalog search and filters › empty search, clear, activity filter and pagination stay consistent
+[33/51] [chromium] › e2e/r02-catalog.spec.ts:347:3 › R02 catalog projection and security states › projection failure keeps cards usable and recovers on revisit
+[34/51] [chromium] › e2e/r02-catalog.spec.ts:365:3 › R02 catalog projection and security states › no restricted content flashes while access validation is delayed
+[35/51] [chromium] › e2e/r02-catalog.spec.ts:390:3 › R02 catalog projection and security states › validation failure hides cached cards and retry recovers without a data GET
+[36/51] [chromium] › e2e/r02-catalog.spec.ts:415:3 › R02 catalog projection and security states › card and access endpoints keep their authorization boundaries
+[37/51] [chromium] › e2e/r02-catalog.spec.ts:455:3 › R02 catalog projection and security states › unauthenticated visitor never reaches the catalog
+[38/51] [chromium] › e2e/r02-catalog.spec.ts:462:3 › R02 catalog projection and security states › account switch never leaks the previous catalog cache
+[39/51] [chromium] › e2e/r02-catalog.spec.ts:480:3 › R02 catalog projection and security states › logout in one tab ends the catalog session in another tab
+[40/51] [chromium] › e2e/r02-catalog.spec.ts:498:3 › R02 collection mutation in the browser › warm catalog refreshes on a real mutation and not when unchanged
+[41/51] [chromium] › e2e/r02-catalog.spec.ts:572:3 › R02 network resilience › API offline fails closed and reconnect recovers
+[42/51] [chromium] › e2e/r02-catalog.spec.ts:595:3 › R02 network resilience › a late response never overwrites a newer search
+[43/51] [chromium] › e2e/r02-catalog.spec.ts:625:3 › R02 network resilience › progress TTL (20s) and published content TTL (180s) expire separately
+[44/51] [chromium] › e2e/student-journeys.spec.ts:61:3 › Student practice journeys › Catch the Point selects exactly five unique questions and keeps the result unscored
+[WebServer] 2026-12-20T19:13:46.035Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+
+  4) [chromium] › e2e/student-journeys.spec.ts:61:3 › Student practice journeys › Catch the Point selects exactly five unique questions and keeps the result unscored 
+
+    Test timeout of 45000ms exceeded.
+
+    Error: click: Test timeout of 45000ms exceeded.
+    Call log:
+      - waiting for locator('main nav').first().getByRole('button').first()
+
+
+      76 |         .getByRole('button')
+      77 |         .nth(position - 1)
+    > 78 |         .click();
+         |          ^
+      79 |       await page.getByRole('button', { name: 'Play question audio' }).click();
+      80 |       const audio = page.locator('main audio');
+      81 |       await expect(audio).toHaveAttribute('src', /\/api\/v1\/assets\//);
+        at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/e2e/student-journeys.spec.ts:78:10)
+        at processTicksAndRejections (native:7:39)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/student-journeys-Student-p-a69e2-d-keeps-the-result-unscored-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/student-journeys-Student-p-a69e2-d-keeps-the-result-unscored-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/student-journeys-Student-p-a69e2-d-keeps-the-result-unscored-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/student-journeys-Student-p-a69e2-d-keeps-the-result-unscored-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+      at warnOnDeactivatedColors (internal:tty:33:24)
+      at getColorDepth (internal:tty:42:39)
+      at shouldColorize (internal:util/colors:14:109)
+      at refresh (internal:util/colors:18:31)
+      at internal:util/colors (internal:util/colors:24:16)
+      at internal:assert/assertion_error (internal:assert/assertion_error:2:187)
+      at loadAssertionError (node:assert:28:96)
+
+
+[45/51] [chromium] › e2e/student-journeys.spec.ts:122:3 › Student practice journeys › historical Activity results must keep unresolved question text hidden (O-05)
+[WebServer] 2026-12-20T19:14:31.801Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+
+[46/51] [chromium] › e2e/student-journeys.spec.ts:148:3 › Student practice journeys › created sessions stay distinct from scored and pending attempts
+[47/51] [chromium] › e2e/student-journeys.spec.ts:184:3 › Student practice journeys › Language Boost exposes the honest academic-policy block without inventing a score
+[48/51] [chromium] › e2e/student-journeys.spec.ts:201:3 › Student practice journeys › Meet the Guest completes a simulated turn, barge-in and pending assessment journey
+[49/51] [chromium] › e2e/student-journeys.spec.ts:251:3 › Student practice journeys › invalid, mismatched, draft and disabled slugs fail honestly without rendering practice
+[50/51] [chromium] › e2e/student-journeys.spec.ts:299:3 › Student practice journeys › practice page load causes no microphone, WebSocket or storage writes and uses same-origin APIs
+  5) [chromium] › e2e/student-journeys.spec.ts:299:3 › Student practice journeys › practice page load causes no microphone, WebSocket or storage writes and uses same-origin APIs 
+
+    Error: expect(received).toMatch(expected)
+
+    Expected pattern: /^\/api\/v1\/(sessions|assets|learning)(\/|$)/
+    Received string:  "/api/v1/me/access"
+
+      329 |     expect(socketRequests).toEqual([]);
+      330 |     for (const path of backendRequests) {
+    > 331 |       expect(path).toMatch(/^\/api\/v1\/(sessions|assets|learning)(\/|$)/);
+          |                    ^
+      332 |     }
+      333 |   });
+      334 | });
+        at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/e2e/student-journeys.spec.ts:331:20)
+        at processTicksAndRejections (native:7:39)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/student-journeys-Student-p-42b52-s-and-uses-same-origin-APIs-chromium/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/student-journeys-Student-p-42b52-s-and-uses-same-origin-APIs-chromium/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/student-journeys-Student-p-42b52-s-and-uses-same-origin-APIs-chromium/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/student-journeys-Student-p-42b52-s-and-uses-same-origin-APIs-chromium/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+
+Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+      at warnOnDeactivatedColors (internal:tty:33:24)
+      at getColorDepth (internal:tty:42:39)
+      at shouldColorize (internal:util/colors:14:109)
+      at refresh (internal:util/colors:18:31)
+      at internal:util/colors (internal:util/colors:24:16)
+      at internal:assert/assertion_error (internal:assert/assertion_error:2:187)
+      at loadAssertionError (node:assert:28:96)
+
+
+[51/51] [chromium] › e2e/vocab-focus-b05.spec.ts:79:3 › B05 Language Boost browser verification › lecturer configures and publishes reviewed reference audio, then student completes retries and recovery
+[WebServer] 2026-12-20T19:14:40.466Z ERROR [Better Auth]: Failed to run background task: 556 |   </tr>
+[WebServer] 557 | </table>`}async function F(a){try{var c,d;let e,g,j,l,m,n,o,p,F,G,H,I=(0,f.b)(),J="en",K="student";try{let c=await (0,b.y)((0,h.M)(),a.userId);c?.profile.preferredLocale==="id"&&(J="id"),c?.profile.role==="lecturer"&&(K="lecturer")}catch{J="en",K="student"}let L=(j=(c={role:K,locale:J,appBaseUrl:I.BETTER_AUTH_URL}).appBaseUrl.replace(/\/+$/,""),l="lecturer"===c.role?"/admin/settings":"/app/settings",`${j}${l}?locale=${c.locale}`),M=(m=A[(d={event:a.event,occurredAt:a.occurredAt,settingsUrl:L}).event],n=k(d.occurredAt),o=D[d.event],p=["i-serve — Beyond the Menu (English for Hospitality)\n\nACCOUNT SECURITY\nYour sign-in methods changed.",B,"",o.english,`Changed (UTC): ${n}`,`Review sign-in methods: ${d.settingsUrl}`,"\nIf you did not make this change, review your sign-in methods immediately and secure your account.\nNever share passwords or verification codes with anyone.\n\nKEAMANAN AKUN\nMetode masuk Anda berubah.",C,"",o.indonesian,`Diubah (UTC): ${n}`,`Tinjau metode masuk: ${d.settingsUrl}`,"\nJika Anda  | ... truncated 
+[WebServer] 558 |   <tr>
+[WebServer] 559 |     <td height="${a}" style="height: ${a}px; font-size: 1px; line-height: 1px;">&nbsp;</td>
+[WebServer] 560 |   </tr>
+[WebServer] 561 | </table>`}let ab=(0,j.J)({name:"password-recovery-mailer"}),ac={"gmail.com":!0,"googlemail.com":!0};function ad(a,b){let c=a.trim().toLowerCase(),d=c.lastIndexOf("@");if(d<=0||d===c.length-1)return!1;let e=c.slice(d+1);return null!=b&&""!==b.trim().toLowerCase()||!0===ac[e]}a.s(["C",0,function(){try{return null!==(0,f.S)((0,f.b)())}catch(a){return(0,j.$)().error({reason:"GOOGLE_OAUTH_CONFIGURATION_INCOMPLETE",error:a instanceof Error?a.message:"unknown"},"Google OAuth configuration is incomplete; the provider stays disabled"),!1}},"L",0,ad,"s",0,300],744349);let ae=null;function af(){let a,l,m,n;return ae??=(l="https:"===new URL((a=(0,f.b)()).BETTER_AUTH_URL).protocol,m=(0,f.S)(a),n={baseURL:a.BETTER_AUTH_URL,secret:a.BETTER_AUTH_SECRET,database:(0,e.f)((0,h.M)(),{provider:"pg",usePlural:!0,transaction:!0,schema:{users:g.users,accounts:g.accounts,sessions:g.authSessions,verifications:g.verifications}}),socialProviders:m?{google:{clientId:m.clientId,clientSecret:m.clientSecret,includeGrantedScopes:!1,accessTyp | ... truncated 
+[WebServer] 
+[WebServer] EmailDeliveryError: Email delivery failed
+[WebServer]  reason: "DELIVERY_FAILED",
+[WebServer] 
+[WebServer]       at <anonymous> (/Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.next/server/chunks/_0b8d_v1si5t5j._.js:561:7656)
+[WebServer] 
+
+  5 failed
+    [chromium] › e2e/audio-player.spec.ts:474:5 › Shared AudioPlayer verification & cross-browser matrix › cross-browser engine check: ipad-safari-webkit 
+    [chromium] › e2e/audio-player.spec.ts:576:3 › Shared AudioPlayer verification & cross-browser matrix › live application Lecturer & Student feature integration screenshots and layout check 
+    [chromium] › e2e/r01-caching.spec.ts:55:3 › R01 cached reads and fresh authorization › warm student navigation reuses data and runs mandatory access validation 
+    [chromium] › e2e/student-journeys.spec.ts:61:3 › Student practice journeys › Catch the Point selects exactly five unique questions and keeps the result unscored 
+    [chromium] › e2e/student-journeys.spec.ts:299:3 › Student practice journeys › practice page load causes no microphone, WebSocket or storage writes and uses same-origin APIs 
+  3 did not run
+  43 passed (4.9m)
+error: "playwright" exited with code 1

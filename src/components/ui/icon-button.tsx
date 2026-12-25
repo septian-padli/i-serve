@@ -7,14 +7,25 @@ const iconButtonVariants = {
     'border border-[var(--control-border)] bg-transparent text-current hover:bg-[color-mix(in_srgb,currentColor_8%,transparent)] active:bg-[color-mix(in_srgb,currentColor_12%,transparent)]',
   subtle:
     'bg-primary-subtle text-accent-foreground hover:bg-accent active:bg-accent',
+  secondary:
+    'bg-secondary text-secondary-foreground shadow-[var(--shadow-surface)] hover:bg-secondary-hover active:bg-secondary-hover',
+  'secondary-outline':
+    'border border-[color-mix(in_srgb,var(--secondary)_45%,transparent)] bg-transparent text-secondary hover:border-secondary hover:bg-secondary-subtle hover:text-secondary-subtle-foreground active:bg-secondary-subtle',
   destructive:
     'bg-destructive text-destructive-foreground shadow-[var(--shadow-surface)] hover:bg-destructive-hover active:bg-destructive-hover',
+  'destructive-outline':
+    'border border-[color-mix(in_srgb,var(--destructive)_45%,transparent)] bg-transparent text-destructive hover:border-destructive hover:bg-destructive-subtle hover:text-destructive-subtle-foreground active:bg-destructive-subtle',
+  success:
+    'bg-success text-success-foreground shadow-[var(--shadow-surface)] hover:bg-success-hover active:bg-success-hover',
+  'success-outline':
+    'border border-[color-mix(in_srgb,var(--success)_45%,transparent)] bg-transparent text-success hover:border-success hover:bg-success-subtle hover:text-success-subtle-foreground active:bg-success-subtle',
 } as const;
 
 const iconButtonSizes = {
   sm: 'size-9',
   default: 'size-11',
   lg: 'size-12',
+  icon: 'size-11',
 } as const;
 
 export type IconButtonVariant = keyof typeof iconButtonVariants;

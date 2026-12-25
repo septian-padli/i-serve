@@ -22,6 +22,7 @@ COPY src ./src
 COPY drizzle ./drizzle
 COPY scripts ./scripts
 COPY tests ./tests
+COPY e2e ./e2e
 # Drop the build cache before it reaches the runner stage: it is never read at
 # runtime and adds ~117MB to every image pull on the VPS.
 RUN bun run build && rm -rf .next/cache
@@ -41,6 +42,8 @@ COPY --from=builder --chown=bun:bun /app/drizzle ./drizzle
 COPY --from=builder --chown=bun:bun /app/scripts/database ./scripts/database
 COPY --from=builder --chown=bun:bun /app/scripts/auth ./scripts/auth
 COPY --from=builder --chown=bun:bun /app/scripts/runtime ./scripts/runtime
+COPY --from=builder --chown=bun:bun /app/scripts/test ./scripts/test
+COPY --from=builder --chown=bun:bun /app/scripts/test-env ./scripts/test-env
 # The staging reset runs this guard from the deployed image (ADR-069).
 COPY --from=builder --chown=bun:bun /app/scripts/storage ./scripts/storage
 RUN mkdir -p /var/lib/iserve/tmp-evidence && chown -R bun:bun /var/lib/iserve/tmp-evidence

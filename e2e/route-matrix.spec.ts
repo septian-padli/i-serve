@@ -99,7 +99,7 @@ const STUDENT_EN: RouteCase[] = [
   { path: '/app/learning', heading: 'Learning Catalog' },
   {
     path: '/app/learning/telephone-courtesy',
-    heading: '[SYNTHETIC] Telephone Courtesy',
+    heading: 'Telephone Courtesy',
   },
   {
     path: '/app/learning/telephone-courtesy/reservation-call/conversation',
@@ -126,7 +126,7 @@ const STUDENT_ID: RouteCase[] = [
   { path: '/app/learning?locale=id', heading: 'Katalog Pembelajaran' },
   {
     path: '/app/learning/telephone-courtesy?locale=id',
-    heading: '[SYNTHETIC] Telephone Courtesy',
+    heading: 'Telephone Courtesy',
   },
   {
     path: '/app/learning/telephone-courtesy/reservation-call/conversation?locale=id',
@@ -181,7 +181,7 @@ const LECTURER_EN: RouteCase[] = [
   { path: '/admin/learning/create', heading: 'Create Unit' },
   {
     path: '/admin/learning/telephone-courtesy',
-    heading: '[SYNTHETIC] Telephone Courtesy',
+    heading: 'Telephone Courtesy',
   },
   {
     path: '/admin/learning/telephone-courtesy/scenarios/create',
@@ -196,7 +196,7 @@ const LECTURER_EN: RouteCase[] = [
   { path: '/admin/results', heading: 'Learning Results' },
   {
     path: '/admin/results/__fixture_conversation__',
-    heading: '[SYNTHETIC] Telephone Courtesy: Taking a Reservation by Phone',
+    heading: 'Taking a Reservation by Phone',
   },
   { path: '/admin/settings', heading: 'Account Settings' },
 ];
@@ -207,7 +207,7 @@ const LECTURER_ID: RouteCase[] = [
   { path: '/admin/learning/create?locale=id', heading: 'Buat Unit' },
   {
     path: '/admin/learning/telephone-courtesy?locale=id',
-    heading: '[SYNTHETIC] Telephone Courtesy',
+    heading: 'Telephone Courtesy',
   },
   {
     path: '/admin/learning/telephone-courtesy/scenarios/create?locale=id',
@@ -222,7 +222,7 @@ const LECTURER_ID: RouteCase[] = [
   { path: '/admin/results?locale=id', heading: 'Hasil Pembelajaran' },
   {
     path: '/admin/results/__fixture_conversation__?locale=id',
-    heading: '[SYNTHETIC] Telephone Courtesy: Taking a Reservation by Phone',
+    heading: 'Taking a Reservation by Phone',
   },
   { path: '/admin/settings?locale=id', heading: 'Pengaturan Akun' },
 ];

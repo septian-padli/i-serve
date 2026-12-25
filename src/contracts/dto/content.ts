@@ -90,8 +90,9 @@ export const unitManagementSchema = z.strictObject({
   published: unitVersionSchema.nullable(),
   draft: unitVersionSchema.nullable(),
   updatedAt: dateTime(),
+  scenarioCount: z.number().int().min(0).nullable().optional(),
+  sourceSessionCount: z.number().int().min(0).nullable().optional(),
 });
-
 export type UnitManagement = z.infer<typeof unitManagementSchema>;
 
 /** Canonical source: urn:iserve:contract:1:UnitManagementPage (docs/contracts/schemas/learning/UnitManagementPage.schema.json). */

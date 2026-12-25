@@ -23,7 +23,17 @@ import { markFixtureAccountVerified } from '../auth/support/verified-accounts';
 const BASE_URL = 'http://localhost:3000';
 const originalDevUrl = process.env.DATABASE_URL;
 const originalExportFlag = process.env.ENABLE_SYNTHETIC_CSV_EXPORT;
+const originalPrivacyFlag = process.env.ISERVE_PRIVACY_APPROVED;
+const originalConsentVersion = process.env.RESEARCH_CONSENT_POLICY_VERSION;
+const originalConsentTextEn = process.env.RESEARCH_CONSENT_POLICY_TEXT_EN;
+const originalConsentTextId = process.env.RESEARCH_CONSENT_POLICY_TEXT_ID;
+const TEST_CONSENT_POLICY = 'test-consent-v1';
 const testUrl = process.env.TEST_DATABASE_URL;
+
+function restoreEnv(key: string, value: string | undefined) {
+  if (value === undefined) delete process.env[key];
+  else process.env[key] = value;
+}
 
 if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
 if (!originalDevUrl) throw new Error('DATABASE_URL is required');
@@ -109,6 +119,10 @@ async function signUp(email: string, name: string) {
 }
 
 beforeAll(async () => {
+  process.env.ISERVE_PRIVACY_APPROVED = 'true';
+  process.env.RESEARCH_CONSENT_POLICY_VERSION = TEST_CONSENT_POLICY;
+  process.env.RESEARCH_CONSENT_POLICY_TEXT_EN = 'Approved EN test policy';
+  process.env.RESEARCH_CONSENT_POLICY_TEXT_ID = 'Kebijakan ID uji';
   sql = new SQL(testUrl, { max: 2 });
   await sql`DROP SCHEMA IF EXISTS app CASCADE`;
   await sql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
@@ -356,6 +370,10 @@ afterAll(async () => {
   } else {
     process.env.ENABLE_SYNTHETIC_CSV_EXPORT = originalExportFlag;
   }
+  restoreEnv('ISERVE_PRIVACY_APPROVED', originalPrivacyFlag);
+  restoreEnv('RESEARCH_CONSENT_POLICY_VERSION', originalConsentVersion);
+  restoreEnv('RESEARCH_CONSENT_POLICY_TEXT_EN', originalConsentTextEn);
+  restoreEnv('RESEARCH_CONSENT_POLICY_TEXT_ID', originalConsentTextId);
   if (dbClient) await dbClient.close();
   if (auth) await auth.closeAuth();
   if (sql) await sql.close();
@@ -888,6 +906,7 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
       scoreMax: '10',
       approvedAt: new Date().toISOString(),
       approvalReference: `test-approval-${suffix}`,
+      synthetic: false,
     });
     const fixtureF = await createPublishedActivityFixture(sql, {
       ...fixtureOptions,
@@ -930,19 +949,19 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
       assessmentStatus: 'completed',
       finalScore: '0',
     });
-    const previousPrivacy = process.env.ISERVE_PRIVACY_APPROVED;
-    process.env.ISERVE_PRIVACY_APPROVED = 'true';
-    let sessionE: { id: string; slug: string };
-    try {
-      sessionE = await createSession(fixtureE, studentCookie, {
-        assessmentStatus: 'completed',
-        finalScore: '9',
-      });
-    } finally {
-      if (previousPrivacy === undefined)
-        delete process.env.ISERVE_PRIVACY_APPROVED;
-      else process.env.ISERVE_PRIVACY_APPROVED = previousPrivacy;
-    }
+    await sql`
+      INSERT INTO app.research_consents (
+        subject_profile_id, policy_version, scope, decision, recorded_by
+      )
+      VALUES (
+        ${studentProfileId}, ${TEST_CONSENT_POLICY}, 'protected_processing',
+        'granted', 'test:integration'
+      )
+    `;
+    const sessionE = await createSession(fixtureE, studentCookie, {
+      assessmentStatus: 'completed',
+      finalScore: '9',
+    });
     const sessionF = await createSession(fixtureF, studentCookie, {
       assessmentStatus: 'completed',
       finalScore: '6',

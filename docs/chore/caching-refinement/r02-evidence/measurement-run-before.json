@@ -1,0 +1,69 @@
+{
+  "snapshot": "before",
+  "commit": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+  "database": "postgresql://***@127.0.0.1:5546/iserve_e2e_r02_before_test",
+  "baseUrl": "http://127.0.0.1:3240",
+  "runStartedAt": "2026-12-20T14:25:40.806Z",
+  "runFinishedAt": "2026-12-20T14:38:34.801Z",
+  "browserVersion": "159.0.8154.6",
+  "repetitions": 20,
+  "extraColdRepetitions": 30,
+  "targetedRepetitions": 5,
+  "failedJourneyRepetitions": 0,
+  "totalRows": 1175,
+  "validRows": 1175,
+  "failedRows": 0,
+  "failures": [],
+  "externalRequests": [],
+  "fixtures": {
+    "studentBCompletedSession": "ses-0ac61d182a1f448685901157f1232f86",
+    "studentAPendingSessions": [
+      "ses-r0poll0000000000000000000001",
+      "ses-r0poll0000000000000000000002",
+      "ses-r0poll0000000000000000000003",
+      "ses-r0poll0000000000000000000004",
+      "ses-r0poll0000000000000000000005"
+    ],
+    "catalogUnits": [
+      "Benchmark Checkout Courtesy",
+      "Benchmark Spa Welcome",
+      "Catch the Point Lab",
+      "Menu Talk",
+      "Telephone Courtesy",
+      "Vocab Focus Lab"
+    ],
+    "banner": "R02 Synthetic Banner"
+  },
+  "systemSummary": {
+    "samples": 3595,
+    "durationS": 723.04,
+    "app": {
+      "pids": 1,
+      "rssBaselineKb": 329872,
+      "rssPeakKb": 394624,
+      "cpuSeconds": 100.8,
+      "cpuUtilizationPct": 13.94,
+      "cpuPctSamplePeak": 60.6
+    },
+    "postgres": {
+      "memBaselineBytes": 878026752,
+      "memPeakObservedBytes": 931033088,
+      "cgroupMemoryPeakBytes": 938983424,
+      "cpuSeconds": 63.73,
+      "cpuUtilizationPct": 8.81
+    }
+  },
+  "protocol": {
+    "settleIdleMs": 200,
+    "settleMaxMs": 1500,
+    "stepTimeoutMs": 15000,
+    "throttling": {
+      "latencyMs": 300,
+      "downloadThroughputBytesPerSec": 250000,
+      "uploadThroughputBytesPerSec": 250000
+    },
+    "byteSource": "CDP Network.loadingFinished.encodedDataLength (wire bytes)",
+    "sqlSource": "pg_stat_statements delta filtered by target database oid",
+    "cpuMemorySource": "ps RSS/CPU-time delta for app PID tree every 250ms; Postgres cgroup v2 cpu.stat/memory.current/memory.peak every 1s"
+  }
+}

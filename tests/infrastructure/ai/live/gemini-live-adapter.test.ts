@@ -73,8 +73,12 @@ function makeCallbacks() {
       events.push({ type: 'inputTx', value: { text, final } }),
     onOutputTranscript: (text, final) =>
       events.push({ type: 'outputTx', value: { text, final } }),
-    onObjectiveSignal: (signal) =>
-      events.push({ type: 'objective', value: signal }),
+    onSimulationEvent: (event) => {
+      events.push({ type: 'simulationEvent', value: event });
+    },
+    onObjectiveSignal: (signal) => {
+      events.push({ type: 'objective', value: signal });
+    },
     onResumptionUpdate: (update) =>
       events.push({ type: 'resumption', value: update }),
     onGoAway: (ms) => events.push({ type: 'goAway', value: ms }),
@@ -104,6 +108,9 @@ describe('buildGeminiLiveSetupMessage', () => {
         model: string;
         generationConfig: { responseModalities: string[] };
         sessionResumption: { handle?: string };
+        tools: Array<{
+          functionDeclarations: Array<{ name: string }>;
+        }>;
       };
     };
     expect(setup.setup.model).toBe(
@@ -111,6 +118,9 @@ describe('buildGeminiLiveSetupMessage', () => {
     );
     expect(setup.setup.generationConfig.responseModalities).toEqual(['AUDIO']);
     expect(setup.setup.sessionResumption.handle).toBe('handle-abc');
+    expect(
+      setup.setup.tools[0]?.functionDeclarations.map((item) => item.name),
+    ).toEqual(['report_objective_status', 'record_simulation_event']);
   });
 });
 
@@ -203,6 +213,170 @@ describe('GeminiLiveAdapter', () => {
     expect(fakeSocket.closedWith?.code).toBe(1000);
   });
 
+  test('handles valid, malformed, unknown, duplicate and cancelled tool calls without exposing credentials', async () => {
+    const fakeSocket = new FakeLiveSocket();
+    const adapter = new GeminiLiveAdapter(
+      { apiKey: 'secret-live-key', model: 'gemini-live-model' },
+      {
+        createSocket: () => {
+          queueMicrotask(() => {
+            fakeSocket.simulateOpen();
+            fakeSocket.simulateMessage({ setupComplete: {} });
+          });
+          return fakeSocket;
+        },
+      },
+    );
+    const { events, callbacks } = makeCallbacks();
+    const handle = await adapter.connect(makeConfig(), callbacks);
+
+    fakeSocket.simulateMessage({
+      toolCall: {
+        functionCalls: [
+          {
+            id: 'call-1',
+            name: 'report_objective_status',
+            args: { objectiveKey: 'greet', status: 'met' },
+          },
+          {
+            id: 'call-0',
+            name: 'record_simulation_event',
+            args: { eventKey: 'kitchen', outcomeKey: 'confirmed' },
+          },
+          {
+            id: 'call-2',
+            name: 'report_objective_status',
+            args: {
+              objectiveKey: 'confirm',
+              status: 'met',
+              evidence: [{ eventKey: 'kitchen', outcomeKey: 'confirmed' }],
+            },
+          },
+          {
+            id: 'call-3',
+            name: 'report_objective_status',
+            args: { objectiveKey: 'greet', status: 'met', extra: true },
+          },
+          {
+            id: 'call-4',
+            name: 'unknown_tool',
+            args: { objectiveKey: 'greet', status: 'met' },
+          },
+          {
+            id: 'call-5',
+            name: 'report_objective_status',
+            args: { objectiveKey: 'greet', status: 'not-a-status' },
+          },
+        ],
+      },
+    });
+
+    expect(events).toEqual([
+      {
+        type: 'objective',
+        value: { objectiveKey: 'greet', status: 'met' },
+      },
+      {
+        type: 'objective',
+        value: {
+          objectiveKey: 'confirm',
+          status: 'met',
+          evidence: [{ eventKey: 'kitchen', outcomeKey: 'confirmed' }],
+        },
+      },
+      {
+        type: 'simulationEvent',
+        value: { eventKey: 'kitchen', outcomeKey: 'confirmed' },
+      },
+    ]);
+    const toolResponse = JSON.parse(fakeSocket.sentMessages[1]!) as {
+      toolResponse: {
+        functionResponses: Array<{
+          id?: string;
+          name: string;
+          response: Record<string, unknown>;
+        }>;
+      };
+    };
+    expect(toolResponse.toolResponse.functionResponses).toHaveLength(6);
+    expect(toolResponse.toolResponse.functionResponses[1]).toEqual({
+      id: 'call-0',
+      name: 'record_simulation_event',
+      response: { result: 'acknowledged' },
+    });
+    expect(toolResponse.toolResponse.functionResponses[0]).toEqual({
+      id: 'call-1',
+      name: 'report_objective_status',
+      response: { result: 'acknowledged' },
+    });
+    expect(toolResponse.toolResponse.functionResponses[3]).toEqual({
+      id: 'call-3',
+      name: 'report_objective_status',
+      response: { result: 'rejected', reason: 'invalid_arguments' },
+    });
+    expect(toolResponse.toolResponse.functionResponses[4]).toEqual({
+      id: 'call-4',
+      name: 'unknown_tool',
+      response: { result: 'rejected', reason: 'unsupported_function' },
+    });
+
+    // Repeated delivery of the same tool call id is acknowledged again but not re-emitted.
+    fakeSocket.simulateMessage({
+      toolCall: {
+        functionCalls: [
+          {
+            id: 'call-1',
+            name: 'report_objective_status',
+            args: { objectiveKey: 'greet', status: 'met' },
+          },
+        ],
+      },
+    });
+    expect(events.filter((event) => event.type === 'objective')).toHaveLength(
+      2,
+    );
+    const repeated = JSON.parse(fakeSocket.sentMessages[2]!) as {
+      toolResponse: {
+        functionResponses: Array<{
+          response: Record<string, unknown>;
+        }>;
+      };
+    };
+    expect(repeated.toolResponse.functionResponses[0]?.response).toEqual({
+      result: 'acknowledged',
+    });
+
+    // Cancelled tool call ids must never emit signals or responses.
+    const messagesBeforeCancel = fakeSocket.sentMessages.length;
+    fakeSocket.simulateMessage({
+      toolCallCancellation: { ids: ['call-cancelled'] },
+    });
+    fakeSocket.simulateMessage({
+      toolCall: {
+        functionCalls: [
+          {
+            id: 'call-cancelled',
+            name: 'report_objective_status',
+            args: { objectiveKey: 'greet', status: 'met' },
+          },
+        ],
+      },
+    });
+    expect(events.filter((event) => event.type === 'objective')).toHaveLength(
+      2,
+    );
+    expect(fakeSocket.sentMessages).toHaveLength(messagesBeforeCancel);
+
+    // Malformed provider messages are ignored without mutating state.
+    fakeSocket.simulateMessage({ toolCall: { functionCalls: 'invalid' } });
+    fakeSocket.simulateMessage({ toolCall: [1, 2, 3] });
+    expect(events.filter((event) => event.type === 'objective')).toHaveLength(
+      2,
+    );
+    expect(fakeSocket.sentMessages.join('\n')).not.toContain('secret-live-key');
+    await handle.close();
+  });
+
   test('rejects on setup timeout and reports unexpected post-setup close via onError', async () => {
     const timeoutSocket = new FakeLiveSocket();
     const timeoutAdapter = new GeminiLiveAdapter(
@@ -253,5 +427,71 @@ describe('GeminiLiveAdapter', () => {
       },
     ]);
     expect(JSON.stringify(events)).not.toContain('secret-live-key');
+  });
+
+  test('notifies once for post-setup normal close and for error followed by close', async () => {
+    const normalSocket = new FakeLiveSocket();
+    const normalAdapter = new GeminiLiveAdapter(
+      { apiKey: 'secret-live-key', model: 'gemini-live-model' },
+      {
+        createSocket: () => {
+          queueMicrotask(() => {
+            normalSocket.simulateOpen();
+            normalSocket.simulateMessage({ setupComplete: {} });
+          });
+          return normalSocket;
+        },
+      },
+    );
+    const { events: normalEvents, callbacks: normalCallbacks } =
+      makeCallbacks();
+    const normalHandle = await normalAdapter.connect(
+      makeConfig(),
+      normalCallbacks,
+    );
+    normalSocket.emit('close', 1000, Buffer.from('normal provider close'));
+    expect(normalEvents).toEqual([
+      {
+        type: 'error',
+        value: {
+          code: 'PROVIDER_UNAVAILABLE',
+          message: 'Gemini Live closed (1000)',
+          retryable: true,
+        },
+      },
+    ]);
+    await normalHandle.close();
+
+    const errorSocket = new FakeLiveSocket();
+    const errorAdapter = new GeminiLiveAdapter(
+      { apiKey: 'secret-live-key', model: 'gemini-live-model' },
+      {
+        createSocket: () => {
+          queueMicrotask(() => {
+            errorSocket.simulateOpen();
+            errorSocket.simulateMessage({ setupComplete: {} });
+          });
+          return errorSocket;
+        },
+      },
+    );
+    const { events: errorEvents, callbacks: errorCallbacks } = makeCallbacks();
+    const errorHandle = await errorAdapter.connect(
+      makeConfig(),
+      errorCallbacks,
+    );
+    errorSocket.emit('error', new Error('transport failure'));
+    errorSocket.emit('close', 1006, Buffer.from('abnormal'));
+    expect(errorEvents).toEqual([
+      {
+        type: 'error',
+        value: {
+          code: 'PROVIDER_UNAVAILABLE',
+          message: 'Gemini Live transport error',
+          retryable: true,
+        },
+      },
+    ]);
+    await errorHandle.close();
   });
 });

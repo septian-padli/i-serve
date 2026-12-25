@@ -7,7 +7,6 @@ import {
   activityQuestions,
   activitySessionQuestions,
   aiConfigurationVersions,
-  aiUsageRecords,
   assessmentDimensionResults,
   assessmentResults,
   learningUnitVersions,
@@ -36,17 +35,6 @@ import {
 import { z } from 'zod';
 import type { DomainFailure } from './policy-gate';
 import { buildSessionStatus, type AppDb } from './session-read';
-
-const CAPABILITY_PROJECTION_MAP: Record<
-  string,
-  ResultProvenance['capabilities'][number]['capability'] | undefined
-> = {
-  live: 'live',
-  evaluator: 'evaluation',
-  tts: 'tts',
-  speech_assessment: 'speech_assessment',
-  vocab_feedback: 'feedback',
-};
 
 const wordsArraySchema = z.array(wordMetricSchema);
 
@@ -520,31 +508,6 @@ export async function getOwnResult(
     }));
   }
 
-  const usageRows = await db
-    .select({
-      capability: aiUsageRecords.capability,
-      provider: aiUsageRecords.provider,
-      actualModel: aiUsageRecords.actualModel,
-    })
-    .from(aiUsageRecords)
-    .where(eq(aiUsageRecords.sessionId, header.sessionId))
-    .orderBy(asc(aiUsageRecords.startedAt));
-
-  const seenCapabilities = new Set<string>();
-  const projectedCapabilities: ResultProvenance['capabilities'] = [];
-  for (const row of usageRows) {
-    const mapped = CAPABILITY_PROJECTION_MAP[row.capability];
-    if (!mapped) continue;
-    const dedupeKey = `${mapped}|${row.provider}|${row.actualModel ?? ''}`;
-    if (seenCapabilities.has(dedupeKey)) continue;
-    seenCapabilities.add(dedupeKey);
-    projectedCapabilities.push({
-      capability: mapped,
-      provider: row.provider,
-      model: row.actualModel,
-    });
-  }
-
   const status = buildSessionStatus({
     slug: header.slug,
     activityType: header.activityType,
@@ -599,7 +562,6 @@ export async function getOwnResult(
           rubricLabel: header.rubricLabel,
           rubricVersion: header.rubricVersionNo,
           aiConfigurationVersion: header.aiConfigurationVersionNo,
-          capabilities: projectedCapabilities,
         }
       : null;
 

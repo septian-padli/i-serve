@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { AlertTriangle, Check, X } from 'lucide-react';
 import { getUiCopy } from '@/lib/ui/i18n';
 import type { UiLocale } from '@/lib/ui/types';
 import { Button } from '@/components/ui/button';
@@ -13,8 +14,10 @@ export interface ConfirmDialogProps {
   description: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  confirmIcon?: React.ReactNode;
+  cancelIcon?: React.ReactNode;
   onConfirm: () => void | Promise<void>;
-  variant?: 'default' | 'destructive';
+  variant?: 'default' | 'destructive' | 'success';
   loading?: boolean;
   locale?: UiLocale;
   children?: React.ReactNode;
@@ -30,6 +33,8 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   cancelLabel,
+  confirmIcon,
+  cancelIcon,
   onConfirm,
   variant = 'default',
   loading = false,
@@ -47,6 +52,17 @@ export function ConfirmDialog({
       cancelRef.current?.focus();
     }
   }, [open, loading]);
+
+  const resolvedConfirmIcon =
+    confirmIcon !== undefined ? (
+      confirmIcon
+    ) : variant === 'destructive' ? (
+      <AlertTriangle aria-hidden="true" />
+    ) : (
+      <Check aria-hidden="true" />
+    );
+  const resolvedCancelIcon =
+    cancelIcon !== undefined ? cancelIcon : <X aria-hidden="true" />;
 
   return (
     <Dialog
@@ -66,16 +82,24 @@ export function ConfirmDialog({
             disabled={loading}
             onClick={() => onOpenChange(false)}
           >
-            {resolvedCancel}
+            {resolvedCancelIcon}
+            <span>{resolvedCancel}</span>
           </Button>
           <Button
             type="button"
-            variant={variant === 'destructive' ? 'destructive' : 'default'}
+            variant={
+              variant === 'destructive'
+                ? 'destructive'
+                : variant === 'success'
+                  ? 'success'
+                  : 'default'
+            }
             loading={loading}
             loadingLabel={copy.processing}
             onClick={() => void onConfirm()}
           >
-            {resolvedConfirm}
+            {resolvedConfirmIcon}
+            <span>{resolvedConfirm}</span>
           </Button>
         </>
       }

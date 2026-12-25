@@ -1,0 +1,34 @@
+caching-closure semantic gate: PASS (strict=true)
+supplementaryPerformance: PASS (supplementary_warm_fresh_data_get=PASS, supplementary_cold_data_get=PASS, supplementary_authorization_get=PASS)
+supplementaryPerformance: PASS (supplementary_warm_fresh_data_get=PASS, supplementary_cold_data_get=PASS, supplementary_authorization_get=PASS)
+historicalOptimization: PASS (requiredTotal=5, requiredPass=5, requiredFail=0, requiredUnresolved=0, historicalFail=5, pass=5, fail=5, unresolved=0)
+- cold_catalog_sql [REQUIRED]: PASS 67 -> 31 (53.73% reduction, threshold >=50%) [PARTIALLY_COMPARABLE] original=PASS
+- warm_catalog_access_get [REQUIRED]: PASS 10 -> 5 (50.00% reduction, threshold >=50%) [PARTIALLY_COMPARABLE] original=PASS
+- warm_catalog_sql [REQUIRED]: PASS 61 -> 38 (37.70% reduction, threshold >=30%) [PARTIALLY_COMPARABLE] original=PASS
+- warm_practice_access_get [REQUIRED]: PASS 10 -> 5 (50.00% reduction, threshold >=50%) [PARTIALLY_COMPARABLE] original=PASS
+- warm_practice_sql [REQUIRED]: PASS 72 -> 42 (41.67% reduction, threshold >=30%) [PARTIALLY_COMPARABLE] original=PASS
+- fix_cold_catalog_sql [HISTORICAL_ONLY non-blocking]: FAIL 31 -> 31 (0.00% reduction, threshold >=50%) [PARTIALLY_COMPARABLE] original=FAIL
+- fix_warm_catalog_access_get [HISTORICAL_ONLY non-blocking]: FAIL 5 -> 5 (0.00% reduction, threshold >=50%) [PARTIALLY_COMPARABLE] original=FAIL
+- fix_warm_catalog_sql [HISTORICAL_ONLY non-blocking]: FAIL 39 -> 39 (0.00% reduction, threshold >=30%) [PARTIALLY_COMPARABLE] original=FAIL
+- fix_warm_practice_access_get [HISTORICAL_ONLY non-blocking]: FAIL 5 -> 5 (0.00% reduction, threshold >=50%) [PARTIALLY_COMPARABLE] original=FAIL
+- fix_warm_practice_sql [HISTORICAL_ONLY non-blocking]: FAIL 43 -> 43 (0.00% reduction, threshold >=30%) [PARTIALLY_COMPARABLE] original=FAIL
+performanceRegression: PASS (pass=16, fail=0, unresolved=0, investigate=0, investigateResolved=0, mandatory=16, mandatoryPass=16, mandatoryFail=0, mandatoryUnresolved=0, mandatoryInvestigate=0)
+- warm_catalog_content_ready_p50 [max-increase]: PASS 464.21 -> 448.6 (-3.36%) policy=10
+- warm_catalog_content_ready_p95 [max-increase]: PASS 1940.05 -> 1333.04 (-31.29%) policy=15
+- warm_practice_content_ready_p50 [max-increase]: PASS 451.66 -> 396.6 (-12.19%) policy=10
+- warm_practice_content_ready_p95 [max-increase]: PASS 1701.07 -> 1244.27 (-26.85%) policy=15
+- warm_catalog_sql_unchanged [sql-calls]: PASS 39 -> 39 (+0.00%) policy=n/a investigate<=5%
+- warm_catalog_access_get_unchanged [authorization-get]: PASS 5 -> 5 (+0.00%) policy=n/a
+- regression_cold_catalog_sql [sql-calls]: PASS 31 -> 31 (+0.00%) policy=n/a investigate<=5%
+- regression_warm_catalog_access_get [authorization-get]: PASS 5 -> 5 (+0.00%) policy=n/a
+- regression_warm_catalog_sql [sql-calls]: PASS 39 -> 39 (+0.00%) policy=n/a investigate<=5%
+- regression_warm_practice_access_get [authorization-get]: PASS 5 -> 5 (+0.00%) policy=n/a
+- regression_warm_practice_sql [sql-calls]: PASS 43 -> 43 (+0.00%) policy=n/a investigate<=5%
+- regression_fix_cold_catalog_sql [sql-calls]: PASS 31 -> 31 (+0.00%) policy=n/a investigate<=5%
+- regression_fix_warm_catalog_access_get [authorization-get]: PASS 5 -> 5 (+0.00%) policy=n/a
+- regression_fix_warm_catalog_sql [sql-calls]: PASS 39 -> 39 (+0.00%) policy=n/a investigate<=5%
+- regression_fix_warm_practice_access_get [authorization-get]: PASS 5 -> 5 (+0.00%) policy=n/a
+- regression_fix_warm_practice_sql [sql-calls]: PASS 43 -> 43 (+0.00%) policy=n/a investigate<=5%
+evidenceIntegrity: PASS (checks=16, issues=0)
+acceptanceContract: PASS (fh06.1-v1, issues=0)
+currentCandidateApplicability: APPLICABLE (mode=CURRENT, measurementSha=25a04e08e19caf2107d82adc80998a05d089406be026f64031bc0b56c5810178)

@@ -7,6 +7,11 @@ import {
   users,
 } from '../../src/infrastructure/database/schema';
 import { LOCAL_FIXTURE_ACCOUNTS } from './fixtures/accounts';
+import {
+  LOCAL_SEED_ACCOUNT_PASSWORD_ENV,
+  resolveSeedAccountPassword,
+  validateSeedAccountPassword,
+} from './qa-accounts';
 import { resolveSeedDatasetAnchor, seedAccountCreatedAt } from './seed-anchor';
 
 type Db = DatabaseClient['db'];
@@ -18,11 +23,28 @@ export interface LocalAccountSeedReport {
   results: Array<{ email: string; status: 'created' | 'exists' }>;
 }
 
+/**
+ * Runtime-injected password for each local fixture credential.
+ * Required through `LOCAL_SEED_ACCOUNT_PASSWORD` (8-128 nonblank characters);
+ * it is never stored in source or included in reports/logs.
+ */
+export interface SeedFullLocalAccountsOptions {
+  anchorAt?: Date;
+  password?: string;
+}
+
 /** Offline provisioning for local QA; it never invokes Better Auth signup or email hooks. */
 export async function seedFullLocalAccounts(
   db: Db,
-  options: { anchorAt?: Date } = {},
+  options: SeedFullLocalAccountsOptions = {},
 ): Promise<LocalAccountSeedReport> {
+  const fixturePassword =
+    options.password === undefined
+      ? resolveSeedAccountPassword(process.env, LOCAL_SEED_ACCOUNT_PASSWORD_ENV)
+      : validateSeedAccountPassword(
+          options.password,
+          LOCAL_SEED_ACCOUNT_PASSWORD_ENV,
+        );
   const anchorAt = await resolveSeedDatasetAnchor(db, options);
   const report: LocalAccountSeedReport = {
     created: 0,
@@ -79,7 +101,7 @@ export async function seedFullLocalAccounts(
         credential.createdAt.getTime() !== expectedCreatedAt.getTime() ||
         !(await verifyPassword({
           hash: credential.password,
-          password: 'password123',
+          password: fixturePassword,
         })) ||
         !profile ||
         profile.role !== fixture.role ||
@@ -99,7 +121,7 @@ export async function seedFullLocalAccounts(
 
     const authUserId = Bun.randomUUIDv7();
     const profileId = Bun.randomUUIDv7();
-    fixturePasswordHash ??= await hashPassword('password123');
+    fixturePasswordHash ??= await hashPassword(fixturePassword);
     await db.transaction(async (tx) => {
       await tx.insert(users).values({
         id: authUserId,

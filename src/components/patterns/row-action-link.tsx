@@ -10,21 +10,51 @@ export interface RowActionLinkProps {
   label: string;
   /** Optional explicit tooltip text when different from `label`. */
   tooltip?: string;
+  /** Optional visible pill label; defaults to icon-only button when omitted. */
+  visibleLabel?: string;
   icon?: React.ReactNode;
   className?: string;
+  /** Set false for dynamic, data-sensitive destinations that should fetch on click only. */
+  prefetch?: boolean;
 }
 
 /**
- * Icon-only row action link used across DataTable action columns and summary
- * rows when a single navigation action is available.
+ * Row action link used across DataTable action columns and summary rows when a
+ * single navigation action is available. Defaults to icon-only unless `visibleLabel` is set.
  */
 export function RowActionLink({
   href,
   label,
   tooltip,
+  visibleLabel,
   icon,
   className,
+  prefetch,
 }: RowActionLinkProps) {
+  if (visibleLabel) {
+    return (
+      <Button
+        asChild
+        variant="outline"
+        size="sm"
+        className={cn(
+          'h-8 gap-1.5 px-3 text-xs font-medium text-foreground',
+          className,
+        )}
+      >
+        <Link
+          href={href}
+          prefetch={prefetch}
+          aria-label={label}
+          title={tooltip ?? label}
+        >
+          {icon ?? <Eye aria-hidden="true" />}
+          <span>{visibleLabel}</span>
+        </Link>
+      </Button>
+    );
+  }
+
   return (
     <Button
       asChild
@@ -35,7 +65,12 @@ export function RowActionLink({
         className,
       )}
     >
-      <Link href={href} aria-label={label} title={tooltip ?? label}>
+      <Link
+        href={href}
+        prefetch={prefetch}
+        aria-label={label}
+        title={tooltip ?? label}
+      >
         {icon ?? <Eye aria-hidden="true" />}
       </Link>
     </Button>

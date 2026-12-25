@@ -4,7 +4,12 @@ import {
   LECTURER_PASSWORD,
   requireEnv,
 } from './support/accounts';
-import { registerStudent, signIn, uniqueStudentEmail } from './support/auth';
+import {
+  clearBrowserCookies,
+  registerStudent,
+  signIn,
+  uniqueStudentEmail,
+} from './support/auth';
 import { readDashboardFixtures } from './support/dashboard-fixtures';
 import {
   createFixtureBanner,
@@ -60,11 +65,22 @@ async function ensureLecturer(page: Page): Promise<void> {
   lecturerCookies = (await page.context().storageState()).cookies;
 }
 
+const LOOKUP_FILTER: Record<string, true> = {
+  Student: true,
+  Unit: true,
+  Scenario: true,
+};
+
 async function selectFilter(
   page: Page,
   label: string,
   optionName: string,
 ): Promise<void> {
+  if (LOOKUP_FILTER[label]) {
+    await page.getByRole('button', { name: label, exact: true }).click();
+    await page.getByRole('menuitem', { name: optionName }).click();
+    return;
+  }
   const trigger = page.getByRole('combobox', { name: label });
   await trigger.click();
   await page.getByRole('option', { name: optionName }).click();
@@ -86,30 +102,53 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
           name: 'Welcome, QA Dashboard Student A',
         }),
       ).toBeVisible();
+      const continueSection = page.getByRole('region', {
+        name: 'Continue learning',
+      });
       await expect(
-        page.getByText('4 of 4 available activities completed', {
+        continueSection.getByText('4 of 4 available activities completed', {
           exact: true,
         }),
       ).toBeVisible();
-      await expect(page.getByText('(100%)', { exact: true })).toBeVisible();
+      const overallProgress = continueSection.getByRole('progressbar', {
+        name: 'Learning progress',
+        exact: true,
+      });
+      await expect(overallProgress).toHaveAttribute('aria-valuenow', '100');
       await expect(
-        page
-          .getByText('[SYNTHETIC] Telephone Courtesy', { exact: true })
+        overallProgress.locator('..').getByText('100%', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        continueSection.getByRole('heading', {
+          level: 4,
+          name: 'Telephone Courtesy',
+        }),
+      ).toBeVisible();
+      await expect(
+        continueSection.getByRole('heading', {
+          level: 4,
+          name: 'Menu Talk',
+        }),
+      ).toBeVisible();
+      await expect(
+        continueSection.getByRole('heading', {
+          level: 4,
+          name: 'Catch the Point Lab',
+        }),
+      ).toBeVisible();
+      await expect(
+        continueSection.getByText('Synthetic', { exact: true }),
+      ).toHaveCount(0);
+      await expect(continueSection).not.toContainText('[SYNTHETIC]');
+      await expect(
+        continueSection.getByText('2 / 2 activities completed', {
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        continueSection
+          .getByText('1 / 1 activities completed', { exact: true })
           .first(),
-      ).toBeVisible();
-      await expect(
-        page.getByText('[SYNTHETIC] Menu Talk', { exact: true }).first(),
-      ).toBeVisible();
-      await expect(
-        page
-          .getByText('[SYNTHETIC] Catch the Point Lab', { exact: true })
-          .first(),
-      ).toBeVisible();
-      await expect(
-        page.getByText('2 / 2 activities completed', { exact: true }),
-      ).toBeVisible();
-      await expect(
-        page.getByText('1 / 1 activities completed', { exact: true }).first(),
       ).toBeVisible();
       await expect(
         page.getByText('dashboard-unpublished-unit', { exact: true }),
@@ -122,11 +161,19 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
       const recentSection = page.locator('section').filter({
         has: page.getByRole('heading', { name: 'Recent practice attempts' }),
       });
-      const recentCards = recentSection.locator('div.group');
+      const recentCards = recentSection.getByRole('listitem');
+      await expect(recentCards).toHaveCount(3);
       await expect(recentCards.first()).toContainText('Assessment pending');
       await expect(recentCards.first()).toContainText('No score recorded');
       await expect(recentCards.first()).not.toContainText('84.5');
-      await expect(recentCards.last()).toContainText('84.5');
+      await expect(
+        recentSection.getByText(
+          /Showing the latest 3 of \d+ practice attempts/,
+        ),
+      ).toBeVisible();
+      await expect(
+        recentSection.getByRole('link', { name: 'View full history' }).first(),
+      ).toBeVisible();
       // Banner carousel remains independent of dashboard data loading.
       await expect(
         page.getByRole('region', { name: 'Featured learning banners' }),
@@ -244,10 +291,22 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
         name: /Welcome, QA Empty Dashboard Student/,
       }),
     ).toBeVisible();
+    const continueSection = page.getByRole('region', {
+      name: 'Continue learning',
+    });
     await expect(
-      page.getByText('0 of 4 available activities completed', { exact: true }),
+      continueSection.getByText('0 of 4 available activities completed', {
+        exact: true,
+      }),
     ).toBeVisible();
-    await expect(page.getByText('(0%)', { exact: true })).toBeVisible();
+    const overallProgress = continueSection.getByRole('progressbar', {
+      name: 'Learning progress',
+      exact: true,
+    });
+    await expect(overallProgress).toHaveAttribute('aria-valuenow', '0');
+    await expect(
+      overallProgress.locator('..').getByText('0%', { exact: true }),
+    ).toBeVisible();
     await expect(
       page.getByText('No attempts recorded yet', { exact: true }),
     ).toBeVisible();
@@ -270,6 +329,11 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: /Signed in as/ }),
     ).toBeVisible();
+    const pageHeader = page
+      .locator('.border-b.border-border')
+      .filter({ has: page.getByRole('heading', { level: 1 }) })
+      .first();
+    await expect(pageHeader.locator('button, a')).toHaveCount(0);
     await expect(page.getByText('Alya Putri', { exact: true })).toHaveCount(0);
 
     const resultsRes = await page.request.get('/api/v1/results?pageSize=100');
@@ -311,9 +375,59 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
       new RegExp(`Total sessions\\s*${results.pagination.total}`),
     );
     await expect(overall).toContainText(
-      new RegExp(`Completed interactions\\s*${completedInteractions}`),
+      `${completedInteractions} completed interactions`,
     );
     await expect(overall).toContainText('Calculated at');
+
+    // TanStack Charts render SVG visualizations for trend, outcomes, score series, and unit volume.
+    await expect(
+      page.getByRole('heading', { name: 'Daily session trend' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Session & assessment outcomes' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Comparable score series' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Workspace capacity' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('img', {
+        name: 'Stacked bar chart showing daily sessions by speaking activity in UTC',
+      }),
+    ).toBeVisible();
+
+    // Tabbed unit & participant monitoring switches cleanly between TanStack tables and supports sorting.
+    await expect(
+      page.getByRole('tab', { name: /Learning units/ }),
+    ).toHaveAttribute('aria-selected', 'true');
+    const sessionsHeader = page.getByRole('columnheader', {
+      name: /Sessions/i,
+    });
+    await sessionsHeader.getByRole('button').click();
+    await expect(sessionsHeader).toHaveAttribute('aria-sort', 'descending');
+    await sessionsHeader.getByRole('button').click();
+    await expect(sessionsHeader).toHaveAttribute('aria-sort', 'ascending');
+    await page.getByRole('tab', { name: /Participants/ }).click();
+    await expect(
+      page.getByRole('tab', { name: /Participants/ }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await expect(
+      page.getByRole('columnheader', { name: /Participant/i }),
+    ).toBeVisible();
+
+    // Period presets update the active period filter.
+    await page
+      .getByRole('button', { name: 'Last 7 days', exact: true })
+      .click();
+    await expect(
+      page.getByRole('button', { name: 'Last 7 days', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'All time', exact: true }).click();
+    await expect(
+      page.getByRole('button', { name: 'All time', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
 
     const activitySection = page
       .locator('[aria-labelledby]')
@@ -327,12 +441,14 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
     await expect(activitySection).toContainText('Catch the Point');
     await expect(activitySection).toContainText('Language Boost');
     await expect(activitySection).toContainText(
-      'e2e-synthetic-activity-rubric:v1:cefr-weighted-v1:0-100:synthetic',
+      'e2e-synthetic-activity-rubric:v1:cefr-weighted-v1:0-100',
     );
     await expect(activitySection).toContainText(
-      'e2e-synthetic-activity-rubric:v2:cefr-weighted-v1:0-10:synthetic',
+      'e2e-synthetic-activity-rubric:v2:cefr-weighted-v1:0-10',
     );
-    await expect(activitySection).toContainText('Synthetic series');
+    await expect(activitySection).toContainText('Practice series');
+    await expect(activitySection).not.toContainText('Synthetic series');
+    await expect(activitySection).not.toContainText(':synthetic');
 
     const statsRes = await page.request.get('/api/v1/statistics');
     expect(statsRes.ok()).toBe(true);
@@ -412,7 +528,7 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
     ).toHaveCount(0);
     await page.getByRole('button', { name: 'Reset filters' }).first().click();
 
-    await selectFilter(page, 'Unit', '[SYNTHETIC] Telephone Courtesy');
+    await selectFilter(page, 'Unit', 'Telephone Courtesy');
     await selectFilter(page, 'Scenario', 'Taking a Reservation by Phone');
     await selectFilter(page, 'Activity', 'Catch the Point');
     await expect(
@@ -476,7 +592,7 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
     await expect(page.getByText('null', { exact: true })).toHaveCount(0);
 
     // Student role cannot read lecturer results through the API or UI.
-    await page.context().clearCookies();
+    await clearBrowserCookies(page);
     await ensureStudentA(page);
     const forbidden = await page.request.get('/api/v1/results');
     expect(forbidden.status()).toBe(403);
@@ -485,4 +601,50 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
       page.getByRole('heading', { level: 1, name: 'Learning Results' }),
     ).toHaveCount(0);
   });
+
+  for (const elapsed of [0, 300]) {
+    test(`Pending results search debounce then browser Back at ${elapsed}ms clears draft search`, async ({
+      page,
+    }) => {
+      await ensureLecturer(page);
+      await page.goto('/admin/results');
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Learning Results' }),
+      ).toBeVisible();
+      await expect(page.getByText(/Page 1 of 2/)).toBeVisible();
+
+      const searchInput = page.getByPlaceholder('Name, unit, scenario', {
+        exact: true,
+      });
+      await expect(searchInput).toBeVisible();
+      await expect(searchInput).toHaveValue('');
+
+      // Let the App Router track the new entry without remounting the page.
+      await page.evaluate(() => {
+        window.history.pushState(
+          null,
+          '',
+          `${window.location.pathname}?page=2`,
+        );
+      });
+      await expect(page).toHaveURL(/\/admin\/results\?page=2$/);
+      await expect(page.getByText(/Page 2 of 2/)).toBeVisible();
+
+      const now = Date.now();
+      await page.clock.install({ time: now });
+      await page.clock.pauseAt(now + 10_000);
+      await searchInput.fill('pending search');
+      // Back can arrive during either the toolbar timer or the URL hook timer.
+      if (elapsed) await page.clock.runFor(elapsed);
+      await expect(page).toHaveURL(/\/admin\/results\?page=2$/);
+
+      await page.goBack();
+      await expect(page).toHaveURL(/\/admin\/results$/);
+
+      await page.clock.runFor(1_000);
+      await expect(page).toHaveURL(/\/admin\/results$/);
+      await expect(searchInput).toHaveValue('');
+      await expect(page.getByText(/Page 1 of 2/)).toBeVisible();
+    });
+  }
 });

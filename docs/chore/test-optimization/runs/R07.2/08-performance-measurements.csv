@@ -1,0 +1,36 @@
+stage,invocation,value_ms,classification,notes
+fingerprint_compute,repo_final,106.0,measured,@next/env isolated loader + 566 source + 47 public files
+manifest_and_artifact_tree_verify,repo_final,361.5,measured,critical metadata plus 2088 files under .next/static and .next/server
+production_build_initial,pre_review,10380,measured,key ed10b3ba2656
+production_build_review1,post_review,8545,measured,required manifest schema/package change; key 57bde6d37e5a
+production_build_review2,post_review,8658,measured,required artifact tree covering .next/server; BUILD_ID 6nt24hGtR9KpL-PpziDsR
+postgres_ready,t1_final,6760,measured,cli up t1 generation 965dd11e
+create_disposable_database,fresh_final,43,measured,CREATE DATABASE
+frontend_preflight,fresh_final,133,measured,includes manifest + artifact-tree verification
+migration,fresh_final,340,measured,Drizzle migrations
+lecturer_bootstrap,fresh_final,1240,measured,first Lecturer subprocess
+direct_seed,fresh_final,173,measured,seedE2eLearningFixtures
+prepare_database_total,fresh_final,1753,measured,migrate+bootstrap+seed
+startup_to_global_setup,fresh_final,1383,measured,Playwright init + Next/realtime readiness
+app_database_identity_probe,fresh_final,174,measured,DB check + sign-in + cookie prefix
+http_fixture_setup,fresh_final,13548,measured,dominant cost
+realtime_identity_probe,fresh_final,142,measured,fixture session + live conversation + WebSocket upgrade
+playwright_child_wall,fresh_final,19081,measured,spawn to child exit including graceful webserver shutdown
+playwright_reported_total,fresh_final,18800,measured,Playwright list reporter
+selected_test_duration,fresh_final,2100,measured,one Chromium test
+total_wall,fresh_final,21790,measured,whole command including cleanup
+create_disposable_database,reuse_final,33,measured,CREATE DATABASE
+frontend_preflight,reuse_final,135,measured,includes manifest + artifact-tree verification
+migration,reuse_final,329,measured,Drizzle migrations
+lecturer_bootstrap,reuse_final,1222,measured,first Lecturer subprocess
+direct_seed,reuse_final,124,measured,seedE2eLearningFixtures
+prepare_database_total,reuse_final,1675,measured,migrate+bootstrap+seed
+startup_to_global_setup,reuse_final,1405,measured,Playwright init + webServer readiness
+app_database_identity_probe,reuse_final,182,measured,DB check + sign-in + cookie prefix
+http_fixture_setup,reuse_final,13505,measured,dominant cost
+realtime_identity_probe,reuse_final,141,measured,fixture session + live conversation + WebSocket upgrade
+playwright_child_wall,reuse_final,18959,measured,spawn to child exit
+playwright_reported_total,reuse_final,18700,measured,Playwright list reporter
+selected_test_duration,reuse_final,2100,measured,one Chromium test
+total_wall,reuse_final,21810,measured,whole command including cleanup
+warm_standby_idle,not_implemented,NA,unavailable,deferred

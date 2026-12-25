@@ -1,4 +1,6 @@
 import type { SQL } from 'bun';
+import { createDatabaseFacade } from '../../../src/infrastructure/database/client';
+import { registerSyntheticProvenance } from '../../../src/features/conversation/synthetic-provenance';
 import { getAssetStorage } from '../../../src/infrastructure/storage';
 import { computeTtsSourceDigest } from '../../../src/infrastructure/ai/tts/mock-tts-generator';
 import { SUPPLIED_CEFR_CRITERIA } from '../../conversation/helpers/sealed-fixture';
@@ -30,7 +32,11 @@ export async function createPublishedActivityFixture(
     /** Optional per-position academic category; omit for a legacy bank. */
     questionTypes?: ReadonlyArray<string | null>;
     questionTexts?: ReadonlyArray<string>;
+    /** Optional per-position published reference answer (Boolean key etc.). */
+    referenceAnswers?: ReadonlyArray<string | null>;
     questionBankMode?: 'legacy' | 'categorized';
+    /** Register server-owned synthetic provenance (default true for fixtures). */
+    synthetic?: boolean;
     lecturerProfileId: string;
     unitTitle?: string;
     rubricKey?: string;
@@ -248,7 +254,7 @@ export async function createPublishedActivityFixture(
     const [insertedQ] = await sql`
       INSERT INTO app.activity_questions (
         configuration_version_id, position, question_text, question_type,
-        source_key, audio_asset_id, eligible
+        source_key, reference_answer, audio_asset_id, eligible
       )
       VALUES (
         ${configVersion.id},
@@ -259,6 +265,7 @@ export async function createPublishedActivityFixture(
         },
         ${options.questionTypes?.[i - 1] ?? null},
         ${`ACT-${suffix}-${i}`},
+        ${options.referenceAnswers?.[i - 1] ?? null},
         ${asset.id},
         true
       )
@@ -276,6 +283,17 @@ export async function createPublishedActivityFixture(
          SET enabled = true, published_version_id = ${configVersion.id}
        WHERE id = ${activity.id}
     `;
+    if (options.synthetic !== false) {
+      await registerSyntheticProvenance(createDatabaseFacade(sql), {
+        activityType: 'activity',
+        unitVersionId: unitVersion.id,
+        scenarioVersionId: scenarioVersion.id,
+        configurationVersionId: configVersion.id,
+        aiConfigurationVersionId: aiBundle.id,
+        rubricVersionId: rubricVersion.id,
+        registeredBy: 'server:test-fixture',
+      });
+    }
   }
 
   return {

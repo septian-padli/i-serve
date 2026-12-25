@@ -1,0 +1,153 @@
+paths:
+  /api/v1/admin/legal-documents/{documentId}:
+    get:
+      tags:
+      - legal
+      operationId: getLegalDocument
+      summary: Read both language versions of one legal document
+      description: Lecturer-only editor read. Returns whatever locales exist; absent
+        locales are null. Empty content is valid and renders as the public empty state.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-211
+      x-database-tables:
+      - legal_documents
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          $ref: ../schemas/legal/LegalDocumentId.schema.json
+      responses:
+        '200':
+          description: Both locale states for the legal document
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/legal/LegalDocumentAdmin.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Invalid document identifier
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+
+  /api/v1/admin/legal-documents/{documentId}/{locale}:
+    put:
+      tags:
+      - legal
+      operationId: saveLegalDocument
+      summary: Save one language version of a legal document
+      description: Full replacement of one locale's rich-text content. Lecturers
+        write directly to the live public content; there is no draft or publication
+        step. Image nodes are rejected semantically even though the shared Material
+        schema allows them.
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-211
+      x-database-tables:
+      - legal_documents
+      - user_profiles
+      x-open-dependencies: []
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          $ref: ../schemas/legal/LegalDocumentId.schema.json
+      - name: locale
+        in: path
+        required: true
+        schema:
+          $ref: ../schemas/legal/LegalDocumentLocale.schema.json
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/legal/LegalDocumentWrite.schema.json
+      responses:
+        '200':
+          description: Saved legal document locale
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: ../schemas/legal/LegalDocumentLocaleAdmin.schema.json
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request or identifier
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '422':
+        - VALIDATION_FAILED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE

@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-21",
+  "baselineRef": "d5abe91",
+  "candidateRef": "5fe008a0956167cea22cac5e42be07b52cdd401c33d8aaa70f1019b977f45fac",
+  "headRef": "d062e304ea2c1655cdab72d11c168e9ae87916ace689e85318bd2e67bcb272c4",
+  "candidateSourceDiffSince5fe008a": "",
+  "verificationScope": "30 changed application, test, E2E and unit harness files from baseline d5abe91 to candidate 5fe008a",
+  "postFreezeAppTestPackageDiff": [],
+  "postFreezeBenchmarkScriptChanges": [
+    "scripts/benchmark/fix-final/intent-prefetch-bench.ts",
+    "scripts/benchmark/fix-final/summarize-targeted.ts",
+    "scripts/benchmark/r04/measure.ts"
+  ],
+  "allChangedSourceFilesMatch5fe008a": true,
+  "files": {
+    "e2e/audio-player.spec.ts": {
+      "sha256": "eff57a9f45ca975bb7f309fc9d597ff96c43ac45420e6350456c7ea3b7395687",
+      "matches5fe008a": true
+    },
+    "e2e/lifecycle-strict-mode.spec.ts": {
+      "sha256": "d1a5a96f4cf7774fcda981e90844250533f572c1964635ed46aaee19a7369c92",
+      "matches5fe008a": true
+    },
+    "e2e/student-journeys.spec.ts": {
+      "sha256": "65ca1c1206eca86eb5669c2ea958253477844ca451134acb210be45b5c8796c9",
+      "matches5fe008a": true
+    },
+    "e2e/support/audio-player-harness.tsx": {
+      "sha256": "af3b2fe8be64679e0c16d09b2eb761b59a0e6788d94bf3f39cff6778e007cc89",
+      "matches5fe008a": true
+    },
+    "e2e/support/lifecycle-harness.tsx": {
+      "sha256": "13d51856db415c1b53286e873d7a838743d078f9ac178a691c98a94859d915bf",
+      "matches5fe008a": true
+    },
+    "scripts/benchmark/fix-final/media-content-bench.ts": {
+      "sha256": "de7e01ac576ca7bb859f8e7543d30aff49fd9447055d8a5061fb66b10992f586",
+      "matches5fe008a": true
+    },
+    "src/app/api/v1/assets/[assetId]/mock-content/route.ts": {
+      "sha256": "7cd10897e9cd5d48cee3c1c031091ae66b1cf3e65173e92fb3faaf348113b3b1",
+      "matches5fe008a": true
+    },
+    "src/components/patterns/row-action-link.tsx": {
+      "sha256": "fb855d24040eb0e8c4a52ba63a0e0a47552973a9f118655b35ed28f914cd295d",
+      "matches5fe008a": true
+    },
+    "src/features/activity/api-client.ts": {
+      "sha256": "4258caa4f1707b454e343c60f4fa9dc41c59d3ab6edf2ac9a5a11d68cb940d17",
+      "matches5fe008a": true
+    },
+    "src/features/lecturer/copy.ts": {
+      "sha256": "03f8f3e47e8d039a02046dca08f6d7af0207315849c9636806b8440844e186a1",
+      "matches5fe008a": true
+    },
+    "src/features/lecturer/lookup-pagination.test.ts": {
+      "sha256": "221f2e5ad4a2f9f642662f1b201be2ddeaaf3917fd8cde7f3a3946539f5a6b54",
+      "matches5fe008a": true
+    },
+    "src/features/lecturer/lookup-pagination.ts": {
+      "sha256": "728fcf1e6d276f5beafbcbdef7e062675f38b8b45c7d084cb280c5bd31838e0f",
+      "matches5fe008a": true
+    },
+    "src/features/lecturer/result-monitoring.tsx": {
+      "sha256": "2f11d6fd0455c8bdd6ad8ab96708fdb6fb22f7f7666fa8387454616f89fb37de",
+      "matches5fe008a": true
+    },
+    "src/features/student/activity-practice.tsx": {
+      "sha256": "bc6e198dc4590f9a5d2b73660689b2a126715e10867c3a79678283e0c9b481a9",
+      "matches5fe008a": true
+    },
+    "src/features/student/activity-question-panel.tsx": {
+      "sha256": "a1c0d28342563943b3dbbedc8f9bf5ad3c9b7a34248e8b6b2f49735ba5da53aa",
+      "matches5fe008a": true
+    },
+    "src/features/student/activity-recording.test.ts": {
+      "sha256": "e27d479eeb02f479ed1618b1a1df5fcc5f8e87810981ae214066ed06c3975c58",
+      "matches5fe008a": true
+    },
+    "src/features/student/activity-recording.ts": {
+      "sha256": "a08eb6c0d67f34b42783557b7ce795899f745cdcc3e43a310c2d81176fdeba71",
+      "matches5fe008a": true
+    },
+    "src/features/student/conversation-leave-guard.test.ts": {
+      "sha256": "c369c9e8efc6bbc33159983a9db3ea6d8f2859a2eaec89eb7f45bb4fadab3738",
+      "matches5fe008a": true
+    },
+    "src/features/student/conversation-leave-guard.ts": {
+      "sha256": "09bb89e5d674f47b1472e10169de84441853668fd0dcc7364c8eb0071f72ffac",
+      "matches5fe008a": true
+    },
+    "src/features/student/conversation-live-view.tsx": {
+      "sha256": "ff10b1dec701492bda1a29771b73c66d379f5588d6f61085da4c7697e9d90606",
+      "matches5fe008a": true
+    },
+    "src/features/student/unit-detail-view.tsx": {
+      "sha256": "5763daefd1986cb0d9d437f8ce0ff15139f12989b06f9054717ad6297ec2fac6",
+      "matches5fe008a": true
+    },
+    "src/lib/query/cache-sync.test.ts": {
+      "sha256": "041e46402a8a8837b04d72d059859a6e86066dd00049ad76fcb8347d1a5749dd",
+      "matches5fe008a": true
+    },
+    "src/lib/query/cache-sync.ts": {
+      "sha256": "b5524e7c6946f2da599d9f56410e1ca8248105351fa07ec91b9a1e3f6851b3ba",
+      "matches5fe008a": true
+    },
+    "src/lib/query/foundation.test.ts": {
+      "sha256": "abb3d0801e5c546f22135cad478646c59c756cff3fe8229d4edbfd2a21bfbc0d",
+      "matches5fe008a": true
+    },
+    "src/lib/query/intent-prefetch.test.ts": {
+      "sha256": "baffd0d7e5bbab9bf50c42b4d7399b0209025f46fa3ed6b1486b4182b397d1c0",
+      "matches5fe008a": true
+    },
+    "src/lib/query/intent-prefetch.ts": {
+      "sha256": "6c40ea4a0706aa18babbbc36edc29abdf4afaf3d3f75a0b539c96de74a053b54",
+      "matches5fe008a": true
+    },
+    "src/lib/query/keys.ts": {
+      "sha256": "b713314dd4bbf6225c7d35a7e26bf795d82e31eaa9da82e438e1b00d480451a8",
+      "matches5fe008a": true
+    },
+    "src/lib/query/protected-query-provider.tsx": {
+      "sha256": "ef5062f31f144781e96ce562dc15865f6469ad081d773b82a8cf39b2b1d06c58",
+      "matches5fe008a": true
+    },
+    "src/lib/query/use-intent-prefetch.ts": {
+      "sha256": "e790bc9e24e96344084a6bca038dc0be358838d6fd3c95d5fb31c54f2034765a",
+      "matches5fe008a": true
+    },
+    "tests/learning-content/activities-assets-api.test.ts": {
+      "sha256": "e181d0563bf8f77bdb45d1686773223cea739be3e728e26e57dbfe06937055da",
+      "matches5fe008a": true
+    }
+  },
+  "buildMetadata": {
+    ".next/BUILD_ID": "YLSNrbI_aEg1mcDrOIiYu"
+  }
+}

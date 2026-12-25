@@ -1,0 +1,51 @@
+{
+  "generatedAt": "2026-12-20T07:38:52.797Z",
+  "snapshots": {
+    "before": {
+      "ref": "e7d369672228b01effb0ab9bf6c100268a305f1c37c2424412b5cd30d254088b",
+      "head": "e7d369672228b01effb0ab9bf6c100268a305f1c37c2424412b5cd30d254088b",
+      "trackedStatus": "",
+      "trackedDiffAgainstRef": "",
+      "lockfileSha256": "94a10e62bfe78cac6ddd684511dc7b79446e5719e17ca1275b51ab4ce310e4a6",
+      "packageJsonSha256": "7b07ab5c58ea0b0b3cbbea32d4f206214f6cf16874aae65fe2003d32b6470009",
+      "buildId": "WCB5yhGOIUFZlmQYSweuu",
+      "note": "Next build regenerates the tracked next-env.d.ts type reference; it was restored to the commit version before this integrity check. Built .next artifacts remain."
+    },
+    "after": {
+      "ref": "794107678ea0508354126bbdd4cd93973e310a002fe5bf864b0f62b2a171f3f1",
+      "head": "794107678ea0508354126bbdd4cd93973e310a002fe5bf864b0f62b2a171f3f1",
+      "trackedStatus": "",
+      "trackedDiffAgainstRef": "",
+      "lockfileSha256": "2640af9116199d29e823642530d97f2899ba0df4605b79004735a63fbdc942ae",
+      "packageJsonSha256": "3be58175131f035229ce630c526e809950ee833c7f1b1d68a678cd1783bc6c7a",
+      "buildId": "7ERBI21XApmMgw3sSBSk0",
+      "note": "Next build regenerates the tracked next-env.d.ts type reference; it was restored to the commit version before this integrity check. Built .next artifacts remain."
+    }
+  },
+  "main": {
+    "branch": "caching-refinement",
+    "head": "794107678ea0508354126bbdd4cd93973e310a002fe5bf864b0f62b2a171f3f1",
+    "trackedDiffAgainstAfterRef": "",
+    "trackedDiffAgainstBeforeRefStat": "bun.lock                                          |   5 +\n package.json                                      |   1 +\n src/features/application/protected-dashboard.tsx  |  11 +\n src/features/banners/api-client.ts                |  12 +-\n src/features/banners/use-banners.ts               |  71 +++----\n src/features/conversation/api-client.ts           |  26 ++-\n src/features/dashboard/student-dashboard.tsx      |  71 +++----\n src/features/identity/api-client.ts               |  26 ++-\n src/features/identity/invitation-client.ts        |   6 +-\n src/features/learning-content/api-client.ts       |  91 +++++---\n src/features/lecturer/banner-management.tsx       |  84 ++++++--\n src/features/lecturer/lecturer-overview.tsx       |  83 +++-----\n src/features/lecturer/result-detail.tsx           |  73 +++----\n src/features/lecturer/result-monitoring.tsx       |  94 ++++-----\n src/features/lecturer/unit-management.tsx         | 171 +++++++--------\n src/features/lecturer/user-detail.tsx             | 195 ++++++++---------\n src/features/lecturer/user-management.tsx         | 102 ++++-----\n src/features/results/api-client.ts                |  44 +++-\n src/features/student/activity-practice.tsx        |  61 +-----\n src/features/student/conversation-detail-view.tsx |  66 +-----\n src/features/student/conversation-live-view.tsx   |  65 +-----\n src/features/student/history-list.tsx             | 191 +++++++++--------\n src/features/student/learning-catalog.tsx         | 132 ++++++------\n src/features/student/student-data.ts              |   9 +-\n src/features/student/unit-detail-view.test.tsx    |  29 ---\n src/features/student/unit-detail-view.tsx         | 179 ++++------------\n src/features/student/use-practice-content.ts      |  86 ++++++++\n src/features/student/vocab-focus-practice.tsx     |  62 +-----\n src/lib/query/cache-security.ts                   |  72 +++++++\n src/lib/query/keys.ts                             | 242 ++++++++++++++++++++++\n src/lib/query/protected-query-provider.tsx        |  59 ++++++\n src/lib/query/query-client.test.ts                |  92 ++++++++\n src/lib/query/query-client.ts                     | 140 +++++++++++++\n src/lib/query/scoped-queries.ts                   |  74 +++++++\n 34 files changed, 1624 insertions(+), 1101 deletions(-)",
+    "statusPorcelain": "?? docs/chore/caching-refinement/ISE-PROMPT-MASTER-R0-CLOSURE.md\n?? docs/chore/caching-refinement/r0-evidence/\n?? scripts/benchmark/",
+    "allowedUntrackedPrefixes": [
+      "docs/chore/caching-refinement/",
+      "scripts/benchmark/r0/"
+    ]
+  },
+  "harnessScriptHashes": {
+    "aggregate.ts": "2eeaaa0f72392a710a2a7f722c0208f6ae3a10fba47a418dd6460bf653e8a617",
+    "build-snapshot.ts": "7124f545d21db3d45b7a76b9933db9722b9a433ca4b1edd34cad6d1aade84715",
+    "ensure-postgres.ts": "973c9ff7718a813ecd701a6fbd58424196142d290d27752a383dd73d030dddcf",
+    "init-db.ts": "ef542b0dcfa7676786ceef218c578d358942440bb063113b7473e447513beb4c",
+    "lib.ts": "3195807d14e7e5cf86711b5c9b7b274059a24d2c5fa7735d413dc1ba378f5318",
+    "measure.ts": "bfc1f110e2ba235b46b7ae914ee81cfcbb95d3b5e06ba65096ed936f3fbd293f",
+    "run-benchmark.ts": "85a53d2b67671749929d6b1ffba7280a8d1c48d647c2115a6b0192ac31a3c774",
+    "run-snapshot.ts": "cb7d4f19aa3d04c17ca783d6b8c5547c8890fa96fe7c4338e75ead7edd69d4ab",
+    "seed-fixtures.ts": "7108e0821b1326bdddd6f4d5924a2f3d29f538e0695f70e6394a4d31931fc4da",
+    "server-process.ts": "da9117951cc2de40af35cb3d6e88bdb952ae9b3f0f0b757866c03c88c4e0aed5",
+    "verify-fixtures.ts": "e90b42bacbd797735863dba1fae329e04e7860dc3a94df4821dbc7b9fe2f4021",
+    "verify-integrity.ts": "e027401ade5c706ce160f33b8223f56301e9cb4fef2fae511ddb142b3512596f"
+  },
+  "verdict": "application source and pinned dependency files unchanged in both snapshots"
+}

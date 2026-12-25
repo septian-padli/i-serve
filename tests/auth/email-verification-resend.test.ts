@@ -172,6 +172,16 @@ describe('send-verification-email', () => {
       message: 'Email is already verified',
     });
     expect(messagesFor(email)).toHaveLength(0);
+
+    const prefix = process.env.BETTER_AUTH_COOKIE_PREFIX ?? 'better-auth';
+    const foreignCookie = cookie.replace(
+      `${prefix}.session_token=`,
+      'other-worktree.session_token=',
+    );
+    const foreignResponse = await resend(email, foreignCookie);
+    expect(foreignResponse.status).toBe(200);
+    expect(await foreignResponse.json()).toEqual({ status: true });
+    expect(messagesFor(email)).toHaveLength(0);
   });
 
   test('sends a resend for a signed-in account that became unverified', async () => {

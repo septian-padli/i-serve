@@ -1,4 +1,6 @@
 import type { SQL } from 'bun';
+import { createDatabaseFacade } from '../../../src/infrastructure/database/client';
+import { registerSyntheticProvenance } from '../../../src/features/conversation/synthetic-provenance';
 import { randomSuffix } from '../../database/helpers';
 
 export const SUPPLIED_CEFR_CRITERIA = [
@@ -55,6 +57,18 @@ export async function createPublishedConversationFixture(
     initiator?: 'ai' | 'student';
     inactivityLimitMs?: number | null;
     maxDurationMs?: number | null;
+    simulationFacts?: Record<string, unknown>;
+    simulationEvents?: unknown[];
+    objectiveRules?: Array<{
+      objectiveKey: string;
+      rule: string;
+      required: boolean;
+      closing?: boolean;
+      verifiedFactKeys?: string[];
+    }>;
+    /** Test-only approval marker for isolated non-synthetic gate fixtures. */
+    approvedAt?: string;
+    approvalReference?: string;
   } = {},
 ): Promise<SealedConversationFixture> {
   const synthetic = options.synthetic ?? true;
@@ -63,6 +77,11 @@ export async function createPublishedConversationFixture(
   const initiator = options.initiator ?? 'ai';
   const inactivityLimitMs = options.inactivityLimitMs ?? null;
   const maxDurationMs = options.maxDurationMs ?? null;
+  const simulationFacts = options.simulationFacts ?? { tableAvailable: true };
+  const simulationEvents = options.simulationEvents ?? [];
+  const objectiveRules = options.objectiveRules ?? [
+    { objectiveKey: 'greet', rule: 'Greet guest', required: true },
+  ];
   const suffix = randomSuffix();
 
   const unitSlug = synthetic
@@ -159,7 +178,11 @@ export async function createPublishedConversationFixture(
   }
 
   await sql`
-    UPDATE app.rubric_versions SET sealed_at = now() WHERE id = ${rubric.id}
+    UPDATE app.rubric_versions
+       SET sealed_at = now(),
+           approved_at = ${options.approvedAt ? new Date(options.approvedAt) : null},
+           approval_reference = ${options.approvalReference ?? null}
+     WHERE id = ${rubric.id}
   `;
 
   const configDigest = new Bun.CryptoHasher('sha256')
@@ -212,10 +235,10 @@ export async function createPublishedConversationFixture(
       'Synthetic communicative goal.',
       ${[{ speaker: 'guest', text: 'PRIVATE_REFERENCE_DIALOGUE' }]}::jsonb,
       ${[{ key: 'rule-1', text: 'Be polite.' }]}::jsonb,
-      ${{ tableAvailable: true }}::jsonb,
+      ${simulationFacts}::jsonb,
+      ${simulationEvents}::jsonb,
       ${[]}::jsonb,
-      ${[]}::jsonb,
-      ${[{ objectiveKey: 'greet', rule: 'Greet guest', required: true }]}::jsonb,
+      ${objectiveRules}::jsonb,
       ${inactivityLimitMs},
       ${maxDurationMs}
     )
@@ -232,6 +255,17 @@ export async function createPublishedConversationFixture(
            enabled = ${enabled}
      WHERE id = ${activity.id}
   `;
+  if (synthetic) {
+    await registerSyntheticProvenance(createDatabaseFacade(sql), {
+      activityType: 'conversation',
+      unitVersionId: unitVersion.id,
+      scenarioVersionId: scenarioVersion.id,
+      configurationVersionId: configVersion.id,
+      aiConfigurationVersionId: aiBundle.id,
+      rubricVersionId: rubric.id,
+      registeredBy: 'server:test-fixture',
+    });
+  }
 
   return {
     unitId: unit.id,

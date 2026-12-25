@@ -178,6 +178,10 @@ describe('landing copy and localization invariants', () => {
       expect(copy.footer.links.map((link) => link.href)).toEqual(
         expect.arrayContaining(['#activities', '#start']),
       );
+      expect(copy.footer.legalLinks.map((link) => link.href)).toEqual([
+        '/privacy',
+        '/terms',
+      ]);
     }
   });
 
@@ -242,7 +246,17 @@ describe('landing server-rendered information architecture', () => {
     expect(markup).toContain('lang="id"');
     expect(markup).toContain('href="/register?locale=id"');
     expect(markup).toContain('href="/login?locale=id"');
+    expect(markup).toContain('href="/privacy?locale=id"');
+    expect(markup).toContain('href="/terms?locale=id"');
     expect(markup).toContain('id="main-content"');
+    // Activity cards use the supplied WebP illustrations instead of Lucide glyphs.
+    for (const asset of [
+      '/assets/images/meet-the-guest.webp',
+      '/assets/images/catch-the-point.webp',
+      '/assets/images/language-boost.webp',
+    ]) {
+      expect(markup).toContain(encodeURIComponent(asset));
+    }
   });
 
   test('prefers the dashboard destination over the auth calls to action', () => {
@@ -321,6 +335,9 @@ describe('landing server-rendered information architecture', () => {
 
     // The journey illustration is the supplied WebP, decorative and sized.
     expect(markup).toContain('src="/assets/images/book-mic-illustration.webp"');
+    expect(
+      markup.match(/src="\/assets\/images\/book-mic-illustration\.webp"/g),
+    ).toHaveLength(1);
     const journeyArtIndex = markup.indexOf(
       'src="/assets/images/book-mic-illustration.webp"',
     );
@@ -336,17 +353,24 @@ describe('landing server-rendered information architecture', () => {
     expect(journeyArt).not.toContain('role="img"');
 
     // The finale orb is one decorative, server-rendered scene with a fixed
-    // speaking visual and no voice-state controls or live semantics.
-    expect(start).toContain('data-orb-section="closing"');
-    expect(start).toContain('data-orb-voice-state="speaking"');
-    expect(start).toContain('data-orb-interactive="true"');
-    expect(start).toContain('landing-fallback');
-    expect(start).not.toContain('aria-label="');
-    expect(start).not.toContain('aria-live');
-    expect(start).not.toContain('role="img"');
-    expect(start).not.toContain('aria-pressed');
+    // speaking visual and no voice-state controls or live semantics. Check it
+    // per locale inside #start; the document-wide test below owns the global
+    // canvas and aria-pressed negatives.
+    const finaleStart = {
+      en: start,
+      id: sectionMarkup(renderLanding('id'), 'start'),
+    };
+    for (const locale of ['en', 'id'] as const) {
+      const localeStart = finaleStart[locale];
+      expect(localeStart).toContain('data-orb-section="closing"');
+      expect(localeStart).toContain('data-orb-voice-state="speaking"');
+      expect(localeStart).toContain('data-orb-interactive="true"');
+      expect(localeStart).toContain('landing-fallback');
+      expect(localeStart).not.toContain('aria-label="');
+      expect(localeStart).not.toContain('aria-live');
+      expect(localeStart).not.toContain('role="img"');
+    }
     expect(markup).not.toContain('<title>');
-    expect(markup).not.toContain('<canvas');
 
     // Authenticated visitors only see their dashboard inside the finale.
     const dashboard = sectionMarkup(
@@ -429,8 +453,6 @@ describe('landing server-rendered information architecture', () => {
         markup.match(/data-orb-section="closing"/g)?.length ?? 0,
         `${locale} keeps exactly one finale orb`,
       ).toBe(1);
-      expect(markup).toContain('data-orb-voice-state="speaking"');
-      expect(markup).toContain('landing-fallback');
       expect(markup).not.toContain('<canvas');
       expect(markup).not.toContain('aria-pressed');
     }

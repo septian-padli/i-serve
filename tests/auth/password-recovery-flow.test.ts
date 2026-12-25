@@ -192,7 +192,6 @@ beforeAll(async () => {
   await setupSql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
   await setupSql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
   await runMigrations(testUrl);
-  await runMigrations(testUrl);
 
   auth = await import('../../src/infrastructure/auth');
   schema = await import('../../src/infrastructure/database/schema');

@@ -34,11 +34,15 @@ tags:
   description: Results
 - name: statistics
   description: Statistics
+- name: legal
+  description: Legal
 - name: health
   description: Health
 paths:
   /api/v1/me:
     $ref: ./contracts/paths/identity.yaml#/paths/~1api~1v1~1me
+  /api/v1/me/access:
+    $ref: ./contracts/paths/access.yaml#/paths/~1api~1v1~1me~1access
   /api/v1/users:
     $ref: ./contracts/paths/identity.yaml#/paths/~1api~1v1~1users
   /api/v1/users/{userSlug}:
@@ -163,6 +167,10 @@ paths:
     $ref: ./contracts/paths/banners.yaml#/paths/~1api~1v1~1banners~1{bannerId}
   /api/v1/banners/{bannerId}/image:
     $ref: ./contracts/paths/banners.yaml#/paths/~1api~1v1~1banners~1{bannerId}~1image
+  /api/v1/admin/legal-documents/{documentId}:
+    $ref: ./contracts/paths/legal.yaml#/paths/~1api~1v1~1admin~1legal-documents~1{documentId}
+  /api/v1/admin/legal-documents/{documentId}/{locale}:
+    $ref: ./contracts/paths/legal.yaml#/paths/~1api~1v1~1admin~1legal-documents~1{documentId}~1{locale}
   /api/v1/sessions:
     $ref: ./contracts/paths/sessions.yaml#/paths/~1api~1v1~1sessions
   /api/v1/sessions/{sessionSlug}:
@@ -225,6 +233,8 @@ paths:
     $ref: ./contracts/paths/dashboard.yaml#/paths/~1api~1v1~1me~1dashboard
   /api/v1/statistics/dashboard:
     $ref: ./contracts/paths/dashboard.yaml#/paths/~1api~1v1~1statistics~1dashboard
+  /api/v1/privacy/consent:
+    $ref: ./contracts/paths/privacy.yaml#/paths/~1api~1v1~1privacy~1consent
   /api/health:
     $ref: ./contracts/paths/health.yaml#/paths/~1api~1health
   /api/health/ready:

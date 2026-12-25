@@ -43,6 +43,8 @@ export interface CapabilityEntry {
 export interface CapabilityDocument {
   status: 'ok' | 'degraded';
   capabilities: Record<CapabilityName, CapabilityEntry>;
+  /** Per-capability effective provider modes when configuration parses. */
+  aiModes?: Record<'live' | 'evaluator' | 'speech' | 'tts', 'mock' | 'real'>;
 }
 
 const DATABASE_TIMEOUT_MS = 2000;
@@ -400,10 +402,17 @@ export async function capabilityDocument(): Promise<CapabilityDocument> {
     ai: { state: aiCapabilityState(), required: false },
   };
 
+  let aiModes: CapabilityDocument['aiModes'];
+  try {
+    aiModes = getAiProviderModes();
+  } catch {
+    aiModes = undefined;
+  }
   return {
     status: [...required].every((name) => healthyFor(name, states))
       ? 'ok'
       : 'degraded',
     capabilities,
+    ...(aiModes ? { aiModes } : {}),
   };
 }

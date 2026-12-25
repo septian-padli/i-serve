@@ -221,13 +221,32 @@ export type UnitPublic = z.infer<typeof unitPublicSchema>;
 /** Canonical source: urn:iserve:contract:1:PublicUnitPage (docs/contracts/schemas/learning/PublicUnitPage.schema.json). */
 export const PUBLIC_UNIT_PAGE_SOURCE_ID =
   'urn:iserve:contract:1:PublicUnitPage';
-
 export const publicUnitPageSchema = z.strictObject({
   items: z.array(unitPublicSummarySchema),
   pagination: offsetMetaSchema,
 });
-
 export type PublicUnitPage = z.infer<typeof publicUnitPageSchema>;
+/** Canonical source: urn:iserve:contract:1:UnitCard (docs/contracts/schemas/learning/UnitCard.schema.json). */
+export const UNIT_CARD_SOURCE_ID = 'urn:iserve:contract:1:UnitCard';
+export const unitCardSchema = z.strictObject({
+  slug: slugSchema,
+  title: z.string().min(1),
+  summary: z.string().nullable(),
+  objectives: z.array(objectiveSchema).max(2),
+  objectiveCount: z.number().int().min(0),
+  scenarioCount: z.number().int().min(0),
+  availableActivities: z.array(activityTypeSchema).max(3),
+  version: z.number().int().min(1),
+});
+export type UnitCard = z.infer<typeof unitCardSchema>;
+/** Canonical source: urn:iserve:contract:1:UnitCardPage (docs/contracts/schemas/learning/UnitCardPage.schema.json). */
+export const UNIT_CARD_PAGE_SOURCE_ID = 'urn:iserve:contract:1:UnitCardPage';
+export const unitCardPageSchema = z.strictObject({
+  items: z.array(unitCardSchema),
+  pagination: offsetMetaSchema,
+  revision: z.string().min(1).max(128),
+});
+export type UnitCardPage = z.infer<typeof unitCardPageSchema>;
 
 /** Canonical source: urn:iserve:contract:1:ScenarioPublic (docs/contracts/schemas/learning/ScenarioPublic.schema.json). */
 export const SCENARIO_PUBLIC_SOURCE_ID = 'urn:iserve:contract:1:ScenarioPublic';

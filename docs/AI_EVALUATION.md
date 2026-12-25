@@ -3,6 +3,8 @@
 > Version: 1.0 | Baseline: 2026-12-11 | Codename: `i-serve` | Product name: TBD
 > Status: `INTERNAL` evaluation and PoC protocol aligned with `ADR-020`, `ADR-043`, and [AI Architecture](AI_ARCHITECTURE.md). All live-provider PoCs remain `NOT RUN`; final academic calibration and numeric Vocab thresholds remain `BLOCKED` (`O-03`, `O-06`).
 
+**Reading the evidence.** The [offline regression](feature/release-validation/run-7-1/regression-evidence.md) checks application behavior with controlled inputs. For authorized benchmarks, record model, rubric version, input set, human reference, retries and failed cases. Count retries as provider attempts on the same sample, never as independent student responses.
+
 ---
 
 ## 1. Purpose, Authority and Scope

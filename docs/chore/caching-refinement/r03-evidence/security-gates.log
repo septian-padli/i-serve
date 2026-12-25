@@ -1,0 +1,10 @@
+bun test v1.3.14 (0d9b296a)
+
+tests/auth/auth.test.ts:
+2026-12-20T16:09:44.115Z ERROR [Better Auth]: Invalid origin: https://evil.example
+
+ 72 pass
+ 2 skip
+ 0 fail
+ 866 expect() calls
+Ran 74 tests across 3 files. [4.85s]

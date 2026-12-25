@@ -42,7 +42,7 @@ describe('email template primitives', () => {
     expect(EMAIL_THEME.colors.brandFuchsia).toBe('#A800B7');
     expect(EMAIL_THEME.colors.brandFuchsiaDeep).toBe('#8A0194');
     expect(EMAIL_THEME.colors.brandFuchsiaWash).toBe('#FBE6F3');
-    expect(EMAIL_THEME.colors.brandCobalt).toBe('#193CB8');
+    expect(EMAIL_THEME.colors.brandBlue).toBe('#155DFC');
     expect(EMAIL_THEME.colors.lavender).toBe('#E9DCFB');
     expect(EMAIL_THEME.fonts.display).toContain('Fraunces');
     expect(EMAIL_THEME.fonts.display).toContain('Georgia');
@@ -123,7 +123,7 @@ describe('buildInvitationEmail presentation and safety', () => {
     expect(email.html).toContain(EMAIL_THEME.colors.paperDeep);
     expect(email.html).toContain(EMAIL_THEME.colors.brandFuchsia);
     expect(email.html).toContain(EMAIL_THEME.colors.brandFuchsiaWash);
-    expect(email.html).toContain(EMAIL_THEME.colors.brandCobalt);
+    expect(email.html).toContain(EMAIL_THEME.colors.brandBlue);
     expect(email.html).toContain(EMAIL_THEME.colors.lavender);
 
     // HTML-only resilience: no scripts, images, inline SVGs, or remote font requests.

@@ -37,6 +37,7 @@ FR-104:
 FR-105:
   operations:
   - getMe
+  - getAccessSnapshot
   - updateMe
   - listUsers
   - getUser
@@ -506,8 +507,10 @@ BR-005:
   status: mapped; implementation/academic acceptance not verified
 BR-006:
   operations:
-  - getOwnResult
   - exportResults
+  - getOwnResult
+  - getResearchConsentStatus
+  - recordResearchConsentDecision
   other_contracts:
   - 'README and realtime protocol: temporary only, cleanup/retention gates'
   status: mapped; implementation/academic acceptance not verified
@@ -547,6 +550,12 @@ NFR-007:
   operations: []
   other_contracts:
   - VersionPins, provenance and normalized evidence contracts; AI_EVALUATION.md pending
+  status: mapped; implementation/academic acceptance not verified
+FR-211:
+  operations:
+  - getLegalDocument
+  - saveLegalDocument
+  other_contracts: []
   status: mapped; implementation/academic acceptance not verified
 FR-210:
   operations:

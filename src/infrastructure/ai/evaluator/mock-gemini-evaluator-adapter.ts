@@ -1,6 +1,7 @@
 import type {
   ConversationEvaluationInput,
   ConversationEvaluatorAdapter,
+  EvaluatorCallOptions,
   EvaluatorCallResult,
 } from './types';
 
@@ -54,7 +55,12 @@ export class MockGeminiEvaluatorAdapter implements ConversationEvaluatorAdapter 
 
   async evaluate(
     input: ConversationEvaluationInput,
+    options: EvaluatorCallOptions = {},
   ): Promise<EvaluatorCallResult> {
+    const signal = options.signal ?? input.signal;
+    if (signal?.aborted) {
+      throw signal.reason ?? new DOMException('Aborted', 'AbortError');
+    }
     const attemptIndex = this.recordedCalls.length + 1;
     this.recordedCalls.push({
       sessionId: input.sessionId,
@@ -80,6 +86,7 @@ export class MockGeminiEvaluatorAdapter implements ConversationEvaluatorAdapter 
         },
         providerRequestId,
         actualModel: this.actualModel,
+        providerKind: 'mock',
         usageMetrics: { inputTokens: 120, outputTokens: 20 },
       };
     }
@@ -119,6 +126,7 @@ export class MockGeminiEvaluatorAdapter implements ConversationEvaluatorAdapter 
         },
         providerRequestId,
         actualModel: this.actualModel,
+        providerKind: 'mock',
         usageMetrics: { inputTokens: 240, outputTokens: 140 },
       };
     }
@@ -160,6 +168,7 @@ export class MockGeminiEvaluatorAdapter implements ConversationEvaluatorAdapter 
       },
       providerRequestId,
       actualModel: this.actualModel,
+      providerKind: 'mock',
       usageMetrics: { inputTokens: 320, outputTokens: 185 },
     };
   }

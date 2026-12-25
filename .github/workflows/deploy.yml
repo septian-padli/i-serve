@@ -13,23 +13,63 @@ on:
           - staging
           - production
 
+# Serialize per target environment, not per ref: a staging push and a staging
+# dispatch share one group, as do main/production. Cancel-in-progress stays off
+# so an in-flight rollout is never interrupted mid-migration.
 concurrency:
-  group: deploy-${{ github.ref }}
+  group: deploy-${{ github.event_name == 'workflow_dispatch' && github.event.inputs.environment || (github.ref_name == 'main' && 'production' || 'staging') }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
+  validate-target:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate deployment target and ref pairing
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          TARGET_ENV: ${{ github.event.inputs.environment }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            case "$TARGET_ENV" in
+              staging) EXPECTED_REF="staging" ;;
+              production) EXPECTED_REF="main" ;;
+              *)
+                echo "Unsupported workflow_dispatch environment: ${TARGET_ENV:-<empty>}" >&2
+                exit 1
+                ;;
+            esac
+            if [[ "$REF_NAME" != "$EXPECTED_REF" ]]; then
+              echo "workflow_dispatch environment '$TARGET_ENV' requires ref '$EXPECTED_REF', got '$REF_NAME'" >&2
+              exit 1
+            fi
+          elif [[ "$EVENT_NAME" == "push" ]]; then
+            case "$REF_NAME" in
+              staging|main) ;;
+              *)
+                echo "Push deployments are only allowed from staging or main, got '$REF_NAME'" >&2
+                exit 1
+                ;;
+            esac
+          else
+            echo "Unsupported deploy event: $EVENT_NAME" >&2
+            exit 1
+          fi
+          echo "Validated deploy target ${TARGET_ENV:-push:$REF_NAME} on ref $REF_NAME"
+
   quality:
-    if: >-
-      (github.event_name == 'push' && github.ref_name == 'main') ||
-      (github.event_name == 'workflow_dispatch' && inputs.environment == 'production')
+    needs: [validate-target]
     uses: ./.github/workflows/quality.yml
 
   build-and-push:
-    needs: [quality]
-    if: ${{ !cancelled() && (needs.quality.result == 'success' || needs.quality.result == 'skipped') }}
+    needs: [validate-target, quality]
+    if: ${{ !cancelled() && needs.validate-target.result == 'success' && needs.quality.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -42,7 +82,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Resolve target environment and image tags
         id: prep
@@ -50,7 +90,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            TARGET_ENV="${{ inputs.environment }}"
+            TARGET_ENV="${{ github.event.inputs.environment }}"
           elif [[ "${{ github.ref_name }}" == "main" ]]; then
             TARGET_ENV="production"
           elif [[ "${{ github.ref_name }}" == "staging" ]]; then
@@ -78,7 +118,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
       - name: Log in to GHCR
         uses: docker/login-action@v3
@@ -89,7 +129,7 @@ jobs:
 
       - name: Build and push container image
         id: push
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
         with:
           context: .
           file: ./Dockerfile
@@ -144,11 +184,11 @@ jobs:
       COMPOSE_SRC: deploy/staging/compose.yaml
       HEALTH_BASE_URL: https://dev.i-serve.web.id
       IMAGE_DIGEST: ${{ needs.build-and-push.outputs.image_digest }}
-      EXTRA_DEPLOY_FILES: deploy/staging/garage.toml deploy/staging/garage-bootstrap.sh deploy/staging/stack-up.sh
+      EXTRA_DEPLOY_FILES: deploy/staging/garage.toml deploy/staging/garage-bootstrap.sh deploy/staging/stack-up.sh deploy/scripts/backup-db.sh deploy/scripts/restore-drill.sh deploy/scripts/backup-assets.sh
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Prepare SSH credentials
         shell: bash
@@ -281,10 +321,11 @@ jobs:
       COMPOSE_SRC: deploy/production/compose.yaml
       HEALTH_BASE_URL: https://i-serve.web.id
       IMAGE_DIGEST: ${{ needs.build-and-push.outputs.image_digest }}
+      EXTRA_DEPLOY_FILES: deploy/scripts/backup-db.sh deploy/scripts/restore-drill.sh deploy/scripts/backup-assets.sh
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Prepare SSH credentials
         shell: bash

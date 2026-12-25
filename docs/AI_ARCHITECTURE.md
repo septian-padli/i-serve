@@ -1,7 +1,11 @@
 # AI Architecture
 
 > Version: 1.0 | Baseline: 2026-12-08 | Codename: i-serve | Product name: TBD
-> Status: Internal technical baseline with proposed implementation design and open academic dependencies; no implementation or PoC verification claimed.
+> Status: Provider adapters and offline tests exist. Live quality, latency, pricing and academic acceptance require separate evidence.
+
+**Runtime configuration.** [Provider configuration](../src/infrastructure/ai/config.ts) resolves Live, Evaluator, Speech and TTS separately. Empty capability overrides inherit `AI_PROVIDER_MODE`. Check effective values per service. A real capability with incomplete credentials fails configuration. The [runtime](../src/infrastructure/ai/runtime.ts) selects the adapter.
+
+In production mode, mock capabilities require the explicit synthetic demo exception (ADR-068). Keep it off for participant processing. Provider selection alone does not grant consent or approve a rubric.
 
 ## 1. Purpose, Authority and Scope
 

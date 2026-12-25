@@ -3,11 +3,9 @@ import {
   eq,
   sql,
   activityStatistics,
-  assessmentResults,
   learningUnitVersions,
   learningUnits,
   practiceSessions,
-  rubricVersions,
   scenarioStatistics,
   scenarioVersions,
   scenarios,
@@ -28,6 +26,7 @@ import {
   type StatusCounts,
 } from '../../contracts/dto';
 import type { DomainFailure } from '../conversation/policy-gate';
+import { reportingEligibilitySql } from '../policy/reporting-eligibility';
 
 type AppDb = DatabaseClient['db'];
 
@@ -37,6 +36,30 @@ type AppDb = DatabaseClient['db'];
  */
 const DEFINITION_VERSION = 'synthetic-v1';
 const ALL_ACTIVITIES = ['conversation', 'activity', 'vocab_focus'] as const;
+
+/**
+ * Shared transaction-scoped advisory lock key serializing terminal assessment
+ * commits with statistics snapshots. `nextval` allocates sequence values before
+ * commit, so without this lock an earlier-allocated revision can commit after a
+ * later-allocated one and be permanently skipped by reconciliation.
+ *
+ * Both the terminal assessment write transaction and the statistics recompute
+ * transaction acquire `pg_advisory_xact_lock(STATISTICS_ORDERING_LOCK_KEY)`
+ * before reading/allocating revisions and hold it until commit. Keep every
+ * critical section DB-only and short; never hold this lock across provider
+ * calls or long-running work.
+ */
+export const STATISTICS_ORDERING_LOCK_KEY = 7_319_482_611;
+
+/**
+ * Invalidation token for terminal assessment writes. Must be used inside a
+ * transaction holding `STATISTICS_ORDERING_LOCK_KEY`, and spread into every
+ * Drizzle `.set()` that writes a terminal `assessment_results` row.
+ */
+export const terminalAssessmentStatisticsRevision = {
+  statisticsRevision: sql`nextval('app.assessment_statistics_revision_seq')`,
+  statisticsRevisionAt: sql`statement_timestamp()`,
+};
 
 export interface SessionAggregateSource {
   activityType: 'conversation' | 'activity' | 'vocab_focus';
@@ -50,6 +73,7 @@ export interface SessionAggregateSource {
   rubricScoreMax: string | null;
   rubricActivityType: string | null;
   synthetic: boolean;
+  rowCount?: number;
 }
 
 export interface ComputedGrainStats {
@@ -143,31 +167,35 @@ export function computeAggregateFromRows(
       synthetic: boolean;
       scaleMinimum: string;
       scaleMaximum: string;
-      scores: number[];
+      scoreSum: number;
+      scoreCount: number;
     }
   >();
 
   let scoredSessionCount = 0;
+  let sourceSessionCount = 0;
 
   for (const row of rows) {
+    const weight = row.rowCount ?? 1;
+    sourceSessionCount += weight;
     interactionCounts[row.interactionStatus] =
-      (interactionCounts[row.interactionStatus] ?? 0) + 1;
+      (interactionCounts[row.interactionStatus] ?? 0) + weight;
 
     if (row.assessmentStatus) {
       assessmentCounts[row.assessmentStatus] =
-        (assessmentCounts[row.assessmentStatus] ?? 0) + 1;
+        (assessmentCounts[row.assessmentStatus] ?? 0) + weight;
     }
 
     const bucket = breakdownCounts.get(row.activityType) ?? {
       total: 0,
       scored: 0,
     };
-    bucket.total += 1;
+    bucket.total += weight;
 
     const eligible = resolveEligibleScore(row);
     if (eligible) {
-      scoredSessionCount += 1;
-      bucket.scored += 1;
+      scoredSessionCount += weight;
+      bucket.scored += weight;
       const mapKey = `${row.activityType}|${eligible.comparisonKey}`;
       const series = seriesBuckets.get(mapKey) ?? {
         activityType: row.activityType,
@@ -175,9 +203,11 @@ export function computeAggregateFromRows(
         synthetic: eligible.synthetic,
         scaleMinimum: eligible.scaleMinimum,
         scaleMaximum: eligible.scaleMaximum,
-        scores: [],
+        scoreSum: 0,
+        scoreCount: 0,
       };
-      series.scores.push(eligible.value);
+      series.scoreSum += eligible.value * weight;
+      series.scoreCount += weight;
       seriesBuckets.set(mapKey, series);
     }
 
@@ -206,8 +236,7 @@ export function computeAggregateFromRows(
 
   const scoreSeries: ScoreSeries[] = [...seriesBuckets.values()].map(
     (series) => {
-      const avg =
-        series.scores.reduce((sum, v) => sum + v, 0) / series.scores.length;
+      const avg = series.scoreSum / series.scoreCount;
       return {
         activityType: series.activityType,
         comparisonKey: series.comparisonKey,
@@ -215,7 +244,7 @@ export function computeAggregateFromRows(
           minimum: series.scaleMinimum,
           maximum: series.scaleMaximum,
         },
-        eligibleCount: String(series.scores.length),
+        eligibleCount: String(series.scoreCount),
         averageScore: formatScoreDecimal(avg),
         synthetic: series.synthetic,
       };
@@ -223,7 +252,7 @@ export function computeAggregateFromRows(
   );
 
   return {
-    sourceSessionCount: rows.length,
+    sourceSessionCount,
     scoredSessionCount,
     statusCounts: {
       interaction: interaction as StatusCounts['interaction'],
@@ -235,58 +264,291 @@ export function computeAggregateFromRows(
   };
 }
 
-async function queryAggregateSources(
-  db: AppDb,
-  whereClause: ReturnType<typeof and> | ReturnType<typeof eq>,
-): Promise<SessionAggregateSource[]> {
-  const rows = await db
-    .select({
-      activityType: practiceSessions.activityType,
-      interactionStatus: practiceSessions.interactionStatus,
-      assessmentStatus: assessmentResults.status,
-      finalScore: assessmentResults.finalScore,
-      rubricKey: rubricVersions.rubricKey,
-      rubricVersionNo: rubricVersions.versionNo,
-      rubricFormulaKey: rubricVersions.formulaKey,
-      rubricScoreMin: rubricVersions.scoreMin,
-      rubricScoreMax: rubricVersions.scoreMax,
-      rubricActivityType: rubricVersions.activityType,
-      synthetic: practiceSessions.synthetic,
-    })
-    .from(practiceSessions)
-    .innerJoin(
-      learningUnitVersions,
-      eq(learningUnitVersions.id, practiceSessions.unitVersionId),
-    )
-    .innerJoin(
-      scenarioVersions,
-      eq(scenarioVersions.id, practiceSessions.scenarioVersionId),
-    )
-    .leftJoin(
-      assessmentResults,
-      eq(assessmentResults.sessionId, practiceSessions.id),
-    )
-    .leftJoin(
-      rubricVersions,
-      eq(rubricVersions.id, assessmentResults.rubricVersionId),
-    )
-    .where(whereClause);
+type AggregateGrain =
+  | 'student'
+  | 'student_unit'
+  | 'student_activity'
+  | 'unit'
+  | 'scenario'
+  | 'activity';
 
-  return rows.map((row) => ({
-    activityType: row.activityType as SessionAggregateSource['activityType'],
-    interactionStatus: row.interactionStatus,
-    assessmentStatus: row.assessmentStatus ?? null,
-    finalScore: row.finalScore ?? null,
-    rubricKey: row.rubricKey ?? null,
-    rubricVersionNo: row.rubricVersionNo ?? null,
-    rubricFormulaKey: row.rubricFormulaKey ?? null,
-    rubricScoreMin:
-      row.rubricScoreMin === null ? null : String(row.rubricScoreMin),
-    rubricScoreMax:
-      row.rubricScoreMax === null ? null : String(row.rubricScoreMax),
-    rubricActivityType: row.rubricActivityType ?? null,
-    synthetic: row.synthetic === true,
-  }));
+interface GroupedAggregateRow {
+  grain: AggregateGrain;
+  activity_type: SessionAggregateSource['activityType'];
+  interaction_status: string;
+  assessment_status: string | null;
+  final_score: string | null;
+  rubric_key: string | null;
+  rubric_version_no: number | null;
+  rubric_formula_key: string | null;
+  rubric_score_min: string | null;
+  rubric_score_max: string | null;
+  rubric_activity_type: string | null;
+  synthetic: boolean;
+  row_count: number | string;
+  snapshot_at: Date | string;
+  applied_revision: number | string;
+}
+
+type AggregateBuckets = Record<AggregateGrain, SessionAggregateSource[]>;
+
+// One materialized source scan feeds all six aggregate grains. Grouping in
+// PostgreSQL bounds transfer to distinct status/rubric combinations instead of
+// returning every matching practice session to the worker.
+async function queryGroupedAggregateSources(
+  db: Pick<AppDb, 'execute'>,
+  target: {
+    studentId: string;
+    activityType: SessionAggregateSource['activityType'];
+    unitId: string;
+    scenarioId: string;
+  },
+): Promise<{
+  buckets: AggregateBuckets;
+  calculatedAt: Date;
+  appliedRevision: number;
+}> {
+  const eligibility = reportingEligibilitySql();
+  const rows = (await db.execute(sql`
+    WITH source AS MATERIALIZED (
+      SELECT
+        ps.activity_type,
+        ps.student_id,
+        luv.unit_id,
+        sv.scenario_id,
+        ps.interaction_status,
+        ar.status AS assessment_status,
+        ar.final_score::text AS final_score,
+        rv.rubric_key,
+        rv.version_no AS rubric_version_no,
+        rv.formula_key AS rubric_formula_key,
+        rv.score_min::text AS rubric_score_min,
+        rv.score_max::text AS rubric_score_max,
+        rv.activity_type AS rubric_activity_type,
+        ps.synthetic,
+        ps.created_at
+      FROM app.practice_sessions ps
+      INNER JOIN app.learning_unit_versions luv
+        ON luv.id = ps.unit_version_id
+      INNER JOIN app.scenario_versions sv
+        ON sv.id = ps.scenario_version_id
+      LEFT JOIN app.assessment_results ar
+        ON ar.session_id = ps.id
+      LEFT JOIN app.rubric_versions rv
+        ON rv.id = ar.rubric_version_id
+      WHERE ps.id IN (SELECT id FROM app.practice_sessions WHERE ${eligibility})
+        AND (
+          ps.student_id = ${target.studentId}
+          OR luv.unit_id = ${target.unitId}
+          OR sv.scenario_id = ${target.scenarioId}
+          OR ps.activity_type = ${target.activityType}
+        )
+    ),
+    grouped AS (
+      SELECT
+        'student'::text AS grain,
+        activity_type,
+        interaction_status,
+        assessment_status,
+        final_score,
+        rubric_key,
+        rubric_version_no,
+        rubric_formula_key,
+        rubric_score_min,
+        rubric_score_max,
+        rubric_activity_type,
+        synthetic,
+        count(*)::int AS row_count,
+        min(created_at) AS first_created_at
+      FROM source
+      WHERE student_id = ${target.studentId}
+      GROUP BY
+        activity_type, interaction_status, assessment_status, final_score,
+        rubric_key, rubric_version_no, rubric_formula_key,
+        rubric_score_min, rubric_score_max, rubric_activity_type, synthetic
+      UNION ALL
+      SELECT
+        'student_unit'::text,
+        activity_type,
+        interaction_status,
+        assessment_status,
+        final_score,
+        rubric_key,
+        rubric_version_no,
+        rubric_formula_key,
+        rubric_score_min,
+        rubric_score_max,
+        rubric_activity_type,
+        synthetic,
+        count(*)::int,
+        min(created_at)
+      FROM source
+      WHERE student_id = ${target.studentId} AND unit_id = ${target.unitId}
+      GROUP BY
+        activity_type, interaction_status, assessment_status, final_score,
+        rubric_key, rubric_version_no, rubric_formula_key,
+        rubric_score_min, rubric_score_max, rubric_activity_type, synthetic
+      UNION ALL
+      SELECT
+        'student_activity'::text,
+        activity_type,
+        interaction_status,
+        assessment_status,
+        final_score,
+        rubric_key,
+        rubric_version_no,
+        rubric_formula_key,
+        rubric_score_min,
+        rubric_score_max,
+        rubric_activity_type,
+        synthetic,
+        count(*)::int,
+        min(created_at)
+      FROM source
+      WHERE student_id = ${target.studentId}
+        AND activity_type = ${target.activityType}
+      GROUP BY
+        activity_type, interaction_status, assessment_status, final_score,
+        rubric_key, rubric_version_no, rubric_formula_key,
+        rubric_score_min, rubric_score_max, rubric_activity_type, synthetic
+      UNION ALL
+      SELECT
+        'unit'::text,
+        activity_type,
+        interaction_status,
+        assessment_status,
+        final_score,
+        rubric_key,
+        rubric_version_no,
+        rubric_formula_key,
+        rubric_score_min,
+        rubric_score_max,
+        rubric_activity_type,
+        synthetic,
+        count(*)::int,
+        min(created_at)
+      FROM source
+      WHERE unit_id = ${target.unitId}
+      GROUP BY
+        activity_type, interaction_status, assessment_status, final_score,
+        rubric_key, rubric_version_no, rubric_formula_key,
+        rubric_score_min, rubric_score_max, rubric_activity_type, synthetic
+      UNION ALL
+      SELECT
+        'scenario'::text,
+        activity_type,
+        interaction_status,
+        assessment_status,
+        final_score,
+        rubric_key,
+        rubric_version_no,
+        rubric_formula_key,
+        rubric_score_min,
+        rubric_score_max,
+        rubric_activity_type,
+        synthetic,
+        count(*)::int,
+        min(created_at)
+      FROM source
+      WHERE scenario_id = ${target.scenarioId}
+      GROUP BY
+        activity_type, interaction_status, assessment_status, final_score,
+        rubric_key, rubric_version_no, rubric_formula_key,
+        rubric_score_min, rubric_score_max, rubric_activity_type, synthetic
+      UNION ALL
+      SELECT
+        'activity'::text,
+        activity_type,
+        interaction_status,
+        assessment_status,
+        final_score,
+        rubric_key,
+        rubric_version_no,
+        rubric_formula_key,
+        rubric_score_min,
+        rubric_score_max,
+        rubric_activity_type,
+        synthetic,
+        count(*)::int,
+        min(created_at)
+      FROM source
+      WHERE activity_type = ${target.activityType}
+      GROUP BY
+        activity_type, interaction_status, assessment_status, final_score,
+        rubric_key, rubric_version_no, rubric_formula_key,
+        rubric_score_min, rubric_score_max, rubric_activity_type, synthetic
+    )
+    SELECT
+      grain,
+      activity_type,
+      interaction_status,
+      assessment_status,
+      final_score,
+      rubric_key,
+      rubric_version_no,
+      rubric_formula_key,
+      rubric_score_min,
+      rubric_score_max,
+      rubric_activity_type,
+      synthetic,
+      row_count,
+      statement_timestamp() AS snapshot_at,
+      (
+        SELECT COALESCE(max(ar.statistics_revision), 0)
+          FROM app.assessment_results ar
+         WHERE ar.statistics_revision IS NOT NULL
+      )::bigint AS applied_revision
+    FROM grouped
+    ORDER BY first_created_at, grain, activity_type, interaction_status,
+      assessment_status, final_score, rubric_key, rubric_version_no,
+      rubric_formula_key, rubric_score_min, rubric_score_max,
+      rubric_activity_type, synthetic
+  `)) as unknown as GroupedAggregateRow[];
+
+  const calculatedAt = rows[0]?.snapshot_at
+    ? new Date(rows[0].snapshot_at)
+    : new Date();
+  let appliedRevision = Number(rows[0]?.applied_revision ?? 0);
+  if (rows.length === 0) {
+    const revisionRows = (await db.execute(sql`
+      SELECT COALESCE(max(ar.statistics_revision), 0)::bigint AS applied_revision
+      FROM app.assessment_results ar
+      WHERE ar.statistics_revision IS NOT NULL
+    `)) as unknown as Array<{ applied_revision: number | string }>;
+    appliedRevision = Number(revisionRows[0]?.applied_revision ?? 0);
+  }
+  const buckets: AggregateBuckets = {
+    student: [],
+    student_unit: [],
+    student_activity: [],
+    unit: [],
+    scenario: [],
+    activity: [],
+  };
+  for (const row of rows) {
+    buckets[row.grain].push({
+      activityType: row.activity_type,
+      interactionStatus: row.interaction_status,
+      assessmentStatus: row.assessment_status ?? null,
+      finalScore: row.final_score ?? null,
+      rubricKey: row.rubric_key ?? null,
+      rubricVersionNo:
+        row.rubric_version_no === null ? null : Number(row.rubric_version_no),
+      rubricFormulaKey: row.rubric_formula_key ?? null,
+      rubricScoreMin:
+        row.rubric_score_min === null ? null : String(row.rubric_score_min),
+      rubricScoreMax:
+        row.rubric_score_max === null ? null : String(row.rubric_score_max),
+      rubricActivityType: row.rubric_activity_type ?? null,
+      synthetic: row.synthetic === true,
+      rowCount: Number(row.row_count),
+    });
+  }
+  return {
+    buckets,
+    calculatedAt,
+    appliedRevision,
+  };
 }
 
 export async function recomputeStatisticsForSession(
@@ -314,118 +576,127 @@ export async function recomputeStatisticsForSession(
 
   if (!target) return false;
 
-  const [
-    studentRows,
-    studentUnitRows,
-    studentActivityRows,
-    unitRows,
-    scenarioRows,
-    activityRows,
-  ] = await Promise.all([
-    queryAggregateSources(db, eq(practiceSessions.studentId, target.studentId)),
-    queryAggregateSources(
-      db,
-      and(
-        eq(practiceSessions.studentId, target.studentId),
-        eq(learningUnitVersions.unitId, target.unitId),
-      ),
-    ),
-    queryAggregateSources(
-      db,
-      and(
-        eq(practiceSessions.studentId, target.studentId),
-        eq(practiceSessions.activityType, target.activityType),
-      ),
-    ),
-    queryAggregateSources(db, eq(learningUnitVersions.unitId, target.unitId)),
-    queryAggregateSources(
-      db,
-      eq(scenarioVersions.scenarioId, target.scenarioId),
-    ),
-    queryAggregateSources(
-      db,
-      eq(practiceSessions.activityType, target.activityType),
-    ),
-  ]);
+  // Serialize the snapshot + aggregate writes against terminal assessment
+  // commits so allocated revisions become visible in commit order.
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(${STATISTICS_ORDERING_LOCK_KEY})`,
+    );
 
-  const sStats = computeAggregateFromRows(studentRows);
-  const suStats = computeAggregateFromRows(studentUnitRows);
-  const saStats = computeAggregateFromRows(studentActivityRows);
-  const uStats = computeAggregateFromRows(unitRows);
-  const scStats = computeAggregateFromRows(scenarioRows);
-  const aStats = computeAggregateFromRows(activityRows);
+    const { buckets, calculatedAt, appliedRevision } =
+      await queryGroupedAggregateSources(tx, {
+        studentId: target.studentId,
+        activityType:
+          target.activityType as SessionAggregateSource['activityType'],
+        unitId: target.unitId,
+        scenarioId: target.scenarioId,
+      });
 
-  const upsertFields = (stats: ComputedGrainStats) => ({
-    definitionVersion: DEFINITION_VERSION,
-    sourceSessionCount: stats.sourceSessionCount,
-    scoredSessionCount: stats.scoredSessionCount,
-    statusCounts: stats.statusCounts,
-    activityBreakdown: stats.activityBreakdownObj,
-    scoreSeries: stats.scoreSeries,
-    metricDetails: {},
-    calculatedAt: stats.calculatedAt,
+    const sStats = computeAggregateFromRows(buckets.student);
+    const suStats = computeAggregateFromRows(buckets.student_unit);
+    const saStats = computeAggregateFromRows(buckets.student_activity);
+    const uStats = computeAggregateFromRows(buckets.unit);
+    const scStats = computeAggregateFromRows(buckets.scenario);
+    const aStats = computeAggregateFromRows(buckets.activity);
+
+    const upsert = (
+      grain: string,
+      stats: ComputedGrainStats,
+      columns:
+        | 'student_id'
+        | 'student_unit'
+        | 'student_activity'
+        | 'unit'
+        | 'scenario'
+        | 'activity',
+      keyValues: ReturnType<typeof sql>,
+      conflictColumns: string,
+    ) => sql`
+      ${sql.raw(grain)} AS (
+        INSERT INTO app.${sql.raw(grain)} (
+          ${sql.raw(columns === 'student_id' ? 'student_id' : columns === 'student_unit' ? 'student_id, unit_id' : columns === 'student_activity' ? 'student_id, activity_type' : columns === 'unit' ? 'unit_id' : columns === 'scenario' ? 'scenario_id' : 'activity_type')},
+          definition_version,
+          source_session_count,
+          scored_session_count,
+          status_counts,
+          activity_breakdown,
+          score_series,
+          metric_details,
+          calculated_at,
+          applied_revision
+        )
+        VALUES (
+          ${keyValues},
+          ${DEFINITION_VERSION},
+          ${stats.sourceSessionCount},
+          ${stats.scoredSessionCount},
+          (${JSON.stringify(stats.statusCounts)}::text)::jsonb,
+          (${JSON.stringify(stats.activityBreakdownObj)}::text)::jsonb,
+          (${JSON.stringify(stats.scoreSeries)}::text)::jsonb,
+          '{}'::jsonb,
+          ${calculatedAt},
+          ${appliedRevision}
+        )
+        ON CONFLICT (${sql.raw(conflictColumns)}) DO UPDATE SET
+          definition_version = EXCLUDED.definition_version,
+          source_session_count = EXCLUDED.source_session_count,
+          scored_session_count = EXCLUDED.scored_session_count,
+          status_counts = EXCLUDED.status_counts,
+          activity_breakdown = EXCLUDED.activity_breakdown,
+          score_series = EXCLUDED.score_series,
+          metric_details = EXCLUDED.metric_details,
+          calculated_at = EXCLUDED.calculated_at,
+          applied_revision = EXCLUDED.applied_revision
+        RETURNING 1
+      )`;
+    await tx.execute(sql`
+      WITH
+        ${upsert(
+          'student_statistics',
+          sStats,
+          'student_id',
+          sql`${target.studentId}::uuid`,
+          'student_id',
+        )},
+        ${upsert(
+          'student_unit_statistics',
+          suStats,
+          'student_unit',
+          sql`${target.studentId}::uuid, ${target.unitId}::uuid`,
+          'student_id, unit_id',
+        )},
+        ${upsert(
+          'student_activity_statistics',
+          saStats,
+          'student_activity',
+          sql`${target.studentId}::uuid, ${target.activityType}`,
+          'student_id, activity_type',
+        )},
+        ${upsert(
+          'unit_statistics',
+          uStats,
+          'unit',
+          sql`${target.unitId}::uuid`,
+          'unit_id',
+        )},
+        ${upsert(
+          'scenario_statistics',
+          scStats,
+          'scenario',
+          sql`${target.scenarioId}::uuid`,
+          'scenario_id',
+        )},
+        ${upsert(
+          'activity_statistics',
+          aStats,
+          'activity',
+          sql`${target.activityType}`,
+          'activity_type',
+        )}
+      SELECT 1
+    `);
+    return true;
   });
-
-  await db
-    .insert(studentStatistics)
-    .values({ studentId: target.studentId, ...upsertFields(sStats) })
-    .onConflictDoUpdate({
-      target: studentStatistics.studentId,
-      set: upsertFields(sStats),
-    });
-
-  await db
-    .insert(studentUnitStatistics)
-    .values({
-      studentId: target.studentId,
-      unitId: target.unitId,
-      ...upsertFields(suStats),
-    })
-    .onConflictDoUpdate({
-      target: [studentUnitStatistics.studentId, studentUnitStatistics.unitId],
-      set: upsertFields(suStats),
-    });
-
-  await db
-    .insert(studentActivityStatistics)
-    .values({
-      studentId: target.studentId,
-      activityType: target.activityType,
-      ...upsertFields(saStats),
-    })
-    .onConflictDoUpdate({
-      target: [
-        studentActivityStatistics.studentId,
-        studentActivityStatistics.activityType,
-      ],
-      set: upsertFields(saStats),
-    });
-
-  await db
-    .insert(unitStatistics)
-    .values({ unitId: target.unitId, ...upsertFields(uStats) })
-    .onConflictDoUpdate({
-      target: unitStatistics.unitId,
-      set: upsertFields(uStats),
-    });
-
-  await db
-    .insert(scenarioStatistics)
-    .values({ scenarioId: target.scenarioId, ...upsertFields(scStats) })
-    .onConflictDoUpdate({
-      target: scenarioStatistics.scenarioId,
-      set: upsertFields(scStats),
-    });
-
-  await db
-    .insert(activityStatistics)
-    .values({ activityType: target.activityType, ...upsertFields(aStats) })
-    .onConflictDoUpdate({
-      target: activityStatistics.activityType,
-      set: upsertFields(aStats),
-    });
-
-  return true;
 }
 
 export function projectRowToStatisticsView(

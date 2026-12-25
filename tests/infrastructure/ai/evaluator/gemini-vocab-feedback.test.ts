@@ -127,4 +127,62 @@ describe('createGeminiVocabFeedbackGenerator', () => {
       'EVALUATOR_MALFORMED_RESPONSE',
     );
   });
+  test('caller abort stops before or during fetch and drops the late response', async () => {
+    let calls = 0;
+    const preAborted = new AbortController();
+    preAborted.abort();
+    const preAbortedGen = createGeminiVocabFeedbackGenerator(
+      { apiKey: 'secret-gem-key', model: 'gemini-3.1-flash-lite' },
+      {
+        fetchImpl: (async () => {
+          calls += 1;
+          return new Response('{}', { status: 200 });
+        }) as unknown as typeof fetch,
+      },
+    );
+    await expect(
+      preAbortedGen({
+        sessionId: 's1',
+        finalScore: '80',
+        items: [],
+        signal: preAborted.signal,
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(calls).toBe(0);
+
+    const gate = Promise.withResolvers<void>();
+    let capturedSignal: AbortSignal | undefined;
+    const inFlightGen = createGeminiVocabFeedbackGenerator(
+      { apiKey: 'secret-gem-key', model: 'gemini-3.1-flash-lite' },
+      {
+        fetchImpl: (async (
+          _url: string | URL | Request,
+          init?: RequestInit,
+        ) => {
+          capturedSignal = init?.signal ?? undefined;
+          await gate.promise;
+          return new Response(
+            JSON.stringify({
+              candidates: [
+                { content: { parts: [{ text: '{"feedback":"late"}' }] } },
+              ],
+            }),
+            { status: 200 },
+          );
+        }) as unknown as typeof fetch,
+      },
+    );
+    const controller = new AbortController();
+    const pending = inFlightGen({
+      sessionId: 's1',
+      finalScore: '80',
+      items: [],
+      signal: controller.signal,
+    });
+    expect(capturedSignal).toBeDefined();
+    controller.abort();
+    expect(capturedSignal?.aborted).toBe(true);
+    gate.resolve();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+  });
 });

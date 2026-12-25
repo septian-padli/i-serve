@@ -1,0 +1,4 @@
+[after] scale 6: database=iserve_e2e_r05_after_scale6_test students=3 sessions=16 fixtureA=0
+[after] scale 100: database=iserve_e2e_r05_after_scale100_test students=102 sessions=300 fixtureA=50
+[after] scale 1000: database=iserve_e2e_r05_after_scale1000_test students=1002 sessions=3000 fixtureA=500
+{"label":"after","summary":[{"size":6,"database":"iserve_e2e_r05_after_scale6_test","students":3,"sessions":16,"fixtureSessions":0},{"size":100,"database":"iserve_e2e_r05_after_scale100_test","students":102,"sessions":300,"fixtureSessions":50},{"size":1000,"database":"iserve_e2e_r05_after_scale1000_test","students":1002,"sessions":3000,"fixtureSessions":500}]}

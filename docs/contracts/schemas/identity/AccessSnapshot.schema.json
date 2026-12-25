@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:AccessSnapshot",
+  "title": "AccessSnapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "profileSlug": {
+          "$ref": "urn:iserve:contract:1:UserSlug"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "student",
+            "lecturer"
+          ]
+        }
+      },
+      "required": [
+        "profileSlug",
+        "role"
+      ]
+    },
+    "units": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "$ref": "urn:iserve:contract:1:ContentSlug"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slug",
+          "available",
+          "revision"
+        ]
+      }
+    },
+    "scenarios": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "unitSlug": {
+            "$ref": "urn:iserve:contract:1:ContentSlug"
+          },
+          "slug": {
+            "$ref": "urn:iserve:contract:1:ContentSlug"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "unitSlug",
+          "slug",
+          "available",
+          "revision"
+        ]
+      }
+    },
+    "banners": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "urn:iserve:contract:1:UuidV7"
+          },
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "available"
+        ]
+      }
+    },
+    "results": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sessionSlug": {
+            "$ref": "urn:iserve:contract:1:SessionSlug"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "finalized": {
+            "type": "boolean"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sessionSlug",
+          "available",
+          "finalized",
+          "revision"
+        ]
+      }
+    },
+    "catalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "revision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "revision"
+      ]
+    }
+  },
+  "required": [
+    "scope",
+    "units",
+    "scenarios",
+    "banners",
+    "results"
+  ]
+}

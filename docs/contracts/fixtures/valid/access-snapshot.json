@@ -1,0 +1,40 @@
+{
+  "schemaId": "urn:iserve:contract:1:AccessSnapshot",
+  "expectedValid": true,
+  "note": "Synthetic structural fixture for minimal fresh access validation response.",
+  "data": {
+    "scope": {
+      "profileSlug": "usr-aaaaaaaaaaaaaaaaaaaaaa",
+      "role": "student"
+    },
+    "units": [
+      {
+        "slug": "menu-talk",
+        "available": true,
+        "revision": "unit-revision-token"
+      }
+    ],
+    "scenarios": [
+      {
+        "unitSlug": "menu-talk",
+        "slug": "ordering",
+        "available": true,
+        "revision": "scenario-revision-token"
+      }
+    ],
+    "banners": [
+      {
+        "id": "01900000-0000-7000-8000-000000000001",
+        "available": true
+      }
+    ],
+    "results": [
+      {
+        "sessionSlug": "ses-aaaaaaaaaaaaaaaaaaaaaa",
+        "available": true,
+        "finalized": true,
+        "revision": "result-revision-token"
+      }
+    ]
+  }
+}

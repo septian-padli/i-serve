@@ -15,8 +15,11 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/ui/cn';
+import type { UiLocale } from '@/lib/ui/types';
 import type { BannerImageDraft } from '@/features/dashboard/types';
+import { ConfirmDialog } from '@/components/patterns';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -36,6 +39,7 @@ export interface BannerImageFieldProps {
   image?: BannerImageDraft;
   copy: BannerManagementCopy['imageField'];
   closeLabel: string;
+  locale?: UiLocale;
   onUpload: (blob: Blob, fileName?: string) => Promise<void>;
   onRemoveImage: () => Promise<void>;
 }
@@ -52,11 +56,12 @@ export function BannerImageField({
   image,
   copy,
   closeLabel,
+  locale = 'en',
   onUpload,
   onRemoveImage,
 }: BannerImageFieldProps) {
-  const [dropError, setDropError] = React.useState<string | null>(null);
   const [cropDialogOpen, setCropDialogOpen] = React.useState(false);
+  const [removeDialogOpen, setRemoveDialogOpen] = React.useState(false);
   const [cropSourceUrl, setCropSourceUrl] = React.useState<string | null>(null);
   const [cropFileName, setCropFileName] = React.useState<string | undefined>(
     undefined,
@@ -90,7 +95,6 @@ export function BannerImageField({
 
   const openCropDialog = React.useCallback(
     (sourceUrl: string, fileName?: string) => {
-      setDropError(null);
       setCropSourceUrl(sourceUrl);
       setCropFileName(fileName);
       setPercentCrop(undefined);
@@ -105,12 +109,11 @@ export function BannerImageField({
       if (!file) {
         return;
       }
-      setDropError(null);
       try {
         const sourceUrl = await readFileAsDataUrl(file);
         openCropDialog(sourceUrl, file.name);
       } catch {
-        setDropError(copy.errorLoadFailed);
+        toast.error(copy.errorLoadFailed);
       }
     },
     [copy.errorLoadFailed, openCropDialog],
@@ -120,14 +123,14 @@ export function BannerImageField({
     (rejections: FileRejection[]) => {
       const firstError = rejections[0]?.errors[0];
       if (!firstError) {
-        setDropError(copy.errorInvalidType);
+        toast.error(copy.errorInvalidType);
         return;
       }
       if (firstError.code === 'file-too-large') {
-        setDropError(copy.errorTooLarge);
+        toast.error(copy.errorTooLarge);
         return;
       }
-      setDropError(copy.errorInvalidType);
+      toast.error(copy.errorInvalidType);
     },
     [copy.errorInvalidType, copy.errorTooLarge],
   );
@@ -180,7 +183,6 @@ export function BannerImageField({
       return;
     }
 
-    setDropError(null);
     try {
       const img = cropImgRef.current ?? (await loadImageElement(cropSourceUrl));
       const pixelCrop = convertToPixelCrop(
@@ -195,7 +197,7 @@ export function BannerImageField({
       setUploading(true);
       await onUpload(blob, cropFileName ?? image?.fileName);
     } catch (error) {
-      setDropError(toFriendlyError(error, copy.errorUploadFailed));
+      toast.error(toFriendlyError(error, copy.errorUploadFailed));
     } finally {
       setPreview(null);
       setUploading(false);
@@ -206,12 +208,11 @@ export function BannerImageField({
     if (busy) {
       return;
     }
-    setDropError(null);
     setRemoving(true);
     try {
       await onRemoveImage();
     } catch (error) {
-      setDropError(toFriendlyError(error, copy.errorRemoveFailed));
+      toast.error(toFriendlyError(error, copy.errorRemoveFailed));
     } finally {
       setRemoving(false);
     }
@@ -246,7 +247,7 @@ export function BannerImageField({
       </div>
 
       {displaySrc ? (
-        <div className="space-y-3 rounded-[var(--radius-md)] border border-border bg-muted/30 p-3">
+        <div className="space-y-3">
           {/* Keep the dropzone input mounted so "Replace image" can open the picker. */}
           <input {...getInputProps({ id: `${id}-dropzone-input` })} />
 
@@ -272,25 +273,26 @@ export function BannerImageField({
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-2">
               {image ? (
-                <Badge variant="neutral" size="sm">
+                <Badge variant="neutral" size="sm" className="shrink-0">
                   {copy.croppedBadge(image.width, image.height)}
                 </Badge>
               ) : null}
               {image?.fileName ? (
-                <span className="truncate text-xs text-muted-foreground">
+                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                   {image.fileName}
                 </span>
               ) : null}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 sm:ml-auto sm:flex sm:flex-wrap sm:items-center">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
+                className="w-full justify-center px-2.5 sm:w-auto sm:px-3.5"
                 disabled={busy || !image}
                 onClick={() =>
                   openCropDialog(
@@ -306,6 +308,7 @@ export function BannerImageField({
                 type="button"
                 variant="outline"
                 size="sm"
+                className="w-full justify-center px-2.5 sm:w-auto sm:px-3.5"
                 disabled={busy}
                 onClick={openFilePicker}
               >
@@ -314,11 +317,11 @@ export function BannerImageField({
               </Button>
               <Button
                 type="button"
-                variant="ghost"
+                variant="destructive-outline"
                 size="sm"
-                loading={removing}
-                disabled={busy && !removing}
-                onClick={() => void handleRemoveImage()}
+                className="col-span-full w-full justify-center sm:w-auto"
+                disabled={busy}
+                onClick={() => setRemoveDialogOpen(true)}
               >
                 <Trash2 className="size-3.5" aria-hidden="true" />
                 <span>{copy.removeImageAction}</span>
@@ -339,15 +342,6 @@ export function BannerImageField({
         </div>
       )}
 
-      {dropError ? (
-        <p
-          role="alert"
-          className="text-xs font-medium text-destructive-subtle-foreground"
-        >
-          {dropError}
-        </p>
-      ) : null}
-
       <Dialog
         open={cropDialogOpen}
         onOpenChange={setCropDialogOpen}
@@ -358,22 +352,24 @@ export function BannerImageField({
         closeOnBackdropClick={!busy}
         closeOnEscape={!busy}
         footer={
-          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <Button
               type="button"
               variant="ghost"
               size="sm"
+              className="w-full justify-center sm:w-auto"
               disabled={busy}
               onClick={handleResetCenter}
             >
               <RotateCcw className="size-3.5" aria-hidden="true" />
               <span>{copy.resetCenterAction}</span>
             </Button>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
+                className="w-full justify-center sm:w-auto"
                 disabled={busy}
                 onClick={() => setCropDialogOpen(false)}
               >
@@ -381,7 +377,9 @@ export function BannerImageField({
               </Button>
               <Button
                 type="button"
+                variant="secondary"
                 size="sm"
+                className="w-full justify-center sm:w-auto"
                 disabled={busy}
                 onClick={() => {
                   void handleApplyCrop();
@@ -425,6 +423,25 @@ export function BannerImageField({
           </div>
         ) : null}
       </Dialog>
+      <ConfirmDialog
+        open={removeDialogOpen}
+        onOpenChange={(open) => {
+          if (!removing) {
+            setRemoveDialogOpen(open);
+          }
+        }}
+        title={copy.removeDialogTitle}
+        description={copy.removeDialogDescription}
+        confirmLabel={copy.removeConfirmAction}
+        confirmIcon={<Trash2 aria-hidden="true" />}
+        variant="destructive"
+        loading={removing}
+        locale={locale}
+        onConfirm={async () => {
+          await handleRemoveImage();
+          setRemoveDialogOpen(false);
+        }}
+      />
     </div>
   );
 }

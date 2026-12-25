@@ -138,6 +138,58 @@ describe('resolveAiProviderConfig', () => {
     expect(config.live.mode).toBe('mock');
   });
 
+  test('client deployment profile rejects any mock override even with the production opt-in', () => {
+    expect(() =>
+      resolveAiProviderConfig(
+        environment({
+          ISERVE_DEPLOYMENT_PROFILE: 'client',
+          AI_PROVIDER_MODE: 'real',
+          ...REAL_CREDENTIALS,
+          AI_EVALUATOR_MODE: 'mock',
+          AI_ALLOW_SYNTHETIC_IN_PRODUCTION: 'true',
+        }),
+        'test',
+      ),
+    ).toThrow(/Client deployment profile refuses synthetic AI for evaluator/);
+    expect(() =>
+      resolveAiProviderConfig(
+        environment({
+          ISERVE_DEPLOYMENT_PROFILE: 'client',
+          AI_ALLOW_SYNTHETIC_IN_PRODUCTION: 'true',
+        }),
+        'production',
+      ),
+    ).toThrow(/Client deployment profile refuses synthetic AI/);
+  });
+
+  test('client deployment profile accepts a complete real matrix', () => {
+    const config = resolveAiProviderConfig(
+      environment({
+        ISERVE_DEPLOYMENT_PROFILE: 'client',
+        AI_PROVIDER_MODE: 'real',
+        ...REAL_CREDENTIALS,
+      }),
+      'production',
+    );
+    expect(config.live.mode).toBe('real');
+    expect(config.evaluator.mode).toBe('real');
+    expect(config.speech.mode).toBe('real');
+    expect(config.tts.mode).toBe('real');
+  });
+
+  test('isolated demo and ci profiles still allow deterministic mocks', () => {
+    for (const profile of ['demo', 'ci', 'local'] as const) {
+      const config = resolveAiProviderConfig(
+        environment({
+          ISERVE_DEPLOYMENT_PROFILE: profile,
+          AI_ALLOW_SYNTHETIC_IN_PRODUCTION: 'true',
+        }),
+        'production',
+      );
+      expect(config.live.mode).toBe('mock');
+    }
+  });
+
   test('accepts a fully real production configuration', () => {
     const config = resolveAiProviderConfig(
       environment({ AI_PROVIDER_MODE: 'real', ...REAL_CREDENTIALS }),

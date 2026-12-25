@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:UnitCardPage",
+  "title": "UnitCardPage",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:iserve:contract:1:UnitCard"
+      }
+    },
+    "pagination": {
+      "$ref": "urn:iserve:contract:1:OffsetMeta"
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    }
+  },
+  "required": [
+    "items",
+    "pagination",
+    "revision"
+  ]
+}

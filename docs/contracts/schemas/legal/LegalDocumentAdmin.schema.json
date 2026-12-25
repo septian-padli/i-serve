@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:iserve:contract:1:LegalDocumentAdmin",
+  "title": "LegalDocumentAdmin",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "documentId": {
+      "$ref": "urn:iserve:contract:1:LegalDocumentId"
+    },
+    "locales": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "en": {
+          "anyOf": [
+            { "$ref": "urn:iserve:contract:1:LegalDocumentLocaleAdmin" },
+            { "type": "null" }
+          ]
+        },
+        "id": {
+          "anyOf": [
+            { "$ref": "urn:iserve:contract:1:LegalDocumentLocaleAdmin" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "required": ["en", "id"]
+    }
+  },
+  "required": ["documentId", "locales"]
+}

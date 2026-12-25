@@ -1,0 +1,155 @@
+$ bun --bun next build
+▲ Next.js 16.5.1 (Turbopack)
+✓ Running next.config.ts took 1820ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 2.6s
+  Running TypeScript ...
+  Finished TypeScript in 22.1s ...
+  Collecting page data using 7 workers ...
+  Generating static pages using 7 workers (0/9) ...
+  Generating static pages using 7 workers (2/9) 
+  Generating static pages using 7 workers (4/9) 
+  Generating static pages using 7 workers (6/9) 
+✓ Generating static pages using 7 workers (9/9) in 168ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ƒ /
+├ ○ /_not-found
+├ ƒ /admin
+├ ƒ /admin/banners
+├ ƒ /admin/learning
+├ ƒ /admin/learning/[unitSlug]
+├ ƒ /admin/learning/[unitSlug]/scenarios/[scenarioSlug]
+├ ƒ /admin/learning/[unitSlug]/scenarios/create
+├ ƒ /admin/learning/create
+├ ƒ /admin/results
+├ ƒ /admin/results/[sessionSlug]
+├ ƒ /admin/settings
+├ ƒ /admin/users
+├ ƒ /admin/users/[userSlug]
+├ ƒ /api/auth/[...all]
+├ ƒ /api/health
+├ ƒ /api/health/capabilities
+├ ƒ /api/health/ready
+├ ƒ /api/v1/account/sign-in-methods
+├ ƒ /api/v1/account/sign-in-methods/google/disconnect
+├ ƒ /api/v1/account/sign-in-methods/google/link
+├ ƒ /api/v1/account/sign-in-methods/password
+├ ƒ /api/v1/account/sign-in-methods/reauth/google
+├ ƒ /api/v1/assets
+├ ƒ /api/v1/assets/[assetId]
+├ ƒ /api/v1/assets/[assetId]/access
+├ ƒ /api/v1/assets/[assetId]/complete
+├ ƒ /api/v1/assets/[assetId]/mock-content
+├ ƒ /api/v1/assets/[assetId]/mock-upload
+├ ƒ /api/v1/assets/[assetId]/review
+├ ƒ /api/v1/assets/uploads
+├ ƒ /api/v1/auth/google/start
+├ ƒ /api/v1/banners
+├ ƒ /api/v1/banners/[bannerId]
+├ ƒ /api/v1/banners/[bannerId]/image
+├ ƒ /api/v1/banners/order
+├ ƒ /api/v1/invitations
+├ ƒ /api/v1/invitations/[invitationId]/revoke
+├ ƒ /api/v1/invitations/accept
+├ ƒ /api/v1/invitations/context
+├ ƒ /api/v1/invitations/preview
+├ ƒ /api/v1/invitations/register
+├ ƒ /api/v1/learning/units
+├ ƒ /api/v1/learning/units/[unitSlug]
+├ ƒ /api/v1/learning/units/[unitSlug]/scenarios/[scenarioSlug]
+├ ƒ /api/v1/me
+├ ƒ /api/v1/me/access
+├ ƒ /api/v1/me/dashboard
+├ ƒ /api/v1/me/statistics
+├ ƒ /api/v1/me/statistics/activities/[activityType]
+├ ƒ /api/v1/me/statistics/units/[unitSlug]
+├ ƒ /api/v1/results
+├ ƒ /api/v1/results/[sessionSlug]
+├ ƒ /api/v1/results/export
+├ ƒ /api/v1/sessions
+├ ƒ /api/v1/sessions/[sessionSlug]
+├ ƒ /api/v1/sessions/[sessionSlug]/activity/questions/[position]/answers
+├ ƒ /api/v1/sessions/[sessionSlug]/activity/questions/[position]/answers/[submissionNo]
+├ ƒ /api/v1/sessions/[sessionSlug]/activity/questions/[position]/answers/lookup
+├ ƒ /api/v1/sessions/[sessionSlug]/activity/questions/[position]/audio
+├ ƒ /api/v1/sessions/[sessionSlug]/cancel
+├ ƒ /api/v1/sessions/[sessionSlug]/conversation/ticket
+├ ƒ /api/v1/sessions/[sessionSlug]/finish
+├ ƒ /api/v1/sessions/[sessionSlug]/result
+├ ƒ /api/v1/sessions/[sessionSlug]/resume
+├ ƒ /api/v1/sessions/[sessionSlug]/status
+├ ƒ /api/v1/sessions/[sessionSlug]/vocab-focus/items/[position]/attempts
+├ ƒ /api/v1/sessions/[sessionSlug]/vocab-focus/items/[position]/attempts/[submissionNo]
+├ ƒ /api/v1/sessions/[sessionSlug]/vocab-focus/items/[position]/attempts/lookup
+├ ƒ /api/v1/sessions/[sessionSlug]/vocab-focus/items/[position]/audio
+├ ƒ /api/v1/statistics
+├ ƒ /api/v1/statistics/activities/[activityType]
+├ ƒ /api/v1/statistics/dashboard
+├ ƒ /api/v1/statistics/units/[unitSlug]
+├ ƒ /api/v1/statistics/units/[unitSlug]/scenarios/[scenarioSlug]
+├ ƒ /api/v1/units
+├ ƒ /api/v1/units/[unitSlug]
+├ ƒ /api/v1/units/[unitSlug]/draft
+├ ƒ /api/v1/units/[unitSlug]/publish
+├ ƒ /api/v1/units/[unitSlug]/readiness
+├ ƒ /api/v1/units/[unitSlug]/scenarios
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/[activityType]
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/[activityType]/availability
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/[activityType]/draft
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/[activityType]/publish
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/[activityType]/readiness
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/[activityType]/unpublish
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/[activityType]/versions
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/[activityType]/versions/[version]
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/[questionKey]
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/[questionKey]/generate-audio
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/approve-audio
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/audio-summary
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/activity/questions/generate-missing-audio
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/vocab_focus/references
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/vocab_focus/references/[referenceKey]
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/activities/vocab_focus/references/[referenceKey]/generate-audio
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/draft
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/publish
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/readiness
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/unpublish
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/versions
+├ ƒ /api/v1/units/[unitSlug]/scenarios/[scenarioSlug]/versions/[version]
+├ ƒ /api/v1/units/[unitSlug]/unpublish
+├ ƒ /api/v1/units/[unitSlug]/versions
+├ ƒ /api/v1/units/[unitSlug]/versions/[version]
+├ ƒ /api/v1/users
+├ ƒ /api/v1/users/[userSlug]
+├ ƒ /api/v1/users/[userSlug]/statistics
+├ ƒ /api/v1/users/[userSlug]/statistics/activities/[activityType]
+├ ƒ /api/v1/users/[userSlug]/statistics/units/[unitSlug]
+├ ƒ /api/v1/users/[userSlug]/status
+├ ƒ /app
+├ ƒ /app/history
+├ ƒ /app/history/[sessionSlug]
+├ ƒ /app/learning
+├ ƒ /app/learning/[unitSlug]
+├ ƒ /app/learning/[unitSlug]/[scenarioSlug]/activity
+├ ƒ /app/learning/[unitSlug]/[scenarioSlug]/conversation
+├ ƒ /app/learning/[unitSlug]/[scenarioSlug]/conversation/live
+├ ƒ /app/learning/[unitSlug]/[scenarioSlug]/vocab-focus
+├ ƒ /app/settings
+├ ƒ /forgot-password
+├ ○ /icon.png
+├ ƒ /invite
+├ ƒ /login
+├ ƒ /register
+├ ƒ /reset-password
+└ ƒ /verify-email
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+Build complete for before: /Users/septianpadli/MyData/SoftwareDev/i-serve-ui-refinement/.tmp/r04-worktrees/before

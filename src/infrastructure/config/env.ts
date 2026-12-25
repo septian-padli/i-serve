@@ -31,6 +31,12 @@ const serverEnvironmentSchema = z.object({
     );
   }, 'DATABASE_URL must use PostgreSQL'),
   BETTER_AUTH_SECRET: z.string().min(32),
+  BETTER_AUTH_COOKIE_PREFIX: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[A-Za-z0-9_-]+$/)
+    .default('better-auth'),
   BETTER_AUTH_URL: z.url().refine((value) => {
     return (
       URL.canParse(value) &&
@@ -100,11 +106,69 @@ const serverEnvironmentSchema = z.object({
     .max(300_000)
     .default(15_000),
   /**
+   * Worker reconciliation interval for missed conversation assessment
+   * dispatches and stale statistics. Defaults to one minute; zero disables.
+   */
+  ASSESSMENT_RECONCILE_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(86_400_000)
+    .default(60_000),
+  /**
+   * Deployment profile separates local/CI/test from demo and client targets.
+   * A `client` deployment profile rejects every synthetic AI capability even
+   * when `AI_ALLOW_SYNTHETIC_IN_PRODUCTION` is set, so staging demo opt-ins
+   * cannot be copied into a client environment. `local` keeps backward
+   * compatible behaviour for development, isolated CI and tests.
+   */
+  ISERVE_DEPLOYMENT_PROFILE: z
+    .enum(['local', 'ci', 'demo', 'client'])
+    .default('local'),
+  /**
+   * Internal QA disclosure for seeded demo/staging environments. Shows a
+   * bilingual notice at sign-in/entry when true; ordinary screens never carry
+   * per-record technical fixture labels.
+   */
+  ISERVE_INTERNAL_QA_DISCLOSURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  /**
    * AI provider selection. `mock` is the deterministic synthetic implementation
    * used by tests, CI and the staging demo; `real` requires the matching
    * provider credentials and model IDs. Per-capability overrides
    * (`AI_<CAPABILITY>_MODE`) fall back to `AI_PROVIDER_MODE`.
    */
+  /**
+   * Server-owned access policy for paid AI capabilities. `open` preserves the
+   * existing behavior; `internal_qa_only` limits AI session creation to opaque
+   * profile slugs listed in `ISERVE_INTERNAL_QA_PROFILE_SLUGS`. An empty value
+   * is treated fail-closed as `internal_qa_only` for `client` deployments and
+   * as `open` only for local/ci/demo profiles. Deployment preflight requires an
+   * explicit value for client/production targets.
+   */
+  ISERVE_AI_ACCESS_POLICY: z.enum(['', 'open', 'internal_qa_only']).default(''),
+  /**
+   * Comma-separated opaque `usr-...` profile slugs allowed to create AI-backed
+   * sessions when the access policy is `internal_qa_only`. Slugs are resolved
+   * server-side from the database; client flags, email patterns, model choices
+   * and lesson identity never grant access.
+   */
+  ISERVE_INTERNAL_QA_PROFILE_SLUGS: z
+    .string()
+    .trim()
+    .default('')
+    .refine(
+      (value) =>
+        value === '' ||
+        value
+          .split(',')
+          .map((slug) => slug.trim())
+          .filter((slug) => slug.length > 0)
+          .every((slug) => /^usr-[A-Za-z0-9_-]{22,}$/.test(slug)),
+      'ISERVE_INTERNAL_QA_PROFILE_SLUGS must contain comma-separated usr-... profile slugs',
+    ),
   AI_PROVIDER_MODE: z.enum(['mock', 'real']).default('mock'),
   AI_LIVE_MODE: z.union([z.enum(['mock', 'real']), z.literal('')]).default(''),
   AI_EVALUATOR_MODE: z

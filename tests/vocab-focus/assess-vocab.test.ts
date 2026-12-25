@@ -300,9 +300,11 @@ describe('M05 pg-boss assess-vocab worker E2E', () => {
       expect(resultData!.vocabItems[0].selectedSubmissionNo).toBe(1);
       expect(resultData!.speechMetrics).toHaveLength(3);
       expect(resultData!.speechMetrics[0].source.kind).toBe('vocab_attempt');
-      expect(
-        resultData!.provenance?.capabilities.map((c) => c.capability),
-      ).toEqual(expect.arrayContaining(['speech_assessment', 'feedback']));
+      expect(resultData!.provenance).toMatchObject({
+        rubricVersion: expect.any(Number),
+        aiConfigurationVersion: expect.any(Number),
+      });
+      expect('capabilities' in (resultData!.provenance ?? {})).toBe(false);
     } finally {
       await worker.stop();
       await boss.stop({ graceful: true, close: false });

@@ -1,8 +1,12 @@
 # Database Design — i-serve
 
 > Version: 1.0 | Baseline: 2026-12-09 | Project codename: i-serve | Product name: TBD
-> Status: physical schema implemented for the local application foundation; academic rules, production operation and unimplemented service workflows remain OPEN/BLOCKED.
+> Status: Schema and migrations support persisted sessions, assessments and consent records. Check the target migration history before relying on any table described here.
 > Design origin: `main` at `a72b8d84533319394bb8cb9fae3cc0a7bc59c2bc4afee17ca1a0110c746515d1`. Executable schema and reviewed migrations now live in `src/infrastructure/database/schema` and `drizzle`.
+
+**Interpreting practice records.** Review [session creation](../src/features/conversation/session-lifecycle.ts) and [fixture provenance](../src/features/conversation/synthetic-provenance.ts) together. The registered content and configuration versions matter. Current provider settings cannot establish the origin of a historical result.
+
+For non-synthetic sessions, inspect policy and active consent checks. Preserve the append-only consent history. Session creation, scoring eligibility and export authorization are distinct checks (ADR-107 and ADR-108).
 
 ## 1. Purpose, authority and source discovery
 
@@ -461,6 +465,14 @@ erDiagram
         jsonb snapshot
         timestamptz created_at
     }
+    legal_documents {
+        text document_id PK
+        text locale PK
+        jsonb content
+        uuid updated_by FK
+        timestamptz created_at
+        timestamptz updated_at
+    }
     learning_unit_versions o|--o{ learning_units : "published_version_id"
     learning_units ||--o{ learning_unit_versions : "unit_id"
     learning_units ||--o{ scenarios : "unit_id"
@@ -477,6 +489,7 @@ erDiagram
     user_profiles o|--o{ banners : "updated_by"
     banners ||--o{ banner_translations : "banner_id"
     user_profiles o|--o{ banner_audit_events : "actor_profile_id"
+    user_profiles o|--o{ legal_documents : "updated_by"
 ```
 
 #### `learning_units`
@@ -626,8 +639,20 @@ Explicit FK-backed references from rich-text content versions to R2 assets. **Ow
 
 **Cross-row / lifecycle rules:** Added explicitly to avoid unprotected JSON-only asset references. Material JSON uses asset IDs; service checks exact set equality with links in same transaction and locks owner. Seal freezes links. Repeated placement in rich text uses one link. Audio question/reference FKs are direct, not through this table.
 
+#### `legal_documents`
+Editable public Privacy Policy and Terms of Service content, one row per document and locale. **Ownership: application.**
+| Column        | PostgreSQL type | Null | Default / key / reference        | Meaning                                                |
+| ------------- | --------------- | ---- | -------------------------------- | ------------------------------------------------------ |
+| `document_id` | `text`          | NN   | PK                               | privacy or terms.                                      |
+| `locale`      | `text`          | NN   | PK                               | en or id.                                              |
+| `content`     | `jsonb`         | NN   | none                             | Material rich-text document; image nodes rejected.     |
+| `updated_by`  | `uuid`          | NN   | FK user_profiles.id / RESTRICT   | Lecturer who last saved this locale.                   |
+| `created_at`  | `timestamptz`   | NN   | now()                            | Server creation time.                                  |
+| `updated_at`  | `timestamptz`   | NN   | now()                            | Server-maintained modification time.                   |
+**Keys and constraints:** PK(document_id,locale).
+**Row checks:** document_id in (privacy,terms); locale in (en,id); content is a JSON object.
+**Cross-row / lifecycle rules:** Rows are written directly by an authorized Lecturer with no draft or version history. Missing or empty locale content falls back to the other locale at read time; both empty renders the public empty state. Images are rejected semantically by the API even though the shared Material schema permits image nodes. Migrations insert no rows; the full local seed (`scripts/database/seed-legal-documents.ts`, run by `make db-reset` and `make db-seed-full`) inserts the four bilingual baseline rows only when their `(document_id, locale)` key is missing, preserving Lecturer edits. `make db-seed-legal` runs only that stage.
 #### `banners`
-
 Global Student dashboard banner identity and editorial settings. **Ownership: application.**
 
 | Column                  | PostgreSQL type | Null | Default / key / reference            | Meaning                                                        |
@@ -854,9 +879,9 @@ Conversation subtype (shared PK), approved simulated guest behavior. **Ownership
 | `meaning`                  | `text`          | N    | NULL                                                | Communicative meaning/mission.                                                   |
 | `rules`                    | `jsonb`         | NN   | []                                                  | Scenario interaction constraints.                                                |
 | `simulation_facts`         | `jsonb`         | NN   | {}                                                  | Approved fictional/reference facts, menu or booking availability and provenance. |
-| `simulation_events`        | `jsonb`         | NN   | []                                                  | Declared event keys, triggers, verified outcomes and allowed transitions.        |
+| `simulation_events`        | `jsonb`         | NN   | []                                                  | Declared application simulation operations and allowed outcomes; optional event/outcome `requiresEventKeys` and `requiresFactKeys` bind prerequisites, and outcomes may declare `invalidatesFactKeys` (subset of `factKeys`) when they materially change facts and force dependent objective revalidation. |
 | `adaptive_prompts`         | `jsonb`         | NN   | []                                                  | Trigger, guest prompt, competence and optional support policy.                   |
-| `objective_rules`          | `jsonb`         | NN   | []                                                  | Objective keys and approved evidence/end conditions.                             |
+| `objective_rules`          | `jsonb`         | NN   | []                                                  | Objective keys and approved evidence/end conditions; optional `verifiedFactKeys` lists sealed simulation-fact keys that must be covered by authoritative simulation-operation evidence before `met` is accepted; optional `closing` marks the required professional-closing objective. |
 | `expected_outcome`         | `jsonb`         | N    | NULL                                                | Expected final simulated reservation/order, not an operational ticket.           |
 | `inactivity_limit_ms`      | `bigint`        | N    | NULL                                                | Approved inactivity limit, OPEN.                                                 |
 | `max_duration_ms`          | `bigint`        | N    | NULL                                                | Approved maximum duration, OPEN.                                                 |
@@ -1140,8 +1165,8 @@ Conversation-specific runtime summary, not a persistent transcript. **Ownership:
 | Column                     | PostgreSQL type | Null | Default / key / reference             | Meaning                                                                           |
 | -------------------------- | --------------- | ---- | ------------------------------------- | --------------------------------------------------------------------------------- |
 | `session_id`               | `uuid`          | NN   | PK; FK practice_sessions.id / CASCADE | Shared session identifier.                                                        |
-| `objective_outcomes`       | `jsonb`         | N    | NULL                                  | Only authorized objective-key status and safe evidence linkage; not raw dialogue. |
-| `objective_schema_version` | `integer`       | NN   | 1                                     | Version of objective summary schema.                                              |
+| `objective_outcomes`       | `jsonb`         | N    | NULL                                  | Server-validated objective state; schema v3 `{objectives:[{key,status}],events:[{eventKey,outcomeKey}]}` (v1 flat status map and v2 state remain readable; v2 events are preserved for display history but never upgraded into authoritative evidence). Never raw dialogue. |
+| `objective_schema_version` | `integer`       | NN   | 1                                     | Version of objective summary schema; v3 written by validated objective updates.     |
 | `student_turn_count`       | `integer`       | NN   | 0                                     | Accepted student utterance/event count if reliable.                               |
 | `interruption_count`       | `integer`       | NN   | 0                                     | Observed barge-in events if reliable.                                             |
 | `resume_count`             | `integer`       | NN   | 0                                     | Successful recoveries, not academic attempts.                                     |
@@ -1152,7 +1177,7 @@ Conversation-specific runtime summary, not a persistent transcript. **Ownership:
 
 **Indexes:** PK/UQ and FK left-prefix baseline; no additional index required initially.
 
-**Cross-row / lifecycle rules:** Subtype must match conversation. Store approved objective summary only; live state, attributed turns, timing, generated versus delivered guest playback and verification event/order state use bounded temporary evidence, not permanent transcript. Do not claim counters are approved academic metrics. Post-session Azure uses student-only audio; no guest playback or artificial gaps. Resume only under policy and evidence expiry.
+**Cross-row / lifecycle rules:** Subtype must match conversation. Store only server-validated objective statuses and sealed application simulation-operation outcome references; live state, attributed turns, timing and generated versus delivered guest playback evidence use bounded temporary evidence, not permanent transcript. Provider signals are candidates; unknown keys, malformed evidence, missing learner interaction, unmet prerequisites, same-provider-message event/objective evidence and unsealed facts cannot change this row. A v2 reconnect may restore displayed objective status but cannot satisfy authoritative verified-fact coverage until current v3 application evidence is recorded. Writes use compare-and-set against the prior JSONB value and are rejected for non-active sessions. Do not claim counters are approved academic metrics. Post-session Azure uses student-only audio; no guest playback or artificial gaps. Resume only under policy and evidence expiry.
 
 #### `activity_sessions`
 
@@ -1961,7 +1986,7 @@ Operational usage and provenance for individual AI provider requests, not a bill
 | `ai_configuration_version_id` | `uuid`          | NN   | FK ai_configuration_versions.id / RESTRICT | Referenced record.                                                                                |
 | `operation_key`               | `text`          | NN   | UQ                                         | Server-generated unique external invocation identity; new key for each actual billable call.      |
 | `capability`                  | `text`          | NN   | none                                       | live, evaluator, speech_assessment, tts, vocab_feedback; validated against activity type.         |
-| `provider`                    | `text`          | NN   | none                                       | google or azure.                                                                                  |
+| `provider`                    | `text`          | NN   | none                                       | google, azure, mock-google, mock-azure or mock-tts; records the effective adapter.                |
 | `actual_model`                | `text`          | N    | NULL                                       | Actual provider model identifier when exposed; otherwise mark unavailable, not guessed.           |
 | `provider_request_id`         | `text`          | N    | NULL                                       | Safe provider correlation if permitted.                                                           |
 | `status`                      | `text`          | NN   | started                                    | started, succeeded, failed, uncertain.                                                            |
@@ -2065,6 +2090,7 @@ The table below enumerates all direct and composite references, including cyclic
 | `banners(created_by)`                                                         | `user_profiles(id)`                                        | RESTRICT  | RESTRICT  |
 | `banners(updated_by)`                                                         | `user_profiles(id)`                                        | RESTRICT  | RESTRICT  |
 | `banner_translations(banner_id)`                                              | `banners(id)`                                              | CASCADE   | RESTRICT  |
+| `legal_documents(updated_by)`                                                 | `user_profiles(id)`                                        | RESTRICT  | RESTRICT  |
 | `banner_audit_events(actor_profile_id)`                                       | `user_profiles(id)`                                        | RESTRICT  | RESTRICT  |
 | `activity_configurations(scenario_id)`                                        | `scenarios(id)`                                            | RESTRICT  | RESTRICT  |
 | `activity_configurations(published_version_id)`                               | `activity_configuration_versions(id)`                      | RESTRICT  | RESTRICT  |
@@ -2169,7 +2195,7 @@ Do not implement cross-table queries inside CHECK constraints. Use FKs and UNIQU
 ### 6.2 Publication and versioning
 
 1. Create identity with NULL publication pointer (and disabled activity). Draft version has `sealed_at=NULL`; at most one draft per unit/scenario/activity via partial UQ. Editing published content creates a new draft by copying required content and immutable asset references. Allocate version_no under parent lock, not MAX+1 outside transaction. Questions and references are owned directly by configuration version; copy unchanged logical keys with new UUIDv7 row IDs. Reuse verified audio object only if exact digest, versioned voice config and approval match. Changed question text or regenerated audio requires review of new asset. This avoids separate question/version/membership tables; trade-off is limited duplication of unchanged bank rows.
-2. Validate rich text and all asset links; objectives, simulated facts, rules, events and matching subtype; readiness independently per activity. Seal the version by setting sealed_at in a locked transaction and update its parent's published pointer; first publication sets slug_locked_at. For a unit/scenario bundle, update intended publication pointers together or reject if inconsistent. No `archived` or global `deleted_at` field. Unpublish clears pointer, not version; disabling an activity preserves its published pointer. A draft may coexist with a published version and must not leak through student projection.
+2. Validate rich text and all asset links; objectives, simulated facts, rules, events and matching subtype; readiness independently per activity. Seal the version by setting sealed_at in a locked transaction and update its parent's published pointer; first publication sets slug_locked_at. For a unit/scenario bundle, update intended publication pointers together or reject if inconsistent. No `archived` or global `deleted_at` field. Unpublish clears pointer, not version, and forks the cleared sealed version into an unsealed draft when no draft exists; disabling an activity preserves its published pointer. A draft may coexist with a published version and must not leak through student projection.
 3. Scenario versions and activity versions can publish independently because exact session pins include both. When republishing shared scenario context, revalidate enabled activity compatibility (objective keys, simulated facts and expected references); do not silently use incompatible config. New sessions resolve only current valid combination. Existing sessions preserve old combination and may recover only if policy permits; unpublish alone does not alter scores/history.
 4. At session creation snapshot exact unit/scenario/config/AI version IDs with parent locks and checks. AI bundle references rubric version and exact capability configs. Keep version IDs immutable throughout session. No permanent copy of full prompt with personal dynamic transcript; reconstruct static system inputs from versioned records, store approved safe provenance/trace, and acknowledge AI output variability.
 5. Preserve all previously published versions while referenced. Never overwrite sealed content even if no attempts yet. Routine hard deletion restricted to unused never-published draft entities and unreferenced draft children. Exceptional lawful research/content removal uses §9; no promise to retain forever.
@@ -2445,7 +2471,7 @@ This additive migration is `drizzle/0016_steady_vivisector.sql`, with journal/sn
 - `vocab_session_items.audio_played_count` (`integer`, default `0`, not null, `>= 0`).
 
 ### Changed constraints
-- `ai_usage_records_provider_chk` now accepts `google`, `azure`, `mock-tts`.
+- `ai_usage_records_provider_chk` now accepts `google`, `azure`, `mock-google`, `mock-azure`, `mock-tts`. Mock adapters record `mock-google`/`mock-azure` per attempt so mixed-provider usage remains interpretable.
 - New digest checks accept only 64 lowercase hex characters for non-NULL audio digests.
 
 ### B05 lifecycle invariants
@@ -2460,6 +2486,28 @@ This additive migration is `drizzle/0016_steady_vivisector.sql`, with journal/sn
 
 ### Local full development dataset
 
-`make db-seed-full` seeds the local synthetic QA dataset without resetting; `make db-reset` confirms before dropping only `app`, `drizzle` and `pgboss`, then migrates, seeds and verifies. Full preflight requires the expected local Compose database/Garage, the local `iserve-dev-assets` bucket and the repository-supplied PCM WAV. The audio seeder creates one Garage object and asset row per question/reference, with actual file checksum, source-specific digest and dummy fixture metadata. It is not pronunciation evidence.
+`make db-seed-full` seeds the local synthetic QA dataset without resetting; `make db-reset` confirms before dropping only `app`, `drizzle` and `pgboss`, then migrates, seeds and verifies. Full preflight requires the expected local Compose database/Garage, the local `iserve-dev-assets` bucket and the repository-supplied PCM WAV. The audio seeder creates one Garage object and asset row per question/reference, with actual file checksum, source-specific digest and dummy fixture metadata. It is not pronunciation evidence. The legal-document seed writes the bilingual baseline rows for `privacy` and `terms` when absent and never overwrites edited content.
 
 The current Catch the Point lifecycle requires five accepted audio answers before a session can finish. Because the approved fixture policy forbids creating synthetic Student voice evidence, the requested completed/pending/withheld Catch the Point practice distribution cannot be represented. Full reset/seeding preflight fails before schema drop while this conflict remains. The partial local seeder modules are local-only; no staging or production workflow invokes them. See [full local seed table coverage](chore/full-local-database-seeder/table-coverage.md) and [dataset specification](chore/full-local-database-seeder/dataset-specification.md).
+
+## 14.1 Run 8.1 staging initialization, reset and statistics operations
+- **Staging initialization:** `scripts/database/staging-init.ts` (Make targets `staging-init-plan` / `staging-init FINGERPRINT=<24hex>`) validates the exact client staging target or an explicit local rehearsal seam, reads live DB comment and Garage `.iserve/seed-owner.json` ownership markers, previews conflicts/readiness, and idempotently creates the two injected-credential QA accounts, bilingual legal documents, and shared Unit 2/Unit 5 content. It creates no practice/assessment/statistics/consent/banner history. Existing compatible accounts, edited legal content and complete units are preserved; partial or corrupt existing content blocks execution with explicit conflict paths. Existing QA history is preserved and the initializer asserts no history delta during its transaction. Reports contain opaque slugs and credential states only; passwords are injected through `STAGING_QA_LECTURER_PASSWORD` / `STAGING_QA_STUDENT_PASSWORD` and never echoed. A weak-password warning is emitted without blocking owner decisions.
+- **Reset separation:** `scripts/database/staging-reset.ts` (Make targets `staging-reset-plan` / `staging-reset FINGERPRINT=<24hex>` and remote wrapper `make db-reset:staging`) requires the exact staging target, live ownership markers, `STAGING_RESET_AUTHORIZED=1`, an object key under `db-backups/staging/*.dump.enc`, and `STAGING_RESET_BACKUP_VERIFIED=RESTORE_DRILL_PASS` in its default `STAGING_RESET_RECOVERY_MODE=backup`. It clears markers, drops only `app`, `drizzle` and `pgboss`, reapplies all committed migrations through the latest journal, and preserves DB/Garage volumes. Normal deployment never calls reset or seed and performs migrations only. Optional storage purge is separate and requires explicit acknowledgement plus verified live ownership. Local rehearsal uses `--local-rehearsal` with `ISERVE_LOCAL_REHEARSAL_ACK=1` and loopback test-named database/S3; production and staging guards remain strict. Explicit `STAGING_RESET_RECOVERY_MODE=disposable` is a staging-only, non-rehearsal exception requiring `STORAGE_PURGE=1`, exact built-in Garage endpoint/bucket, and matched live or genuinely absent paired markers; it skips backup and restore drill, destroys all staging data/assets without a restore point, and never seeds. Initialization remains a separate explicit `staging-init.ts` step.
+- **Ownership markers:** A database comment (`seed-owner` JSON with profile/target) and Garage object `.iserve/seed-owner.json` must both resolve to the same live owner for staging mutate/reset flows. Missing pairs are unowned; mismatched, invalid, mock-owned or wrong-target markers refuse execution. Marker reads/writes are centralized in `scripts/database/ownership-marker.ts`.
+- **Statistics recomputation:** `scripts/database/recompute-statistics.ts` supports `--session <uuid>` or `--all-terminal` with `--dry-run` and `--staging` guards. Run it after privacy/consent policy environment changes or rubric approval changes before exposing reporting; clean initialization starts with zero terminal history so it creates no stale aggregates. The `statistics-recompute` Make target forwards `STATS_ARGS`.
+- **Database compatibility evidence:** Fresh migrations (22), a simulated historical 17-migration schema upgrade to 22, a disposable backup/restore drill, and an isolated local staging init→journey→reset→re-init rehearsal are recorded in `docs/feature/release-validation/run-8-1/post-execution.md`.
+
+## 15. P10 research consent ledger (Run 4)
+`app.research_consents` stores append-only research consent decisions. Migration `drizzle/0019_research_consents.sql` adds only this table, its foreign key, index and immutability trigger.
+| Column | Type | Null | Default / rule |
+| --- | --- | --- | --- |
+| `id` | `uuid` | NN | UUIDv7 server default; UUIDv7 check |
+| `subject_profile_id` | `uuid` | NN | FK `user_profiles.id`, ON DELETE/UPDATE RESTRICT |
+| `policy_version` | `text` | NN | non-empty; matched against `RESEARCH_CONSENT_POLICY_VERSION` |
+| `scope` | `text` | NN | `protected_processing` only |
+| `decision` | `text` | NN | `granted` or `withdrawn` |
+| `recorded_by` | `text` | NN | non-empty server actor/service label |
+| `recorded_at` | `timestamptz` | NN | server default `now()` |
+| `created_at` | `timestamptz` | NN | server default `now()` |
+**Lifecycle rules:** rows are append-only; trigger `research_consents_immutable` rejects UPDATE and DELETE. A valid consent requires the latest row for the exact subject and scope under the configured current policy version to be `granted`; missing configuration, missing/stale/withdrawn consent or malformed records fail closed. Withdrawal appends a `withdrawn` row and blocks future protected processing; it does not delete unrelated historical learning records. No historical account is backfilled as consented. Real conversation/activity/vocab session creation now requires active consent in addition to existing privacy and rubric gates; synthetic sessions remain governed by server-owned provenance. Exact retention, deletion/anonymization and researcher access policy remain O-07 decisions.
+**Rollback / recovery:** In a disposable QA database, rollback drops the trigger and function, then the `research_consents` table (and its index/FK). Production deletion is not authorized; never drop consent history to resolve an application issue. Missing table handling fails closed because consent reads fail before protected processing. Fresh migration, replay no-op and append-only trigger behavior are verified by `tests/privacy/research-consent-lifecycle.test.ts` and the database catalog test.

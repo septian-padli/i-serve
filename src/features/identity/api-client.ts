@@ -42,8 +42,8 @@ function buildUsersQueryString(query: ListUsersQuery): string {
 }
 
 export const identityClient = {
-  async getMe(): Promise<EtagResult<Profile>> {
-    return requestJson<Profile>('/api/v1/me');
+  async getMe(init?: { signal?: AbortSignal }): Promise<EtagResult<Profile>> {
+    return requestJson<Profile>('/api/v1/me', { signal: init?.signal });
   },
 
   async updateMe(
@@ -91,15 +91,23 @@ export const identityClient = {
     }
   },
 
-  async listUsers(query: ListUsersQuery = {}): Promise<UserPage> {
+  async listUsers(
+    query: ListUsersQuery = {},
+    init?: { signal?: AbortSignal },
+  ): Promise<UserPage> {
     const qs = buildUsersQueryString(query);
-    const { data } = await requestJson<UserPage>(`/api/v1/users${qs}`);
+    const { data } = await requestJson<UserPage>(`/api/v1/users${qs}`, {
+      signal: init?.signal,
+    });
     return data;
   },
-
-  async getUser(userSlug: string): Promise<EtagResult<Profile>> {
+  async getUser(
+    userSlug: string,
+    init?: { signal?: AbortSignal },
+  ): Promise<EtagResult<Profile>> {
     return requestJson<Profile>(
       `/api/v1/users/${encodeURIComponent(userSlug)}`,
+      { signal: init?.signal },
     );
   },
 
@@ -118,9 +126,13 @@ export const identityClient = {
     );
   },
 
-  async getUserStatistics(userSlug: string): Promise<StatisticsView> {
+  async getUserStatistics(
+    userSlug: string,
+    init?: { signal?: AbortSignal },
+  ): Promise<StatisticsView> {
     const { data } = await requestJson<StatisticsView>(
       `/api/v1/users/${encodeURIComponent(userSlug)}/statistics`,
+      { signal: init?.signal },
     );
     return data;
   },

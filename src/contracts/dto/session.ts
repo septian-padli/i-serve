@@ -201,9 +201,16 @@ export const cursorMetaSchema = z.strictObject({
 /** Canonical source: urn:iserve:contract:1:HistoryPage (docs/contracts/schemas/practice/HistoryPage.schema.json). */
 export const HISTORY_PAGE_SOURCE_ID = 'urn:iserve:contract:1:HistoryPage';
 
+export const historySummarySchema = z.strictObject({
+  total: z.number().int().nonnegative(),
+  scored: z.number().int().nonnegative(),
+  pendingOrWithheld: z.number().int().nonnegative(),
+  failedOrCancelled: z.number().int().nonnegative(),
+});
 export const historyPageSchema = z.strictObject({
   items: z.array(sessionSummarySchema),
   pagination: cursorMetaSchema,
+  summary: historySummarySchema.optional(),
 });
 
 export type ActivityType = z.infer<typeof activityTypeSchema>;
@@ -216,3 +223,4 @@ export type VersionPins = z.infer<typeof versionPinsSchema>;
 export type SessionFinish = z.infer<typeof sessionFinishSchema>;
 export type CursorMeta = z.infer<typeof cursorMetaSchema>;
 export type HistoryPage = z.infer<typeof historyPageSchema>;
+export type HistorySummary = z.infer<typeof historySummarySchema>;

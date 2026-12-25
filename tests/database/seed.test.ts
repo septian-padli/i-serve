@@ -11,6 +11,7 @@ import {
   listPublishedUnits,
 } from '../../src/features/learning-content/student-catalog';
 import { assertConversationCreationAllowed } from '../../src/features/conversation/policy-gate';
+import { resolveSyntheticProvenance } from '../../src/features/conversation/synthetic-provenance';
 import {
   createDatabaseClient,
   type DatabaseClient,
@@ -362,24 +363,40 @@ describe('development content seed', () => {
     expect(row).toEqual({ assets: 0, sessions: 0, profiles: 0 });
   });
 
-  test('admits sessions only through the labeled synthetic fixture gate', async () => {
+  test('admits sessions only through registered server-owned synthetic provenance', async () => {
     const [seeded] = await sql`
-      SELECT u.title, r.source_reference
+      SELECT lu.published_version_id AS unit_version_id,
+             s.published_version_id AS scenario_version_id,
+             ac.published_version_id AS configuration_version_id,
+             acv.ai_configuration_version_id,
+             a.rubric_version_id
         FROM app.learning_units lu
-        JOIN app.learning_unit_versions u ON u.id = lu.published_version_id
-        JOIN app.ai_configuration_versions a
-          ON a.activity_type = 'conversation' AND a.sealed_at IS NOT NULL
-        JOIN app.rubric_versions r ON r.id = a.rubric_version_id
+        JOIN app.scenarios s ON s.unit_id = lu.id
+        JOIN app.activity_configurations ac
+          ON ac.scenario_id = s.id AND ac.activity_type = 'conversation'
+        JOIN app.activity_configuration_versions acv
+          ON acv.id = ac.published_version_id
+        JOIN app.ai_configuration_versions a ON a.id = acv.ai_configuration_version_id
        WHERE lu.slug = 'handling-complaint'
        LIMIT 1
     `;
-
+    const provenance = await resolveSyntheticProvenance(client.db, {
+      activityType: 'conversation',
+      unitVersionId: seeded.unit_version_id,
+      scenarioVersionId: seeded.scenario_version_id,
+      configurationVersionId: seeded.configuration_version_id,
+      aiConfigurationVersionId: seeded.ai_configuration_version_id,
+      rubricVersionId: seeded.rubric_version_id,
+    });
     const gate = assertConversationCreationAllowed({
-      unitTitle: seeded.title,
-      rubricSourceReference: seeded.source_reference,
+      provenance,
       rubricApprovedAt: null,
     });
-    expect(gate).toEqual({ ok: true, synthetic: true });
+    expect(gate).toEqual({
+      ok: true,
+      synthetic: true,
+      provenanceStatus: 'authorized',
+    });
   });
 
   test('keeps Unit and Scenario versions sealed and untouched by a rerun', async () => {

@@ -26,6 +26,12 @@ import {
   resetAndMigrate,
 } from '../database/helpers';
 import { resetAssetStorageForTests } from '../../src/infrastructure/storage';
+import {
+  cleanupBannerFixtures,
+  restoreAssetStorageEnvironment,
+} from './support';
+
+const originalStorageDriver = process.env.ASSET_STORAGE_DRIVER;
 
 let client: DatabaseClient;
 let lecturerId: string;
@@ -61,20 +67,38 @@ function expectOk<T extends { ok: boolean }>(
   return result as Extract<T, { ok: true }>;
 }
 
-beforeAll(() => {
+beforeAll(async () => {
   process.env.ASSET_STORAGE_DRIVER = 'mock';
   resetAssetStorageForTests();
-  client = createDatabaseClient(databaseUrl());
+  try {
+    client = createDatabaseClient(databaseUrl());
+    await resetAndMigrate(client.sql);
+    const lecturer = await createProfile(client.sql, 'lecturer');
+    lecturerId = lecturer.profileId;
+  } catch (error) {
+    try {
+      if (client) await client.close();
+    } finally {
+      restoreAssetStorageEnvironment(originalStorageDriver);
+    }
+    throw error;
+  }
 });
 
 beforeEach(async () => {
-  await resetAndMigrate(client.sql);
-  const lecturer = await createProfile(client.sql, 'lecturer');
-  lecturerId = lecturer.profileId;
+  await cleanupBannerFixtures(client.sql, lecturerId);
 });
 
 afterAll(async () => {
-  await client.close();
+  try {
+    if (lecturerId) await cleanupBannerFixtures(client.sql, lecturerId);
+  } finally {
+    try {
+      if (client) await client.close();
+    } finally {
+      restoreAssetStorageEnvironment(originalStorageDriver);
+    }
+  }
 });
 
 describe('banner service', () => {

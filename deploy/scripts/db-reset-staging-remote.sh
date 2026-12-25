@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
-umask 077
 
 readonly EXPECTED_HOST="iserve"
 readonly STAGING_DIR="/opt/iserve/staging"
 readonly COMPOSE_FILE="$STAGING_DIR/compose.yaml"
 readonly ENV_FILE="$STAGING_DIR/.env"
 readonly PROJECT="iserve-staging"
-# Optional encrypted dump. Staging holds only synthetic demo data, so the
-# default reset keeps no copy; BACKUP=1 enables the on-host encrypted dump.
-readonly BACKUP_DIR="$STAGING_DIR/.reset-backups"
+readonly BACKUP_SCRIPT="$STAGING_DIR/backup-db.sh"
+readonly RESTORE_DRILL_SCRIPT="$STAGING_DIR/restore-drill.sh"
+readonly AUTHORIZED="${STAGING_RESET_AUTHORIZED:-}"
+readonly RECOVERY_MODE="${STAGING_RESET_RECOVERY_MODE-backup}"
 readonly FORCE="${FORCE:-0}"
-readonly BACKUP="${BACKUP:-0}"
+readonly STORAGE_PURGE="${STORAGE_PURGE:-0}"
 
 compose() {
   docker compose -p "$PROJECT" --project-directory "$STAGING_DIR" \
@@ -22,18 +22,28 @@ fail() {
   exit 1
 }
 
+[[ "$AUTHORIZED" == "1" ]] || fail 'STAGING_RESET_AUTHORIZED=1 is required'
+[[ "$RECOVERY_MODE" == "backup" || "$RECOVERY_MODE" == "disposable" ]] ||
+  fail 'STAGING_RESET_RECOVERY_MODE must be backup or disposable'
 [[ "$FORCE" =~ ^[01]$ ]] || fail 'FORCE must be 0 or 1'
-[[ "$BACKUP" =~ ^[01]$ ]] || fail 'BACKUP must be 0 or 1'
+[[ "$STORAGE_PURGE" =~ ^[01]$ ]] || fail 'STORAGE_PURGE must be 0 or 1'
+if [[ "$RECOVERY_MODE" == "disposable" && "$STORAGE_PURGE" != "1" ]]; then
+  fail 'STAGING_RESET_RECOVERY_MODE=disposable requires STORAGE_PURGE=1'
+fi
 [[ "$(hostname -s)" == "$EXPECTED_HOST" ]] || fail "unexpected host $(hostname -s)"
 [[ -f "$COMPOSE_FILE" && -f "$ENV_FILE" ]] || fail 'staging Compose or .env is missing'
 [[ "$(stat -c '%a' "$ENV_FILE")" == "600" ]] || fail 'staging .env must have mode 600'
+if [[ "$RECOVERY_MODE" == "backup" ]]; then
+  [[ -f "$BACKUP_SCRIPT" ]] || fail "missing $BACKUP_SCRIPT (deploy backup prerequisite)"
+  [[ -f "$RESTORE_DRILL_SCRIPT" ]] || fail "missing $RESTORE_DRILL_SCRIPT (deploy backup prerequisite)"
+fi
 [[ "$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' iserve-staging-db 2>/dev/null)" == "$PROJECT" ]] || fail 'database container is not from the staging Compose project'
 [[ "$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.service" }}' iserve-staging-db 2>/dev/null)" == 'db' ]] || fail 'staging database container identity is invalid'
 # A hard kill or lost SSH session can leave an old wrapper copy in /tmp. The
 # wrapper removes its own file on normal exit, so a copy older than a day is
 # stale. Only files matching this reset's prefix are touched.
 find /tmp -maxdepth 1 -type f -name 'iserve-db-reset-staging-*.sh' -mtime +0 -delete 2>/dev/null || true
-compose up -d --wait db
+compose up -d --wait db garage
 # The application services depend on a healthy Garage. Resolve its image before
 # the destructive step so a missing image cannot strand a wiped database.
 garage_image="$(compose config --images | grep -E '(^|/)garage:' | head -n 1 || true)"
@@ -41,13 +51,16 @@ garage_image="$(compose config --images | grep -E '(^|/)garage:' | head -n 1 || 
 if ! docker image inspect "$garage_image" >/dev/null 2>&1; then
   compose pull garage >/dev/null 2>&1 || fail "could not pull $garage_image"
 fi
-compose run --rm --no-deps app bun -e '
-  const target = new URL(process.env.DATABASE_URL ?? "");
-  if (process.env.NODE_ENV !== "production" || target.hostname !== "db" || target.port !== "5432" || target.pathname !== "/iserve_staging") {
-    console.error("Staging reset refused: app database target is not db:5432/iserve_staging");
-    process.exit(1);
-  }
-  for (const file of ["scripts/database/reset.ts", "scripts/database/seed.ts", "scripts/database/seed-accounts.ts", "scripts/storage/purge-staging-bucket.ts"]) {
+compose run --rm --no-deps -T app bun -e '
+  for (const file of [
+    "scripts/database/reset.ts",
+    "scripts/database/migrate.ts",
+    "scripts/database/staging-reset.ts",
+    "scripts/database/staging-init.ts",
+    "scripts/database/seed.ts",
+    "scripts/database/seed-legal-documents.ts",
+    "scripts/storage/purge-staging-bucket.ts",
+  ]) {
     if (!Bun.file(file).size) {
       console.error(`Staging reset requires ${file} in the deployed app image`);
       process.exit(1);
@@ -55,46 +68,60 @@ compose run --rm --no-deps app bun -e '
   }
 '
 [[ "$(compose ps -q db)" != '' ]] || fail 'staging database service is not running'
-
-if [[ "$FORCE" != "1" ]]; then
-  [[ -t 0 ]] || fail 'non-interactive run needs FORCE=1'
-  printf '\nThis wipes database iserve_staging: every user, result and content row.\n'
-  printf 'Staging is a public synthetic demo; the local seed accounts are recreated.\n'
-  printf 'Type "yes" to continue: '
-  IFS= read -r confirmation
-  [[ "$confirmation" == "yes" ]] || fail 'confirmation did not match'
+if [[ "$STORAGE_PURGE" == "1" ]]; then
+  worker_id="$(compose --profile full ps -q worker | head -n 1 || true)"
+  [[ -n "$worker_id" ]] || fail 'staging worker container is required for temporary evidence cleanup'
+  worker_mount="$(docker inspect -f '{{range .Mounts}}{{if and (eq .Type "volume") (eq .Name "iserve-staging-tmp-evidence") (eq .Destination "/var/lib/iserve/tmp-evidence")}}ok{{end}}{{end}}' "$worker_id" 2>/dev/null || true)"
+  [[ "$worker_mount" == "ok" ]] ||
+    fail 'staging worker does not mount iserve-staging-tmp-evidence at /var/lib/iserve/tmp-evidence'
 fi
 
-backup_file=''
-backup_passphrase=''
-if [[ "$BACKUP" == "1" ]]; then
-  [[ -t 0 ]] || fail 'BACKUP=1 needs an interactive passphrase prompt'
-  mkdir -p "$BACKUP_DIR"
-  [[ ! -L "$BACKUP_DIR" ]] || fail 'backup directory must not be a symlink'
-  chmod 700 "$BACKUP_DIR"
-  if find "$BACKUP_DIR" -maxdepth 1 -type f -name '*.dump.gpg' -print -quit | grep -q .; then
-    fail "archive the existing encrypted backup outside the VPS before creating another: $BACKUP_DIR"
+# Verify target, deployment profile and live ownership markers before asking
+# the operator to confirm or running the fresh backup prerequisite.
+plan_json="$(compose run --rm --no-deps -T \
+  -e STAGING_RESET_AUTHORIZED=1 \
+  -e STAGING_RESET_RECOVERY_MODE="$RECOVERY_MODE" \
+  -e STAGING_RESET_STORAGE_PURGE="$STORAGE_PURGE" \
+  app bun scripts/database/staging-reset.ts --plan)" ||
+  fail 'staging reset target/ownership preflight failed'
+fingerprint="$(printf '%s\n' "$plan_json" | grep -o '"fingerprint": "[0-9a-f]*"' | head -n 1 | cut -d'"' -f4 || true)"
+[[ "$fingerprint" =~ ^[0-9a-f]{24}$ ]] || fail 'could not read target fingerprint from reset plan'
+target_display="$(printf '%s\n' "$plan_json" | grep -o '"display": "[^"]*"' | head -n 1 | cut -d'"' -f4 || true)"
+if [[ "$RECOVERY_MODE" == "disposable" ]]; then
+  printf '%s\n' "$plan_json" | grep -q '"executable": true' ||
+    fail 'staging disposable reset plan is not executable'
+fi
+
+if [[ "$RECOVERY_MODE" == "disposable" ]]; then
+  printf 'Staging disposable reset: no database backup or restore point will be created.\n'
+fi
+if [[ "$FORCE" != "1" ]]; then
+  [[ -t 0 ]] || fail 'non-interactive run needs FORCE=1'
+  printf '\nThis wipes staging database iserve_staging: every user, result and content row.\n'
+  printf 'It does not seed data; staging initialization is a separate command.\n'
+  printf 'Target: %s\n' "${target_display:-staging}"
+  printf 'Fingerprint: %s\n' "$fingerprint"
+  if [[ "$RECOVERY_MODE" == "disposable" ]]; then
+    printf 'No database backup or restore point will be created.\n'
+    printf 'STORAGE_PURGE=%s (1 purges every staging asset object).\n' "$STORAGE_PURGE"
+    printf 'Type "delete iserve_staging without backup" to continue: '
+    IFS= read -r confirmation
+    [[ "$confirmation" == "delete iserve_staging without backup" ]] ||
+      fail 'confirmation did not match'
+  else
+    printf 'A fresh encrypted backup and restore drill run before the destructive step.\n'
+    printf 'STORAGE_PURGE=%s (1 purges every staging asset object).\n' "$STORAGE_PURGE"
+    printf 'Type "yes" to continue: '
+    IFS= read -r confirmation
+    [[ "$confirmation" == "yes" ]] || fail 'confirmation did not match'
   fi
-  printf 'Backup passphrase (16+ characters): '
-  IFS= read -r -s backup_passphrase
-  printf '\nConfirm backup passphrase: '
-  IFS= read -r -s backup_passphrase_confirm
-  printf '\n'
-  [[ ${#backup_passphrase} -ge 16 ]] || fail 'backup passphrase must contain at least 16 characters'
-  [[ "$backup_passphrase" == "$backup_passphrase_confirm" ]] || fail 'backup passphrases do not match'
-  unset backup_passphrase_confirm
-  backup_file="$BACKUP_DIR/staging-before-reset-$(date -u +%Y%m%dT%H%M%SZ).dump.gpg"
 fi
 
 services_stopped=0
 on_exit() {
   local status=$?
-  unset backup_passphrase
   if [[ $status -ne 0 && $services_stopped -eq 1 ]]; then
     compose --profile full up -d garage app realtime worker || true
-  fi
-  if [[ $status -ne 0 && -n "$backup_file" && -f "$backup_file" ]]; then
-    printf 'Encrypted pre-reset dump retained at %s\n' "$backup_file" >&2
   fi
   exit "$status"
 }
@@ -103,45 +130,64 @@ trap on_exit EXIT
 compose --profile full stop app realtime worker
 services_stopped=1
 
-if [[ -n "$backup_file" ]]; then
-  compose exec -T db sh -c 'exec pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' |
-    gpg --batch --pinentry-mode loopback --symmetric --cipher-algo AES256 \
-      --s2k-digest-algo SHA512 --passphrase-fd 3 --output "$backup_file" \
-      3<<<"$backup_passphrase"
-  chmod 600 "$backup_file"
-  gpg --batch --pinentry-mode loopback --decrypt --passphrase-fd 3 "$backup_file" \
-    3<<<"$backup_passphrase" |
-    compose exec -T db pg_restore --list >/dev/null
-  unset backup_passphrase
-  printf 'Encrypted and readable database dump: %s\n' "$backup_file"
+# Backup is mandatory only for the explicit backup recovery mode. Disposable
+# mode skips dump and drill but keeps every target, ownership and confirmation
+# guard in place.
+backup_key=""
+if [[ "$RECOVERY_MODE" == "backup" ]]; then
+  export COMPOSE_PROJECT_NAME="$PROJECT"
+  cd "$STAGING_DIR"
+  backup_output="$(bash "$BACKUP_SCRIPT" --env staging)" ||
+    fail 'staging backup failed; refusing reset'
+  backup_key="$(printf '%s\n' "$backup_output" | sed -n 's/^BACKUP_OBJECT_KEY=//p' | tail -n 1)"
+  [[ "$backup_key" =~ ^db-backups/staging/[A-Za-z0-9._-]+\.dump\.enc$ ]] ||
+    fail 'backup did not report a safe BACKUP_OBJECT_KEY'
+  drill_output="$(bash "$RESTORE_DRILL_SCRIPT" --env staging --key "$backup_key")" ||
+    fail 'restore drill failed; refusing reset'
+  printf '%s\n' "$drill_output" | grep -q 'RESTORE_DRILL_PASS' ||
+    fail 'restore drill did not report RESTORE_DRILL_PASS'
+  printf 'Encrypted backup %s verified by restore drill.\n' "$backup_key"
+else
+  printf 'Skipping database backup and restore drill for disposable staging reset.\n'
 fi
 
-# A reset orphans every temporary evidence file and stored asset because the
-# rows that referenced them are deleted. Purge both before reseeding so the
-# fresh demo cannot inherit objects from the previous dataset. Encrypted
-# backups are never deleted here: the BACKUP_DIR guard above requires an
-# operator to archive them outside the VPS before creating another one.
-# tmp_evidence is mounted on realtime and worker only (ADR-040), never app.
-compose --profile full run --rm --no-deps worker sh -c '
-  dir="${TEMPORARY_EVIDENCE_DIR:-}"
-  case "$dir" in
-    /var/lib/iserve/*) ;;
-    *) echo "Staging reset refused: unexpected evidence dir: $dir" >&2; exit 1 ;;
-  esac
-  if [ -d "$dir" ]; then
-    find "$dir" -mindepth 1 -delete
-  fi
-'
-compose run --rm --no-deps -e ISERVE_STAGING_STORAGE_PURGE=1 \
-  app bun scripts/storage/purge-staging-bucket.ts
+reset_env=(
+  -e STAGING_RESET_AUTHORIZED=1
+  -e STAGING_RESET_RECOVERY_MODE="$RECOVERY_MODE"
+  -e STAGING_RESET_STORAGE_PURGE="$STORAGE_PURGE"
+)
+if [[ "$RECOVERY_MODE" == "backup" ]]; then
+  reset_env+=(
+    -e STAGING_RESET_BACKUP_OBJECT_KEY="$backup_key"
+    -e STAGING_RESET_BACKUP_VERIFIED=RESTORE_DRILL_PASS
+  )
+else
+  reset_env+=(
+    -e STAGING_RESET_BACKUP_OBJECT_KEY=
+    -e STAGING_RESET_BACKUP_VERIFIED=
+  )
+fi
+compose run --rm --no-deps -T "${reset_env[@]}" \
+  app bun scripts/database/staging-reset.ts \
+  --execute --confirm-fingerprint "$fingerprint"
 
-compose run --rm --no-deps app bun scripts/database/reset.ts --staging
-compose run --rm --no-deps app bun scripts/database/seed.ts --confirm
-compose run --rm --no-deps app bun scripts/database/seed-accounts.ts --staging
-# The demonstration banners are part of the synthetic demo: seed them after the
-# accounts (the earliest active Lecturer owns them) and upload to staging Garage.
-compose run --rm --no-deps app bun scripts/database/seed-banners.ts --staging
+if [[ "$STORAGE_PURGE" == "1" ]]; then
+  compose --profile full run --rm --no-deps -T worker bun -e '
+    import { readdirSync, rmSync } from "node:fs";
+    const directory = "/var/lib/iserve/tmp-evidence";
+    for (const name of readdirSync(directory)) {
+      rmSync(`${directory}/${name}`, { recursive: true, force: true });
+    }
+    if (readdirSync(directory).length !== 0) {
+      console.error("Temporary evidence directory is still not empty");
+      process.exit(1);
+    }
+    console.log("Cleared temporary evidence.");
+  '
+fi
+
 compose --profile full up -d --wait garage app realtime worker
+services_stopped=0
 compose exec -T app bun -e '
   for (const path of ["/api/health", "/api/health/ready"]) {
     const response = await fetch(`http://127.0.0.1:3000${path}`);
@@ -153,7 +199,5 @@ compose exec -T app bun -e '
   }
 '
 [[ "$(compose --profile full ps -q --status running worker)" != '' ]] || fail 'staging worker did not start'
-printf '\nStaging reset complete: https://dev.i-serve.web.id\n'
-printf 'Lecturer: dosen@example.com / password123\n'
-printf 'Student : mahasiswa@example.com / password123\n'
-printf 'Three demonstration banners were seeded into staging Garage.\n'
+printf '\nStaging reset complete. Ownership markers were cleared.\n'
+printf 'Run staging initialization separately to provision the QA Lecturer/Student and shared content.\n'

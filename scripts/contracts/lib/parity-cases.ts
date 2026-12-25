@@ -1082,13 +1082,6 @@ const authoredCases: DtoParityCase[] = [
         rubricLabel: '[SYNTHETIC] Conversation Rubric',
         rubricVersion: 1,
         aiConfigurationVersion: 1,
-        capabilities: [
-          {
-            capability: 'evaluation',
-            provider: 'google',
-            model: 'synthetic-model',
-          },
-        ],
       },
     },
     expectedValid: true,
@@ -1137,7 +1130,7 @@ const authoredCases: DtoParityCase[] = [
         aiConfigurationVersion: 1,
         capabilities: [
           {
-            capability: 'evaluator',
+            capability: 'evaluation',
             provider: 'google',
             model: null,
           },
@@ -1145,7 +1138,7 @@ const authoredCases: DtoParityCase[] = [
       },
     },
     expectedValid: false,
-    note: 'raw DB capability name "evaluator" rejected in ResultProvenance',
+    note: 'provider diagnostics are not part of ordinary ResultProvenance',
     origin: 'tests/contracts authored case',
   },
 ];

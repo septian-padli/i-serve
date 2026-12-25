@@ -15,6 +15,7 @@ for (const key of [
   'AZURE_SPEECH_KEY',
   'AZURE_SPEECH_REGION',
   'AZURE_SPEECH_ENDPOINT',
+  'ISE_MOCK_LIVE_SCRIPT_JSON',
 ]) {
   delete process.env[key];
 }

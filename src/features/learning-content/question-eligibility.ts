@@ -1,8 +1,13 @@
 import { eq, type DatabaseClient } from '../../infrastructure/database/client';
 import {
+  activityConfigurationVersions,
+  activityConfigurations,
   activityQuestions,
   learningAssets,
+  learningUnits,
+  scenarios,
 } from '../../infrastructure/database/schema';
+import { isReusableAudioForItem } from './audio-reuse-validation';
 import {
   QUESTION_CATEGORY_QUORUM,
   type QuestionType,
@@ -19,6 +24,7 @@ type DbReader = Pick<DatabaseClient['db'], 'select'>;
 export interface QuestionPoolRow {
   id: string;
   questionKey: string;
+  sourceKey: string | null;
   questionType: string | null;
   questionText: string;
   position: number;
@@ -28,6 +34,8 @@ export interface QuestionPoolRow {
   assetState: string | null;
   assetReviewedAt: Date | null;
   assetSourceDigest: string | null;
+  assetMetadata: unknown;
+  unitSlug: string;
 }
 
 /**
@@ -65,6 +73,7 @@ export async function loadQuestionPool(
     .select({
       id: activityQuestions.id,
       questionKey: activityQuestions.questionKey,
+      sourceKey: activityQuestions.sourceKey,
       questionType: activityQuestions.questionType,
       questionText: activityQuestions.questionText,
       position: activityQuestions.position,
@@ -74,8 +83,26 @@ export async function loadQuestionPool(
       assetState: learningAssets.state,
       assetReviewedAt: learningAssets.reviewedAt,
       assetSourceDigest: learningAssets.sourceDigest,
+      assetMetadata: learningAssets.generationMetadata,
+      unitSlug: learningUnits.slug,
     })
     .from(activityQuestions)
+    .innerJoin(
+      activityConfigurationVersions,
+      eq(
+        activityConfigurationVersions.id,
+        activityQuestions.configurationVersionId,
+      ),
+    )
+    .innerJoin(
+      activityConfigurations,
+      eq(
+        activityConfigurations.id,
+        activityConfigurationVersions.configurationId,
+      ),
+    )
+    .innerJoin(scenarios, eq(scenarios.id, activityConfigurations.scenarioId))
+    .innerJoin(learningUnits, eq(learningUnits.id, scenarios.unitId))
     .leftJoin(
       learningAssets,
       eq(learningAssets.id, activityQuestions.audioAssetId),
@@ -84,19 +111,24 @@ export async function loadQuestionPool(
       eq(activityQuestions.configurationVersionId, configurationVersionId),
     );
 }
-
 /** Ready, reviewed, source-matching question audio of the documented kind. */
 export function hasReviewedQuestionAudio(row: QuestionPoolRow): boolean {
+  const sharedOk = isReusableAudioForItem({
+    metadata: row.assetMetadata,
+    unitSlug: row.unitSlug,
+    text: row.questionText,
+  });
   return (
     row.audioAssetId !== null &&
-    row.assetKind === 'activity_question_audio' &&
     row.assetState === 'ready' &&
     row.assetReviewedAt !== null &&
-    row.assetSourceDigest ===
-      computeTtsSourceDigest({
-        text: row.questionText,
-        kind: 'activity_question_audio',
-      })
+    ((row.assetKind === 'activity_question_audio' &&
+      row.assetSourceDigest ===
+        computeTtsSourceDigest({
+          text: row.questionText,
+          kind: 'activity_question_audio',
+        })) ||
+      sharedOk)
   );
 }
 

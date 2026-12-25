@@ -1,0 +1,100 @@
+{
+  "generatedAt": "2026-12-20T15:10:00Z",
+  "baselineSha": "be204f593999f7385ee349ce5e10a31601d2f1f33355591eb3622e4f96340b23",
+  "candidateSha": "b35f9b764c818d0c3bd4a04d93f38e48dca669759320247f39acdba75c281c8e",
+  "gates": {
+    "targetedUnitAndComponent": {
+      "command": "bun test tests/learning-content/catalog-contract.test.ts tests/learning-content/student-catalog-view.test.ts tests/fixtures/r02-catalog-fixtures.test.ts src/features/student/learning-catalog.test.tsx src/features/student/unit-cache.test.ts src/features/student/unit-detail-view.test.tsx src/features/student/student-cache.test.ts src/features/student/student-data.test.ts src/lib/query/foundation.test.ts src/lib/query/query-client.test.ts src/lib/query/access-batch.test.ts src/lib/query/access-batch-context.test.ts",
+      "result": "PASS",
+      "pass": 156,
+      "fail": 0,
+      "files": 12,
+      "artifact": "targeted-unit.log"
+    },
+    "apiDbIntegration": {
+      "database": "iserve_e2e_r02_qa_test on isolated iserve-r02-postgres 127.0.0.1:5546 with pg_stat_statements",
+      "catalog": {"command": "bun test tests/integration/catalog-api.test.ts", "pass": 31, "fail": 0, "expectCalls": 620, "artifact": "integration-catalog.log"},
+      "accessRegression": {"command": "bun test tests/integration/access-api.test.ts", "pass": 11, "fail": 0, "expectCalls": 131, "artifact": "integration-access.log"},
+      "result": "PASS"
+    },
+    "e2eCatalog": {
+      "command": "bun --bun playwright test e2e/r02-catalog.spec.ts --reporter=list",
+      "pass": 16,
+      "fail": 0,
+      "artifact": "e2e-r02-summary.txt",
+      "result": "PASS"
+    },
+    "e2eRegression": {
+      "command": "bun --bun playwright test e2e/r01-caching.spec.ts e2e/r01-access-api.spec.ts e2e/auth-guards.spec.ts e2e/banners.spec.ts --reporter=list",
+      "pass": 19,
+      "fail": 0,
+      "artifact": "e2e-regression-summary.txt",
+      "result": "PASS"
+    },
+    "targetedCorrectnessAndSecurity": {
+      "command": "bun scripts/benchmark/r02/run-snapshot.ts after --mode targeted",
+      "total": 31,
+      "passed": 31,
+      "failed": 0,
+      "scenarios": ["warm_authorization_freshness", "validation_failure_hides_cache", "availability_revocation_and_restore", "history_cursor_filter_reset", "ttl_expiry_revalidation", "warm_catalog_batching", "warm_practice_batching"],
+      "artifact": "targeted-scenarios-after.json",
+      "result": "PASS"
+    },
+    "lint": {
+      "command": "bun run lint",
+      "errors": 0,
+      "warnings": 2,
+      "result": "PASS (2 pre-existing warnings: e2e/audio-player.spec.ts, src/features/student/activity-practice.tsx)"
+    },
+    "typecheck": {
+      "command": "bun run typecheck",
+      "result": "PASS"
+    },
+    "contracts": {
+      "command": "bun run contracts:verify",
+      "result": "PASS",
+      "notes": "OpenAPI bundle valid; Redocly lint PASS with 10 pre-existing warnings; schemas/fixtures/parity/types/lint pass."
+    },
+    "productionBuild": {
+      "command": "bun scripts/benchmark/r02/build-snapshot.ts after",
+      "result": "PASS",
+      "candidateBuildId": "xgEDnL_s8XOfVVrhSC6DR",
+      "artifact": "build-candidate.log"
+    },
+    "fullUnitParity": {
+      "command": "bun test src tests",
+      "result": "PASS (identical failure IDs)",
+      "artifact": "unit-parity.json",
+      "baseline": "1406 pass, 2 skip, 56 fail, 3 errors (1464 tests/153 files)",
+      "candidate": "1523 pass, 2 skip, 56 fail, 3 errors (1581 tests/158 files)",
+      "newFailureIds": 0
+    },
+    "fixtureParity": {
+      "command": "bun scripts/benchmark/r02/verify-fixtures.ts",
+      "identical": true,
+      "diffs": [],
+      "tables": 21,
+      "artifact": "fixture-parity.json",
+      "result": "PASS"
+    },
+    "integrity": {
+      "command": "R02_CANDIDATE_REF=b35f9b764c818d0c3bd4a04d93f38e48dca669759320247f39acdba75c281c8e bun scripts/benchmark/r02/verify-integrity.ts",
+      "historicalChecked": 107,
+      "historicalMismatches": 0,
+      "historicalMissing": 0,
+      "snapshotTrackedDiffs": 0,
+      "verdict": "application source and pinned dependency files unchanged in both snapshots",
+      "artifact": "source-integrity.json",
+      "result": "PASS"
+    },
+    "benchmark": {
+      "command": "R02_CANDIDATE_REF=b35f9b764c818d0c3bd4a04d93f38e48dca669759320247f39acdba75c281c8e bun scripts/benchmark/r02/run-benchmark.ts",
+      "rowsPerSnapshot": 1175,
+      "validRowsPerSnapshot": 1175,
+      "failedRowsPerSnapshot": 0,
+      "r02HardGatesPass": true,
+      "artifact": "aggregate.json",
+      "result": "PASS"
+    }
+  }
+}

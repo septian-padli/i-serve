@@ -214,7 +214,6 @@ beforeAll(async () => {
   await setupSql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
   await setupSql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
   await runMigrations(testUrl);
-  await runMigrations(testUrl);
 
   // Runtime modules load only after DATABASE_URL points at the auth test
   // database; static imports would initialize the singleton against dev data.
@@ -263,6 +262,26 @@ describe('auth configuration', () => {
     expect(
       options.rateLimit?.customRules?.['/send-verification-email'],
     ).toBeDefined();
+  });
+
+  test('isolates signed-in sessions from another cookie namespace', async () => {
+    const email = `cookie-namespace.${Date.now()}@example.test`;
+    const { id } = await insertAuthUser(email, 'Cookie Namespace Student');
+    await profiles.ensureStudentProfile(auth.getAuthDb(), {
+      id,
+      email,
+      name: 'Cookie Namespace Student',
+    });
+    const { response, cookie } = await signInWithApi(email);
+    expect(response.status).toBe(200);
+    const prefix = process.env.BETTER_AUTH_COOKIE_PREFIX ?? 'better-auth';
+    expect(cookie).toContain(`${prefix}.session_token=`);
+    expect((await callMe(cookie)).status).toBe(200);
+    const foreignCookie = cookie.replace(
+      `${prefix}.session_token=`,
+      'other-worktree.session_token=',
+    );
+    expect((await callMe(foreignCookie)).status).toBe(401);
   });
 
   test('derives the secure cookie flag from the parsed URL scheme', () => {

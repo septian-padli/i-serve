@@ -48,6 +48,7 @@ export async function formatSeedSummary(
     `Published activities: ${rowCount('activity_configurations')} configurations (fixture subset verified separately)`,
     `Questions: ${rowCount('activity_questions')}; vocabulary references: ${rowCount('vocab_references')}`,
     `Learning assets: ${rowCount('learning_assets')}; banners: ${rowCount('banners')}`,
+    `Legal documents: ${rowCount('legal_documents')} locales`,
     `Practice sessions: ${rowCount('practice_sessions')}; assessment results: ${rowCount('assessment_results')}`,
     `Statistics rows: ${['student_statistics', 'student_unit_statistics', 'student_activity_statistics', 'unit_statistics', 'scenario_statistics', 'activity_statistics'].map((name) => `${name}=${rowCount(name)}`).join(', ')}`,
     `Operational fixtures: ${rowCount('ai_usage_records')} AI usage rows`,

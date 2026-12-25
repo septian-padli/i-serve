@@ -60,6 +60,8 @@ export function StudentShell({
       }),
     [navItems, locale, availableRoutes, showUnavailableNav],
   );
+  const settingsAvailable =
+    !availableRoutes || availableRoutes.includes('/app/settings');
 
   return (
     <div
@@ -100,6 +102,8 @@ export function StudentShell({
                 identity={identity}
                 onSignOut={onSignOut}
                 signOutLoading={signOutLoading}
+                settingsHref={settingsAvailable ? '/app/settings' : undefined}
+                currentPath={pathname}
               />
             ) : null}
           </div>
@@ -112,11 +116,13 @@ export function StudentShell({
         size="wide"
         tabIndex={-1}
         className={cn(
-          'flex-1 space-y-8 py-8 outline-none sm:py-10 lg:py-12',
-          !focused && resolvedNavItems.length > 0 ? 'pb-28 md:pb-12' : '',
+          'flex-1 space-y-8 pt-[var(--gutter-block-start)] pb-8 outline-none sm:pb-10 lg:pb-12',
+          !focused && resolvedNavItems.length > 0
+            ? 'pb-28 md:pb-10 lg:pb-12'
+            : '',
         )}
       >
-        {pageTitle ? <p className="sr-only">{pageTitle}</p> : null}
+        {pageTitle ? <p className="sr-only !mb-0">{pageTitle}</p> : null}
         {banner}
         {children}
       </Container>

@@ -1,0 +1,36 @@
+{
+  "verdict": "application source and pinned dependency files unchanged in both snapshots",
+  "snapshots": {
+    "before": {
+      "ref": "ae8ac25f75b14660e81dfb6ccda702f546615d9ae9299a5dff56c116c3fdcfe2",
+      "head": "ae8ac25f75b14660e81dfb6ccda702f546615d9ae9299a5dff56c116c3fdcfe2",
+      "trackedStatus": "",
+      "trackedDiffAgainstRef": "",
+      "lockfileSha256": "2640af9116199d29e823642530d97f2899ba0df4605b79004735a63fbdc942ae",
+      "packageJsonSha256": "3be58175131f035229ce630c526e809950ee833c7f1b1d68a678cd1783bc6c7a",
+      "buildId": "FuQv2MVhxIJUPCPTT4KEv",
+      "note": "Next build regenerates the tracked next-env.d.ts type reference; it was restored to the commit version before this integrity check. Built .next artifacts remain."
+    },
+    "after": {
+      "ref": "4a447f3b82596fac735e69e7a1fdb7725227cfb22bdf07ec3b15484a9b5503b9",
+      "head": "4a447f3b82596fac735e69e7a1fdb7725227cfb22bdf07ec3b15484a9b5503b9",
+      "trackedStatus": "",
+      "trackedDiffAgainstRef": "",
+      "lockfileSha256": "2640af9116199d29e823642530d97f2899ba0df4605b79004735a63fbdc942ae",
+      "packageJsonSha256": "3be58175131f035229ce630c526e809950ee833c7f1b1d68a678cd1783bc6c7a",
+      "buildId": "N_XzQlRf8VLlCmTxnCZma",
+      "note": "Next build regenerates the tracked next-env.d.ts type reference; it was restored to the commit version before this integrity check. Built .next artifacts remain."
+    }
+  },
+  "main": {
+    "branch": "caching-refinement",
+    "head": "4a447f3b82596fac735e69e7a1fdb7725227cfb22bdf07ec3b15484a9b5503b9",
+    "trackedDiffAgainstAfterRef": "docs/DECISIONS.md",
+    "trackedDiffAgainstBeforeRefStat": ".../api/v1/assets/[assetId]/mock-content/route.ts  |   1 +\n .../patterns/audio-player/use-audio-player.ts      |  10 +-\n src/contracts/dto/content.ts                       |   3 +-\n src/contracts/generated/api-types.ts               |   4 +\n src/features/activity/activity-lifecycle.ts        |  69 ++-\n src/features/learning-content/api-client.ts        |   1 +\n src/features/learning-content/asset-service.ts     |  17 +-\n .../learning-content/audio-generation-pipeline.ts  | 144 ++++++\n .../learning-content/audio-reuse-validation.ts     |  18 +\n src/features/learning-content/media-reuse.test.ts  | 196 ++++++++\n .../learning-content/question-bank-service.ts      |  75 ++-\n .../learning-content/question-eligibility.ts       |  47 +-\n src/features/learning-content/scenario-service.ts  |  30 +-\n .../learning-content/signed-audio-url-resolver.ts  | 117 +++++\n src/features/learning-content/unit-service.ts      |  56 ++-\n src/features/learning-content/vocab-eligibility.ts |  60 ++-\n .../learning-content/vocab-reference-service.ts    |  19 +-\n .../lecturer/lecturer-dashboard-service.ts         |  45 +-\n src/features/lecturer/lookup-options.test.ts       |  35 --\n src/features/lecturer/lookup-options.ts            |  31 --\n src/features/lecturer/result-monitoring.tsx        | 374 ++++++++------\n src/features/lecturer/scenario-detail.tsx          | 492 ++++++++++++++-----\n src/features/lecturer/shared.tsx                   |  68 +++\n src/features/lecturer/unit-detail.tsx              |  57 ++-\n src/features/lecturer/unit-management.tsx          |  86 +---\n src/features/results/lecturer-results.ts           |  55 ++-\n src/features/statistics/statistics-service.ts      | 541 ++++++++++++++-------\n src/features/student/activity-practice.tsx         |  79 ++-\n src/features/student/conversation-live-view.tsx    | 106 ++--\n src/features/student/learning-catalog.test.tsx     |   6 +-\n src/features/student/learning-catalog.tsx          |  41 +-\n src/features/student/result-detail-view.tsx        |  49 +-\n src/features/student/unit-detail-view.tsx          |  68 ++-\n src/features/student/use-practice-content.ts       |  37 +-\n src/features/student/vocab-focus-practice.tsx      |  74 +--\n src/features/vocab-focus/vocab-lifecycle.ts        |  97 ++--\n src/infrastructure/ai/tts/gemini-tts-generator.ts  |  30 ++\n src/infrastructure/ai/tts/mock-tts-generator.ts    |  15 +\n src/infrastructure/ai/tts/reuse.ts                 | 129 +++++\n src/infrastructure/ai/tts/types.ts                 |   4 +\n src/lib/media/signed-read-url.ts                   |  33 ++\n src/lib/query/assessment-polling.test.ts           | 453 +++++++++++++++++\n src/lib/query/assessment-polling.ts                | 369 ++++++++++++++\n src/lib/query/cache-sync.test.ts                   | 181 +++++++\n src/lib/query/cache-sync.ts                        | 157 ++++++\n src/lib/query/foundation.test.ts                   |  34 +-\n src/lib/query/intent-prefetch.test.ts              | 115 +++++\n src/lib/query/intent-prefetch.ts                   | 197 ++++++++\n src/lib/query/invalidation-resources.ts            |  21 +\n src/lib/query/invalidation.ts                      |  42 +-\n src/lib/query/keys.ts                              |  31 +-\n src/lib/query/protected-query-provider.tsx         |  34 +-\n src/lib/query/query-client.ts                      |   7 +\n src/lib/query/scoped-queries.ts                    |   2 +\n src/lib/query/use-intent-prefetch.ts               |  95 ++++\n 55 files changed, 4196 insertions(+), 961 deletions(-)",
+    "statusPorcelain": "M docs/DECISIONS.md\n?? docs/chore/caching-refinement/execution/\n?? docs/chore/caching-refinement/final-closure.md\n?? docs/chore/caching-refinement/r08-evidence/\n?? scripts/benchmark/r04/\n?? scripts/benchmark/r08/\n?? task.md",
+    "allowedUntrackedPrefixes": [
+      "docs/chore/caching-refinement/",
+      "scripts/benchmark/r04/"
+    ]
+  }
+}

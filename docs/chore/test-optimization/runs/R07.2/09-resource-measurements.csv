@@ -1,0 +1,22 @@
+checkpoint,resource,value,unit,classification,notes
+M0,pages_free,7723,pages,measured,macOS vm_stat 16KiB pages before t1
+M0,swap_used,2837.94,MiB,measured,total 4096 MiB
+M0,disk_free,33,GiB,measured,root data volume
+M0,t1_containers,0,count,measured,t1 absent
+M1,t1_postgres_memory,48.89,MiB,measured,docker stats post-start
+M2,initial_build_max_rss,1905.3,MiB,measured,macOS time -l max RSS for first bun run build
+M2,final_build_max_rss,1541.3,MiB,measured,1616166912 bytes for final post-review build
+M3,M4,next_server_peak_rss,297.3,MiB,measured,0.5s sampling; bun next start process
+M3,M4,realtime_peak_rss,127.8,MiB,measured,0.5s sampling; bun start-realtime process
+M4,M5,playwright_node_peak_rss,159.5,MiB,measured,0.5s sampling; node playwright runner
+M5,chromium_peak_process_rss,264.4,MiB,measured,0.5s sampling; largest headless-shell renderer
+M5,combined_observed_rss_sum,1778.5,MiB,derived,sum of run-owned process RSS per sample; upper bound and double-counts shared pages
+M6,test_owned_processes,0,count,measured,no next/realtime/playwright/headless after exit
+M8,t1_postgres_memory_after_runs,49.38,MiB,measured,docker stats
+M8,swap_used,2837.94,MiB,measured,unchanged after validation
+M8,disk_free,33,GiB,measured,unchanged
+M8,next_dev_size,1.4,GiB,measured,.next/dev development output; not production artifact
+M8,next_cache_size,146,MiB,measured,.next/cache mutable cache
+M8,production_artifact_approx,60,MiB,measured,.next/static + server + metadata approximate excluding dev/cache
+M6,fresh_final_e2e_max_rss,296.8,MiB,measured,311214080 bytes final corrected fresh E2E bun command
+M6,reuse_final_e2e_max_rss,296.9,MiB,measured,311328768 bytes final corrected reuse E2E bun command

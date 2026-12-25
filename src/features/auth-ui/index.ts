@@ -7,6 +7,7 @@ export {
   AuthOAuthNotice,
   type AuthOAuthNoticeProps,
 } from './auth-oauth-notice';
+export { InternalQaNotice } from './internal-qa-notice';
 export {
   AuthUnavailablePanel,
   type AuthUnavailablePanelProps,

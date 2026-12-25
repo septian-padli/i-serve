@@ -69,21 +69,41 @@ public:
       layout: authentication
       purpose: Accept a valid authorized Lecturer invitation.
       sections: [invitation_acceptance, account_setup]
+    - id: privacy_policy
+      path: /privacy
+      title: Privacy Policy
+      layout: public
+      purpose: Publish the Lecturer-edited Privacy Policy rich-text content, with locale fallback and an illustrated empty state.
+      sections: [toc, content, related_legal]
+    - id: terms_of_service
+      path: /terms
+      title: Terms of Service
+      layout: public
+      purpose: Publish the Lecturer-edited Terms of Service rich-text content, with locale fallback and an illustrated empty state.
+      sections: [toc, content, related_legal]
 
 student:
   access: student
   layout: student
   navigation:
-    - {page: student_home, label: Home, icon: house}
-    - {page: student_learning, label: Learning, icon: book-open}
-    - {page: student_history, label: History, icon: history}
-    - {page: student_settings, label: Settings, icon: settings}
+    - { page: student_home, label: Home, icon: house }
+    - { page: student_learning, label: Learning, icon: book-open }
+    - { page: student_history, label: History, icon: history }
+  account_menu:
+    - { page: student_settings, label: Settings, icon: settings }
   pages:
     - id: student_home
       path: /app
       title: Home
       purpose: Summarize personal learning activity and provide quick access.
-      sections: [welcome, overall_statistics, activity_statistics, continue_learning, recent_activities]
+      sections:
+        [
+          welcome,
+          overall_statistics,
+          activity_statistics,
+          continue_learning,
+          recent_activities,
+        ]
     - id: student_learning
       path: /app/learning
       title: Learning
@@ -105,51 +125,103 @@ student:
       parent: student_learning
       title: Unit Detail
       purpose: Access learning materials, scenarios and available activities in one page.
-      sections: [overview, unit_statistics, objectives, materials, scenarios, available_activities, activity_statistics]
+      sections:
+        [
+          overview,
+          unit_statistics,
+          objectives,
+          materials,
+          scenarios,
+          available_activities,
+          activity_statistics,
+        ]
     - id: student_conversation
       path: /app/learning/[unitSlug]/[scenarioSlug]/conversation
       parent: student_unit_detail
       title: Meet the Guest
       layout: focused
-      purpose: Practice a scenario through interactive conversation with a Virtual Guest.
-      sections: [scenario_context, voice_interface, session_controls]
+      purpose: Review the scenario brief, student role, conversation objectives, and microphone readiness before starting a live conversation.
+      sections:
+        [
+          scenario_brief,
+          student_role,
+          objectives,
+          audio_readiness,
+          start_action,
+        ]
+    - id: student_conversation_live
+      path: /app/learning/[unitSlug]/[scenarioSlug]/conversation/live
+      parent: student_conversation
+      title: Live Conversation
+      layout: focused
+      purpose: Conduct a real-time voice conversation with a Virtual Guest in a non-scrolling 100dvh live voice stage and review a post-call brief summary before navigating to History.
+      sections:
+        [
+          live_header,
+          voice_orb_stage,
+          live_captions,
+          session_controls,
+          post_call_summary,
+        ]
     - id: student_activity
       path: /app/learning/[unitSlug]/[scenarioSlug]/activity
       parent: student_unit_detail
       title: Catch the Point
       layout: focused
       purpose: Answer five selected questions orally and complete the practice session.
-      sections: [question_progress, question_audio, voice_response, session_controls]
+      sections:
+        [question_progress, question_audio, voice_response, session_controls]
     - id: student_vocab_focus
       path: /app/learning/[unitSlug]/[scenarioSlug]/vocab-focus
       parent: student_unit_detail
       title: Language Boost
       layout: focused
       purpose: Practice pronunciation against configured reference texts.
-      sections: [item_progress, reference_text, voice_response, pronunciation_feedback, session_controls]
+      sections:
+        [
+          item_progress,
+          reference_text,
+          voice_response,
+          pronunciation_feedback,
+          session_controls,
+        ]
     - id: student_result_detail
       path: /app/history/[sessionSlug]
       parent: student_history
       title: Assessment Result
       purpose: Review an individual activity result or eligible session outcome.
-      sections: [session_overview, session_status, score, assessment_breakdown, feedback]
+      sections:
+        [
+          session_overview,
+          session_status,
+          score,
+          assessment_breakdown,
+          feedback,
+        ]
 
 lecturer:
   access: lecturer
   layout: lecturer
   navigation:
-    - {page: lecturer_dashboard, label: Dashboard, icon: layout-dashboard}
-    - {page: lecturer_learning, label: Learning, icon: book-open}
-    - {page: lecturer_banners, label: Banners, icon: images}
-    - {page: lecturer_users, label: Users, icon: users}
-    - {page: lecturer_results, label: Results, icon: chart-no-axes-combined}
-    - {page: lecturer_settings, label: Settings, icon: settings}
+    - { page: lecturer_dashboard, label: Dashboard, icon: layout-dashboard }
+    - { page: lecturer_learning, label: Learning, icon: book-open }
+    - { page: lecturer_banners, label: Banners, icon: images }
+    - { page: lecturer_users, label: Users, icon: users }
+    - { page: lecturer_results, label: Results, icon: chart-no-axes-combined }
+    - { page: lecturer_settings, label: Settings, icon: settings }
   pages:
     - id: lecturer_dashboard
       path: /admin
       title: Dashboard
       purpose: Monitor learning activity across the authorized pilot population.
-      sections: [overall_statistics, student_statistics, unit_statistics, activity_statistics, recent_activities]
+      sections:
+        [
+          overall_statistics,
+          student_statistics,
+          unit_statistics,
+          activity_statistics,
+          recent_activities,
+        ]
     - id: lecturer_learning
       path: /admin/learning
       title: Learning Management
@@ -164,7 +236,8 @@ lecturer:
       path: /admin/users
       title: User Management
       purpose: Manage Student accounts and authorized Lecturer invitations.
-      sections: [student_list, lecturer_list, account_status, lecturer_invitations]
+      sections:
+        [student_list, lecturer_list, account_status, lecturer_invitations]
     - id: lecturer_results
       path: /admin/results
       title: Learning Results
@@ -174,8 +247,20 @@ lecturer:
       path: /admin/settings
       title: Account Settings
       purpose: Manage personal account settings and preferences.
-      sections: [profile, preferences, security, sign_out]
+      sections: [profile, preferences, security, sign_out, legal_documents]
   detail_routes:
+    - id: lecturer_legal_privacy
+      path: /admin/settings/legal/privacy
+      parent: lecturer_settings
+      title: Edit Privacy Policy
+      purpose: Edit English and Indonesian Privacy Policy rich-text content; saving updates the public page directly.
+      sections: [locale_switch, editor, save]
+    - id: lecturer_legal_terms
+      path: /admin/settings/legal/terms
+      parent: lecturer_settings
+      title: Edit Terms of Service
+      purpose: Edit English and Indonesian Terms of Service rich-text content; saving updates the public page directly.
+      sections: [locale_switch, editor, save]
     - id: lecturer_unit_create
       path: /admin/learning/create
       parent: lecturer_learning
@@ -187,7 +272,15 @@ lecturer:
       parent: lecturer_learning
       title: Unit Management
       purpose: Manage unit content, scenarios, publication and learning statistics.
-      sections: [unit_information, objectives, materials, scenarios, unit_statistics, publication]
+      sections:
+        [
+          unit_information,
+          objectives,
+          materials,
+          scenarios,
+          unit_statistics,
+          publication,
+        ]
     - id: lecturer_scenario_create
       path: /admin/learning/[unitSlug]/scenarios/create
       parent: lecturer_unit_detail
@@ -199,19 +292,40 @@ lecturer:
       parent: lecturer_unit_detail
       title: Scenario Management
       purpose: Manage scenario content and all three optional activity configurations in one page.
-      sections: [scenario_information, context, objectives, conversation_configuration, activity_question_bank, vocab_focus_configuration, activity_availability, publication, scenario_statistics, activity_statistics]
+      sections:
+        [
+          scenario_information,
+          context,
+          objectives,
+          conversation_configuration,
+          activity_question_bank,
+          vocab_focus_configuration,
+          activity_availability,
+          publication,
+          scenario_statistics,
+          activity_statistics,
+        ]
     - id: lecturer_user_detail
       path: /admin/users/[userSlug]
       parent: lecturer_users
       title: User Detail
       purpose: Inspect user information and permitted account operations; monitor Student learning activity.
-      sections: [user_information, account_status, student_statistics, student_history]
+      sections:
+        [user_information, account_status, student_statistics, student_history]
     - id: lecturer_result_detail
       path: /admin/results/[sessionSlug]
       parent: lecturer_results
       title: Result Detail
       purpose: Inspect an authorized Student session and its individual assessment outcome.
-      sections: [student_information, session_overview, session_status, score, assessment_breakdown, feedback]
+      sections:
+        [
+          student_information,
+          session_overview,
+          session_status,
+          score,
+          assessment_breakdown,
+          feedback,
+        ]
 
 global_policies:
   - Protected pages and operations require server-side role, account-status and resource authorization.

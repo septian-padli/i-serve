@@ -8,28 +8,29 @@ import { Plus, Settings2 } from 'lucide-react';
 import type { UnitManagement as UnitManagementDto } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
-import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
+import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
+import { keys } from '@/lib/query/keys';
+import {
+  formatUtcTimestamp,
+  splitSyntheticTitle,
+} from '@/features/dashboard/dashboard-shared';
 import { m02Client } from '@/features/learning-content/api-client';
-import { m06Client } from '@/features/results/api-client';
 import {
   DataTable,
   EmptyState,
   ErrorState,
-  FilterBar,
   LoadingState,
   PageHeader,
-  Pagination,
   RowActionLink,
   SectionCard,
   StatusBadge,
+  useDataTableUrlState,
   type DataTableColumn,
 } from '@/components/patterns';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getLecturerCopy } from './copy';
-import { mapWithConcurrency } from './shared';
-const PAGE_SIZE = 10;
-const MAX_UNIT_REQUEST_CONCURRENCY = 4;
+const UNITS_DEFAULT_SORT = { sort: 'updatedAt', direction: 'desc' as const };
 
 function unitDisplayContent(unit: UnitManagementDto) {
   return (
@@ -60,136 +61,77 @@ function renderMetricCount(count: number) {
 }
 
 export function UnitManagement() {
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
 
-  const [search, setSearch] = React.useState('');
-  const [debouncedSearch, setDebouncedSearch] = React.useState('');
-  const [statusFilter, setStatusFilter] = React.useState<
-    'all' | 'draft' | 'published'
-  >('all');
-  const [page, setPage] = React.useState(1);
-  const [reloadNonce, setReloadNonce] = React.useState(0);
-
-  const [viewState, setViewState] = React.useState<'ready' | 'error'>('ready');
-  const [loadedKey, setLoadedKey] = React.useState('');
-  const [units, setUnits] = React.useState<UnitManagementDto[]>([]);
-  const [totalItems, setTotalItems] = React.useState(0);
-  const [scenarioCounts, setScenarioCounts] = React.useState<
-    Record<string, number>
-  >({});
-  const [sessionCounts, setSessionCounts] = React.useState<
-    Record<string, number | null>
-  >({});
-
-  const handleSearchChange = (value: string) => {
-    setSearch(value);
-    if (!value.trim()) {
-      setDebouncedSearch('');
-      setPage(1);
-    }
-  };
-
-  React.useEffect(() => {
-    const trimmed = search.trim();
-    if (!trimmed) return;
-    const timer = window.setTimeout(() => {
-      setDebouncedSearch(trimmed);
-      setPage(1);
-    }, 200);
-    return () => window.clearTimeout(timer);
-  }, [search]);
-
-  const queryKey = `${page}:${statusFilter}:${debouncedSearch}:${reloadNonce}`;
-  const effectiveViewState: 'loading' | 'ready' | 'error' =
-    loadedKey !== queryKey ? 'loading' : viewState;
-
-  React.useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      try {
-        const res = await m02Client.listUnits({
-          page,
-          pageSize: PAGE_SIZE,
-          sort: 'updatedAt',
-          direction: 'desc',
-          status: statusFilter === 'all' ? undefined : statusFilter,
-          search: debouncedSearch || undefined,
-        });
-        const counts = await mapWithConcurrency(
-          res.items,
-          MAX_UNIT_REQUEST_CONCURRENCY,
-          async (u) => {
-            try {
-              const sc = await m02Client.listScenarios(u.slug, {
-                page: 1,
-                pageSize: 1,
-              });
-              return [u.slug, Number(sc.pagination.total)] as const;
-            } catch {
-              return [u.slug, 0] as const;
-            }
-          },
-        );
-        if (cancelled) return;
-        setUnits(res.items);
-        setTotalItems(Number(res.pagination.total));
-        setScenarioCounts(Object.fromEntries(counts));
-        setViewState('ready');
-        setLoadedKey(queryKey);
-      } catch {
-        if (cancelled) return;
-        setViewState('error');
-        setLoadedKey(queryKey);
-      }
-    }
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [page, statusFilter, debouncedSearch, reloadNonce, queryKey]);
-
-  React.useEffect(() => {
-    if (units.length === 0) {
-      return;
-    }
-    let cancelled = false;
-    async function loadStatistics() {
-      const entries = await mapWithConcurrency(
-        units,
-        MAX_UNIT_REQUEST_CONCURRENCY,
-        async (unit) => {
-          try {
-            const view = await m06Client.getUnitStatistics(unit.slug);
-            const aggregate = view.status === 'ready' ? view.aggregate : null;
-            return [
-              unit.slug,
-              aggregate ? Number(aggregate.sourceSessionCount) : null,
-            ] as const;
-          } catch {
-            return [unit.slug, null] as const;
-          }
-        },
+  const urlState = useDataTableUrlState({
+    namespace: 'units',
+    allowedSorts: ['title', 'slug', 'updatedAt'],
+    defaultSort: UNITS_DEFAULT_SORT,
+    filterDefaults: { status: 'all' },
+  });
+  const search = urlState.search;
+  const statusFilter =
+    (urlState.filters.status as 'all' | 'draft' | 'published') ?? 'all';
+  const page = urlState.page;
+  const pageSize = urlState.pageSize;
+  const unitsParams = React.useMemo(
+    () => ({
+      page,
+      pageSize,
+      sort: (urlState.sorting.sort ?? 'updatedAt') as
+        'title' | 'slug' | 'updatedAt',
+      direction: urlState.sorting.direction ?? 'desc',
+      status: statusFilter === 'all' ? undefined : statusFilter,
+      search: search || undefined,
+    }),
+    [
+      page,
+      pageSize,
+      urlState.sorting.sort,
+      urlState.sorting.direction,
+      statusFilter,
+      search,
+    ],
+  );
+  const unitsQuery = useAuthorizedQuery({
+    profileSlug: profile.slug,
+    role: 'lecturer',
+    queryKey: keys.lecturerUnits(profile.slug, unitsParams),
+    fetch: async ({ signal }) => {
+      const res = await m02Client.listUnits(
+        { ...unitsParams, include: 'summary' },
+        { signal },
       );
-      if (cancelled) return;
-      setSessionCounts(Object.fromEntries(entries));
-    }
-    void loadStatistics();
-    return () => {
-      cancelled = true;
-    };
-  }, [units]);
+      return {
+        items: res.items,
+        total: Number(res.pagination.total),
+      };
+    },
+    access: {},
+    ttl: 'lecturerManagement',
+  });
+  const unitsData = unitsQuery.status === 'ready' ? unitsQuery.data : null;
+  const units = React.useMemo(() => unitsData?.items ?? [], [unitsData]);
+  const totalItems = unitsData?.total ?? 0;
+  const effectiveViewState: 'loading' | 'ready' | 'error' =
+    unitsQuery.status === 'error'
+      ? 'error'
+      : unitsQuery.status === 'loading'
+        ? 'loading'
+        : 'ready';
+  const unitsRefreshError =
+    unitsQuery.status === 'ready' ? unitsQuery.refreshError : null;
 
-  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  React.useEffect(() => {
+    if (effectiveViewState === 'ready' && page > totalPages) {
+      urlState.setPage(totalPages);
+    }
+  }, [effectiveViewState, page, totalPages, urlState]);
 
   const resetFilters = () => {
-    setSearch('');
-    setDebouncedSearch('');
-    setStatusFilter('all');
-    setPage(1);
+    urlState.reset();
   };
 
   const renderUnitStatus = React.useCallback(
@@ -215,6 +157,8 @@ export function UnitManagement() {
         id: 'unit',
         header: copy.learning.columns.unit,
         isRowHeader: true,
+        enableSorting: true,
+        sortKey: 'title',
         cell: (unit) => {
           const content = unitDisplayContent(unit);
           return (
@@ -224,7 +168,7 @@ export function UnitManagement() {
                   href={localeHref(`/admin/learning/${unit.slug}`, locale)}
                   className="inline-flex min-h-11 min-w-11 items-center font-semibold text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-0 md:min-w-0"
                 >
-                  {content.title}
+                  {splitSyntheticTitle(content.title)}
                 </Link>
                 <p
                   className="max-w-[32ch] truncate font-mono text-[11px] text-muted-foreground/80"
@@ -254,16 +198,25 @@ export function UnitManagement() {
         id: 'scenarios',
         header: copy.learning.columns.scenarios,
         align: 'right',
-        cell: (unit) => renderMetricCount(scenarioCounts[unit.slug] ?? 0),
+        cell: (unit) => {
+          const count = unit.scenarioCount;
+          if (count === undefined || count === null) {
+            return (
+              <span className="text-muted-foreground">
+                {copy.common.unavailableLabel}
+              </span>
+            );
+          }
+          return renderMetricCount(count);
+        },
       },
       {
         id: 'sessions',
         header: copy.learning.columns.sessions,
         align: 'right',
         cell: (unit) => {
-          const count = sessionCounts[unit.slug];
-          if (count === undefined) return <span>-</span>;
-          if (count === null) {
+          const count = unit.sourceSessionCount;
+          if (count === undefined || count === null) {
             return (
               <span className="text-muted-foreground">
                 {copy.common.unavailableLabel}
@@ -276,6 +229,8 @@ export function UnitManagement() {
       {
         id: 'updatedAt',
         header: copy.learning.columns.updatedAt,
+        enableSorting: true,
+        sortKey: 'updatedAt',
         headerClassName: 'whitespace-nowrap',
         cellClassName: 'whitespace-nowrap',
         cell: (unit) => (
@@ -288,6 +243,7 @@ export function UnitManagement() {
         id: 'action',
         header: copy.learning.columns.action,
         align: 'right',
+        hideable: false,
         cell: (unit) => (
           <div className="flex justify-end">
             <RowActionLink
@@ -299,22 +255,15 @@ export function UnitManagement() {
         ),
       },
     ],
-    [
-      copy.learning,
-      locale,
-      renderUnitStatus,
-      scenarioCounts,
-      sessionCounts,
-      copy.common.unavailableLabel,
-    ],
+    [copy.learning, locale, renderUnitStatus, copy.common.unavailableLabel],
   );
 
-  const hasActiveFilters = search.trim().length > 0 || statusFilter !== 'all';
+  const hasActiveFilters = urlState.hasActiveFilters;
 
   const renderUnitCard = (unit: UnitManagementDto) => {
     const content = unitDisplayContent(unit);
-    const scenarioCount = scenarioCounts[unit.slug] ?? 0;
-    const sessionCount = sessionCounts[unit.slug];
+    const scenarioCount = unit.scenarioCount;
+    const sessionCount = unit.sourceSessionCount;
     return (
       <article className={cn(cardVariants(), 'p-4')}>
         <div className="flex items-start justify-between gap-3">
@@ -323,7 +272,7 @@ export function UnitManagement() {
               href={localeHref(`/admin/learning/${unit.slug}`, locale)}
               className="inline-flex min-h-11 items-center text-base font-semibold leading-tight text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              {content.title}
+              {splitSyntheticTitle(content.title)}
             </Link>
             <p
               className="break-words font-mono text-[11px] text-muted-foreground/80"
@@ -351,10 +300,14 @@ export function UnitManagement() {
             <dd
               className={cn(
                 'text-sm font-semibold tabular-nums',
-                scenarioCount > 0 ? 'text-foreground' : 'text-muted-foreground',
+                scenarioCount && scenarioCount > 0
+                  ? 'text-foreground'
+                  : 'text-muted-foreground',
               )}
             >
-              {scenarioCount}
+              {scenarioCount === undefined || scenarioCount === null
+                ? copy.common.unavailableLabel
+                : scenarioCount}
             </dd>
           </div>
           <div className="space-y-0.5">
@@ -404,7 +357,7 @@ export function UnitManagement() {
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
         actions={
-          <Button asChild size="sm">
+          <Button asChild size="default" className="w-full sm:w-auto">
             <Link href={localeHref('/admin/learning/create', locale)}>
               <Plus className="size-4" aria-hidden="true" />
               <span>{copy.learning.createUnitCta}</span>
@@ -425,37 +378,28 @@ export function UnitManagement() {
         }
       >
         <div className="space-y-4">
-          <FilterBar
-            locale={locale}
-            className="border-border/70 bg-background/60 p-3.5"
-            search={{
-              value: search,
-              onChange: handleSearchChange,
-              placeholder: copy.learning.searchPlaceholder,
-            }}
-            filters={[
-              {
-                id: 'unit-status',
-                label: copy.learning.statusFilterLabel,
-                value: statusFilter,
-                options: [
-                  { value: 'all', label: copy.learning.allStatuses },
-                  {
-                    value: 'published',
-                    label: locale === 'id' ? 'Terbit' : 'Published',
-                  },
-                  { value: 'draft', label: locale === 'id' ? 'Draf' : 'Draft' },
-                ],
-                onChange: (value) => {
-                  setStatusFilter(value as 'all' | 'draft' | 'published');
-                  setPage(1);
-                },
-              },
-            ]}
-            hasActiveFilters={hasActiveFilters}
-            onReset={resetFilters}
-          />
-
+          {unitsRefreshError ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
+            >
+              <span>
+                {locale === 'id'
+                  ? 'Gagal memperbarui data. Data terakhir tetap ditampilkan.'
+                  : 'Unable to refresh data. Showing the last loaded data.'}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  unitsQuery.refetch();
+                }}
+              >
+                {locale === 'id' ? 'Coba lagi' : 'Try again'}
+              </Button>
+            </div>
+          ) : null}
           <DataTable
             columns={columns}
             rows={units}
@@ -465,60 +409,88 @@ export function UnitManagement() {
             mobileLayout="cards"
             mobileRender={renderUnitCard}
             locale={locale}
+            preferences={{ tableId: 'lecturer-units' }}
+            sorting={{
+              sort: urlState.sorting.sort,
+              direction: urlState.sorting.direction,
+              defaultSort: UNITS_DEFAULT_SORT,
+              onChange: urlState.setSorting,
+            }}
+            pagination={{
+              mode: 'server',
+              page,
+              pageSize,
+              totalItems,
+              onPageChange: urlState.setPage,
+              onPageSizeChange: urlState.setPageSize,
+            }}
+            toolbar={{
+              variant: 'embedded',
+              search: {
+                value: urlState.searchInput,
+                onChange: urlState.setSearchInput,
+                placeholder: copy.learning.searchPlaceholder,
+              },
+              filters: [
+                {
+                  id: 'unit-status',
+                  label: copy.learning.statusFilterLabel,
+                  value: statusFilter,
+                  options: [
+                    { value: 'all', label: copy.learning.allStatuses },
+                    {
+                      value: 'published',
+                      label: locale === 'id' ? 'Terbit' : 'Published',
+                    },
+                    {
+                      value: 'draft',
+                      label: locale === 'id' ? 'Draf' : 'Draft',
+                    },
+                  ],
+                  onChange: (value) => urlState.setFilter('status', value),
+                },
+              ],
+              hasActiveFilters,
+              onReset: resetFilters,
+            }}
             loadingState={<LoadingState label={copy.learning.loadingLabel} />}
             errorState={
               <ErrorState
                 title={copy.learning.errorTitle}
                 description={copy.learning.errorDescription}
-                onRetry={() => setReloadNonce((n) => n + 1)}
+                onRetry={() => void unitsQuery.refetch()}
                 retryLabel={locale === 'id' ? 'Coba lagi' : 'Try again'}
               />
             }
             emptyState={
               <EmptyState
-                title={
-                  hasActiveFilters
-                    ? copy.learning.filteredEmptyTitle
-                    : copy.learning.emptyTitle
-                }
-                description={
-                  hasActiveFilters
-                    ? copy.learning.filteredEmptyDescription
-                    : copy.learning.emptyDescription
-                }
+                title={copy.learning.emptyTitle}
+                description={copy.learning.emptyDescription}
                 action={
-                  hasActiveFilters ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={resetFilters}
-                    >
-                      {locale === 'id' ? 'Atur ulang filter' : 'Reset filters'}
-                    </Button>
-                  ) : (
-                    <Button asChild>
-                      <Link href={localeHref('/admin/learning/create', locale)}>
-                        {copy.learning.createUnitCta}
-                      </Link>
-                    </Button>
-                  )
+                  <Button asChild>
+                    <Link href={localeHref('/admin/learning/create', locale)}>
+                      {copy.learning.createUnitCta}
+                    </Link>
+                  </Button>
+                }
+              />
+            }
+            noResultsState={
+              <EmptyState
+                title={copy.learning.filteredEmptyTitle}
+                description={copy.learning.filteredEmptyDescription}
+                action={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={resetFilters}
+                  >
+                    {locale === 'id' ? 'Atur ulang filter' : 'Reset filters'}
+                  </Button>
                 }
               />
             }
           />
-
-          {effectiveViewState === 'ready' &&
-          totalItems > 0 &&
-          totalPages > 1 ? (
-            <Pagination
-              mode="offset"
-              page={safePage}
-              totalPages={totalPages}
-              totalItems={totalItems}
-              onPageChange={setPage}
-              locale={locale}
-            />
-          ) : null}
         </div>
       </SectionCard>
     </div>

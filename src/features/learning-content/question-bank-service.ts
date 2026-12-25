@@ -12,6 +12,7 @@ import {
   type QuestionType,
 } from '../../contracts/dto';
 import { computeTtsSourceDigest } from '../../infrastructure/ai/tts/mock-tts-generator';
+import { isReusableAudioForItem } from './audio-reuse-validation';
 import {
   and,
   asc,
@@ -20,8 +21,12 @@ import {
   type DatabaseClient,
 } from '../../infrastructure/database/client';
 import {
+  activityConfigurationVersions,
+  activityConfigurations,
   activityQuestions,
   learningAssets,
+  learningUnits,
+  scenarios,
   spokenActivityConfigurations,
 } from '../../infrastructure/database/schema';
 import {
@@ -122,6 +127,7 @@ async function validateQuestionAudioAsset(
   db: Pick<DatabaseClient['db'], 'select'>,
   audioAssetId: string | null,
   questionText: string,
+  unitSlug: string,
 ): Promise<{ ok: true } | { ok: false; failure: DomainFailure }> {
   if (!audioAssetId) return { ok: true };
   const [asset] = await db
@@ -130,6 +136,7 @@ async function validateQuestionAudioAsset(
       kind: learningAssets.kind,
       state: learningAssets.state,
       sourceDigest: learningAssets.sourceDigest,
+      generationMetadata: learningAssets.generationMetadata,
     })
     .from(learningAssets)
     .where(eq(learningAssets.id, audioAssetId))
@@ -145,7 +152,12 @@ async function validateQuestionAudioAsset(
       },
     };
   }
-  if (asset.kind !== 'activity_question_audio') {
+  const sharedOk = isReusableAudioForItem({
+    metadata: asset.generationMetadata,
+    unitSlug,
+    text: questionText,
+  });
+  if (!sharedOk && asset.kind !== 'activity_question_audio') {
     return {
       ok: false,
       failure: {
@@ -169,7 +181,7 @@ async function validateQuestionAudioAsset(
     text: questionText,
     kind: 'activity_question_audio',
   });
-  if (asset.sourceDigest !== expected) {
+  if (asset.sourceDigest !== expected && !sharedOk) {
     return {
       ok: false,
       failure: {
@@ -190,6 +202,7 @@ async function resolveAudioAssociationForText(
   db: Pick<DatabaseClient['db'], 'select'>,
   audioAssetId: string | null,
   questionText: string,
+  unitSlug: string,
 ): Promise<string | null> {
   if (!audioAssetId) return null;
   const [asset] = await db
@@ -198,18 +211,25 @@ async function resolveAudioAssociationForText(
       kind: learningAssets.kind,
       state: learningAssets.state,
       sourceDigest: learningAssets.sourceDigest,
+      generationMetadata: learningAssets.generationMetadata,
     })
     .from(learningAssets)
     .where(eq(learningAssets.id, audioAssetId))
     .limit(1);
-  if (!asset || asset.kind !== 'activity_question_audio') return null;
+  if (!asset) return null;
   if (asset.state === 'failed' || asset.state === 'deleting') return null;
-  if (asset.sourceDigest === null) return null;
+  const sharedOk = isReusableAudioForItem({
+    metadata: asset.generationMetadata,
+    unitSlug,
+    text: questionText,
+  });
+  if (!sharedOk && asset.kind !== 'activity_question_audio') return null;
+  if (asset.sourceDigest === null && !sharedOk) return null;
   const expected = computeTtsSourceDigest({
     text: questionText,
     kind: 'activity_question_audio',
   });
-  return asset.sourceDigest === expected ? audioAssetId : null;
+  return asset.sourceDigest === expected || sharedOk ? audioAssetId : null;
 }
 
 async function computeQuestionAudioSummary(
@@ -219,11 +239,30 @@ async function computeQuestionAudioSummary(
   const rows = await db
     .select({
       audioAssetId: activityQuestions.audioAssetId,
+      questionText: activityQuestions.questionText,
       assetKind: learningAssets.kind,
       assetState: learningAssets.state,
       assetReviewedAt: learningAssets.reviewedAt,
+      assetMetadata: learningAssets.generationMetadata,
+      unitSlug: learningUnits.slug,
     })
     .from(activityQuestions)
+    .innerJoin(
+      activityConfigurationVersions,
+      eq(
+        activityConfigurationVersions.id,
+        activityQuestions.configurationVersionId,
+      ),
+    )
+    .innerJoin(
+      activityConfigurations,
+      eq(
+        activityConfigurations.id,
+        activityConfigurationVersions.configurationId,
+      ),
+    )
+    .innerJoin(scenarios, eq(scenarios.id, activityConfigurations.scenarioId))
+    .innerJoin(learningUnits, eq(learningUnits.id, scenarios.unitId))
     .leftJoin(
       learningAssets,
       eq(learningAssets.id, activityQuestions.audioAssetId),
@@ -242,9 +281,14 @@ async function computeQuestionAudioSummary(
       summary.notGenerated += 1;
       continue;
     }
+    const sharedOk = isReusableAudioForItem({
+      metadata: row.assetMetadata,
+      unitSlug: row.unitSlug,
+      text: row.questionText,
+    });
     if (
-      row.assetKind !== 'activity_question_audio' ||
-      row.assetState !== 'ready'
+      row.assetState !== 'ready' ||
+      (row.assetKind !== 'activity_question_audio' && !sharedOk)
     ) {
       summary.unprocessed += 1;
       continue;
@@ -440,6 +484,7 @@ export async function createQuestion(
       tx,
       parsed.data.audioAssetId,
       parsed.data.questionText,
+      unitSlug,
     );
     if (!audioCheck.ok) return audioCheck;
 
@@ -597,6 +642,7 @@ export async function updateQuestion(
       tx,
       existing.audioAssetId,
       parsed.data.questionText,
+      unitSlug,
     );
 
     if (parsed.data.position !== existing.position) {
@@ -773,6 +819,7 @@ export async function batchUpdateQuestions(
           tx,
           current.audioAssetId,
           update.questionText,
+          unitSlug,
         );
         const [updated] = await tx
           .update(activityQuestions)
@@ -873,6 +920,8 @@ async function synthesizeQuestionAsset(
     question: typeof activityQuestions.$inferSelect;
     lecturerProfileId: string;
     idempotencyKey: string;
+    unitSlug: string;
+    allowReuse: boolean;
   },
 ): Promise<{ ok: true; asset: Asset } | { ok: false; failure: DomainFailure }> {
   const { question } = input;
@@ -887,6 +936,10 @@ async function synthesizeQuestionAsset(
       text: question.questionText,
     },
     lecturerProfileId: input.lecturerProfileId,
+    reuseScope: {
+      unitSlug: input.unitSlug,
+      eligible: input.allowReuse,
+    },
     associate: async (assocTx, assetId) => {
       const updated = await assocTx
         .update(activityQuestions)
@@ -988,6 +1041,9 @@ export async function generateQuestionAudio(
       question,
       lecturerProfileId: input.lecturerProfileId,
       idempotencyKey: keyRes.key,
+      unitSlug: input.unitSlug,
+      // Manual regenerate replaces an existing association; never reuse it.
+      allowReuse: question.audioAssetId === null,
     });
     if (!synthRes.ok) return synthRes;
     const refreshed = await loadActivityConfigAggregate(
@@ -1142,6 +1198,8 @@ export async function generateMissingQuestionAudio(
           question,
           lecturerProfileId: input.lecturerProfileId,
           idempotencyKey: keyRes.key,
+          unitSlug: input.unitSlug,
+          allowReuse: true,
         });
         if (!synthRes.ok) return synthRes;
 

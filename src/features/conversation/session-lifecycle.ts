@@ -27,7 +27,10 @@ import {
   assertConversationCreationAllowed,
   type DomainFailure,
 } from './policy-gate';
+import { resolveSyntheticProvenance } from './synthetic-provenance';
+import { requireActiveResearchConsent } from '../privacy/research-consent';
 import { createSessionSlug, requireIfMatch, sessionEtag } from './session-etag';
+import { OBJECTIVE_STATE_SCHEMA_VERSION } from './objective-evaluator';
 import {
   buildSessionStatus,
   loadConversationSessionDetail,
@@ -109,6 +112,12 @@ export async function createConversationSession(
       | { kind: 'replay'; sessionSlug: string }
       | { kind: 'failure'; failure: DomainFailure }
     > => {
+      // Serialize first use of one creation key so concurrent duplicate-tab or
+      // retried submissions replay the committed session instead of racing to
+      // the unique constraint and surfacing a technical failure.
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${params.studentId}), hashtext(${creationKey}))`,
+      );
       const [existing] = await tx
         .select({
           id: practiceSessions.id,
@@ -383,15 +392,31 @@ export async function createConversationSession(
         };
       }
 
+      const provenance = await resolveSyntheticProvenance(tx, {
+        activityType: 'conversation',
+        unitVersionId: unitVersion.id,
+        scenarioVersionId: scenarioVersion.id,
+        configurationVersionId: configVersion.id,
+        aiConfigurationVersionId: aiBundle.id,
+        rubricVersionId: rubric.id,
+      });
       const policyCheck = assertConversationCreationAllowed({
-        unitTitle: unitVersion.title,
-        rubricSourceReference: rubric.sourceReference,
+        provenance,
         rubricApprovedAt: rubric.approvedAt,
       });
       if (!policyCheck.ok) {
         return { kind: 'failure', failure: policyCheck.failure };
       }
-
+      // Real-participant processing additionally requires a recorded, current
+      // research consent; synthetic fixtures remain governed by provenance.
+      if (!policyCheck.synthetic) {
+        const consentCheck = await requireActiveResearchConsent(tx, {
+          subjectProfileId: params.studentId,
+        });
+        if (!consentCheck.ok) {
+          return { kind: 'failure', failure: consentCheck.failure };
+        }
+      }
       const sessionSlug = createSessionSlug();
       const [created] = await tx
         .insert(practiceSessions)
@@ -973,7 +998,16 @@ export interface ActivatedConversationContext {
     simulationEvents: Array<{
       key: string;
       trigger: string;
-      outcomes: Array<{ key: string; description: string; factKeys: string[] }>;
+      requiresEventKeys?: string[];
+      requiresFactKeys?: string[];
+      outcomes: Array<{
+        key: string;
+        description: string;
+        factKeys: string[];
+        invalidatesFactKeys?: string[];
+        requiresEventKeys?: string[];
+        requiresFactKeys?: string[];
+      }>;
     }>;
     adaptivePrompts: Array<{
       triggerKey: string;
@@ -985,11 +1019,14 @@ export interface ActivatedConversationContext {
       key?: string;
       rule?: string;
       required?: boolean;
+      closing?: boolean;
+      verifiedFactKeys?: string[];
     }>;
     inactivityLimitMs: number | null;
     maxDurationMs: number | null;
   };
   objectiveOutcomes: Record<string, unknown> | null;
+  objectiveSchemaVersion: number;
 }
 
 export async function activateConversationSession(
@@ -1157,6 +1194,7 @@ export async function activateConversationSession(
     const [convSession] = await tx
       .select({
         objectiveOutcomes: conversationSessions.objectiveOutcomes,
+        objectiveSchemaVersion: conversationSessions.objectiveSchemaVersion,
       })
       .from(conversationSessions)
       .where(eq(conversationSessions.sessionId, current.id))
@@ -1223,10 +1261,15 @@ export async function activateConversationSession(
           simulationEvents: (convConfig.simulationEvents ?? []) as Array<{
             key: string;
             trigger: string;
+            requiresEventKeys?: string[];
+            requiresFactKeys?: string[];
             outcomes: Array<{
               key: string;
               description: string;
               factKeys: string[];
+              invalidatesFactKeys?: string[];
+              requiresEventKeys?: string[];
+              requiresFactKeys?: string[];
             }>;
           }>,
           adaptivePrompts: (convConfig.adaptivePrompts ?? []) as Array<{
@@ -1239,6 +1282,8 @@ export async function activateConversationSession(
             key?: string;
             rule?: string;
             required?: boolean;
+            closing?: boolean;
+            verifiedFactKeys?: string[];
           }>,
           inactivityLimitMs: convConfig.inactivityLimitMs,
           maxDurationMs: convConfig.maxDurationMs,
@@ -1247,6 +1292,7 @@ export async function activateConversationSession(
           string,
           unknown
         > | null,
+        objectiveSchemaVersion: convSession.objectiveSchemaVersion ?? 1,
       },
     };
   });
@@ -1350,18 +1396,97 @@ export async function failConversationSession(
   });
 }
 
+export type ObjectiveStatePersistResult = 'updated' | 'conflict' | 'inactive';
+export interface LoadedConversationObjectiveState {
+  interactionStatus: string;
+  objectiveOutcomes: Record<string, unknown> | null;
+  objectiveSchemaVersion: number;
+}
+
+export async function loadConversationObjectiveState(
+  db: AppDb,
+  sessionId: string,
+): Promise<LoadedConversationObjectiveState | null> {
+  const [row] = await db.execute<{
+    interaction_status: string;
+    objective_outcomes: unknown;
+    objective_schema_version: number;
+  }>(sql`
+    SELECT ps.interaction_status, cs.objective_outcomes,
+           cs.objective_schema_version
+      FROM app.practice_sessions ps
+      JOIN app.conversation_sessions cs ON cs.session_id = ps.id
+     WHERE ps.id = ${sessionId}
+     LIMIT 1
+  `);
+  if (!row) return null;
+  const raw = row.objective_outcomes;
+  return {
+    interactionStatus: row.interaction_status,
+    objectiveOutcomes:
+      raw && typeof raw === 'object' && !Array.isArray(raw)
+        ? (raw as Record<string, unknown>)
+        : null,
+    objectiveSchemaVersion: Number(row.objective_schema_version ?? 1),
+  };
+}
+/**
+ * Persists validated objective state with compare-and-set semantics so a stale
+ * or superseded runtime can never overwrite newer durable state. Inactive or
+ * terminal sessions are rejected atomically in the same statement.
+ */
+export async function persistConversationObjectiveState(
+  db: AppDb,
+  params: {
+    sessionId: string;
+    expected: unknown;
+    next: Record<string, unknown>;
+  },
+): Promise<ObjectiveStatePersistResult> {
+  const expectedJson =
+    params.expected === null || params.expected === undefined
+      ? null
+      : JSON.stringify(params.expected);
+  const nextJson = JSON.stringify(params.next);
+  const expectedCondition =
+    expectedJson === null
+      ? sql`cs.objective_outcomes IS NULL`
+      : sql`cs.objective_outcomes = (${expectedJson}::text)::jsonb`;
+  const updated = await db.execute<{ session_id: string }>(sql`
+    UPDATE app.conversation_sessions cs
+       SET objective_outcomes = (${nextJson}::text)::jsonb,
+           objective_schema_version = ${OBJECTIVE_STATE_SCHEMA_VERSION}
+      FROM app.practice_sessions ps
+     WHERE cs.session_id = ${params.sessionId}
+       AND ps.id = cs.session_id
+       AND ps.interaction_status = 'active'
+       AND ${expectedCondition}
+    RETURNING cs.session_id
+  `);
+  if (updated.length > 0) return 'updated';
+  const [statusRow] = await db.execute<{ interaction_status: string }>(sql`
+    SELECT interaction_status
+      FROM app.practice_sessions
+     WHERE id = ${params.sessionId}
+     LIMIT 1
+  `);
+  if (statusRow && statusRow.interaction_status === 'active') {
+    return 'conflict';
+  }
+  return 'inactive';
+}
+
 export async function updateConversationRuntime(
   db: AppDb,
   params: {
     sessionId: string;
     studentTurnDelta?: number;
     interruptionDelta?: number;
-    objectiveOutcomes?: Record<string, unknown>;
   },
 ): Promise<void> {
   const turnDelta = params.studentTurnDelta ?? 0;
   const intDelta = params.interruptionDelta ?? 0;
-  if (turnDelta === 0 && intDelta === 0 && !params.objectiveOutcomes) {
+  if (turnDelta === 0 && intDelta === 0) {
     return;
   }
 
@@ -1377,9 +1502,6 @@ export async function updateConversationRuntime(
         ? {
             interruptionCount: sql`${conversationSessions.interruptionCount} + ${intDelta}`,
           }
-        : {}),
-      ...(params.objectiveOutcomes !== undefined
-        ? { objectiveOutcomes: params.objectiveOutcomes }
         : {}),
     })
     .where(eq(conversationSessions.sessionId, params.sessionId));

@@ -113,6 +113,7 @@ async function createReference(
   scenarioSlug: string,
   etag: string,
   text = 'Reservation',
+  position = 1,
 ) {
   const res = await createVocabReference(
     client.db,
@@ -123,7 +124,7 @@ async function createReference(
       referenceText: text,
       textKind: 'word',
       eligible: true,
-      position: 1,
+      position,
       audioAssetId: null,
     },
   );
@@ -1215,5 +1216,119 @@ describe('B02 shared audio generation and persistence pipeline', () => {
     } finally {
       await worker.stop();
     }
+  });
+
+  test('reuses approved teaching-reference audio only within unit and identical synthesis identity', async () => {
+    let synthesizeCalls = 0;
+    class CountingMockTts extends MockTtsGenerator {
+      override synthesize(
+        input: Parameters<MockTtsGenerator['synthesize']>[0],
+      ) {
+        synthesizeCalls += 1;
+        return super.synthesize(input);
+      }
+    }
+    setTtsGeneratorForTest(new CountingMockTts());
+    const draft = await createVocabDraft();
+    const firstRef = await createReference(
+      draft.unitSlug,
+      draft.scenarioSlug,
+      draft.etag,
+      'May I see your passport?',
+    );
+    const first = await generateForReference(
+      draft.unitSlug,
+      draft.scenarioSlug,
+      firstRef.reference.referenceKey,
+      firstRef.etag,
+    );
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(synthesizeCalls).toBe(1);
+    expect(first.asset.reviewedAt).toBeNull();
+
+    const afterFirst = await getActivityConfig(
+      client.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'vocab_focus',
+    );
+    if (!afterFirst.ok) throw new Error(afterFirst.failure.detail);
+    const secondRef = await createReference(
+      draft.unitSlug,
+      draft.scenarioSlug,
+      afterFirst.etag,
+      'May I see your passport?',
+      2,
+    );
+    const unreviewed = await generateForReference(
+      draft.unitSlug,
+      draft.scenarioSlug,
+      secondRef.reference.referenceKey,
+      secondRef.etag,
+    );
+    expect(unreviewed.ok).toBe(true);
+    if (!unreviewed.ok) return;
+    expect(unreviewed.asset.assetId).not.toBe(first.asset.assetId);
+    expect(synthesizeCalls).toBe(2);
+
+    const firstGet = await getAsset(client.db, first.asset.assetId);
+    expect(firstGet.ok).toBe(true);
+    if (!firstGet.ok) return;
+    const reviewed = await reviewAsset(
+      client.db,
+      first.asset.assetId,
+      lecturerId,
+      firstGet.etag,
+    );
+    expect(reviewed.ok).toBe(true);
+
+    const afterSecond = await getActivityConfig(
+      client.db,
+      draft.unitSlug,
+      draft.scenarioSlug,
+      'vocab_focus',
+    );
+    if (!afterSecond.ok) throw new Error(afterSecond.failure.detail);
+    const thirdRef = await createReference(
+      draft.unitSlug,
+      draft.scenarioSlug,
+      afterSecond.etag,
+      'May I see your passport?',
+      3,
+    );
+    const reused = await generateForReference(
+      draft.unitSlug,
+      draft.scenarioSlug,
+      thirdRef.reference.referenceKey,
+      thirdRef.etag,
+    );
+    expect(reused.ok).toBe(true);
+    if (!reused.ok) return;
+    expect(reused.asset.assetId).toBe(first.asset.assetId);
+    expect(synthesizeCalls).toBe(2);
+    const [usageRows] = (await sql`
+      SELECT count(*)::int AS count FROM app.ai_usage_records
+      WHERE asset_id = ${first.asset.assetId}
+    `) as Array<{ count: number }>;
+    expect(usageRows?.count).toBe(1);
+
+    const otherDraft = await createVocabDraft();
+    const otherRef = await createReference(
+      otherDraft.unitSlug,
+      otherDraft.scenarioSlug,
+      otherDraft.etag,
+      'May I see your passport?',
+    );
+    const crossUnit = await generateForReference(
+      otherDraft.unitSlug,
+      otherDraft.scenarioSlug,
+      otherRef.reference.referenceKey,
+      otherRef.etag,
+    );
+    expect(crossUnit.ok).toBe(true);
+    if (!crossUnit.ok) return;
+    expect(crossUnit.asset.assetId).not.toBe(first.asset.assetId);
+    expect(synthesizeCalls).toBe(3);
   });
 });

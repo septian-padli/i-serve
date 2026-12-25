@@ -1,0 +1,77 @@
+{
+  "generatedAt": "2026-12-20T16:09:16.262Z",
+  "cycles": 20,
+  "wallMs": 3157,
+  "pollAfterMs": 25,
+  "postTerminalWaitMs": 75,
+  "pending": {
+    "requestsPerCycle": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "totalRequests": 60,
+    "meanRequests": 3,
+    "overlapEvents": 0,
+    "duplicateTerminalCallbacks": 0,
+    "postTerminalRequests": 0,
+    "terminalToFirstListenerMs": {
+      "p50": 0.034583999999995285,
+      "p95": 0.2033749999999941,
+      "max": 0.3236249999999927
+    },
+    "terminalToSecondListenerMs": {
+      "p50": 0.035458000000062384,
+      "p95": 0.3260410000000036,
+      "max": 0.3734999999996944
+    }
+  },
+  "retry": {
+    "requestsPerCycle": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ],
+    "totalRequests": 40,
+    "firstRetryDelayMs": {
+      "p50": 23.04137499999979,
+      "min": 20.465500000000247,
+      "max": 30.94687500000009
+    },
+    "duplicateTerminalCallbacks": 0
+  }
+}

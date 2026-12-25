@@ -149,6 +149,16 @@ export function resolveAiProviderConfig(
     };
   }
 
+  if (environment.ISERVE_DEPLOYMENT_PROFILE === 'client') {
+    for (const capability of Object.keys(configuration) as AiCapability[]) {
+      if (configuration[capability].mode === 'mock') {
+        throw new AiConfigurationError(
+          `Client deployment profile refuses synthetic AI for ${capability}; configure real provider credentials or use an isolated demo/ci profile`,
+        );
+      }
+    }
+  }
+
   if (nodeEnvironment === 'production') {
     for (const capability of Object.keys(configuration) as AiCapability[]) {
       if (
@@ -156,7 +166,7 @@ export function resolveAiProviderConfig(
         !environment.AI_ALLOW_SYNTHETIC_IN_PRODUCTION
       ) {
         throw new AiConfigurationError(
-          `Synthetic AI is refused in production for ${capability}; set AI_ALLOW_SYNTHETIC_IN_PRODUCTION=1 only for the synthetic staging demo`,
+          `Synthetic AI is refused in production for ${capability}; set AI_ALLOW_SYNTHETIC_IN_PRODUCTION=true only for the synthetic staging demo`,
         );
       }
     }

@@ -33,6 +33,9 @@ readonly REQUIRED_PATHS=(
   /app/scripts/auth/reconcile-profiles.ts
   /app/scripts/runtime/start-realtime.ts
   /app/scripts/runtime/start-worker.ts
+  /app/scripts/runtime/ai-deployment-preflight.ts
+  /app/scripts/storage/backup-object.ts
+  /app/scripts/storage/backup-garage-assets.ts
   /app/scripts/storage/purge-staging-bucket.ts
 )
 
@@ -62,8 +65,8 @@ docker run --rm --entrypoint sh "$IMAGE" -c '
       missing=1
     fi
   done
-  if ! bun -e "await Promise.all([import(\"/app/src/infrastructure/ai/tts/gemini-tts-generator.ts\"), import(\"/app/scripts/database/guard.ts\"), import(\"/app/scripts/storage/purge-staging-bucket.ts\")])" >/dev/null; then
-    printf "Final image cannot resolve TTS, database, or storage maintenance imports\n" >&2
+  if ! bun -e "await Promise.all([import(\"/app/src/infrastructure/ai/tts/gemini-tts-generator.ts\"), import(\"/app/src/worker/heartbeat.ts\"), import(\"/app/scripts/database/guard.ts\"), import(\"/app/scripts/storage/backup-object.ts\"), import(\"/app/scripts/storage/backup-garage-assets.ts\"), import(\"/app/scripts/storage/purge-staging-bucket.ts\")])" >/dev/null; then
+    printf "Final image cannot resolve TTS, worker heartbeat, database, or storage maintenance imports\n" >&2
     missing=1
   fi
   exit "$missing"

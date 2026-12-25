@@ -40,6 +40,11 @@ export interface UiDictionary {
     moduleName: string;
     academicNote: string;
   };
+  legal: {
+    navLabel: string;
+    privacyPolicy: string;
+    termsOfService: string;
+  };
   locale: {
     label: string;
     english: string;
@@ -62,6 +67,7 @@ export interface UiDictionary {
     back: string;
     requiredIndicator: string;
     settings: string;
+    dismissDialog: string;
   };
   landmarks: {
     primaryNav: string;
@@ -118,17 +124,24 @@ export interface UiDictionary {
       label: string;
       previous: string;
       next: string;
+      first: string;
+      last: string;
       pageOf: string;
       itemsTotal: string;
       loadMore: string;
       loadingMore: string;
       allLoaded: string;
+      retry: string;
+      pageSize: string;
+      rangeOf: string;
     };
     filterBar: {
       searchLabel: string;
       searchPlaceholder: string;
       reset: string;
       allOption: string;
+      filters: string;
+      apply: string;
     };
     confirmDialog: {
       cancel: string;
@@ -141,11 +154,24 @@ export interface UiDictionary {
       loadingLabel: string;
       errorTitle: string;
       errorDescription: string;
+      columns: string;
+      showColumn: string;
+      expandRow: string;
+      collapseRow: string;
+      sortAscending: string;
+      sortDescending: string;
+      sortedAscending: string;
+      sortedDescending: string;
+      selectRow: string;
+      selectAllRows: string;
+      selectedCount: string;
+      refreshing: string;
     };
     statuses: Record<PatternStatusKey, string>;
     practiceFrame: {
       simulationBadge: string;
       exitLabel: string;
+      exitCompactLabel: string;
       showContext: string;
       hideContext: string;
       exitConfirmTitle: string;
@@ -206,6 +232,29 @@ export interface UiDictionary {
         deleteTable: string;
       };
     };
+    audioPlayer: {
+      defaultLabel: string;
+      play: string;
+      pause: string;
+      replay: string;
+      replayDisabled: string;
+      seek: string;
+      seekDisabled: string;
+      mute: string;
+      unmute: string;
+      volume: string;
+      playbackRate: string;
+      playbackRateValue: string;
+      loading: string;
+      buffering: string;
+      unknownDuration: string;
+      timeSeparator: string;
+      errorGeneric: string;
+      errorNetwork: string;
+      errorDecode: string;
+      errorUnsupported: string;
+      errorUnavailable: string;
+    };
   };
 }
 
@@ -216,6 +265,11 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       codename: 'i-serve',
       moduleName: 'Beyond the Menu',
       academicNote: 'English for Hospitality learning application.',
+    },
+    legal: {
+      navLabel: 'Legal documents',
+      privacyPolicy: 'Privacy Policy',
+      termsOfService: 'Terms of Service',
     },
     locale: {
       label: 'Interface language',
@@ -243,6 +297,7 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       back: 'Back',
       requiredIndicator: 'Required',
       settings: 'Settings',
+      dismissDialog: 'Close dialog',
     },
     landmarks: {
       primaryNav: 'Primary navigation',
@@ -305,17 +360,24 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         label: 'Pagination',
         previous: 'Previous',
         next: 'Next',
+        first: 'First',
+        last: 'Last',
         pageOf: 'Page {page} of {totalPages}',
         itemsTotal: '{total} items',
         loadMore: 'Load more',
         loadingMore: 'Loading more...',
         allLoaded: 'All items shown',
+        retry: 'Retry loading',
+        pageSize: 'Rows per page',
+        rangeOf: '{from}-{to} of {total}',
       },
       filterBar: {
         searchLabel: 'Search',
         searchPlaceholder: 'Filter by title or keyword...',
         reset: 'Reset filters',
         allOption: 'All',
+        filters: 'Filters',
+        apply: 'Apply',
       },
       confirmDialog: {
         cancel: 'Cancel',
@@ -329,6 +391,18 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         loadingLabel: 'Loading records...',
         errorTitle: 'Unable to load records',
         errorDescription: 'An error occurred while preparing this table.',
+        columns: 'Columns',
+        showColumn: 'Show {column}',
+        expandRow: 'Expand row',
+        collapseRow: 'Collapse row',
+        sortAscending: 'Sort ascending: {column}',
+        sortDescending: 'Sort descending: {column}',
+        sortedAscending: '{column}, sorted ascending',
+        sortedDescending: '{column}, sorted descending',
+        selectRow: 'Select row',
+        selectAllRows: 'Select all rows on this page',
+        selectedCount: '{count} selected',
+        refreshing: 'Refreshing records...',
       },
       statuses: {
         draft: 'Draft',
@@ -359,6 +433,7 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       practiceFrame: {
         simulationBadge: 'Simulation: no audio recorded',
         exitLabel: 'Exit practice',
+        exitCompactLabel: 'Exit',
         showContext: 'Show scenario context',
         hideContext: 'Hide scenario context',
         exitConfirmTitle: 'Leave current practice session?',
@@ -421,6 +496,29 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
           deleteTable: 'Delete table',
         },
       },
+      audioPlayer: {
+        defaultLabel: 'Audio player',
+        play: 'Play audio',
+        pause: 'Pause audio',
+        replay: 'Replay audio',
+        replayDisabled: 'Playback complete',
+        seek: 'Seek audio position',
+        seekDisabled: 'Seeking is disabled for this audio',
+        mute: 'Mute audio',
+        unmute: 'Unmute audio',
+        volume: 'Audio volume',
+        playbackRate: 'Playback speed',
+        playbackRateValue: 'Playback speed {rate}x',
+        loading: 'Loading audio…',
+        buffering: 'Buffering…',
+        unknownDuration: 'Duration unknown',
+        timeSeparator: '/',
+        errorGeneric: 'Unable to play this audio.',
+        errorNetwork: 'Network error while loading audio.',
+        errorDecode: 'Audio format could not be decoded.',
+        errorUnsupported: 'Audio source is unavailable or unsupported.',
+        errorUnavailable: 'No audio source is available.',
+      },
     },
   },
   id: {
@@ -428,6 +526,11 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       codename: 'i-serve',
       moduleName: 'Beyond the Menu',
       academicNote: 'Aplikasi pembelajaran English for Hospitality.',
+    },
+    legal: {
+      navLabel: 'Dokumen legal',
+      privacyPolicy: 'Kebijakan Privasi',
+      termsOfService: 'Ketentuan Layanan',
     },
     locale: {
       label: 'Bahasa antarmuka',
@@ -455,6 +558,7 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       back: 'Kembali',
       requiredIndicator: 'Wajib diisi',
       settings: 'Pengaturan',
+      dismissDialog: 'Tutup dialog',
     },
     landmarks: {
       primaryNav: 'Navigasi utama',
@@ -517,17 +621,24 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         label: 'Paginasi',
         previous: 'Sebelumnya',
         next: 'Berikutnya',
+        first: 'Awal',
+        last: 'Akhir',
         pageOf: 'Halaman {page} dari {totalPages}',
         itemsTotal: '{total} item',
         loadMore: 'Muat lebih banyak',
         loadingMore: 'Memuat...',
         allLoaded: 'Semua item ditampilkan',
+        retry: 'Coba muat ulang',
+        pageSize: 'Baris per halaman',
+        rangeOf: '{from}-{to} dari {total}',
       },
       filterBar: {
         searchLabel: 'Cari',
         searchPlaceholder: 'Saring berdasarkan judul atau kata kunci...',
         reset: 'Atur ulang filter',
         allOption: 'Semua',
+        filters: 'Filter',
+        apply: 'Terapkan',
       },
       confirmDialog: {
         cancel: 'Batal',
@@ -541,6 +652,18 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
         loadingLabel: 'Memuat data...',
         errorTitle: 'Gagal memuat data',
         errorDescription: 'Terjadi kendala saat menyiapkan tabel ini.',
+        columns: 'Kolom',
+        showColumn: 'Tampilkan {column}',
+        expandRow: 'Buka baris',
+        collapseRow: 'Tutup baris',
+        sortAscending: 'Urutkan naik: {column}',
+        sortDescending: 'Urutkan turun: {column}',
+        sortedAscending: '{column}, urut naik',
+        sortedDescending: '{column}, urut turun',
+        selectRow: 'Pilih baris',
+        selectAllRows: 'Pilih semua baris di halaman ini',
+        selectedCount: '{count} dipilih',
+        refreshing: 'Menyegarkan data...',
       },
       statuses: {
         draft: 'Draf',
@@ -571,6 +694,7 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
       practiceFrame: {
         simulationBadge: 'Simulasi: tanpa rekaman audio',
         exitLabel: 'Keluar latihan',
+        exitCompactLabel: 'Keluar',
         showContext: 'Lihat konteks skenario',
         hideContext: 'Sembunyikan konteks skenario',
         exitConfirmTitle: 'Keluar dari sesi latihan?',
@@ -633,6 +757,29 @@ const UI_DICTIONARY: Record<UiLocale, UiDictionary> = {
           deleteColumn: 'Hapus kolom',
           deleteTable: 'Hapus tabel',
         },
+      },
+      audioPlayer: {
+        defaultLabel: 'Pemutar audio',
+        play: 'Putar audio',
+        pause: 'Jeda audio',
+        replay: 'Putar ulang audio',
+        replayDisabled: 'Pemutaran selesai',
+        seek: 'Geser posisi audio',
+        seekDisabled: 'Menggeser posisi dinonaktifkan untuk audio ini',
+        mute: 'Bisukan audio',
+        unmute: 'Bunyikan audio',
+        volume: 'Volume audio',
+        playbackRate: 'Kecepatan putar',
+        playbackRateValue: 'Kecepatan putar {rate}x',
+        loading: 'Memuat audio…',
+        buffering: 'Menyangga audio…',
+        unknownDuration: 'Durasi belum diketahui',
+        timeSeparator: '/',
+        errorGeneric: 'Audio tidak dapat diputar.',
+        errorNetwork: 'Kesalahan jaringan saat memuat audio.',
+        errorDecode: 'Format audio tidak dapat diproses.',
+        errorUnsupported: 'Sumber audio tidak tersedia atau tidak didukung.',
+        errorUnavailable: 'Sumber audio belum tersedia.',
       },
     },
   },

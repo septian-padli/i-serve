@@ -4,7 +4,16 @@ import {
   LECTURER_PASSWORD,
   requireEnv,
 } from './support/accounts';
-import { registerStudent, signIn, uniqueStudentEmail } from './support/auth';
+import {
+  clearBrowserCookies,
+  registerStudent,
+  signIn,
+  uniqueStudentEmail,
+} from './support/auth';
+import {
+  registerPublishedE2eProvenance,
+  withE2eDatabase,
+} from './support/seed-practice';
 
 const UNIT_SLUG = 'catch-the-point';
 const SCENARIO_SLUG = 'categorized-activity';
@@ -86,13 +95,12 @@ async function latestActivitySession(page: Page): Promise<{
 
 async function selectSlot(page: Page, position: number): Promise<void> {
   await page
-    .locator('main nav')
-    .first()
+    .getByRole('navigation', { name: /\d+ \/ 5 answered/ })
     .getByRole('button')
     .nth(position - 1)
     .click();
   await expect(
-    page.getByRole('heading', { name: `Question ${position} of 5` }),
+    page.getByRole('region', { name: `Question ${position} of 5` }),
   ).toBeVisible();
 }
 
@@ -105,8 +113,11 @@ async function recordAndSubmit(page: Page): Promise<void> {
   await expect(
     page.getByText('Recorded answer preview', { exact: true }),
   ).toBeVisible();
+  await expect(
+    page.locator('main [data-audio-player-type]').last(),
+  ).toBeVisible();
   const preview = page.locator('main audio[src^="blob:"]').last();
-  await expect(preview).toBeVisible();
+  await expect(preview).toHaveAttribute('src', /^blob:/);
   const firstUrl = await preview.getAttribute('src');
   expect(firstUrl).toMatch(/^blob:/);
   await page.getByRole('button', { name: 'Record again' }).click();
@@ -128,9 +139,11 @@ async function recordAndSubmit(page: Page): Promise<void> {
   expect(revoked).toContain(firstUrl);
   await page.getByRole('button', { name: 'Submit answer' }).click();
   await expect(
-    page.getByText('Your spoken response was recorded for this question.', {
-      exact: true,
-    }),
+    page
+      .getByText('Your spoken response was recorded for this question.', {
+        exact: true,
+      })
+      .last(),
   ).toBeVisible();
 }
 
@@ -208,8 +221,10 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
       await activitySwitch.click();
     }
     await expect(activitySwitch).toBeChecked();
-
-    await page.context().clearCookies();
+    await withE2eDatabase((db) =>
+      registerPublishedE2eProvenance(db, UNIT_SLUG, SCENARIO_SLUG),
+    );
+    await clearBrowserCookies(page);
     await page.context().grantPermissions(['microphone']);
     const studentEmail = uniqueStudentEmail();
     await registerStudent(page, 'QA Catch Student', studentEmail);
@@ -227,7 +242,7 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
     await createCompletedConversation(page);
     await startButton.click();
     await expect(
-      page.getByRole('heading', { name: 'Question 1 of 5' }),
+      page.getByRole('region', { name: 'Question 1 of 5' }),
     ).toBeVisible();
 
     const firstSession = await latestActivitySession(page);
@@ -240,7 +255,9 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
     ]);
     expect(firstSession.accepted).toEqual([false, false, false, false, false]);
 
-    await expect(page.getByText('True/False choice')).toBeVisible();
+    await expect(
+      page.getByRole('group', { name: 'Select your answer' }),
+    ).toBeVisible();
     await expect(
       page.getByText('[SYNTHETIC] E2E true_false question', { exact: false }),
     ).toBeVisible();
@@ -256,11 +273,25 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
       .toBeGreaterThan(0);
     await expect(page.getByRole('button', { name: 'Replay' })).toBeVisible();
     await page.getByRole('button', { name: 'Replay' }).click();
-    await expect(page.getByText('Plays: 2', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Replay' }).click();
-    await expect(
-      page.getByText('Question audio replay limit reached'),
-    ).toBeVisible();
+    await expect(page.getByText('Plays: 2 / 2', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Replay' })).toHaveCount(0);
+    const sessionResponse = await page.request.get(
+      `/api/v1/sessions/${firstSession.slug}`,
+    );
+    expect(sessionResponse.ok()).toBe(true);
+    const blockedReplay = await page.request.post(
+      `/api/v1/sessions/${firstSession.slug}/activity/questions/1/audio`,
+      {
+        headers: {
+          'if-match': sessionResponse.headers()['etag'] ?? '',
+        },
+      },
+    );
+    expect(blockedReplay.status()).toBe(409);
+    expect(await blockedReplay.json()).toMatchObject({
+      code: 'RETRY_NOT_ALLOWED',
+      detail: 'Question audio replay limit reached',
+    });
 
     // Boolean False survives a network failure retry with the same operation key.
     await page.getByRole('button', { name: 'False' }).click();
@@ -272,9 +303,11 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
     await page.context().setOffline(false);
     await page.getByRole('button', { name: 'Submit answer' }).click();
     await expect(
-      page.getByText('Your choice was recorded for this question.', {
-        exact: true,
-      }),
+      page
+        .getByText('Your choice was recorded for this question.', {
+          exact: true,
+        })
+        .last(),
     ).toBeVisible();
     const afterBoolean = await latestActivitySession(page);
     expect(afterBoolean.accepted).toEqual([true, false, false, false, false]);
@@ -357,9 +390,11 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
     expect(revokedAfterRetry).toContain(autoPreviewUrl);
     await page.getByRole('button', { name: 'Submit answer' }).click();
     await expect(
-      page.getByText('Your spoken response was recorded for this question.', {
-        exact: true,
-      }),
+      page
+        .getByText('Your spoken response was recorded for this question.', {
+          exact: true,
+        })
+        .last(),
     ).toBeVisible();
     const afterAudioEntry = await latestActivitySession(page);
     expect(afterAudioEntry.accepted).toEqual([true, true, false, false, false]);
@@ -381,15 +416,23 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
       'true',
     );
     await expect(
-      page.getByText('Your choice was recorded for this question.', {
+      page.getByRole('button', {
+        name: 'Question 1 of 5: Response recorded',
         exact: true,
       }),
     ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Submit answer' }),
+    ).toBeDisabled();
     await selectSlot(page, 2);
     await expect(
-      page.getByText('Your spoken response was recorded for this question.', {
+      page.getByRole('button', {
+        name: 'Question 2 of 5: Response recorded',
         exact: true,
       }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Record again' }),
     ).toBeVisible();
 
     // Clearing browser storage still resumes through the backend history endpoint.
@@ -402,7 +445,7 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
       page.getByText('2 / 5 answered', { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: 'Question 3 of 5' }),
+      page.getByRole('region', { name: 'Question 3 of 5' }),
     ).toBeVisible();
 
     await recordAndSubmit(page);
@@ -414,7 +457,15 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
       page.getByText('5 / 5 answered', { exact: true }),
     ).toBeVisible();
 
+    const finishResponsePromise = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname ===
+          `/api/v1/sessions/${firstSession.slug}/finish`,
+    );
     await page.getByRole('button', { name: 'Submit all 5 answers' }).click();
+    const finishResponse = await finishResponsePromise;
+    expect(finishResponse.ok()).toBe(true);
     const startAnother = page.getByRole('button', {
       name: 'Start another attempt',
     });
@@ -439,7 +490,7 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
     // Another attempt keeps the fixed composition and category non-repetition.
     await startAnother.click();
     await expect(
-      page.getByRole('heading', { name: 'Question 1 of 5' }),
+      page.getByRole('region', { name: 'Question 1 of 5' }),
     ).toBeVisible();
     const secondSession = await latestActivitySession(page);
     expect(secondSession.slug).not.toBe(firstSession.slug);

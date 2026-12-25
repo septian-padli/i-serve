@@ -68,7 +68,11 @@ export function createGeminiVocabFeedbackGenerator(
     sessionId: string;
     finalScore: string | null;
     items: VocabFeedbackItemSummary[];
+    signal?: AbortSignal;
   }): Promise<VocabFeedbackCallResult> => {
+    if (input.signal?.aborted) {
+      throw input.signal.reason ?? new DOMException('Aborted', 'AbortError');
+    }
     const endpoint = buildGeminiEvaluatorEndpoint(config.model, config.baseUrl);
     const timeoutMs = config.timeoutMs ?? DEFAULT_VOCAB_FEEDBACK_TIMEOUT_MS;
     const startedAt = now();
@@ -98,6 +102,10 @@ export function createGeminiVocabFeedbackGenerator(
       },
     };
 
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const signal = input.signal
+      ? AbortSignal.any([input.signal, timeoutSignal])
+      : timeoutSignal;
     let response: Response;
     try {
       response = await fetchImpl(endpoint, {
@@ -107,9 +115,12 @@ export function createGeminiVocabFeedbackGenerator(
           'x-goog-api-key': config.apiKey,
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(timeoutMs),
+        signal,
       });
     } catch (error) {
+      if (input.signal?.aborted) {
+        throw input.signal.reason ?? new DOMException('Aborted', 'AbortError');
+      }
       if (isTimeoutError(error)) {
         throw new GeminiEvaluatorError(
           'EVALUATOR_TIMEOUT',
@@ -131,7 +142,13 @@ export function createGeminiVocabFeedbackGenerator(
       );
     }
 
+    if (input.signal?.aborted) {
+      throw input.signal.reason ?? new DOMException('Aborted', 'AbortError');
+    }
     const rawText = await response.text();
+    if (input.signal?.aborted) {
+      throw input.signal.reason ?? new DOMException('Aborted', 'AbortError');
+    }
     if (
       Buffer.byteLength(rawText, 'utf8') > MAX_VOCAB_FEEDBACK_RESPONSE_BYTES
     ) {
@@ -201,6 +218,7 @@ export function createGeminiVocabFeedbackGenerator(
         typeof root.modelVersion === 'string' && root.modelVersion.length > 0
           ? root.modelVersion
           : config.model,
+      providerKind: 'live',
       providerRequestId:
         typeof root.responseId === 'string' && root.responseId.length > 0
           ? root.responseId

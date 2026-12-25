@@ -1,39 +1,52 @@
 'use client';
 
-import { cn } from '@/lib/ui/cn';
-import { cardVariants } from '@/components/ui/card';
-import { Heading } from '@/components/ui/typography';
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  AlertCircle,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  History,
+  Info,
+  LogOut,
   Mic,
+  MicOff,
   PhoneOff,
   Play,
-  Square,
-  Volume2,
+  RotateCcw,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import type {
   ScenarioPublic,
+  SessionStatus,
   UnitPublic,
   VocabAttempt,
   VocabSession,
 } from '@/contracts/dto';
+import { cn } from '@/lib/ui/cn';
+import { getUiCopy } from '@/lib/ui/i18n';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import {
+  requestMicrophoneCheck,
+  type MicReadinessStatus,
+} from '@/features/conversation/mic-check';
+import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
+import {
   ApiProblemError,
-  m02Client,
   makeIdempotencyKey,
 } from '@/features/learning-content/api-client';
 import {
   BrowserAudioRecorder,
   m05Client,
 } from '@/features/vocab-focus/api-client';
+import { SkipLink } from '@/components/layout/skip-link';
 import {
+  ActivityBadge,
   ConfirmDialog,
   ErrorState,
   LoadingState,
@@ -42,10 +55,17 @@ import {
   type PracticeVoiceState,
 } from '@/components/patterns';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Sheet } from '@/components/ui/sheet';
+import { Heading, Text } from '@/components/ui/typography';
 import { PracticeUnavailableState } from './practice-unavailable-state';
+import { usePracticeContent } from './use-practice-content';
 import { getStudentUiCopy } from './student-copy';
+import { useQueryClient } from '@tanstack/react-query';
+import { notifyStudentSessionMutation } from './student-cache';
+import { subscribeAssessmentPolling } from '@/lib/query/assessment-polling';
+import { isSignedReadUrlUsable } from '@/lib/media/signed-read-url';
+import { VocabItemPanel } from './vocab-item-panel';
 
 type VocabPhase =
   | 'ready'
@@ -67,6 +87,7 @@ const RESUMABLE_INTERACTION_STATUSES = new Set([
   'interrupted',
 ]);
 const STORAGE_KEY_PREFIX = 'iserve.student.vocab.session';
+
 function sessionStorageKey(unitSlug: string, scenarioSlug: string): string {
   return `${STORAGE_KEY_PREFIX}:${unitSlug}:${scenarioSlug}`;
 }
@@ -101,24 +122,17 @@ export function VocabFocusPractice({
   initialScenario?: ScenarioPublic | null;
 }) {
   const router = useRouter();
-  const { locale } = useProtectedSession();
+  const { locale, profile } = useProtectedSession();
+  const queryClient = useQueryClient();
+  const uiCopy = getUiCopy(locale);
   const copy = getStudentUiCopy(locale);
 
-  const [publicUnit, setPublicUnit] = React.useState<UnitPublic | null>(
-    initialUnit ?? null,
-  );
-  const [publicScenario, setPublicScenario] =
-    React.useState<ScenarioPublic | null>(initialScenario ?? null);
-  const [loadState, setLoadState] = React.useState<
-    'loading' | 'ready' | 'not_found' | 'error'
-  >(
-    initialUnit !== undefined && initialScenario !== undefined
-      ? initialUnit && initialScenario
-        ? 'ready'
-        : 'not_found'
-      : 'loading',
-  );
-  const [reloadNonce, setReloadNonce] = React.useState(0);
+  const { publicUnit, publicScenario, loadState, retry } = usePracticeContent({
+    unitSlug,
+    scenarioSlug,
+    initialUnit,
+    initialScenario,
+  });
 
   const storageKey = sessionStorageKey(unitSlug, scenarioSlug);
   const pendingCreationKey = creationStorageKey(unitSlug, scenarioSlug);
@@ -126,16 +140,23 @@ export function VocabFocusPractice({
   const [sessionData, setSessionData] = React.useState<VocabSession | null>(
     null,
   );
+  const [sessionStatus, setSessionStatus] =
+    React.useState<SessionStatus | null>(null);
   const [activePosition, setActivePosition] = React.useState<number>(1);
   const [lastAttemptByPosition, setLastAttemptByPosition] = React.useState<
     Record<number, VocabAttempt>
   >({});
   const [audioUrl, setAudioUrl] = React.useState<string | null>(null);
   const [isRecording, setIsRecording] = React.useState(false);
+  const [recordingElapsedMs, setRecordingElapsedMs] = React.useState(0);
+  const [recordingStream, setRecordingStream] =
+    React.useState<MediaStream | null>(null);
   const [isBusy, setIsBusy] = React.useState(false);
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [micNote, setMicNote] = React.useState<string | null>(null);
+  const [micStatus, setMicStatus] = React.useState<MicReadinessStatus>('idle');
   const [cancelDialogOpen, setCancelDialogOpen] = React.useState(false);
+  const [infoSheetOpen, setInfoSheetOpen] = React.useState(false);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [recoveryState, setRecoveryState] = React.useState<
     'checking' | 'done' | 'error'
@@ -145,27 +166,26 @@ export function VocabFocusPractice({
   const etagRef = React.useRef<string | null>(null);
   const recorderRef = React.useRef<BrowserAudioRecorder | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const playbackInFlightRef = React.useRef(false);
   const previewUrlRef = React.useRef<string | null>(null);
   const pendingAnswerRef = React.useRef<{
     position: number;
     key: string;
     blob: Blob;
   } | null>(null);
-  const pollTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pollRunRef = React.useRef(0);
+  const pollStopRef = React.useRef<(() => void) | null>(null);
 
   const clearPollTimer = React.useCallback(() => {
-    pollRunRef.current += 1;
-    if (pollTimerRef.current !== null) {
-      clearTimeout(pollTimerRef.current);
-      pollTimerRef.current = null;
-    }
+    pollStopRef.current?.();
+    pollStopRef.current = null;
   }, []);
 
   const releaseRecording = React.useCallback(() => {
     recorderRef.current?.cleanup();
     recorderRef.current = null;
     setIsRecording(false);
+    setRecordingStream(null);
+    setRecordingElapsedMs(0);
     pendingAnswerRef.current = null;
     if (previewUrlRef.current !== null) {
       globalThis.URL?.revokeObjectURL(previewUrlRef.current);
@@ -175,42 +195,13 @@ export function VocabFocusPractice({
   }, []);
 
   React.useEffect(() => {
-    if (initialUnit !== undefined && initialScenario !== undefined) {
-      return;
-    }
-
-    let cancelled = false;
-    async function loadContent() {
-      setLoadState('loading');
-      try {
-        const [unitData, scenarioData] = await Promise.all([
-          m02Client.getPublicUnit(unitSlug),
-          m02Client.getPublicScenario(unitSlug, scenarioSlug),
-        ]);
-        if (cancelled) return;
-        setPublicUnit(unitData);
-        setPublicScenario(scenarioData);
-        setLoadState('ready');
-      } catch (err) {
-        if (cancelled) return;
-        if (
-          err instanceof ApiProblemError &&
-          (err.status === 404 || err.status === 400)
-        ) {
-          setPublicUnit(null);
-          setPublicScenario(null);
-          setLoadState('not_found');
-        } else {
-          setLoadState('error');
-        }
-      }
-    }
-
-    void loadContent();
-    return () => {
-      cancelled = true;
-    };
-  }, [unitSlug, scenarioSlug, initialUnit, initialScenario, reloadNonce]);
+    if (!isRecording) return;
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      setRecordingElapsedMs(Date.now() - startedAt);
+    }, 100);
+    return () => clearInterval(timer);
+  }, [isRecording]);
 
   React.useEffect(() => {
     return () => {
@@ -224,6 +215,25 @@ export function VocabFocusPractice({
       }
     };
   }, [clearPollTimer]);
+
+  React.useEffect(() => {
+    if (!actionError) return;
+    toast.error(copy.practice.stateErrorTitle, {
+      id: `vocab-action-error-${actionError}`,
+      description: actionError,
+    });
+  }, [actionError, copy.practice.stateErrorTitle]);
+
+  React.useEffect(() => {
+    if (!micNote) return;
+    toast.warning(
+      locale === 'id' ? 'Rekaman mikrofon' : 'Microphone recording',
+      {
+        id: `vocab-mic-note-${micNote}`,
+        description: micNote,
+      },
+    );
+  }, [micNote, locale]);
 
   React.useEffect(() => {
     if (loadState !== 'ready') return;
@@ -244,6 +254,7 @@ export function VocabFocusPractice({
       const status = data.summary.status.interactionStatus;
       etagRef.current = etag;
       setSessionData(data);
+      setSessionStatus(data.summary.status);
       if (RESUMABLE_INTERACTION_STATUSES.has(status)) {
         setActivePosition(data.progress.currentPosition ?? 1);
         const latest = new Map<number, VocabAttempt>();
@@ -256,6 +267,10 @@ export function VocabFocusPractice({
         setLastAttemptByPosition(Object.fromEntries(latest));
         writeStoredValue(storageKey, data.summary.status.sessionSlug);
         setPhase('active');
+        toast.info(copy.activity.resumeNoticeTitle, {
+          id: `vocab-resume-${data.summary.status.sessionSlug}`,
+          description: copy.activity.resumeNoticeBody,
+        });
       } else if (status === 'finished') {
         writeStoredValue(storageKey, null);
         setPhase('completed');
@@ -337,18 +352,12 @@ export function VocabFocusPractice({
   if (loadState === 'loading') {
     return (
       <PracticeFrame
-        title={copy.vocab.title}
+        title={copy.common.activityNames.vocab_focus}
+        activityType="vocab_focus"
         locale={locale}
         onExit={() =>
           router.push(localeHref(`/app/learning/${unitSlug}`, locale))
         }
-        confirmExit={false}
-        layout="centered"
-        voiceState={{
-          status: 'processing',
-          label: copy.vocab.title,
-          detail: copy.learning.loadingLabel,
-        }}
       >
         <LoadingState label={copy.learning.loadingLabel} />
       </PracticeFrame>
@@ -358,23 +367,18 @@ export function VocabFocusPractice({
   if (loadState === 'error') {
     return (
       <PracticeFrame
-        title={copy.vocab.title}
+        title={copy.common.activityNames.vocab_focus}
+        activityType="vocab_focus"
         locale={locale}
         onExit={() =>
           router.push(localeHref(`/app/learning/${unitSlug}`, locale))
         }
-        confirmExit={false}
-        layout="centered"
-        voiceState={{
-          status: 'error',
-          label: copy.learning.errorTitle,
-          detail: copy.learning.errorDescription,
-        }}
       >
         <ErrorState
           title={copy.learning.errorTitle}
           description={copy.learning.errorDescription}
-          onRetry={() => setReloadNonce((n) => n + 1)}
+          onRetry={retry}
+          locale={locale}
         />
       </PracticeFrame>
     );
@@ -388,6 +392,7 @@ export function VocabFocusPractice({
         hasPublishedUnit={Boolean(publicUnit)}
         reason={copy.practice.unavailableScenario}
         locale={locale}
+        activityType="vocab_focus"
       />
     );
   }
@@ -403,6 +408,7 @@ export function VocabFocusPractice({
         hasPublishedUnit
         reason={copy.practice.unavailableActivity}
         locale={locale}
+        activityType="vocab_focus"
       />
     );
   }
@@ -412,6 +418,8 @@ export function VocabFocusPractice({
     sessionData?.progress.targetItemCount ?? Math.max(1, items.length);
   const currentItem =
     items.find((item) => item.position === activePosition) ?? items[0] ?? null;
+  const isCurrentItemTerminal =
+    currentItem !== null && TERMINAL_ITEM_STATUSES.has(currentItem.status);
   const resolvedCount = items.filter((item) =>
     TERMINAL_ITEM_STATUSES.has(item.status),
   ).length;
@@ -434,6 +442,13 @@ export function VocabFocusPractice({
     replayLimit !== null &&
     currentItem.playedCount >= replayLimit + 1;
 
+  const cleanUnitTitle = splitSyntheticTitle(publicUnit.title);
+  const scenarioSummary =
+    publicScenario.context.brief ??
+    publicScenario.summary ??
+    publicScenario.context.setting ??
+    '';
+
   const voiceState: PracticeVoiceState = (() => {
     switch (phase) {
       case 'ready':
@@ -446,7 +461,7 @@ export function VocabFocusPractice({
         return {
           status: isRecording
             ? 'listening'
-            : currentItem && TERMINAL_ITEM_STATUSES.has(currentItem.status)
+            : isCurrentItemTerminal
               ? 'finished'
               : currentItem?.status === 'in_progress'
                 ? 'interrupted'
@@ -482,6 +497,7 @@ export function VocabFocusPractice({
     const { data, etag } = await m05Client.getVocabSession(slug);
     if (etag) etagRef.current = etag;
     setSessionData(data);
+    setSessionStatus(data.summary.status);
     const latest = new Map<number, VocabAttempt>();
     for (const attempt of data.attempts) {
       const previous = latest.get(attempt.position);
@@ -490,6 +506,12 @@ export function VocabFocusPractice({
       }
     }
     setLastAttemptByPosition(Object.fromEntries(latest));
+  };
+
+  const handleMicCheck = async () => {
+    setMicStatus('checking');
+    const result = await requestMicrophoneCheck();
+    setMicStatus(result.status);
   };
 
   const handleStart = async () => {
@@ -514,6 +536,7 @@ export function VocabFocusPractice({
       );
       etagRef.current = etag;
       setSessionData(data);
+      setSessionStatus(data.summary.status);
       setActivePosition(data.progress.currentPosition ?? 1);
       writeStoredValue(storageKey, data.summary.status.sessionSlug);
       writeStoredValue(pendingCreationKey, null);
@@ -536,6 +559,8 @@ export function VocabFocusPractice({
 
   const handlePlayReferenceAudio = async () => {
     if (!sessionSlug || !etagRef.current || !currentItem) return;
+    if (playbackInFlightRef.current) return;
+    playbackInFlightRef.current = true;
     setActionError(null);
     setIsBusy(true);
     try {
@@ -545,12 +570,24 @@ export function VocabFocusPractice({
         etagRef.current,
       );
       if (etag) etagRef.current = etag;
+      if (
+        !isSignedReadUrlUsable({
+          url: data.url,
+          expiresAt: data.expiresAt,
+        })
+      ) {
+        setAudioUrl(null);
+        setActionError(copy.activity.playbackErrorBody);
+        return;
+      }
       setAudioUrl(data.url);
       await refreshSession(sessionSlug);
       if (audioRef.current) {
-        audioRef.current.src = data.url;
+        if (audioRef.current.getAttribute('src') !== data.url) {
+          audioRef.current.src = data.url;
+        }
         void audioRef.current.play().catch(() => {
-          // Autoplay may be blocked; user can use native audio controls.
+          // Autoplay may be blocked; user can use AudioPlayer controls.
         });
       }
     } catch (err) {
@@ -563,10 +600,10 @@ export function VocabFocusPractice({
         );
       }
     } finally {
+      playbackInFlightRef.current = false;
       setIsBusy(false);
     }
   };
-
   const submitRecordedAnswer = async () => {
     const pending = pendingAnswerRef.current;
     if (
@@ -593,6 +630,17 @@ export function VocabFocusPractice({
         ...prev,
         [currentItem.position]: data,
       }));
+      if (data.status === 'assessed' && data.meetsThreshold) {
+        const detail = data.feedback ?? copy.vocab.passMarkerBody;
+        const scoreSuffix =
+          data.itemScore !== null
+            ? ` (${copy.vocab.scoreLabel}: ${data.itemScore})`
+            : '';
+        toast.success(copy.vocab.passMarkerTitle, {
+          id: `vocab-pass-${sessionSlug}-${currentItem.position}-${data.submissionNo}`,
+          description: `${detail}${scoreSuffix}`,
+        });
+      }
       releaseRecording();
       await refreshSession(sessionSlug);
     } catch (err) {
@@ -630,12 +678,7 @@ export function VocabFocusPractice({
   };
 
   const handleStartRecording = async () => {
-    if (
-      isBusy ||
-      isRecording ||
-      !currentItem ||
-      TERMINAL_ITEM_STATUSES.has(currentItem.status)
-    ) {
+    if (isBusy || isRecording || !currentItem || isCurrentItemTerminal) {
       return;
     }
     setActionError(null);
@@ -649,6 +692,8 @@ export function VocabFocusPractice({
       setMicNote(copy.vocab.recordingUnavailable);
       return;
     }
+    setRecordingStream(recorder.activeStream);
+    setRecordingElapsedMs(0);
     setIsRecording(true);
   };
 
@@ -656,6 +701,8 @@ export function VocabFocusPractice({
     const recorder = recorderRef.current;
     if (!recorder) return;
     setIsRecording(false);
+    setRecordingStream(null);
+    setRecordingElapsedMs(0);
     try {
       const blob = await recorder.stop();
       if (recorder.lastError || blob.size <= 0) {
@@ -692,41 +739,31 @@ export function VocabFocusPractice({
     void handleStartRecording();
   };
 
-  const pollAssessmentUntilTerminal = async (
+  const pollAssessmentUntilTerminal = (
     slug: string,
     initialDelayMs: number,
   ) => {
-    const runId = ++pollRunRef.current;
-    let delayMs = Math.max(500, initialDelayMs);
-
-    while (pollRunRef.current === runId) {
-      await new Promise<void>((resolve) => {
-        pollTimerRef.current = setTimeout(resolve, delayMs);
-      });
-      if (pollRunRef.current !== runId) return;
-
-      try {
-        const { data, etag } = await m05Client.getSessionStatus(slug);
-        if (pollRunRef.current !== runId) return;
+    clearPollTimer();
+    pollStopRef.current = subscribeAssessmentPolling({
+      scope: { profileSlug: profile.slug, role: 'student' },
+      sessionSlug: slug,
+      initialDelayMs: Math.max(500, initialDelayMs),
+      fetchStatus: (signal) => m05Client.getSessionStatus(slug, { signal }),
+      onStatus: (data, etag) => {
         if (etag) etagRef.current = etag;
-
-        const terminal =
-          data.assessmentStatus !== null &&
-          data.assessmentStatus !== 'pending' &&
-          data.assessmentStatus !== 'processing';
-        if (terminal) {
-          setPhase('completed');
-          return;
-        }
-        delayMs = Math.max(800, data.pollAfterMs ?? 1500);
-      } catch (err) {
-        if (pollRunRef.current !== runId) return;
+        setSessionStatus(data);
+      },
+      onTerminal: () => {
+        notifyStudentSessionMutation(queryClient, profile.slug, slug);
+        setPhase('completed');
+      },
+      onError: (err, retryable) => {
+        if (retryable) return;
         setActionError(
           err instanceof Error ? err.message : copy.practice.stateErrorTitle,
         );
-        return;
-      }
-    }
+      },
+    });
   };
 
   const handleFinishSession = async () => {
@@ -740,6 +777,8 @@ export function VocabFocusPractice({
         etagRef.current,
       );
       if (etag) etagRef.current = etag;
+      setSessionStatus(data);
+      notifyStudentSessionMutation(queryClient, profile.slug, sessionSlug);
 
       const terminal =
         data.assessmentStatus !== null &&
@@ -747,6 +786,7 @@ export function VocabFocusPractice({
         data.assessmentStatus !== 'processing';
 
       if (terminal) {
+        writeStoredValue(storageKey, null);
         setPhase('completed');
       } else {
         setPhase('assessment-pending');
@@ -773,11 +813,13 @@ export function VocabFocusPractice({
     setActionError(null);
     setIsBusy(true);
     try {
-      const { etag } = await m05Client.cancelSession(
+      const { data, etag } = await m05Client.cancelSession(
         sessionSlug,
         etagRef.current,
       );
       if (etag) etagRef.current = etag;
+      setSessionStatus(data);
+      notifyStudentSessionMutation(queryClient, profile.slug, sessionSlug);
       writeStoredValue(storageKey, null);
       setPhase('cancelled');
     } catch (err) {
@@ -793,390 +835,775 @@ export function VocabFocusPractice({
     clearPollTimer();
     releaseRecording();
     // Preserve the authoritative session so the student can resume it.
+    if (phase === 'active') {
+      toast.info(copy.vocab.sessionSavedTitle, {
+        id: `vocab-saved-${sessionSlug ?? scenarioSlug}`,
+        description: copy.vocab.sessionSavedBody,
+      });
+    }
     router.push(localeHref(`/app/learning/${publicUnit.slug}`, locale));
   };
 
-  const scenarioSummary =
-    typeof publicScenario.context.brief === 'string'
-      ? publicScenario.context.brief
-      : (publicScenario.summary ?? '');
+  const isPositionReachable = (position: number) => {
+    const item = items.find((entry) => entry.position === position);
+    if (!item) return false;
+    if (TERMINAL_ITEM_STATUSES.has(item.status)) return true;
+    if (position === activePosition) return true;
+    const prev = items.find((entry) => entry.position === position - 1);
+    return !prev || TERMINAL_ITEM_STATUSES.has(prev.status);
+  };
+
+  const changePosition = (position: number) => {
+    if (isBusy || isRecording || position === activePosition) return;
+    if (!isPositionReachable(position)) return;
+    releaseRecording();
+    setAudioUrl(null);
+    setActionError(null);
+    setMicNote(null);
+    setActivePosition(position);
+  };
+
+  const micMessage =
+    micStatus === 'checking'
+      ? copy.conversation.detail.micChecking
+      : micStatus === 'ready'
+        ? copy.conversation.detail.micReady
+        : micStatus === 'denied'
+          ? copy.conversation.detail.micDenied
+          : micStatus === 'unsupported'
+            ? copy.conversation.detail.micUnsupported
+            : copy.conversation.detail.micPrompt;
+  const MicIcon =
+    micStatus === 'ready'
+      ? CheckCircle2
+      : micStatus === 'denied'
+        ? MicOff
+        : micStatus === 'unsupported'
+          ? AlertCircle
+          : Mic;
+
+  const isSummaryPhase =
+    phase === 'finishing' ||
+    phase === 'assessment-pending' ||
+    phase === 'completed' ||
+    phase === 'cancelled';
+
+  if (phase === 'active' && sessionData && currentItem) {
+    const canGoNext =
+      activePosition < items.length && !isRecording && isCurrentItemTerminal;
+
+    return (
+      <div className="application-surface relative flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
+        <SkipLink label={uiCopy.actions.skipToContent} />
+
+        {/* Compact Studio Header matching Meet the Guest & Catch the Point */}
+        <header className="shrink-0 border-b border-border/60 bg-card/85 px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-md sm:px-6">
+          <div className="mx-auto flex w-full max-w-5xl flex-col gap-2">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <Heading
+                  as="h1"
+                  role="subsection"
+                  className="min-w-0 truncate text-base font-semibold leading-snug tracking-tight sm:text-lg"
+                >
+                  {publicScenario.title}
+                </Heading>
+                <ActivityBadge
+                  activityType="vocab_focus"
+                  size="sm"
+                  className="hidden shrink-0 sm:inline-flex"
+                >
+                  {copy.common.activityNames.vocab_focus}
+                </ActivityBadge>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={copy.vocab.exitLabel}
+                onClick={handleExit}
+                className="w-11 shrink-0 gap-1.5 px-0 sm:w-auto sm:px-3"
+              >
+                <LogOut className="size-4" aria-hidden="true" />
+                <span className="hidden sm:inline">{copy.vocab.exitLabel}</span>
+              </Button>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <nav
+                aria-label={copy.vocab.progressLabel(
+                  resolvedCount,
+                  targetCount,
+                )}
+                className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto px-1 py-1.5"
+              >
+                <span className="hidden shrink-0 rounded-full border border-border/70 bg-muted/70 px-2.5 py-1 text-xs font-semibold tabular-nums text-foreground md:inline-flex">
+                  {copy.vocab.progressLabel(resolvedCount, targetCount)}
+                </span>
+                <ol className="flex items-center gap-1.5">
+                  {items.map((item) => {
+                    const selected = activePosition === item.position;
+                    const reachable = isPositionReachable(item.position);
+                    const statusLabel =
+                      copy.vocab.itemStatusLabels[item.status];
+                    return (
+                      <li key={item.position} className="shrink-0">
+                        <button
+                          type="button"
+                          aria-current={selected ? 'step' : undefined}
+                          aria-label={`${copy.vocab.itemHeading(item.position, items.length)}: ${statusLabel}`}
+                          disabled={!reachable || isRecording || isBusy}
+                          onClick={() => changePosition(item.position)}
+                          className={cn(
+                            'inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold tabular-nums transition-colors',
+                            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                            'disabled:cursor-not-allowed disabled:opacity-60',
+                            selected
+                              ? 'border-[var(--activity-vocab-ink)] bg-[var(--activity-vocab-soft)] text-[var(--activity-vocab-ink)]'
+                              : item.status === 'passed'
+                                ? 'border-success/35 bg-success-subtle text-success-subtle-foreground'
+                                : item.status === 'exhausted' ||
+                                    item.status === 'failed'
+                                  ? 'border-warning/35 bg-warning-subtle text-warning-subtle-foreground'
+                                  : item.status === 'in_progress'
+                                    ? 'border-[var(--activity-vocab-line)] bg-[var(--activity-vocab-soft)]/45 text-[var(--activity-vocab-ink)]'
+                                    : 'border-border bg-background/70 text-muted-foreground hover:bg-muted hover:text-foreground',
+                          )}
+                        >
+                          {item.status === 'passed' ? (
+                            <Check
+                              className="size-3 shrink-0"
+                              aria-hidden="true"
+                            />
+                          ) : item.status === 'exhausted' ||
+                            item.status === 'failed' ? (
+                            <AlertCircle
+                              className="size-3 shrink-0"
+                              aria-hidden="true"
+                            />
+                          ) : item.status === 'in_progress' ? (
+                            <RotateCcw
+                              className="size-3 shrink-0"
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                          <span>{item.position}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </nav>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={copy.vocab.rulesSheetTitle}
+                onClick={() => setInfoSheetOpen(true)}
+                className="w-11 shrink-0 gap-1.5 border-[var(--activity-vocab-line)] bg-[var(--activity-vocab-soft)]/40 px-0 text-[var(--activity-vocab-ink)] hover:bg-[var(--activity-vocab-soft)] sm:w-auto sm:px-3"
+              >
+                <Info className="size-4" aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {copy.vocab.rulesSheetTitle}
+                </span>
+              </Button>
+            </div>
+          </div>
+        </header>
+
+        {/* Main Focus Stage */}
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="relative min-h-0 flex-1 overflow-y-auto px-3 py-4 outline-none sm:px-6 sm:py-6"
+        >
+          <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
+            <VocabItemPanel
+              item={currentItem}
+              totalItems={items.length}
+              currentAttempt={currentAttempt}
+              copy={copy}
+              locale={locale}
+              isBusy={isBusy}
+              isRecording={isRecording}
+              isItemTerminal={isCurrentItemTerminal}
+              audioUrl={audioUrl}
+              previewUrl={previewUrl}
+              replayLimit={replayLimit}
+              playbackExhausted={playbackExhausted}
+              recordingElapsedMs={recordingElapsedMs}
+              recordingStream={recordingStream}
+              onPlayReferenceAudio={() => void handlePlayReferenceAudio()}
+              onStartRecording={() => void handleStartRecording()}
+              onStopRecording={() => void handleStopRecording()}
+              onRecordAgain={handleRecordAgain}
+              onSubmitRecording={() => void submitRecordedAnswer()}
+              audioRef={audioRef}
+            />
+          </div>
+        </main>
+
+        {/* Floating Action Dock matching Meet the Guest & Catch the Point */}
+        <div className="shrink-0 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2">
+          <div
+            role="group"
+            aria-label={copy.vocab.progressLabel(resolvedCount, targetCount)}
+            className="mx-auto grid w-full max-w-md grid-cols-2 items-center gap-2.5 rounded-[var(--radius-panel)] border border-border/70 bg-card/90 p-2.5 shadow-[var(--shadow-raised)] backdrop-blur-md sm:flex sm:w-fit sm:max-w-full sm:flex-wrap sm:justify-center sm:gap-3 sm:rounded-full sm:px-3 sm:py-2"
+          >
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={activePosition <= 1 || isRecording || isBusy}
+              onClick={() => changePosition(Math.max(1, activePosition - 1))}
+              className={cn(
+                'w-full sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4',
+                !canGoNext && 'col-span-2 sm:col-span-1',
+              )}
+            >
+              <ChevronLeft className="size-4" aria-hidden="true" />
+              <span className="sm:hidden">
+                {uiCopy.patterns.pagination.previous}
+              </span>
+              <span className="hidden sm:inline">
+                {copy.vocab.previousItemAction}
+              </span>
+            </Button>
+
+            {canGoNext ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={isBusy}
+                onClick={() =>
+                  changePosition(Math.min(items.length, activePosition + 1))
+                }
+                className="w-full sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4"
+              >
+                <span className="sm:hidden">
+                  {uiCopy.patterns.pagination.next}
+                </span>
+                <span className="hidden sm:inline">
+                  {copy.vocab.nextItemAction}
+                </span>
+                <ChevronRight className="size-4" aria-hidden="true" />
+              </Button>
+            ) : null}
+
+            {allResolved ? (
+              <Button
+                type="button"
+                size="xs"
+                tone="vocab-focus"
+                disabled={isBusy || isRecording}
+                onClick={() => void handleFinishSession()}
+                className="col-span-2 w-full sm:col-span-1 sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4"
+              >
+                <CheckCircle2 className="size-4" aria-hidden="true" />
+                <span>{copy.vocab.finishAction}</span>
+              </Button>
+            ) : null}
+
+            <Button
+              type="button"
+              variant="destructive"
+              size="xs"
+              onClick={() => setCancelDialogOpen(true)}
+              className="col-span-2 w-full sm:col-span-1 sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4"
+            >
+              <PhoneOff className="size-4" aria-hidden="true" />
+              <span className="sm:hidden">{copy.vocab.cancelCompactLabel}</span>
+              <span className="hidden sm:inline">
+                {copy.practice.cancelSessionAction}
+              </span>
+            </Button>
+          </div>
+        </div>
+
+        {/* Side Sheet for Scenario Context & Rules */}
+        <Sheet
+          open={infoSheetOpen}
+          onOpenChange={setInfoSheetOpen}
+          side="right"
+          title={copy.vocab.rulesSheetTitle}
+          description={cleanUnitTitle}
+          closeLabel={uiCopy.actions.close}
+          className="w-[min(23rem,90vw)]"
+        >
+          <dl className="space-y-5 text-sm">
+            {scenarioSummary ? (
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {copy.conversation.contextSummaryLabel}
+                </dt>
+                <dd className="mt-1.5 text-pretty leading-relaxed text-foreground">
+                  {scenarioSummary}
+                </dd>
+              </div>
+            ) : null}
+
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {copy.vocab.structureTitle}
+              </dt>
+              <dd className="mt-2">
+                <ol className="space-y-2">
+                  {copy.vocab.structureItems.map((line, index) => (
+                    <li
+                      key={line}
+                      className="flex items-start gap-2.5 text-pretty leading-relaxed text-foreground"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-[var(--activity-vocab-line)] bg-[var(--activity-vocab-soft)] text-[11px] font-semibold tabular-nums text-[var(--activity-vocab-ink)]"
+                      >
+                        {index + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 text-xs leading-relaxed">
+                        {line}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </dd>
+            </div>
+
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {copy.vocab.policyNoticeTitle}
+              </dt>
+              <dd className="mt-2">
+                <div className="flex items-center gap-2 rounded-lg border border-border/70 bg-muted/40 px-3 py-2 text-xs font-medium text-foreground">
+                  <Clock
+                    className="size-3.5 shrink-0 text-[var(--activity-vocab-ink)]"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {replayLimit !== null
+                      ? copy.vocab.rulesReplayLimit(replayLimit + 1)
+                      : copy.vocab.rulesNoReplayLimit}
+                  </span>
+                </div>
+              </dd>
+            </div>
+          </dl>
+        </Sheet>
+
+        <ConfirmDialog
+          open={cancelDialogOpen}
+          onOpenChange={setCancelDialogOpen}
+          title={copy.practice.cancelConfirmTitle}
+          description={copy.practice.cancelConfirmDescription}
+          confirmLabel={copy.practice.cancelConfirmAction}
+          cancelLabel={copy.practice.stayAction}
+          variant="destructive"
+          locale={locale}
+          onConfirm={() => void handleCancelConfirm()}
+        />
+      </div>
+    );
+  }
+
+  if (isSummaryPhase) {
+    const isCancelled = phase === 'cancelled';
+    const isCompleted = phase === 'completed';
+    const assessmentStatus = sessionStatus?.assessmentStatus ?? null;
+    const totalCount = items.length > 0 ? items.length : targetCount;
+    const isFullSubmission = totalCount > 0 && resolvedCount >= totalCount;
+
+    const summaryTitle = isCancelled
+      ? copy.practice.sessionCancelledTitle
+      : copy.vocab.completedTitle;
+
+    const summaryBody = isCancelled
+      ? copy.vocab.cancelledBody
+      : isCompleted && assessmentStatus
+        ? copy.common.assessmentStatuses[assessmentStatus]
+        : isFullSubmission
+          ? copy.vocab.completedAllBody
+          : copy.vocab.completedEarlyBody(resolvedCount, totalCount);
+
+    const segmentItems = Array.from({ length: totalCount }, (_, index) => {
+      const slot = items.find((item) => item.position === index + 1);
+      return slot?.status ?? (index < resolvedCount ? 'passed' : 'pending');
+    });
+
+    const timelineSteps = [
+      {
+        key: 'submitted',
+        state: 'done' as const,
+        title: copy.vocab.summarySteps.submittedTitle,
+        detail: copy.vocab.summarySteps.submittedDetail(
+          resolvedCount,
+          totalCount,
+        ),
+      },
+      {
+        key: 'evaluating',
+        state: isCompleted ? ('done' as const) : ('active' as const),
+        title: copy.vocab.summarySteps.evaluatingTitle,
+        detail: isCompleted
+          ? assessmentStatus
+            ? copy.common.assessmentStatuses[assessmentStatus]
+            : copy.conversation.statusLabels.finished
+          : copy.vocab.summarySteps.evaluatingDetail,
+      },
+      {
+        key: 'result',
+        state: isCompleted ? ('done' as const) : ('upcoming' as const),
+        title: copy.vocab.summarySteps.resultTitle,
+        detail: copy.vocab.summarySteps.resultDetail,
+      },
+    ];
+
+    return (
+      <div className="application-surface relative flex h-dvh max-h-screen w-full flex-col overflow-hidden bg-background text-foreground">
+        <SkipLink label={uiCopy.actions.skipToContent} />
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex min-h-0 flex-1 items-center justify-center px-4 py-3 outline-none sm:py-4"
+        >
+          <div className="max-h-full w-full max-w-md overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card shadow-[var(--shadow-raised)]">
+            <div
+              className={cn(
+                'flex flex-col items-center border-b border-border/60 px-5 py-4 text-center sm:px-6 sm:py-5',
+                isCancelled
+                  ? 'bg-warning-subtle/35'
+                  : 'bg-[var(--activity-vocab-soft)]/35',
+              )}
+            >
+              <Heading
+                as="h1"
+                role="section"
+                className="text-balance text-xl font-bold tracking-tight sm:text-2xl"
+              >
+                {summaryTitle}
+              </Heading>
+              <Text role="supporting" className="mt-1.5 max-w-sm">
+                {summaryBody}
+              </Text>
+            </div>
+
+            <div className="space-y-3 p-4 sm:p-5">
+              <div className="rounded-[var(--radius-card)] border border-border/70 bg-muted/35 p-3.5">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {cleanUnitTitle}
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold leading-snug text-foreground">
+                    {publicScenario.title}
+                  </p>
+                </div>
+
+                <div className="my-2.5 h-px bg-border/60" />
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {copy.common.activityNames.vocab_focus}
+                  </span>
+                  <span className="text-sm font-bold tabular-nums text-foreground">
+                    {resolvedCount} / {totalCount}
+                  </span>
+                </div>
+
+                <div
+                  className="mt-2 grid gap-1.5"
+                  style={{
+                    gridTemplateColumns: `repeat(${Math.max(1, totalCount)}, minmax(0, 1fr))`,
+                  }}
+                  role="img"
+                  aria-label={`${resolvedCount} / ${totalCount}`}
+                >
+                  {segmentItems.map((status, index) => (
+                    <span
+                      key={index}
+                      className={cn(
+                        'h-1.5 rounded-full transition-colors',
+                        status === 'passed'
+                          ? isCancelled
+                            ? 'bg-warning'
+                            : 'bg-success'
+                          : status === 'exhausted'
+                            ? 'bg-warning'
+                            : status === 'failed'
+                              ? 'bg-destructive'
+                              : status === 'skipped'
+                                ? 'bg-[var(--activity-vocab-ink)]'
+                                : 'bg-border/70',
+                      )}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {!isCancelled ? (
+                <ol className="space-y-2.5 rounded-[var(--radius-card)] border border-border/70 bg-background/40 p-3.5">
+                  {timelineSteps.map((step, index) => {
+                    const isLast = index === timelineSteps.length - 1;
+                    return (
+                      <li
+                        key={step.key}
+                        className="relative flex items-start gap-3"
+                      >
+                        {!isLast ? (
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              'absolute bottom-[-10px] left-[11px] top-6 w-px',
+                              step.state === 'done'
+                                ? 'bg-[var(--activity-vocab-line)]'
+                                : 'bg-border/70',
+                            )}
+                          />
+                        ) : null}
+
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'relative mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border',
+                            step.state === 'done' &&
+                              'border-[var(--activity-vocab-line)] bg-[var(--activity-vocab-soft)] text-[var(--activity-vocab-ink)]',
+                            step.state === 'active' &&
+                              'border-warning/40 bg-warning-subtle text-warning',
+                            step.state === 'upcoming' &&
+                              'border-border bg-muted/50 text-muted-foreground',
+                          )}
+                        >
+                          {step.state === 'done' ? (
+                            <Check className="size-3.5" />
+                          ) : step.state === 'active' ? (
+                            <Clock className="size-3.5" />
+                          ) : (
+                            <span className="size-1.5 rounded-full bg-current" />
+                          )}
+                        </span>
+
+                        <div className="min-w-0">
+                          <p
+                            className={cn(
+                              'text-xs font-semibold leading-tight',
+                              step.state === 'upcoming'
+                                ? 'text-muted-foreground'
+                                : 'text-foreground',
+                            )}
+                          >
+                            {step.title}
+                          </p>
+                          <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+                            {step.detail}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : null}
+
+              <div className="flex flex-col gap-2 pt-1">
+                {sessionSlug ? (
+                  <Button asChild tone="vocab-focus" className="w-full">
+                    <Link
+                      href={localeHref(`/app/history/${sessionSlug}`, locale)}
+                    >
+                      <History className="size-4" aria-hidden="true" />
+                      <span>{copy.practice.viewSessionRecord}</span>
+                    </Link>
+                  </Button>
+                ) : null}
+
+                <div className="flex flex-col gap-2 sm:grid sm:grid-cols-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={isBusy}
+                    onClick={() => void handleStart()}
+                  >
+                    <RotateCcw className="size-4" aria-hidden="true" />
+                    <span>{copy.practice.startNewAttempt}</span>
+                  </Button>
+
+                  <Button asChild variant="ghost" className="w-full">
+                    <Link
+                      href={localeHref(
+                        `/app/learning/${publicUnit.slug}`,
+                        locale,
+                      )}
+                    >
+                      <span>{copy.practice.returnToUnit}</span>
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <PracticeFrame
       title={copy.common.activityNames.vocab_focus}
-      subtitle={publicUnit.title}
-      progressLabel={copy.vocab.progressLabel(
-        sessionData ? resolvedCount : 0,
-        targetCount,
-      )}
+      subtitle={cleanUnitTitle}
+      activityType="vocab_focus"
+      progressLabel={undefined}
       locale={locale}
       onExit={handleExit}
-      confirmExit={phase === 'active'}
+      confirmExit={false}
       layout="centered"
       voiceState={voiceState}
-      controls={
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {phase === 'ready' ? (
-            recoveryState === 'error' ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isBusy}
-                onClick={() => setRecoveryNonce((value) => value + 1)}
-              >
-                <span>{copy.activity.recoveryRetryAction}</span>
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                disabled={isBusy || recoveryState !== 'done'}
-                onClick={() => void handleStart()}
-              >
-                <Play className="size-4" aria-hidden="true" />
-                <span>{copy.vocab.startAction}</span>
-              </Button>
-            )
-          ) : null}
-
-          {phase === 'active' ? (
-            <>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={activePosition <= 1 || isRecording}
-                  onClick={() => {
-                    releaseRecording();
-                    setAudioUrl(null);
-                    setActivePosition((prev) => Math.max(1, prev - 1));
-                  }}
-                >
-                  <ChevronLeft className="size-4" aria-hidden="true" />
-                  <span>{copy.vocab.previousItemAction}</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={
-                    activePosition >= items.length ||
-                    isRecording ||
-                    !currentItem ||
-                    !TERMINAL_ITEM_STATUSES.has(currentItem.status)
-                  }
-                  onClick={() => {
-                    releaseRecording();
-                    setAudioUrl(null);
-                    setActivePosition((prev) =>
-                      Math.min(items.length, prev + 1),
-                    );
-                  }}
-                >
-                  <span>{copy.vocab.nextItemAction}</span>
-                  <ChevronRight className="size-4" aria-hidden="true" />
-                </Button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                {allResolved ? (
-                  <Button
-                    type="button"
-                    disabled={isBusy || isRecording}
-                    onClick={() => void handleFinishSession()}
-                  >
-                    <CheckCircle2 className="size-4" aria-hidden="true" />
-                    <span>{copy.vocab.finishAction}</span>
-                  </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="text-destructive hover:bg-destructive-subtle hover:text-destructive-subtle-foreground"
-                  onClick={() => setCancelDialogOpen(true)}
-                >
-                  <PhoneOff className="size-4" aria-hidden="true" />
-                  <span>{copy.practice.cancelSessionAction}</span>
-                </Button>
-              </div>
-            </>
-          ) : null}
-
-          {phase === 'assessment-pending' ||
-          phase === 'completed' ||
-          phase === 'cancelled' ? (
-            <div className="flex flex-wrap items-center gap-2.5">
-              {sessionSlug ? (
-                <Button asChild>
-                  <Link
-                    href={localeHref(`/app/history/${sessionSlug}`, locale)}
-                  >
-                    <span>{copy.practice.viewSessionRecord}</span>
-                  </Link>
-                </Button>
-              ) : null}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void handleStart()}
-              >
-                <span>{copy.practice.startNewAttempt}</span>
-              </Button>
-              <Button asChild variant="ghost">
-                <Link
-                  href={localeHref(`/app/learning/${publicUnit.slug}`, locale)}
-                >
-                  <span>{copy.practice.returnToUnit}</span>
-                </Link>
-              </Button>
-            </div>
-          ) : null}
+      headerSlot={
+        <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center gap-2.5">
+          <Heading
+            as="h1"
+            role="page"
+            className="max-w-4xl text-balance text-2xl font-bold leading-tight tracking-tight sm:text-3xl"
+          >
+            {publicScenario.title}
+          </Heading>
         </div>
       }
+      controls={undefined}
     >
-      <Heading
-        as="h1"
-        role="page"
-        className="text-balance text-2xl font-bold tracking-tight sm:text-3xl"
-      >
-        {publicScenario.title}
-      </Heading>
-
-      {actionError ? (
-        <Alert variant="destructive" title={copy.practice.stateErrorTitle}>
-          <p>{actionError}</p>
+      {recoveryState === 'checking' ? (
+        <Alert variant="info" title={copy.activity.recoveryCheckingLabel}>
+          <p>{copy.activity.recoveryCheckingLabel}</p>
         </Alert>
       ) : null}
 
       {recoveryState === 'error' ? (
-        <Alert variant="warning" title={copy.activity.recoveryErrorTitle}>
+        <Alert variant="destructive" title={copy.activity.recoveryErrorTitle}>
           <p>{copy.activity.recoveryErrorBody}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-2"
+            onClick={() => setRecoveryNonce((nonce) => nonce + 1)}
+          >
+            <span>{copy.activity.recoveryRetryAction}</span>
+          </Button>
         </Alert>
       ) : null}
 
-      {micNote ? (
-        <Alert
-          variant="warning"
-          title={locale === 'id' ? 'Rekaman mikrofon' : 'Microphone recording'}
-        >
-          <p>{micNote}</p>
-        </Alert>
-      ) : null}
-
-      {phase === 'ready' ? (
-        <SectionCard
-          title={copy.vocab.title}
-          description={scenarioSummary || undefined}
-        >
-          <p className="text-sm text-muted-foreground">
-            {copy.vocab.policyNoticeBody}
-          </p>
-        </SectionCard>
-      ) : null}
-
-      {phase === 'active' && currentItem ? (
-        <SectionCard
-          title={copy.vocab.itemHeading(currentItem.position, items.length)}
-          badge={
-            <Badge variant="secondary">
-              {copy.vocab.textKindLabels[currentItem.textKind]}
-            </Badge>
-          }
-          actions={
-            <span className="rounded-md border border-border/70 bg-muted px-2 py-1 text-xs font-medium tabular-nums text-muted-foreground">
-              {copy.vocab.attemptCounter(currentItem.academicAttempts)}
-            </span>
-          }
-          footer={
-            <div className="flex w-full flex-col gap-3">
-              <div className="flex flex-wrap items-center gap-2.5">
-                {currentItem.audioAvailable ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={isBusy || isRecording || playbackExhausted}
-                    className="w-full sm:w-auto"
-                    onClick={() => void handlePlayReferenceAudio()}
-                  >
-                    <Volume2 className="size-4" aria-hidden="true" />
-                    <span>{copy.vocab.audioPlayAction}</span>
-                  </Button>
-                ) : null}
-                <span className="text-xs text-muted-foreground">
-                  {copy.vocab.audioPlayedCount(currentItem.playedCount)}
-                  {replayLimit !== null ? ` / ${replayLimit + 1}` : ''}
-                </span>
-                {playbackExhausted ? (
-                  <span className="text-xs font-medium text-warning">
-                    {copy.vocab.audioLimitReached}
-                  </span>
-                ) : null}
-
-                {isRecording ? (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    disabled={isBusy}
-                    className="w-full sm:w-auto"
-                    onClick={() => void handleStopRecording()}
-                  >
-                    <Square className="size-4" aria-hidden="true" />
-                    <span>{copy.vocab.stopRecordingAction}</span>
-                  </Button>
-                ) : previewUrl ? (
-                  <>
-                    <Button
-                      type="button"
-                      disabled={isBusy}
-                      className="w-full sm:w-auto"
-                      onClick={() => void submitRecordedAnswer()}
-                    >
-                      <CheckCircle2 className="size-4" aria-hidden="true" />
-                      <span>{copy.vocab.submitRecordingAction}</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={isBusy}
-                      className="w-full sm:w-auto"
-                      onClick={handleRecordAgain}
-                    >
-                      <Mic className="size-4" aria-hidden="true" />
-                      <span>{copy.vocab.recordAgainAction}</span>
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    type="button"
-                    disabled={
-                      isBusy || TERMINAL_ITEM_STATUSES.has(currentItem.status)
-                    }
-                    className="w-full sm:w-auto"
-                    onClick={() => void handleStartRecording()}
-                  >
-                    <Mic className="size-4" aria-hidden="true" />
-                    <span>{copy.vocab.recordAction}</span>
-                  </Button>
-                )}
-              </div>
-
-              {previewUrl ? (
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {copy.vocab.previewLabel}
-                  </p>
-                  <audio controls src={previewUrl} className="w-full" />
-                </div>
-              ) : null}
+      <SectionCard
+        title={copy.conversation.contextTitle}
+        description={copy.vocab.policyNoticeBody}
+      >
+        <dl className="space-y-5 text-sm">
+          {scenarioSummary ? (
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {copy.conversation.contextSummaryLabel}
+              </dt>
+              <dd className="mt-1.5 max-w-prose text-pretty leading-relaxed text-foreground">
+                {scenarioSummary}
+              </dd>
             </div>
-          }
-        >
-          <div className="space-y-5">
-            <div className={cn(cardVariants({ variant: 'subtle' }), 'p-5')}>
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {copy.vocab.referenceLabel}
-              </p>
-              <p
-                lang="en"
-                className="mt-2 max-w-[42ch] text-pretty break-words text-2xl font-bold leading-snug tracking-tight text-foreground sm:text-3xl"
-              >
-                {currentItem.referenceText}
-              </p>
-              {audioUrl ? (
-                <audio
-                  ref={audioRef}
-                  controls
-                  src={audioUrl}
-                  className="mt-3 w-full"
-                />
-              ) : null}
-            </div>
+          ) : null}
 
-            {currentAttempt?.status === 'technical_failed' ? (
-              <Alert variant="warning" title={copy.vocab.technicalFailureTitle}>
-                <p>
-                  {currentAttempt.feedback ?? copy.vocab.technicalFailureBody}
-                </p>
-              </Alert>
-            ) : currentAttempt?.status === 'insufficient' ? (
-              <Alert variant="warning" title={copy.vocab.insufficientTitle}>
-                <p>{currentAttempt.feedback ?? copy.vocab.insufficientBody}</p>
-              </Alert>
-            ) : currentAttempt?.status === 'assessed' &&
-              currentAttempt.meetsThreshold ? (
-              <Alert variant="success" title={copy.vocab.passMarkerTitle}>
-                <div className="space-y-1 text-sm">
-                  {currentAttempt.itemScore !== null ? (
-                    <p className="font-medium tabular-nums">
-                      {locale === 'id' ? 'Skor pengucapan' : 'Score'}:{' '}
-                      {currentAttempt.itemScore}
-                    </p>
-                  ) : null}
-                  <p>{currentAttempt.feedback ?? copy.vocab.passMarkerBody}</p>
-                </div>
-              </Alert>
-            ) : currentAttempt?.status === 'assessed' ? (
-              currentItem.status === 'exhausted' ? (
-                <Alert variant="warning" title={copy.vocab.exhaustedTitle}>
-                  <div className="space-y-1 text-sm">
-                    {currentAttempt.itemScore !== null ? (
-                      <p className="font-medium tabular-nums">
-                        {locale === 'id' ? 'Skor pengucapan' : 'Score'}:{' '}
-                        {currentAttempt.itemScore}
-                      </p>
-                    ) : null}
-                    <p>{currentAttempt.feedback ?? copy.vocab.exhaustedBody}</p>
-                  </div>
-                </Alert>
-              ) : (
-                <Alert variant="warning" title={copy.vocab.retryAvailableTitle}>
-                  <div className="space-y-1 text-sm">
-                    {currentAttempt.itemScore !== null ? (
-                      <p className="font-medium tabular-nums">
-                        {locale === 'id' ? 'Skor pengucapan' : 'Score'}:{' '}
-                        {currentAttempt.itemScore}
-                      </p>
-                    ) : null}
-                    <p>
-                      {currentAttempt.feedback ?? copy.vocab.retryAvailableBody}
-                    </p>
-                  </div>
-                </Alert>
-              )
-            ) : currentItem.status === 'in_progress' ? (
-              <Alert variant="warning" title={copy.vocab.retryPromptTitle}>
-                <p>{copy.vocab.retryPromptBody}</p>
-              </Alert>
-            ) : currentItem.status === 'passed' ? (
-              <Alert variant="success" title={copy.vocab.passMarkerTitle}>
-                <p>{copy.vocab.passMarkerBody}</p>
-              </Alert>
-            ) : currentItem.status === 'exhausted' ? (
-              <Alert variant="warning" title={copy.vocab.exhaustedTitle}>
-                <p>{copy.vocab.exhaustedBody}</p>
-              </Alert>
-            ) : null}
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {copy.vocab.title}
+            </dt>
+            <dd className="mt-2">
+              <ActivityBadge activityType="vocab_focus">
+                {copy.common.activityNames.vocab_focus}
+              </ActivityBadge>
+            </dd>
           </div>
-        </SectionCard>
-      ) : null}
+        </dl>
+      </SectionCard>
 
-      {phase === 'finishing' || phase === 'assessment-pending' ? (
-        <Alert variant="info" title={copy.conversation.pendingResultTitle}>
-          <p>{copy.conversation.pendingResultBody}</p>
-        </Alert>
-      ) : null}
+      <SectionCard
+        title={copy.vocab.structureTitle}
+        description={copy.vocab.policyNoticeTitle}
+      >
+        <ol className="space-y-2.5 text-sm text-foreground">
+          {copy.vocab.structureItems.map((line, index) => (
+            <li
+              key={line}
+              className="flex items-start gap-2.5 text-pretty leading-relaxed"
+            >
+              <span
+                aria-hidden="true"
+                className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-border bg-muted/70 text-[11px] font-semibold tabular-nums text-muted-foreground"
+              >
+                {index + 1}
+              </span>
+              <span className="min-w-0 flex-1">{line}</span>
+            </li>
+          ))}
+        </ol>
+      </SectionCard>
 
-      {phase === 'completed' ? (
-        <Alert variant="success" title={copy.vocab.completedTitle}>
-          <p>{copy.vocab.completedBody}</p>
-        </Alert>
-      ) : null}
+      <SectionCard
+        title={copy.conversation.detail.micCheckTitle}
+        description={copy.conversation.policyNoteBody}
+      >
+        <div className="space-y-5">
+          <div
+            role="status"
+            aria-live="polite"
+            className={cn(
+              'flex flex-col gap-3 rounded-xl border px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between',
+              micStatus === 'ready'
+                ? 'border-[var(--activity-vocab-line)] bg-[var(--activity-vocab-soft)] text-[var(--activity-vocab-ink)]'
+                : micStatus === 'denied' || micStatus === 'unsupported'
+                  ? 'border-warning/40 bg-warning-subtle text-foreground'
+                  : 'border-border/70 bg-muted/40 text-foreground',
+            )}
+          >
+            <div className="flex min-w-0 items-start gap-3">
+              <span
+                className={cn(
+                  'flex size-9 shrink-0 items-center justify-center rounded-full',
+                  micStatus === 'ready'
+                    ? 'bg-[color:var(--activity-vocab-ink)] text-[color:var(--activity-vocab-soft)]'
+                    : 'bg-background text-foreground',
+                )}
+              >
+                <MicIcon className="size-4" aria-hidden="true" />
+              </span>
+              <p className="min-w-0 self-center text-sm leading-relaxed">
+                {micMessage}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              loading={micStatus === 'checking'}
+              loadingLabel={copy.conversation.detail.micChecking}
+              onClick={() => void handleMicCheck()}
+              className="shrink-0 self-start sm:self-center"
+            >
+              <Mic className="size-4" aria-hidden="true" />
+              <span>{copy.conversation.detail.micCheckAction}</span>
+            </Button>
+          </div>
 
-      {phase === 'cancelled' ? (
-        <Alert variant="warning" title={copy.practice.sessionCancelledTitle}>
-          <p>{copy.vocab.cancelledBody}</p>
-        </Alert>
-      ) : null}
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border/60 pt-4">
+            <Button
+              type="button"
+              size="lg"
+              tone="vocab-focus"
+              className="w-full sm:w-auto"
+              loading={isBusy}
+              disabled={isBusy || recoveryState !== 'done'}
+              onClick={() => void handleStart()}
+            >
+              <Play className="size-4" aria-hidden="true" />
+              <span>{copy.vocab.startAction}</span>
+            </Button>
+          </div>
+        </div>
+      </SectionCard>
 
       <ConfirmDialog
         open={cancelDialogOpen}

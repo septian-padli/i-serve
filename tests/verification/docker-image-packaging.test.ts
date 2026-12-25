@@ -18,6 +18,9 @@ const DEPLOYED_SCRIPTS = [
   'scripts/database/seed.ts',
   'scripts/database/seed-accounts.ts',
   'scripts/database/seed-banners.ts',
+  'scripts/runtime/ai-deployment-preflight.ts',
+  'scripts/storage/backup-object.ts',
+  'scripts/storage/backup-garage-assets.ts',
   'scripts/storage/purge-staging-bucket.ts',
 ] as const;
 
@@ -55,8 +58,12 @@ describe('Docker runner packaging', () => {
 
   test('final-image checker must reject downloaded audio shipped in the release', () => {
     expect(checker).toContain('/app/public');
-    expect(checker).toContain('test -r "$path"');
-    expect(checker).toMatch(/missing=1[\s\S]*exit "\$missing"/);
+    // Static proof that the checker inspects the audio directory, fails on any
+    // WAV found there, and propagates that failure through the missing flag.
+    // The branch's runtime behavior still needs a Docker image to verify.
+    expect(checker).toMatch(
+      /if test -d \/app\/public\/assets\/audio\/tts\/questions && find \/app\/public\/assets\/audio\/tts\/questions -type f -name "\*\.wav" \| grep -q \.; then[\s\S]*?printf "Final image exposes local fixture or downloaded question audio\\n" >&2\s*missing=1\s*fi/,
+    );
   });
 
   test('copies every deployed script into the runner stage', () => {
@@ -68,6 +75,13 @@ describe('Docker runner packaging', () => {
         `Dockerfile runner must copy ${script}`,
       ).toBe(true);
     }
+  });
+
+  test('includes guarded package start wrapper dependencies in runner', () => {
+    const copies = runnerCopies();
+    expect(copies).toContain('scripts/runtime');
+    expect(copies).toContain('scripts/test');
+    expect(copies).toContain('scripts/test-env');
   });
 
   test('does not weaken the builder, runtime or cache invariants', () => {
@@ -85,6 +99,12 @@ describe('final-image checker', () => {
     }
     expect(checker).toContain('/app/scripts/runtime/start-realtime.ts');
     expect(checker).toContain('/app/scripts/runtime/start-worker.ts');
+    expect(checker).toContain(
+      '/app/scripts/runtime/ai-deployment-preflight.ts',
+    );
+    expect(checker).toContain('/app/src/worker/heartbeat.ts');
+    expect(checker).toContain('/app/scripts/storage/backup-object.ts');
+    expect(checker).toContain('/app/scripts/storage/backup-garage-assets.ts');
     expect(checker).toContain('.Config.User');
   });
 

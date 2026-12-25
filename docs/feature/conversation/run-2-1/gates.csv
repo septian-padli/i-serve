@@ -1,0 +1,19 @@
+gate,command,scope,status,exit_code,duration,pass,fail,skip,notes
+G01,bun run format:check,Repository Prettier check,PASS,0,9s,0,0,0,All matched files use Prettier code style.
+G02,bun run lint,Repository-wide ESLint,PASS,0,21s,0,0,0,0 errors; 2 pre-existing warnings (media-reuse-bench.ts:126; activity-practice.tsx:454).
+G03,bun run typecheck,TypeScript noEmit,PASS,0,5s,0,0,0,No errors.
+G04a,bun run contracts:verify,Canonical contracts parity/types/lint,PASS,0,3s,0,0,0,OpenAPI valid; 10 existing no-unused-components warnings.
+G04b,bun run contracts:fixtures,Canonical schema fixtures,PASS,0,1s,77,0,0,77 fixtures: 38 valid / 39 invalid / 32 roots.
+G04c,bun run contracts:test,Contract test suite,PASS,0,1s,478,0,0,5 files; 1564 assertions.
+G05,bun run test:fast,Fast allowlist suite,PASS,0,8s,1354,0,0,105 files; 10524 assertions.
+G06,bun run test:unit,Complete unit suite with isolated QA PostgreSQL,PASS,0,170.88s,2212,0,4,199 files / 2216 tests; 4 skips = Garage lifecycle image absent (dxflrs/garage:v2.6.0 not present, no downloads); not related to changed paths.
+G07,bun run test:integration,Integration suite with isolated QA PostgreSQL,PASS,0,7.11s,57,0,2,7 files / 59 tests; 2 skips = catalog statement-instrumentation probes disabled (existing skipIf; not changed paths).
+G08,"bun test --concurrency=1 academic-parity ai-config-publication assess-recovery assess-conversation speech-pronunciation-policy assessment-polling learning-catalog historical-schema-upgrade",Targeted RUN 2.1 checks,PASS,0,16s,66,0,0,8 files; 1821 assertions; includes P07/P08/P02/P14 and historical compatibility.
+G09A,bun --bun playwright test e2e/zz-run-2-1-worker-result.spec.ts --workers=1,Targeted browser worker-produced Conversation result,PASS,0,n/a,1,0,0,Real worker on isolated DB; pending→terminal score/history/lecturer/foreign denial; also included in G09B.
+G09B,bun --bun playwright test --workers=1,Full serialized applicable Playwright suite on frozen production build,PASS,0,9.3m,159,0,0,159 passed; 0 failed; 0 skipped; 0 retries; includes cross-browser engine checks in audio-player and new worker-result journey.
+G10,"bun run build && bun run test:artifacts",Offline production build and artifact checks,PASS,0,38s,8,0,0,Build key 606cb573b88f; BUILD_ID XYVY6bzIF1NXQCLgph6VX; 8 artifact checks passed.
+G11,"bun test --concurrency=1 tests/learning-content/historical-schema-upgrade.test.ts",Migration/upgrade compatibility scope,PASS,0,1s,1,0,0,No schema or migration change in RUN 2.1; historical upgrade test passed; no production/staging DB.
+G12,bun test --concurrency=1 tests/worker/assess-recovery.test.ts,P14 fault-injection recovery,PASS,0,10s,12,0,0,Missed dispatch, stale/reclaimed claims, heartbeat, duplicate, stale-success guard, scoring/persistence/enqueue failures.
+G13,bun test tests/learning-content/academic-parity.test.ts,Academic extraction/vocabulary/rubric reconciliation,PASS,0,0.08s,9,0,0,80 prompts/answers + 55 vocabulary + rubric example; original binary DOCX absent limitation.
+G14,Environment/process/log observation,Offline isolation observed,PASS_OBSERVED,0,n/a,0,0,0,Mock AI modes, cleared provider keys, worker allowlist env, loopback SMTP, disposable local PostgreSQL; no observed external application provider/SMTP calls (no host-wide packet capture claimed).
+G15,Git/evidence/resource reconciliation,Final scope and provenance,PASS,0,n/a,0,0,0,Owner .gitignore and PNG preserved; no push/pull/fetch/force/reset; no branch/worktree deletion; final docs-only HEAD follows tested runtime candidate.

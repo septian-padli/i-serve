@@ -39,6 +39,8 @@ import {
   assertConversationCreationAllowed,
   type DomainFailure,
 } from '../conversation/policy-gate';
+import { resolveSyntheticProvenance } from '../conversation/synthetic-provenance';
+import { requireActiveResearchConsent } from '../privacy/research-consent';
 import {
   createSessionSlug,
   requireIfMatch,
@@ -46,6 +48,11 @@ import {
 } from '../conversation/session-etag';
 import { buildSessionStatus } from '../conversation/session-read';
 import { signScopedAudioAccessToken } from '../learning-content/asset-service';
+import {
+  SCOPED_AUDIO_URL_POLICY_VERSION,
+  buildSignedReadUrlKey,
+  scopedAudioUrlResolver,
+} from '../learning-content/signed-audio-url-resolver';
 import { loadQuestionPool } from '../learning-content/question-eligibility';
 import { findQualifyingConversation } from './conversation-prerequisite';
 import { selectCategorizedQuestionPackage } from './question-selection';
@@ -322,7 +329,8 @@ export async function loadActivitySessionDetail(
       rubricVersionId: row.rubricVersionId,
     },
     limits: {
-      replayLimit: row.replayLimit,
+      replayLimit:
+        process.env.NODE_ENV === 'development' ? null : row.replayLimit,
       maxAnswerDurationMs: row.maxAnswerDurationMs,
       maxAnswerSubmissions: row.maxAnswerSubmissions,
       showQuestionText: row.showQuestionText,
@@ -510,6 +518,7 @@ export async function createActivitySession(
       const [scenario] = await tx
         .select({
           id: scenarios.id,
+          slug: scenarios.slug,
           publishedVersionId: scenarios.publishedVersionId,
         })
         .from(scenarios)
@@ -681,15 +690,31 @@ export async function createActivitySession(
         };
       }
 
+      const provenance = await resolveSyntheticProvenance(tx, {
+        activityType: 'activity',
+        unitVersionId: unitVersion.id,
+        scenarioVersionId: scenarioVersion.id,
+        configurationVersionId: configVersion.id,
+        aiConfigurationVersionId: aiBundle.id,
+        rubricVersionId: rubric.id,
+      });
       const policyCheck = assertConversationCreationAllowed({
-        unitTitle: unitVersion.title,
-        rubricSourceReference: rubric.sourceReference,
+        provenance,
         rubricApprovedAt: rubric.approvedAt,
       });
       if (!policyCheck.ok) {
         return { kind: 'failure', failure: policyCheck.failure };
       }
-
+      // Real-participant processing additionally requires a recorded, current
+      // research consent; synthetic fixtures remain governed by provenance.
+      if (!policyCheck.synthetic) {
+        const consentCheck = await requireActiveResearchConsent(tx, {
+          subjectProfileId: params.studentId,
+        });
+        if (!consentCheck.ok) {
+          return { kind: 'failure', failure: consentCheck.failure };
+        }
+      }
       // Serialize concurrent creation for this Student and logical Scenario so
       // two attempts cannot both consume the same unused candidates or race on
       // cycle bookkeeping.
@@ -723,6 +748,9 @@ export async function createActivitySession(
           studentId: params.studentId,
           scenarioId: scenario.id,
           pool,
+          prerequisiteConversationSessionId: conversation.sessionId,
+          configurationVersionId: configVersion.id,
+          scenarioSlug: scenario.slug,
         });
         if (!selection.ok) {
           return { kind: 'failure', failure: selection.failure };
@@ -943,7 +971,10 @@ export async function authorizeQuestionAudioPlayback(
         };
       }
 
-      const replayLimit = spokenConfig?.replayLimit ?? null;
+      const replayLimit =
+        process.env.NODE_ENV === 'development'
+          ? null
+          : (spokenConfig?.replayLimit ?? null);
       if (replayLimit !== null && slot.playedCount >= replayLimit + 1) {
         return {
           ok: false,
@@ -1008,33 +1039,48 @@ export async function authorizeQuestionAudioPlayback(
   );
 
   if (!txOutcome.ok) return txOutcome;
-
-  const signed = await getAssetStorage().createAccessUrl({
-    assetId: txOutcome.assetId,
-    objectKey: txOutcome.objectKey,
-    contentType: txOutcome.contentType,
-  });
-
-  let accessUrl = signed.url;
-  if (accessUrl.includes(`/api/v1/assets/${txOutcome.assetId}/mock-content`)) {
-    const parsed = new URL(accessUrl);
-    const expiresMs = signed.expiresAt.getTime();
-    parsed.searchParams.set('expires', String(expiresMs));
-    parsed.searchParams.set(
-      'sig',
-      signScopedAudioAccessToken({
+  const policyScope = `activity:${params.sessionSlug}:${params.position}`;
+  const signed = await scopedAudioUrlResolver.resolve(
+    buildSignedReadUrlKey({
+      policyVersion: SCOPED_AUDIO_URL_POLICY_VERSION,
+      scope: policyScope,
+      studentId: params.studentId,
+      assetId: txOutcome.assetId,
+      objectKey: txOutcome.objectKey,
+      contentType: txOutcome.contentType,
+    }),
+    async () => {
+      const result = await getAssetStorage().createAccessUrl({
         assetId: txOutcome.assetId,
-        studentId: params.studentId,
-        expiresMs,
-      }),
-    );
-    accessUrl = parsed.toString();
-  }
-
+        objectKey: txOutcome.objectKey,
+        contentType: txOutcome.contentType,
+      });
+      let accessUrl = result.url;
+      if (
+        accessUrl.includes(`/api/v1/assets/${txOutcome.assetId}/mock-content`)
+      ) {
+        const parsed = new URL(accessUrl);
+        const expiresMs = result.expiresAt.getTime();
+        parsed.searchParams.set('expires', String(expiresMs));
+        parsed.searchParams.set('scope', policyScope);
+        parsed.searchParams.set(
+          'sig',
+          signScopedAudioAccessToken({
+            assetId: txOutcome.assetId,
+            studentId: params.studentId,
+            expiresMs,
+            policyScope,
+          }),
+        );
+        accessUrl = parsed.toString();
+      }
+      return { ...result, url: accessUrl };
+    },
+  );
   return {
     ok: true,
     access: audioAccessSchema.parse({
-      url: accessUrl,
+      url: signed.url,
       expiresAt: signed.expiresAt.toISOString(),
       contentType: signed.contentType,
       stateRevision: String(txOutcome.stateRevision),
@@ -1042,7 +1088,6 @@ export async function authorizeQuestionAudioPlayback(
     etag: txOutcome.etag,
   };
 }
-
 export async function submitActivityAnswer(
   db: AppDb,
   params: {

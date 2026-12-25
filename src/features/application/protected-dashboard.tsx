@@ -12,11 +12,18 @@ import {
 } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import type { Profile } from '@/contracts/dto/profile';
+import { toast } from 'sonner';
 import {
   identityClient,
   ApiProblemError,
 } from '@/features/identity/api-client';
 import type { UiIdentity, UiLocale } from '@/lib/ui/types';
+import { Toaster } from '@/components/ui/sonner';
+import { publishSessionEnded } from '@/lib/query/cache-sync';
+import {
+  CACHE_CLEAR_EVENT,
+  ProtectedQueryProvider,
+} from '@/lib/query/protected-query-provider';
 import { DocumentLanguage } from './document-language';
 import { localeHref, localeHrefWithQuery, resolveLocale } from './locale';
 
@@ -119,7 +126,7 @@ function appearanceErrorCopy(locale: UiLocale): string {
 
 /** Focused practice routes own their header, main landmark and exit controls. */
 const FOCUSED_PRACTICE_ROUTE =
-  /^\/app\/learning\/[^/]+\/[^/]+\/(?:conversation|activity|vocab-focus)$/;
+  /^\/app\/learning\/[^/]+\/[^/]+\/(?:conversation(?:\/live)?|activity|vocab-focus)$/;
 
 /**
  * Persistent, role/account-scoped authenticated shell. Appearance and locale
@@ -151,7 +158,6 @@ function ProtectedDashboardSession({
   children,
 }: ProtectedDashboardProps) {
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [overrideProfile, setOverrideProfile] = useState<Profile | null>(null);
   const [appearance, setAppearance] = useState<AppearanceTheme>(
     profile.preferredTheme,
@@ -185,7 +191,6 @@ function ProtectedDashboardSession({
   );
   async function signOut() {
     setPending(true);
-    setError(null);
     try {
       const response = await fetch('/api/auth/sign-out', {
         method: 'POST',
@@ -193,9 +198,11 @@ function ProtectedDashboardSession({
         body: '{}',
       });
       if (!response.ok) throw new Error('Sign-out failed');
+      publishSessionEnded();
+      window.dispatchEvent(new CustomEvent(CACHE_CLEAR_EVENT));
       window.location.assign(localeHref('/login', locale));
     } catch {
-      setError(
+      toast.error(
         locale === 'id'
           ? 'Tidak dapat keluar. Coba lagi.'
           : 'Unable to sign out. Try again.',
@@ -263,34 +270,29 @@ function ProtectedDashboardSession({
   return (
     <ProtectedDashboardViewContext.Provider value={Dashboard}>
       <ProtectedSessionContext.Provider value={session}>
-        <div data-appearance={appearance} className="contents">
-          {focused ? (
-            <>
-              <DocumentLanguage locale={locale} />
-              {children}
-            </>
-          ) : (
-            <Shell
-              locale={locale}
-              identity={identity}
-              availableRoutes={availableRoutes}
-              localeHrefBuilder={localeHrefBuilder}
-              onSignOut={signOut}
-              signOutLoading={pending}
-            >
-              <DocumentLanguage locale={locale} />
-              {error ? (
-                <p
-                  role="alert"
-                  className="mb-4 rounded-md border border-destructive p-3 text-destructive"
-                >
-                  {error}
-                </p>
-              ) : null}
-              {children}
-            </Shell>
-          )}
-        </div>
+        <ProtectedQueryProvider>
+          <div data-appearance={appearance} className="contents">
+            {focused ? (
+              <>
+                <DocumentLanguage locale={locale} />
+                {children}
+              </>
+            ) : (
+              <Shell
+                locale={locale}
+                identity={identity}
+                availableRoutes={availableRoutes}
+                localeHrefBuilder={localeHrefBuilder}
+                onSignOut={signOut}
+                signOutLoading={pending}
+              >
+                <DocumentLanguage locale={locale} />
+                {children}
+              </Shell>
+            )}
+            <Toaster />
+          </div>
+        </ProtectedQueryProvider>
       </ProtectedSessionContext.Provider>
     </ProtectedDashboardViewContext.Provider>
   );

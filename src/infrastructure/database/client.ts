@@ -25,9 +25,8 @@ export function createDatabaseClient(
   const sql = options.max
     ? new SQL(databaseUrl, { max: options.max })
     : new SQL(databaseUrl);
-  const db = drizzle(sql, { schema });
-  const writer: WriterPool = { databaseUrl, sql: null, db: null };
-  writerPools.set(db as object, writer);
+  const db = createDatabaseFacade(sql, databaseUrl);
+  const writer = writerPools.get(db as object)!;
   return {
     sql,
     db,
@@ -41,6 +40,19 @@ export function createDatabaseClient(
       }
     },
   };
+}
+/**
+ * Wraps an existing Bun SQL pool in the typed Drizzle facade used by the app.
+ * Used by trusted server-side fixture helpers that receive a raw SQL pool.
+ */
+export function createDatabaseFacade(sql: SQL, databaseUrl = ''): AppDatabase {
+  const db = drizzle(sql, { schema });
+  writerPools.set(db as object, {
+    databaseUrl,
+    sql: null,
+    db: null,
+  });
+  return db;
 }
 /**
  * Returns a lazily created single-connection writer pool for durable writes
@@ -67,6 +79,7 @@ export {
   asc,
   desc,
   eq,
+  ilike,
   inArray,
   isNull,
   isNotNull,

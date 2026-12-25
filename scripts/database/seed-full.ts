@@ -8,6 +8,7 @@ import {
   versionFixtureConversationLimits,
 } from './seed-audio';
 import { seedBanners } from './seed-banners';
+import { seedLegalDocuments } from './seed-legal-documents';
 import { seedPracticeFixtures } from './seed-practice';
 import { seedAssessmentFixtures } from './seed-assessments';
 import { seedSyntheticOperations } from './seed-operations';
@@ -27,10 +28,24 @@ import {
   userProfiles,
 } from '../../src/infrastructure/database/schema';
 import { getAssetStorage } from '../../src/infrastructure/storage';
+import type { AssetStoragePort } from '../../src/infrastructure/storage/asset-storage';
 import { SEED_UNITS } from './seed-content';
 import { resolveSeedDatasetAnchor } from './seed-anchor';
 
 type Db = DatabaseClient['db'];
+
+export interface SeedFullLocalOptions {
+  storage?: AssetStoragePort;
+  /** Runtime-injected fixture password; defaults to LOCAL_SEED_ACCOUNT_PASSWORD. */
+  accountPassword?: string;
+  preflight?: {
+    byteSize: number;
+    sha256: string;
+    durationMs: number;
+  };
+  assertEnvironment?: () => void;
+  tolerateExistingAccountDrift?: boolean;
+}
 
 async function fixtureLecturerId(db: Db): Promise<string> {
   const [lecturer] = await db
@@ -110,17 +125,25 @@ async function assertPrimaryContent(db: Db): Promise<void> {
 /** Runs every local seed stage without resetting or deleting existing data. */
 export async function seedFullLocalDatabase(
   db: Db,
+  options: SeedFullLocalOptions = {},
 ): Promise<Record<string, unknown>> {
-  assertFullLocalSeedEnvironment();
-  const preflight = await preflightFullLocalSeed({
-    checkPracticeCompatibility: true,
-    checkGarageWrite: true,
-  });
-  const storage = getAssetStorage();
+  (options.assertEnvironment ?? assertFullLocalSeedEnvironment)();
+  const preflight =
+    options.preflight ??
+    (await preflightFullLocalSeed({
+      checkPracticeCompatibility: true,
+      checkGarageWrite: true,
+    }));
+  const storage = options.storage ?? getAssetStorage();
   const anchorAt = await resolveSeedDatasetAnchor(db);
   const createdAt = new Date(anchorAt.getTime() - 91 * 86_400_000);
-  const accounts = await seedFullLocalAccounts(db, { anchorAt });
-  if (accounts.conflicts.length) {
+  const accounts = await seedFullLocalAccounts(db, {
+    anchorAt,
+    ...(options.accountPassword === undefined
+      ? {}
+      : { password: options.accountPassword }),
+  });
+  if (accounts.conflicts.length && !options.tolerateExistingAccountDrift) {
     throw new Error(
       `Local fixture account conflicts: ${accounts.conflicts.join(', ')}`,
     );
@@ -148,6 +171,7 @@ export async function seedFullLocalDatabase(
   });
   if (activities.issues.length) throw new Error(activities.issues.join('\n'));
   const banners = await seedBanners({ db, storage, lecturerId });
+  const legalSeed = await seedLegalDocuments(db, lecturerId);
   await assertPrimaryContent(db);
   const practice = await seedPracticeFixtures(db, { anchorAt });
   const assessments = await seedAssessmentFixtures(db, { anchorAt });
@@ -169,6 +193,7 @@ export async function seedFullLocalDatabase(
     audio,
     activityPublication: activities,
     banners,
+    legalDocuments: legalSeed,
     practice,
     assessments,
     operations,

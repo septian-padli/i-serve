@@ -1,0 +1,854 @@
+diff --git a/scripts/database/migrate.ts b/scripts/database/migrate.ts
+index 190360c..f3f6e34 100644
+--- a/scripts/database/migrate.ts
++++ b/scripts/database/migrate.ts
+@@ -2,6 +2,7 @@ import { SQL } from 'bun';
+ import { resolve } from 'node:path';
+ import { drizzle } from 'drizzle-orm/bun-sql';
+ import { migrate } from 'drizzle-orm/bun-sql/migrator';
++import { r06Span } from '../../.tmp/r06/instrumentation/r06';
+ 
+ const DEFAULT_MIGRATIONS_FOLDER = resolve(import.meta.dir, '../../drizzle');
+ 
+@@ -13,17 +14,19 @@ export async function runMigrations(
+   databaseUrl: string,
+   migrationsFolder = DEFAULT_MIGRATIONS_FOLDER,
+ ): Promise<void> {
+-  const sql = new SQL(databaseUrl, { max: 1 });
+-  try {
+-    await sql`SELECT pg_advisory_lock(hashtext('iserve_foundation_migrations'))`;
+-    await migrate(drizzle(sql), { migrationsFolder });
+-  } finally {
++  await r06Span('migration_run', 'test_setup', {}, async () => {
++    const sql = new SQL(databaseUrl, { max: 1 });
+     try {
+-      await sql`SELECT pg_advisory_unlock(hashtext('iserve_foundation_migrations'))`;
++      await sql`SELECT pg_advisory_lock(hashtext('iserve_foundation_migrations'))`;
++      await migrate(drizzle(sql), { migrationsFolder });
+     } finally {
+-      await sql.close();
++      try {
++        await sql`SELECT pg_advisory_unlock(hashtext('iserve_foundation_migrations'))`;
++      } finally {
++        await sql.close();
++      }
+     }
+-  }
++  });
+ }
+ 
+ if (import.meta.main) {
+diff --git a/scripts/test/run-suite.ts b/scripts/test/run-suite.ts
+index 53d9dbd..fecae7b 100644
+--- a/scripts/test/run-suite.ts
++++ b/scripts/test/run-suite.ts
+@@ -10,6 +10,7 @@ import {
+   parseDatabaseTarget,
+ } from '../database/guard';
+ import { runPreflight, type SuiteMode } from './preflight';
++import { r06Event, r06Span } from '../../.tmp/r06/instrumentation/r06';
+ 
+ type Env = Record<string, string | undefined>;
+ 
+@@ -102,6 +103,8 @@ export interface RunSuiteOptions {
+  */
+ export async function runSuite(options: RunSuiteOptions): Promise<number> {
+   const { mode } = options;
++  const r06StartedAt = performance.now();
++  r06Event('runner_entry', { mode });
+   const envSource = options.env ?? process.env;
+   const testArgs =
+     options.args && options.args.length > 0
+@@ -135,6 +138,11 @@ export async function runSuite(options: RunSuiteOptions): Promise<number> {
+ 
+   const maintenanceUrl = replaceDatabase(templateUrl, 'postgres');
+   const databaseName = createDatabaseName(mode);
++  r06Event('runner_validated', {
++    mode,
++    target_database: databaseName,
++    test_arg_count: testArgs.length,
++  });
+   const admin = new SQL(maintenanceUrl, { max: 1 });
+   let created = false;
+   let exitCode = 1;
+@@ -151,47 +159,78 @@ export async function runSuite(options: RunSuiteOptions): Promise<number> {
+ 
+   try {
+     let role: { rolcreatedb?: boolean; rolsuper?: boolean } | undefined;
+-    try {
+-      const rows = await admin`
+-        SELECT rolcreatedb, rolsuper
+-        FROM pg_roles
+-        WHERE rolname = current_user
+-      `;
+-      role = rows[0] as
+-        { rolcreatedb?: boolean; rolsuper?: boolean } | undefined;
+-    } catch (error) {
+-      throw new Error(
+-        `cannot connect to maintenance database "${parseDatabaseTarget(maintenanceUrl, 'maintenance URL').database}": ${errorMessage(error)}`,
+-      );
+-    }
++    role = await r06Span('db_role_check', 'run_suite', {}, async () => {
++      try {
++        const rows = await admin`
++          SELECT rolcreatedb, rolsuper
++          FROM pg_roles
++          WHERE rolname = current_user
++        `;
++        return rows[0] as
++          { rolcreatedb?: boolean; rolsuper?: boolean } | undefined;
++      } catch (error) {
++        throw new Error(
++          `cannot connect to maintenance database "${parseDatabaseTarget(maintenanceUrl, 'maintenance URL').database}": ${errorMessage(error)}`,
++        );
++      }
++    });
+     if (!role?.rolcreatedb && !role?.rolsuper) {
+       throw new Error(
+         'test database role needs CREATEDB (or superuser) to create ephemeral run databases',
+       );
+     }
+ 
+-    await admin.unsafe(`CREATE DATABASE "${databaseName}"`);
++    await r06Span('db_create', 'run_suite', {}, async () => {
++      await admin.unsafe(`CREATE DATABASE "${databaseName}"`);
++    });
+     created = true;
+     const ephemeralUrl = replaceDatabase(templateUrl, databaseName);
+-    smtp = mode === 'e2e' ? undefined : await startTestSmtpServer();
+-    const env = childEnvironment(
+-      envSource,
+-      mode,
+-      ephemeralUrl,
+-      smtp ? { host: smtp.host, port: smtp.port } : undefined,
++    if (mode === 'e2e') {
++      smtp = undefined;
++    } else {
++      smtp = await r06Span('smtp_startup', 'run_suite', {}, () =>
++        startTestSmtpServer(),
++      );
++      r06Event('smtp_wrapper_owned', {
++        smtp_host: smtp.host,
++        smtp_port: smtp.port,
++      });
++    }
++    const env = await r06Span('env_prep', 'run_suite', {}, async () =>
++      childEnvironment(
++        envSource,
++        mode,
++        ephemeralUrl,
++        smtp ? { host: smtp.host, port: smtp.port } : undefined,
++      ),
++    );
++    const preflight = await r06Span('preflight', 'run_suite', { mode }, () =>
++      runPreflight(mode, env, { root: options.cwd }),
+     );
+-    const preflight = await runPreflight(mode, env, { root: options.cwd });
+     console.log(`preflight ${preflight.mode}: OK (ephemeral ${databaseName})`);
+ 
+-    child = Bun.spawn({
+-      cmd: commandFor(mode, testArgs),
+-      cwd: options.cwd,
+-      env,
+-      stdout: options.stdout ?? 'inherit',
+-      stderr: options.stderr ?? 'inherit',
+-      stdin: options.stdin ?? 'inherit',
++    child = await r06Span('child_spawn', 'run_suite', {}, async () =>
++      Bun.spawn({
++        cmd: commandFor(mode, testArgs),
++        cwd: options.cwd,
++        env,
++        stdout: options.stdout ?? 'inherit',
++        stderr: options.stderr ?? 'inherit',
++        stdin: options.stdin ?? 'inherit',
++      }),
++    );
++    const spawned = child;
++    const code = await r06Span(
++      'child_run',
++      'run_suite',
++      { child_pid: spawned.pid },
++      () => spawned.exited,
++    );
++    r06Event('child_exited', {
++      child_pid: spawned.pid,
++      exit_code: code,
++      interrupted,
+     });
+-    const code = await child.exited;
+     exitCode = interrupted ? 130 : code;
+   } catch (error) {
+     console.error(`run-suite ${mode}: FAILED`);
+@@ -199,26 +238,49 @@ export async function runSuite(options: RunSuiteOptions): Promise<number> {
+     exitCode = 1;
+   } finally {
+     if (created) {
+-      try {
+-        await admin.unsafe(
+-          `DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`,
+-        );
+-      } catch (error) {
+-        try {
+-          await admin.unsafe(`DROP DATABASE IF EXISTS "${databaseName}"`);
+-        } catch {
+-          console.error(
+-            `run-suite ${mode}: failed to drop ephemeral database ${databaseName}: ${errorMessage(error)}`,
+-          );
+-          if (exitCode === 0) exitCode = 1;
+-        }
+-      }
++      await r06Span(
++        'db_drop',
++        'run_suite',
++        { target_database: databaseName },
++        async () => {
++          try {
++            await admin.unsafe(
++              `DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`,
++            );
++          } catch (error) {
++            try {
++              await admin.unsafe(`DROP DATABASE IF EXISTS "${databaseName}"`);
++            } catch {
++              console.error(
++                `run-suite ${mode}: failed to drop ephemeral database ${databaseName}: ${errorMessage(error)}`,
++              );
++              if (exitCode === 0) exitCode = 1;
++            }
++          }
++        },
++      );
++    }
++    await r06Span('admin_close', 'run_suite', {}, () =>
++      admin.close().catch(() => {}),
++    );
++    if (smtp) {
++      const ownedSmtp = smtp;
++      await r06Span('smtp_close', 'run_suite', {}, () =>
++        ownedSmtp.close().catch(() => {}),
++      );
+     }
+-    await admin.close().catch(() => {});
+-    if (smtp) await smtp.close().catch(() => {});
+     process.removeAllListeners('SIGINT');
+     process.removeAllListeners('SIGTERM');
+   }
++  r06Event('wrapper_total', {
++    mode,
++    exit_code: exitCode,
++    duration_ms:
++      Math.round((performance.now() - r06StartedAt) * 1000) / 1000,
++    created,
++    smtp_started: Boolean(smtp),
++    target_database: databaseName,
++  });
+   return exitCode;
+ }
+ 
+diff --git a/tests/auth/invitations-routes.test.ts b/tests/auth/invitations-routes.test.ts
+index 75e9317..a39c4e9 100644
+--- a/tests/auth/invitations-routes.test.ts
++++ b/tests/auth/invitations-routes.test.ts
+@@ -20,6 +20,7 @@ import {
+ } from '../../src/infrastructure/email';
+ import { INVITATION_CONTINUATION_COOKIE } from '../../src/features/invitations/continuation';
+ import { markFixtureAccountVerified } from './support/verified-accounts';
++import { r06Span } from '../../.tmp/r06/instrumentation/r06';
+ 
+ const BASE_URL = 'http://localhost:3000';
+ const originalDevUrl = process.env.DATABASE_URL;
+@@ -315,85 +316,135 @@ async function seedInvitation(options: {
+   return row;
+ }
+ 
+-beforeAll(async () => {
+-  process.env.DATABASE_URL = testUrl;
+-  auth = await import('../../src/infrastructure/auth');
+-  await auth.closeAuth();
+-
+-  setupSql = new SQL(testUrl, { max: 2 });
+-  await setupSql`DROP SCHEMA IF EXISTS app CASCADE`;
+-  await setupSql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
+-  await setupSql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
+-  await runMigrations(testUrl);
+-
+-  schema = await import('../../src/infrastructure/database/schema');
+-  bootstrap = await import('../../src/features/identity/lecturer-bootstrap');
+-  meRoute = await import('../../src/app/api/v1/me/route');
+-  invitationsRoute = await import('../../src/app/api/v1/invitations/route');
+-  previewRoute = await import('../../src/app/api/v1/invitations/preview/route');
+-  contextRoute = await import('../../src/app/api/v1/invitations/context/route');
+-  registerRoute =
+-    await import('../../src/app/api/v1/invitations/register/route');
+-  acceptRoute = await import('../../src/app/api/v1/invitations/accept/route');
+-  revokeRoute =
+-    await import('../../src/app/api/v1/invitations/[invitationId]/revoke/route');
+-  authRoute = await import('../../src/app/api/auth/[...all]/route');
+-
+-  setMailer(fakeMailer);
+-
+-  await bootstrap.bootstrapFirstLecturer({
+-    email: lecturerEmail,
+-    password: initialPassword,
+-    name: 'Inviting Lecturer',
+-  });
+-  ({ cookie: lecturerCookie } = await signInWithApi(
+-    lecturerEmail,
+-    initialPassword,
+-  ));
+-
+-  studentAcceptCookie = await signUpStudent(
+-    studentAcceptEmail,
+-    'Accepting Student',
+-  );
+-  studentAcceptProfile = await profileFor(studentAcceptCookie);
+-  expect(studentAcceptProfile.role).toBe('student');
+-
+-  studentRbacCookie = await signUpStudent(studentRbacEmail, 'Rbac Student');
+-  studentRbacProfile = await profileFor(studentRbacCookie);
+-  expect(studentRbacProfile.role).toBe('student');
+-
+-  otherLecturerCookie = await signUpStudent(
+-    otherLecturerEmail,
+-    'Other Lecturer',
+-  );
+-
+-  lecturerProfileId = await findProfileIdByEmail(lecturerEmail);
+-  studentAcceptProfileId = await findProfileIdByEmail(studentAcceptEmail);
+-  studentRbacProfileId = await findProfileIdByEmail(studentRbacEmail);
+-
+-  // Tests need a second active Lecturer to prove invitations stay hidden from
+-  // non-issuers. Bootstrap only provisions the first one, so promote directly.
+-  const db = auth.getAuthDb();
+-  const otherProfileId = await findProfileIdByEmail(otherLecturerEmail);
+-  await db
+-    .update(schema.userProfiles)
+-    .set({ role: 'lecturer', updatedAt: new Date() })
+-    .where(eq(schema.userProfiles.id, otherProfileId));
+-  const otherProfile = await profileFor(otherLecturerCookie);
+-  expect(otherProfile.role).toBe('lecturer');
+-}, 30_000);
++beforeAll(
++  async () => {
++    await r06Span(
++      'hook_beforeAll',
++      'file_setup',
++      { file: 'tests/auth/invitations-routes.test.ts' },
++      async () => {
++        process.env.DATABASE_URL = testUrl;
++        auth = await import('../../src/infrastructure/auth');
++        await auth.closeAuth();
++
++        setupSql = new SQL(testUrl, { max: 2 });
++        await r06Span('schema_reset', 'hook_beforeAll', {}, async () => {
++          await setupSql`DROP SCHEMA IF EXISTS app CASCADE`;
++          await setupSql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
++          await setupSql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
++        });
++        await runMigrations(testUrl);
++
++        await r06Span('module_imports', 'hook_beforeAll', {}, async () => {
++          schema = await import(
++            '../../src/infrastructure/database/schema'
++          );
++          bootstrap = await import(
++            '../../src/features/identity/lecturer-bootstrap'
++          );
++          meRoute = await import('../../src/app/api/v1/me/route');
++          invitationsRoute = await import(
++            '../../src/app/api/v1/invitations/route'
++          );
++          previewRoute = await import(
++            '../../src/app/api/v1/invitations/preview/route'
++          );
++          contextRoute = await import(
++            '../../src/app/api/v1/invitations/context/route'
++          );
++          registerRoute = await import(
++            '../../src/app/api/v1/invitations/register/route'
++          );
++          acceptRoute = await import(
++            '../../src/app/api/v1/invitations/accept/route'
++          );
++          revokeRoute = await import(
++            '../../src/app/api/v1/invitations/[invitationId]/revoke/route'
++          );
++          authRoute = await import('../../src/app/api/auth/[...all]/route');
++        });
++
++        setMailer(fakeMailer);
++
++        await r06Span(
++          'auth_fixture_setup',
++          'hook_beforeAll',
++          { accounts_created: 4, sessions_created: 4 },
++          async () => {
++            await bootstrap.bootstrapFirstLecturer({
++              email: lecturerEmail,
++              password: initialPassword,
++              name: 'Inviting Lecturer',
++            });
++            ({ cookie: lecturerCookie } = await signInWithApi(
++              lecturerEmail,
++              initialPassword,
++            ));
++
++            studentAcceptCookie = await signUpStudent(
++              studentAcceptEmail,
++              'Accepting Student',
++            );
++            studentAcceptProfile = await profileFor(studentAcceptCookie);
++            expect(studentAcceptProfile.role).toBe('student');
++
++            studentRbacCookie = await signUpStudent(
++              studentRbacEmail,
++              'Rbac Student',
++            );
++            studentRbacProfile = await profileFor(studentRbacCookie);
++            expect(studentRbacProfile.role).toBe('student');
++
++            otherLecturerCookie = await signUpStudent(
++              otherLecturerEmail,
++              'Other Lecturer',
++            );
++
++            lecturerProfileId = await findProfileIdByEmail(lecturerEmail);
++            studentAcceptProfileId =
++              await findProfileIdByEmail(studentAcceptEmail);
++            studentRbacProfileId =
++              await findProfileIdByEmail(studentRbacEmail);
++
++            // Tests need a second active Lecturer to prove invitations stay hidden from
++            // non-issuers. Bootstrap only provisions the first one, so promote directly.
++            const db = auth.getAuthDb();
++            const otherProfileId =
++              await findProfileIdByEmail(otherLecturerEmail);
++            await db
++              .update(schema.userProfiles)
++              .set({ role: 'lecturer', updatedAt: new Date() })
++              .where(eq(schema.userProfiles.id, otherProfileId));
++            const otherProfile = await profileFor(otherLecturerCookie);
++            expect(otherProfile.role).toBe('lecturer');
++          },
++        );
++      },
++    );
++  },
++  30_000,
++);
+ 
+ afterAll(async () => {
+-  setMailer(null);
+-  try {
+-    await auth.closeAuth();
+-  } finally {
+-    try {
+-      await setupSql.close();
+-    } finally {
+-      process.env.DATABASE_URL = originalDevUrl;
+-    }
+-  }
++  await r06Span(
++    'hook_afterAll',
++    'file_teardown',
++    { file: 'tests/auth/invitations-routes.test.ts' },
++    async () => {
++      setMailer(null);
++      try {
++        await auth.closeAuth();
++      } finally {
++        try {
++          await r06Span('connection_close', 'hook_afterAll', {}, () =>
++            setupSql.close(),
++          );
++        } finally {
++          process.env.DATABASE_URL = originalDevUrl;
++        }
++      }
++    },
++  );
+ });
+ 
+ describe('GET /api/v1/invitations', () => {
+diff --git a/tests/banners/banner-image-service.test.ts b/tests/banners/banner-image-service.test.ts
+index cd22a83..b250ac5 100644
+--- a/tests/banners/banner-image-service.test.ts
++++ b/tests/banners/banner-image-service.test.ts
+@@ -29,6 +29,7 @@ import {
+   databaseUrl,
+   resetAndMigrate,
+ } from '../database/helpers';
++import { r06Span } from '../../.tmp/r06/instrumentation/r06';
+ 
+ const FIXTURES = new URL('../fixtures/banners/', import.meta.url);
+ 
+@@ -72,20 +73,41 @@ async function png(): Promise<Uint8Array> {
+   );
+ }
+ 
+-beforeAll(() => {
+-  process.env.ASSET_STORAGE_DRIVER = 'mock';
+-  resetAssetStorageForTests();
+-  client = createDatabaseClient(databaseUrl());
++beforeAll(async () => {
++  await r06Span(
++    'hook_beforeAll',
++    'file_setup',
++    { file: 'tests/banners/banner-image-service.test.ts' },
++    async () => {
++      process.env.ASSET_STORAGE_DRIVER = 'mock';
++      resetAssetStorageForTests();
++      client = createDatabaseClient(databaseUrl());
++    },
++  );
+ });
+ 
+ beforeEach(async () => {
+-  await resetAndMigrate(client.sql);
+-  const lecturer = await createProfile(client.sql, 'lecturer');
+-  lecturerId = lecturer.profileId;
++  await r06Span(
++    'hook_beforeEach',
++    'file_setup',
++    { file: 'tests/banners/banner-image-service.test.ts' },
++    async () => {
++      await resetAndMigrate(client.sql);
++      const lecturer = await createProfile(client.sql, 'lecturer');
++      lecturerId = lecturer.profileId;
++    },
++  );
+ });
+ 
+ afterAll(async () => {
+-  await client.close();
++  await r06Span(
++    'hook_afterAll',
++    'file_teardown',
++    { file: 'tests/banners/banner-image-service.test.ts' },
++    async () => {
++      await client.close();
++    },
++  );
+ });
+ 
+ describe('banner image lifecycle', () => {
+diff --git a/tests/banners/banners-service.test.ts b/tests/banners/banners-service.test.ts
+index 25f8c6e..5902dbe 100644
+--- a/tests/banners/banners-service.test.ts
++++ b/tests/banners/banners-service.test.ts
+@@ -26,6 +26,7 @@ import {
+   resetAndMigrate,
+ } from '../database/helpers';
+ import { resetAssetStorageForTests } from '../../src/infrastructure/storage';
++import { r06Span } from '../../.tmp/r06/instrumentation/r06';
+ 
+ let client: DatabaseClient;
+ let lecturerId: string;
+@@ -61,20 +62,41 @@ function expectOk<T extends { ok: boolean }>(
+   return result as Extract<T, { ok: true }>;
+ }
+ 
+-beforeAll(() => {
+-  process.env.ASSET_STORAGE_DRIVER = 'mock';
+-  resetAssetStorageForTests();
+-  client = createDatabaseClient(databaseUrl());
++beforeAll(async () => {
++  await r06Span(
++    'hook_beforeAll',
++    'file_setup',
++    { file: 'tests/banners/banners-service.test.ts' },
++    async () => {
++      process.env.ASSET_STORAGE_DRIVER = 'mock';
++      resetAssetStorageForTests();
++      client = createDatabaseClient(databaseUrl());
++    },
++  );
+ });
+ 
+ beforeEach(async () => {
+-  await resetAndMigrate(client.sql);
+-  const lecturer = await createProfile(client.sql, 'lecturer');
+-  lecturerId = lecturer.profileId;
++  await r06Span(
++    'hook_beforeEach',
++    'file_setup',
++    { file: 'tests/banners/banners-service.test.ts' },
++    async () => {
++      await resetAndMigrate(client.sql);
++      const lecturer = await createProfile(client.sql, 'lecturer');
++      lecturerId = lecturer.profileId;
++    },
++  );
+ });
+ 
+ afterAll(async () => {
+-  await client.close();
++  await r06Span(
++    'hook_afterAll',
++    'file_teardown',
++    { file: 'tests/banners/banners-service.test.ts' },
++    async () => {
++      await client.close();
++    },
++  );
+ });
+ 
+ describe('banner service', () => {
+diff --git a/tests/database/accounts-uniqueness.test.ts b/tests/database/accounts-uniqueness.test.ts
+index 66269ea..3895ee9 100644
+--- a/tests/database/accounts-uniqueness.test.ts
++++ b/tests/database/accounts-uniqueness.test.ts
+@@ -1,6 +1,7 @@
+ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+ import type { SQL } from 'bun';
+ import { createSql, resetAndMigrate } from './helpers';
++import { r06Span } from '../../.tmp/r06/instrumentation/r06';
+ 
+ type DatabaseError = Error & { errno?: string; constraint?: string };
+ 
+@@ -52,12 +53,25 @@ function insertAccount(input: {
+ }
+ 
+ beforeAll(async () => {
+-  sql = createSql();
+-  await resetAndMigrate(sql);
++  await r06Span(
++    'hook_beforeAll',
++    'file_setup',
++    { file: 'tests/database/accounts-uniqueness.test.ts' },
++    async () => {
++      sql = createSql();
++      await resetAndMigrate(sql);
++    },
++  );
+ });
+-
+ afterAll(async () => {
+-  await sql.close({ timeout: 1 });
++  await r06Span(
++    'hook_afterAll',
++    'file_teardown',
++    { file: 'tests/database/accounts-uniqueness.test.ts' },
++    async () => {
++      await sql.close({ timeout: 1 });
++    },
++  );
+ });
+ 
+ describe('accounts provider/account uniqueness', () => {
+diff --git a/tests/database/helpers.ts b/tests/database/helpers.ts
+index 5a8c6cf..fdf663e 100644
+--- a/tests/database/helpers.ts
++++ b/tests/database/helpers.ts
+@@ -2,6 +2,7 @@ import { SQL } from 'bun';
+ import { runMigrations } from '../../scripts/database/migrate';
+ import { assertIsolatedTestDatabase } from '../../scripts/database/guard';
+ import { computeTtsSourceDigest } from '../../src/infrastructure/ai/tts/mock-tts-generator';
++import { r06Span } from '../../.tmp/r06/instrumentation/r06';
+ 
+ let randomCounter = 0;
+ const randomSuffix = () =>
+@@ -32,29 +33,39 @@ export function createSql(): SQL {
+ 
+ /** Drops both managed schemas and replays every migration twice. */
+ export async function resetAndMigrate(sql: SQL): Promise<void> {
+-  await sql`DROP SCHEMA IF EXISTS app CASCADE`;
+-  await sql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
+-  await sql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
+-  await runMigrations(databaseUrl());
+-  await runMigrations(databaseUrl());
++  await r06Span('reset_and_migrate', 'test_setup', {}, async () => {
++    await r06Span('schema_reset', 'reset_and_migrate', {}, async () => {
++      await sql`DROP SCHEMA IF EXISTS app CASCADE`;
++      await sql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
++      await sql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
++    });
++    await r06Span('migration_first', 'reset_and_migrate', {}, async () => {
++      await runMigrations(databaseUrl());
++    });
++    await r06Span('migration_replay', 'reset_and_migrate', {}, async () => {
++      await runMigrations(databaseUrl());
++    });
++  });
+ }
+ 
+ export async function createProfile(
+   sql: SQL,
+   role: 'student' | 'lecturer' = 'student',
+ ): Promise<{ profileId: string; authUserId: string }> {
+-  const suffix = randomSuffix();
+-  const authUserId = `auth_${suffix}`;
+-  await sql`
+-    INSERT INTO app.users ("id", "name", "email", "emailVerified", "createdAt", "updatedAt")
+-    VALUES (${authUserId}, ${`Synthetic ${role}`}, ${`${suffix}@example.test`}, true, now(), now())
+-  `;
+-  const [profile] = await sql`
+-    INSERT INTO app.user_profiles (auth_user_id, slug, role, status)
+-    VALUES (${authUserId}, ${newUserSlug()}, ${role}, 'active')
+-    RETURNING id
+-  `;
+-  return { profileId: profile.id, authUserId };
++  return r06Span('fixture_create_profile', 'test_setup', { role }, async () => {
++    const suffix = randomSuffix();
++    const authUserId = `auth_${suffix}`;
++    await sql`
++      INSERT INTO app.users ("id", "name", "email", "emailVerified", "createdAt", "updatedAt")
++      VALUES (${authUserId}, ${`Synthetic ${role}`}, ${`${suffix}@example.test`}, true, now(), now())
++    `;
++    const [profile] = await sql`
++      INSERT INTO app.user_profiles (auth_user_id, slug, role, status)
++      VALUES (${authUserId}, ${newUserSlug()}, ${role}, 'active')
++      RETURNING id
++    `;
++    return { profileId: profile.id, authUserId };
++  });
+ }
+ 
+ export async function createSealedUnit(
+diff --git a/tests/health/readiness.test.ts b/tests/health/readiness.test.ts
+index 39845d1..614b79b 100644
+--- a/tests/health/readiness.test.ts
++++ b/tests/health/readiness.test.ts
+@@ -8,6 +8,7 @@ import {
+   resetHealthCapabilityCacheForTests,
+ } from '../../src/app/api/health/_lib/capabilities';
+ import * as readyRoute from '../../src/app/api/health/ready/route';
++import { r06Span } from '../../.tmp/r06/instrumentation/r06';
+ 
+ const SMTP_KEYS = [
+   'SMTP_HOST',
+@@ -87,30 +88,43 @@ async function startBlackhole(): Promise<number> {
+ }
+ 
+ beforeAll(async () => {
+-  rememberEnvironment();
+-  // Deterministic baseline: database only, mock storage, no SMTP.
+-  process.env.ASSET_STORAGE_DRIVER = 'mock';
+-  delete process.env.ISERVE_REQUIRED_CAPABILITIES;
+-  delete process.env.ENABLE_QUEUE_DISPATCH;
+-  disableSmtp();
+-  useTestDatabase();
+-  resetHealthCapabilityCacheForTests();
+-  await closeAuthDatabase();
++  await r06Span(
++    'hook_beforeAll',
++    'file_setup',
++    { file: 'tests/health/readiness.test.ts' },
++    async () => {
++      rememberEnvironment();
++      // Deterministic baseline: database only, mock storage, no SMTP.
++      process.env.ASSET_STORAGE_DRIVER = 'mock';
++      delete process.env.ISERVE_REQUIRED_CAPABILITIES;
++      delete process.env.ENABLE_QUEUE_DISPATCH;
++      disableSmtp();
++      useTestDatabase();
++      resetHealthCapabilityCacheForTests();
++      await closeAuthDatabase();
++    },
++  );
+ });
+-
+ afterAll(async () => {
+-  if (blackhole) {
+-    // Probes abort themselves, but their abandoned sockets stay open until the
+-    // transport timeout; destroy them so the suite can exit promptly.
+-    for (const socket of blackholeSockets) socket.destroy();
+-    blackholeSockets.length = 0;
+-    await new Promise<void>((resolve) => blackhole?.close(() => resolve()));
+-    blackhole = null;
+-  }
+-  await closeAuthDatabase();
+-  await closeHealthDatabaseForTests();
+-  restoreEnvironment();
+-  resetHealthCapabilityCacheForTests();
++  await r06Span(
++    'hook_afterAll',
++    'file_teardown',
++    { file: 'tests/health/readiness.test.ts' },
++    async () => {
++      if (blackhole) {
++        // Probes abort themselves, but their abandoned sockets stay open until the
++        // transport timeout; destroy them so the suite can exit promptly.
++        for (const socket of blackholeSockets) socket.destroy();
++        blackholeSockets.length = 0;
++        await new Promise<void>((resolve) => blackhole?.close(() => resolve()));
++        blackhole = null;
++      }
++      await closeAuthDatabase();
++      await closeHealthDatabaseForTests();
++      restoreEnvironment();
++      resetHealthCapabilityCacheForTests();
++    },
++  );
+ });
+ 
+ describe('readiness', () => {
+diff --git a/tests/setup/test-smtp.ts b/tests/setup/test-smtp.ts
+index bac4b84..b527998 100644
+--- a/tests/setup/test-smtp.ts
++++ b/tests/setup/test-smtp.ts
+@@ -6,6 +6,7 @@ import {
+   ownsSmtpServer,
+   resolveSmtpPreload,
+ } from './test-smtp-ownership';
++import { r06Event, r06Span } from '../../.tmp/r06/instrumentation/r06';
+ 
+ /**
+  * Process-local SMTP stub for the test preload.
+@@ -18,21 +19,53 @@ import {
+  * this preload reuses that endpoint and starts nothing. Otherwise it starts a
+  * process-local stub and replaces any inherited SMTP configuration.
+  */
++const r06ParentPid = process.ppid;
++const r06AncestorPids = collectAncestorPids(r06ParentPid);
+ const decision = resolveSmtpPreload(process.env, {
+-  parentPid: process.ppid,
+-  ancestorPids: collectAncestorPids(process.ppid),
++  parentPid: r06ParentPid,
++  ancestorPids: r06AncestorPids,
++});
++r06Event('smtp_preload_decision', {
++  decision: decision.kind,
++  reason: decision.kind === 'start-local' ? decision.reason : null,
++  owner_pid: decision.kind === 'reuse-parent' ? decision.ownerPid : null,
++  parent_pid: r06ParentPid,
++  ancestor_count: r06AncestorPids.length,
++  ancestor_owner_found:
++    decision.kind === 'reuse-parent'
++      ? decision.ownerPid === r06ParentPid ||
++        r06AncestorPids.includes(decision.ownerPid)
++      : false,
+ });
+ 
+ if (decision.kind === 'reuse-parent') {
+   applySmtpEnvironment(process.env, decision.endpoint);
++  r06Event('smtp_reuse_parent', {
++    owner_pid: decision.ownerPid,
++    host: decision.endpoint.host,
++    port: decision.endpoint.port,
++  });
+ } else {
+   delete process.env[SMTP_OWNERSHIP_ENV_KEY];
+-  const server = await startTestSmtpServer();
++  const server = await r06Span('smtp_local_start', 'test_preload', {}, () =>
++    startTestSmtpServer(),
++  );
+   server.unref();
++  r06Event('smtp_local_started', {
++    host: server.host,
++    port: server.port,
++    owned: ownsSmtpServer(decision),
++  });
+   if (ownsSmtpServer(decision)) {
+     process.once('exit', () => {
++      r06Event('smtp_local_close_start', { port: server.port });
+       void server.close();
+     });
+   }
+   applySmtpEnvironment(process.env, { host: server.host, port: server.port });
++  r06Event('smtp_preload_ready', {
++    host: server.host,
++    port: server.port,
++    owned: ownsSmtpServer(decision),
++  });
+ }

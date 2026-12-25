@@ -1,0 +1,153 @@
+{
+  "scenarioId": "activity-suite-illustrative-v1",
+  "description": "Per-activity synthetic usage events under versioned illustrative synthetic rates (not actual pricing).",
+  "assumptions": [
+    "ILLUSTRATIVE SYNTHETIC DEMAND ONLY - session counts, durations and token volumes are not measured pilot traffic.",
+    "No Gemini/Azure/TTS provider calls were made; all events are synthetic fixtures with opaque non-personal references.",
+    "Pricing fixture illustrative-synthetic-rates-v1 is synthetic; actual provider pricing remains UNCONFIGURED.",
+    "correlationKey groups distinct billable calls of the same operation (for example live, speech assessment and evaluator); it never triggers replay dedupe."
+  ],
+  "budget": null,
+  "events": [
+    {
+      "operationKey": "act:meet_the_guest:live:1",
+      "correlationKey": "act:meet_the_guest:session:1",
+      "provider": "google",
+      "capability": "live",
+      "actualModel": "synthetic-live-v1",
+      "status": "succeeded",
+      "upstreamAttempted": true,
+      "usage": {
+        "liveInputAudioMs": 240000,
+        "liveOutputAudioMs": 120000,
+        "inputTokens": 1200,
+        "outputTokens": 600,
+        "requests": 1
+      },
+      "activityType": "meet_the_guest",
+      "studentRef": "STU-001",
+      "classRef": "CLS-A",
+      "cohort": "PILOT-SYNTHETIC"
+    },
+    {
+      "operationKey": "act:meet_the_guest:speech:1",
+      "correlationKey": "act:meet_the_guest:session:1",
+      "provider": "azure",
+      "capability": "speech_assessment",
+      "actualModel": "synthetic-speech-v1",
+      "status": "succeeded",
+      "upstreamAttempted": true,
+      "usage": { "audioDurationMs": 240000, "requests": 1 },
+      "activityType": "meet_the_guest",
+      "studentRef": "STU-001",
+      "classRef": "CLS-A",
+      "cohort": "PILOT-SYNTHETIC"
+    },
+    {
+      "operationKey": "act:meet_the_guest:evaluator:1",
+      "correlationKey": "act:meet_the_guest:session:1",
+      "provider": "google",
+      "capability": "evaluator",
+      "actualModel": "synthetic-evaluator-v1",
+      "status": "succeeded",
+      "upstreamAttempted": true,
+      "usage": { "inputTokens": 4000, "outputTokens": 900, "requests": 1 },
+      "activityType": "meet_the_guest",
+      "studentRef": "STU-001",
+      "classRef": "CLS-A",
+      "cohort": "PILOT-SYNTHETIC"
+    },
+    {
+      "operationKey": "act:catch_the_point:tts:1",
+      "provider": "google",
+      "capability": "tts",
+      "actualModel": "synthetic-tts-v1",
+      "status": "succeeded",
+      "upstreamAttempted": true,
+      "usage": { "ttsCharacters": 850, "requests": 1 },
+      "activityType": "learning_tts",
+      "cacheHit": true,
+      "studentRef": "STU-001",
+      "classRef": "CLS-A",
+      "cohort": "PILOT-SYNTHETIC"
+    },
+    {
+      "operationKey": "act:catch_the_point:speech:1",
+      "provider": "azure",
+      "capability": "speech_assessment",
+      "actualModel": "synthetic-speech-v1",
+      "status": "succeeded",
+      "upstreamAttempted": true,
+      "usage": { "audioDurationMs": 150000, "requests": 1 },
+      "activityType": "catch_the_point",
+      "studentRef": "STU-001",
+      "classRef": "CLS-A",
+      "cohort": "PILOT-SYNTHETIC"
+    },
+    {
+      "operationKey": "act:catch_the_point:evaluator:1",
+      "provider": "google",
+      "capability": "evaluator",
+      "actualModel": "synthetic-evaluator-v1",
+      "status": "succeeded",
+      "upstreamAttempted": true,
+      "usage": { "inputTokens": 3200, "outputTokens": 700, "requests": 1 },
+      "activityType": "catch_the_point",
+      "studentRef": "STU-001",
+      "classRef": "CLS-A",
+      "cohort": "PILOT-SYNTHETIC"
+    },
+    {
+      "operationKey": "act:language_boost:speech:1",
+      "provider": "azure",
+      "capability": "speech_assessment",
+      "actualModel": "synthetic-speech-v1",
+      "status": "succeeded",
+      "upstreamAttempted": true,
+      "usage": { "audioDurationMs": 45000, "requests": 3 },
+      "activityType": "language_boost",
+      "studentRef": "STU-001",
+      "classRef": "CLS-A",
+      "cohort": "PILOT-SYNTHETIC"
+    },
+    {
+      "operationKey": "act:language_boost:feedback:1",
+      "provider": "google",
+      "capability": "vocab_feedback",
+      "actualModel": "synthetic-evaluator-v1",
+      "status": "succeeded",
+      "upstreamAttempted": true,
+      "usage": { "inputTokens": 1500, "outputTokens": 300 },
+      "activityType": "language_boost",
+      "studentRef": "STU-001",
+      "classRef": "CLS-A",
+      "cohort": "PILOT-SYNTHETIC"
+    },
+    {
+      "operationKey": "act:learning_tts:generate:1",
+      "provider": "google",
+      "capability": "tts",
+      "actualModel": "synthetic-tts-v1",
+      "status": "succeeded",
+      "upstreamAttempted": true,
+      "usage": { "ttsCharacters": 1200, "requests": 1 },
+      "activityType": "learning_tts",
+      "studentRef": "STU-001",
+      "classRef": "CLS-A",
+      "cohort": "PILOT-SYNTHETIC"
+    },
+    {
+      "operationKey": "act:speech_assessment:standalone:1",
+      "provider": "azure",
+      "capability": "speech_assessment",
+      "actualModel": "synthetic-speech-v1",
+      "status": "succeeded",
+      "upstreamAttempted": true,
+      "usage": { "audioDurationMs": 30000, "requests": 1 },
+      "activityType": "speech_assessment",
+      "studentRef": "STU-001",
+      "classRef": "CLS-A",
+      "cohort": "PILOT-SYNTHETIC"
+    }
+  ]
+}

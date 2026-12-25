@@ -1,0 +1,10 @@
+# Local Docker override for deploy/staging/compose.yaml.
+# Publishes loopback-only ports (4100 app, 4101 realtime) instead of default
+# 3000/3001 so this staging stack runs directly in Docker without Caddy.
+services:
+  app:
+    ports:
+      - '127.0.0.1:4100:3000'
+  realtime:
+    ports:
+      - '127.0.0.1:4101:3001'

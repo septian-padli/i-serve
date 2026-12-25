@@ -1,0 +1,59 @@
+[WebServer] Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer]       at warnOnDeactivatedColors (internal:tty:33:24)
+[WebServer]       at getColorDepth (internal:tty:42:39)
+[WebServer]       at shouldColorize (internal:util/colors:14:109)
+[WebServer]       at refresh (internal:util/colors:18:31)
+[WebServer]       at internal:util/colors (internal:util/colors:24:16)
+[WebServer]       at internal:assert/assertion_error (internal:assert/assertion_error:2:187)
+[WebServer]       at loadAssertionError (node:assert:28:96)
+[WebServer] 
+[WebServer] Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer]       at warnOnDeactivatedColors (internal:tty:33:24)
+[WebServer]       at getColorDepth (internal:tty:42:39)
+[WebServer]       at shouldColorize (internal:util/colors:14:109)
+[WebServer]       at refresh (internal:util/colors:18:31)
+[WebServer]       at internal:util/colors (internal:util/colors:24:16)
+[WebServer]       at internal:assert/assertion_error (internal:assert/assertion_error:2:187)
+[WebServer]       at loadAssertionError (node:assert:28:96)
+[WebServer]       at get (node:assert:70:30)
+[WebServer]       at node:assert (node:assert:588:29)
+[WebServer]       at <anonymous> (<repo>/node_modules/sonic-boom/index.js:8:7)
+[WebServer]       at <anonymous> (<repo>/node_modules/pino/lib/tools.js:8:7)
+[WebServer]       at <anonymous> (<repo>/node_modules/pino/lib/levels.js:12:15)
+[WebServer]       at <anonymous> (<repo>/node_modules/pino/lib/proto.js:39:3)
+[WebServer]       at <anonymous> (<repo>/node_modules/pino/pino.js:8:7)
+[WebServer]       at <anonymous> (<repo>/.next/server/chunks/[root-of-the-server]__055nddkm0jeat._.js:1:2392)
+[WebServer]       at externalRequire (<repo>/.next/server/chunks/[turbopack]_runtime.js:867:15)
+[WebServer]       at module evaluation (<repo>/.next/server/chunks/[root-of-the-server]__055nddkm0jeat._.js:1:2366)
+[WebServer]       at instantiateModule (<repo>/.next/server/chunks/[turbopack]_runtime.js:1094:9)
+[WebServer]       at getOrInstantiateModuleFromParent (<repo>/.next/server/chunks/[turbopack]_runtime.js:1111:48)
+[WebServer]       at esmImport (<repo>/.next/server/chunks/[turbopack]_runtime.js:479:20)
+[WebServer]       at module evaluation (<repo>/.next/server/chunks/_0b8d_v1si5t5j._.js:561:11219)
+[WebServer]       at instantiateModule (<repo>/.next/server/chunks/[turbopack]_runtime.js:1094:9)
+[WebServer]       at getOrInstantiateModuleFromParent (<repo>/.next/server/chunks/[turbopack]_runtime.js:1111:48)
+[WebServer]       at esmImport (<repo>/.next/server/chunks/[turbopack]_runtime.js:479:20)
+[WebServer]       at module evaluation (<repo>/.next/server/chunks/_0b8d_v1si5t5j._.js:482:49631)
+[WebServer]       at instantiateModule (<repo>/.next/server/chunks/[turbopack]_runtime.js:1094:9)
+[WebServer]       at getOrInstantiateModuleFromParent (<repo>/.next/server/chunks/[turbopack]_runtime.js:1111:48)
+[WebServer]       at esmImport (<repo>/.next/server/chunks/[turbopack]_runtime.js:479:20)
+[WebServer]       at module evaluation (<repo>/.next/server/chunks/_1cexgfaro_78_._.js:1:6621)
+[WebServer]       at instantiateModule (<repo>/.next/server/chunks/[turbopack]_runtime.js:1094:9)
+[WebServer]       at getOrInstantiateModuleFromParent (<repo>/.next/server/chunks/[turbopack]_runtime.js:1111:48)
+[WebServer]       at commonJsRequire (<repo>/.next/server/chunks/[turbopack]_runtime.js:500:12)
+[WebServer] 
+[WebServer] 2026-12-21T03:59:42.251Z WARN [Better Auth]: Rate limiting could not determine a client IP and is falling back to a single shared per-path bucket. Ensure your runtime forwards a trusted client IP header, then set `advanced.ipAddress.ipAddressHeaders` or `advanced.ipAddress.trustedProxies` so the address can be resolved.
+
+Running 1 test using 1 worker
+
+Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+      at warnOnDeactivatedColors (internal:tty:33:24)
+      at getColorDepth (internal:tty:42:39)
+      at shouldColorize (internal:util/colors:14:109)
+      at refresh (internal:util/colors:18:31)
+      at internal:util/colors (internal:util/colors:24:16)
+      at internal:assert/assertion_error (internal:assert/assertion_error:2:187)
+      at loadAssertionError (node:assert:28:96)
+
+  ✓  1 [chromium] › e2e/audio-player.spec.ts:511:5 › Shared AudioPlayer verification & cross-browser matrix › cross-browser engine check: webkit-desktop (1.2s)
+
+  1 passed (3.8s)

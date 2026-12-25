@@ -16,19 +16,12 @@ export const DUMMY_AUDIO_PATH = new URL(
   import.meta.url,
 );
 
-/** Validates every destructive/full-seed prerequisite without writing database data. */
-export async function preflightFullLocalSeed(
-  options: {
-    checkPracticeCompatibility?: boolean;
-    checkGarageWrite?: boolean;
-  } = {},
-): Promise<{
+/** Reads and validates the supplied dummy WAV without touching the database or bucket. */
+export async function inspectDummyAudio(): Promise<{
   byteSize: number;
   sha256: string;
   durationMs: number;
 }> {
-  assertFullLocalSeedEnvironment();
-  assertLocalComposeTargets();
   const file = Bun.file(DUMMY_AUDIO_PATH);
   if (!(await file.exists())) {
     throw new Error(
@@ -52,6 +45,27 @@ export async function preflightFullLocalSeed(
   if (!parsed.ok) {
     throw new Error(`Dummy WAV is invalid or unsupported: ${parsed.reason}`);
   }
+  return {
+    byteSize: bytes.byteLength,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+    durationMs: parsed.durationMs,
+  };
+}
+
+/** Validates every destructive/full-seed prerequisite without writing database data. */
+export async function preflightFullLocalSeed(
+  options: {
+    checkPracticeCompatibility?: boolean;
+    checkGarageWrite?: boolean;
+  } = {},
+): Promise<{
+  byteSize: number;
+  sha256: string;
+  durationMs: number;
+}> {
+  assertFullLocalSeedEnvironment();
+  assertLocalComposeTargets();
+  const audio = await inspectDummyAudio();
 
   const environment = getAssetStorageEnvironment();
   if (environment.driver !== 's3') {
@@ -100,11 +114,7 @@ export async function preflightFullLocalSeed(
 
   if (options.checkPracticeCompatibility) assertPracticeFixtureCompatibility();
 
-  return {
-    byteSize: bytes.byteLength,
-    sha256: createHash('sha256').update(bytes).digest('hex'),
-    durationMs: parsed.durationMs,
-  };
+  return audio;
 }
 
 if (import.meta.main) {

@@ -1,3 +1,5 @@
+import type { TtsSynthesisIdentity } from './reuse';
+
 export type TtsAudioKind = 'activity_question_audio' | 'vocab_example_audio';
 
 export const DEFAULT_GEMINI_TTS_VOICE = 'Kore';
@@ -25,6 +27,8 @@ export interface TtsSynthesisResult {
  */
 export interface TtsGeneratorPort {
   synthesize(input: TtsSynthesisInput): Promise<TtsSynthesisResult>;
+  /** Full synthesis identity; absent on partial test doubles and never reused. */
+  identity?(input: TtsSynthesisInput): TtsSynthesisIdentity;
 }
 
 /**

@@ -7,6 +7,9 @@ import { Plus, Trash2 } from 'lucide-react';
 import type { Objective, UnitManagement } from '@/contracts/dto';
 import { localeHref } from '@/features/application/locale';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
+import { splitSyntheticTitle } from '@/features/dashboard/dashboard-shared';
+import { useQueryClient } from '@tanstack/react-query';
+import { invalidateTargets } from '@/lib/query/invalidation';
 import {
   ApiProblemError,
   m02Client,
@@ -23,12 +26,9 @@ import { Button } from '@/components/ui/button';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
-import {
-  ActionFeedbackAlert,
-  isValidContentSlug,
-  slugifyTitle,
-} from './shared';
+import { isValidContentSlug, slugifyTitle } from './shared';
 
 export type ScenarioCreateInvalidField = 'title' | 'slug' | 'context';
 
@@ -46,7 +46,8 @@ export function getFirstInvalidField(input: {
 
 export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
   const router = useRouter();
-  const { locale } = useProtectedSession();
+  const { profile, locale } = useProtectedSession();
+  const queryClient = useQueryClient();
   const copy = getLecturerCopy(locale);
 
   const [parentUnit, setParentUnit] = React.useState<UnitManagement | null>(
@@ -67,7 +68,6 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
   const [titleError, setTitleError] = React.useState<string | null>(null);
   const [slugError, setSlugError] = React.useState<string | null>(null);
   const [contextError, setContextError] = React.useState<string | null>(null);
-  const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const titleRef = React.useRef<HTMLInputElement>(null);
   const slugRef = React.useRef<HTMLInputElement>(null);
@@ -131,6 +131,7 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
     parentUnit.draft?.content.title ??
     parentUnit.published?.content.title ??
     parentUnit.slug;
+  const cleanParentTitle = splitSyntheticTitle(parentTitle);
 
   const handleTitleChange = (nextTitle: string) => {
     setTitle(nextTitle);
@@ -166,7 +167,6 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    setSubmitError(null);
 
     const trimmedTitle = title.trim();
     const trimmedSlug = slug.trim();
@@ -227,6 +227,17 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
           materials: null,
         },
       );
+      await invalidateTargets(
+        queryClient,
+        { profileSlug: profile.slug, role: 'lecturer' },
+        [
+          {
+            resource: 'lecturer-scenario',
+            unitSlug: parentUnit.slug,
+            scenarioSlug: created.slug,
+          },
+        ],
+      );
       router.push(
         localeHref(
           `/admin/learning/${parentUnit.slug}/scenarios/${created.slug}`,
@@ -238,7 +249,7 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
         setSlugError(copy.scenarioCreate.validationSlugInUse);
         slugRef.current?.focus();
       } else {
-        setSubmitError(
+        toast.error(
           err instanceof Error
             ? `${copy.common.errorPrefix}: ${err.message}`
             : copy.common.errorPrefix,
@@ -261,7 +272,7 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
             href: localeHref('/admin/learning', locale),
           },
           {
-            label: parentTitle,
+            label: cleanParentTitle,
             href: localeHref(`/admin/learning/${parentUnit.slug}`, locale),
           },
           { label: copy.scenarioCreate.title },
@@ -269,8 +280,6 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
         breadcrumbLabel={copy.nav.workspaceNavLabel}
         status={<StatusBadge status="draft" locale={locale} />}
       />
-
-      <ActionFeedbackAlert feedback={null} error={submitError} />
 
       <form onSubmit={handleSubmit} className="space-y-6" noValidate>
         <div className="grid gap-6 xl:grid-cols-5 xl:items-start">
@@ -394,10 +403,10 @@ export function ScenarioCreate({ unitSlug }: { unitSlug: string }) {
                   />
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="destructive-outline"
                     size="icon"
                     aria-label={`${copy.common.removeItem} ${idx + 1}`}
-                    className="shrink-0 text-muted-foreground hover:text-destructive-subtle-foreground"
+                    className="shrink-0"
                     onClick={() => {
                       setObjectives((prev) =>
                         prev.filter((item) => item.key !== objective.key),
