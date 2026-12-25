@@ -273,6 +273,9 @@ export interface StudentUiCopy {
       leaveDialogTitle: string;
       leaveDialogDescription: string;
       leaveDialogConfirm: string;
+      micUnavailableGuidance: string;
+      reconnecting: string;
+      connectionLost: string;
     };
     summary: {
       title: string;
@@ -923,9 +926,9 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         micPrompt:
           'Browser permission will be requested when you start, or test now.',
         micDenied:
-          'Microphone permission is blocked. You can still practice using simulated speech turns.',
+          'Microphone permission is blocked. Allow microphone access in your browser settings, then check again.',
         micUnsupported:
-          'Microphone capture is unavailable here. Simulated turns will be available during the session.',
+          'Microphone capture is unavailable here. Use a supported browser and a device with a microphone.',
         latestAttemptTitle: 'Previous attempt',
       },
       live: {
@@ -970,6 +973,10 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         leaveDialogDescription:
           'Leaving will end this active conversation session without scoring.',
         leaveDialogConfirm: 'Leave page',
+        micUnavailableGuidance:
+          'Your microphone is unavailable. Allow microphone access for this site in your browser, then try again.',
+        reconnecting: 'Reconnecting…',
+        connectionLost: 'Connection lost',
       },
       summary: {
         title: 'Session summary',
@@ -1709,9 +1716,9 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         micReady: 'Mikrofon siap untuk percakapan langsung.',
         micPrompt: 'Izin browser akan diminta saat memulai, atau uji sekarang.',
         micDenied:
-          'Izin mikrofon diblokir. Anda tetap dapat berlatih memakai tombol giliran suara simulasi.',
+          'Izin mikrofon diblokir. Izinkan akses mikrofon di pengaturan browser, lalu periksa lagi.',
         micUnsupported:
-          'Mikrofon tidak tersedia di perangkat ini. Mode giliran suara simulasi tetap dapat digunakan.',
+          'Mikrofon tidak tersedia di sini. Gunakan browser yang didukung dan perangkat dengan mikrofon.',
         latestAttemptTitle: 'Percobaan sebelumnya',
       },
       live: {
@@ -1757,6 +1764,10 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
         leaveDialogDescription:
           'Meninggalkan halaman akan mengakhiri sesi percakapan aktif ini tanpa penilaian.',
         leaveDialogConfirm: 'Tinggalkan halaman',
+        micUnavailableGuidance:
+          'Mikrofon tidak tersedia. Izinkan akses mikrofon untuk situs ini di browser Anda, lalu coba lagi.',
+        reconnecting: 'Menyambung ulang…',
+        connectionLost: 'Koneksi terputus',
       },
       summary: {
         title: 'Ringkasan sesi',

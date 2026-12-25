@@ -4,6 +4,7 @@ import type { TicketStore } from '../features/conversation/ticket-service';
 import type { LiveAdapter } from '../infrastructure/ai/live/types';
 import type { DatabaseClient } from '../infrastructure/database/client';
 import type { TemporaryEvidenceStore } from '../infrastructure/evidence/types';
+import { SESSION_EVIDENCE_TTL_MS } from '../infrastructure/evidence/evidence-refs';
 import { getLogger } from '../infrastructure/observability/logger';
 import { ConversationSessionRuntime } from './session-runtime';
 import {
@@ -17,7 +18,6 @@ type AppDb = DatabaseClient['db'];
 const DEFAULT_MAX_FRAME_BYTES = 64 * 1024;
 const DEFAULT_HELLO_TIMEOUT_MS = 5_000;
 const DEFAULT_AUTH_RECHECK_INTERVAL_MS = 30_000;
-const DEFAULT_EVIDENCE_TTL_MS = 15 * 60 * 1000;
 
 export interface ConversationGatewayOptions {
   db: AppDb;
@@ -51,7 +51,7 @@ export async function createConversationGateway(
   const helloTimeoutMs = options.helloTimeoutMs ?? DEFAULT_HELLO_TIMEOUT_MS;
   const authRecheckIntervalMs =
     options.authRecheckIntervalMs ?? DEFAULT_AUTH_RECHECK_INTERVAL_MS;
-  const evidenceTtlMs = options.evidenceTtlMs ?? DEFAULT_EVIDENCE_TTL_MS;
+  const evidenceTtlMs = options.evidenceTtlMs ?? SESSION_EVIDENCE_TTL_MS;
   const enableTranscriptDelta = options.enableTranscriptDelta ?? false;
   const allowedOrigins = new Set(options.allowedOrigins ?? []);
 

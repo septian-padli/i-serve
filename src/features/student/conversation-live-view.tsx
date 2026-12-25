@@ -32,7 +32,8 @@ import { usePracticeContent } from './use-practice-content';
 import { useQueryClient } from '@tanstack/react-query';
 import { notifyStudentSessionMutation } from './student-cache';
 import { subscribeAssessmentPolling } from '@/lib/query/assessment-polling';
-import { m03Client } from '@/features/conversation/api-client';
+import { ApiProblemError, m03Client } from '@/features/conversation/api-client';
+import { createReconnectController } from '@/features/conversation/reconnect';
 import {
   ConversationRealtimeClient,
   type ObjectiveProgressItem,
@@ -48,8 +49,6 @@ import {
   ErrorState,
   LoadingState,
   StatusBadge,
-  sliceTextAtProgress,
-  type ConversationTranscriptItem,
   type PracticeVoiceState,
 } from '@/components/patterns';
 import type { AgentState as ElevenLabsOrbState } from '@/components/ui/orb';
@@ -171,18 +170,14 @@ function shapeOrbVoiceVolume(rawVolume: number, floor: number): number {
   return Math.min(1, Math.max(floor, floor + boosted * (1 - floor)));
 }
 
-const MOCK_LOREM_SECONDS_PER_CHAR = 0.042;
-const MOCK_LOREM_GUEST_TURNS = [
-  'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco.',
-  'Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum. Sed ut perspiciatis unde omnis iste natus error sit voluptatem.',
-  'Ut enim ad minima veniam, quis nostrum exercitationem ullam corporis suscipit laboriosam, nisi ut aliquid ex ea commodi consequatur.',
-] as const;
-
-const MOCK_LOREM_STUDENT_TURNS = [
-  'Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.',
-  'Neque porro quisquam est, qui dolorem ipsum quia dolor sit amet, consectetur, adipisci velit.',
-  'At vero eos et accusamus et iusto odio dignissimos ducimus qui blanditiis praesentium voluptatum.',
-] as const;
+/**
+ * Whether a close without a prior terminal event should be reconnected. Policy
+ * (superseded, revoked, rejected) and format closes would only fail again.
+ */
+export function shouldReconnect(code: number, reason: string): boolean {
+  if (code === 1003) return false;
+  return code !== 1008 || reason === 'Hello handshake timeout';
+}
 
 function appendCaptionLine(
   prev: CaptionLine[],
@@ -209,12 +204,18 @@ export function ConversationLiveView({
   initialUnit,
   initialScenario,
   enableReplay = false,
+  enableTranscript = false,
+  enableSimulatedTurn = false,
 }: {
   unitSlug: string;
   scenarioSlug: string;
   initialUnit?: UnitPublic | null;
   initialScenario?: ScenarioPublic | null;
   enableReplay?: boolean;
+  /** Server emits `transcript_delta` only when enabled. */
+  enableTranscript?: boolean;
+  /** Only the mock live provider accepts simulated speech turns. */
+  enableSimulatedTurn?: boolean;
 }) {
   const router = useRouter();
   const { locale, appearance, profile } = useProtectedSession();
@@ -270,16 +271,15 @@ export function ConversationLiveView({
     React.useState<SessionStatus | null>(null);
   const [sessionScore, setSessionScore] = React.useState<string | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
-  const [micWarning, setMicWarning] = React.useState<string | null>(null);
+  const [micFailed, setMicFailed] = React.useState(false);
+  const [connection, setConnection] = React.useState<
+    'ok' | 'reconnecting' | 'lost'
+  >('ok');
   const [micActive, setMicActive] = React.useState(false);
   const [micMuted, setMicMuted] = React.useState(false);
 
   const [captionsEnabled, setCaptionsEnabled] = React.useState(false);
   const [captionLines, setCaptionLines] = React.useState<CaptionLine[]>([]);
-  const [mockTurnsLog, setMockTurnsLog] = React.useState<
-    ConversationTranscriptItem[]
-  >([]);
-  const [mockProgressSec, setMockProgressSec] = React.useState(0);
   const [objectivesOpen, setObjectivesOpen] = React.useState(false);
   const [endCallDialogOpen, setEndCallDialogOpen] = React.useState(false);
   const [exitDialogOpen, setExitDialogOpen] = React.useState(false);
@@ -302,16 +302,9 @@ export function ConversationLiveView({
   const leaveDialogCancelRef = React.useRef<HTMLButtonElement>(null);
   const allowUnloadRef = React.useRef(false);
   const pendingLeaveHrefRef = React.useRef<string | null>(null);
-  const elapsedSecondsRef = React.useRef(0);
-  const mockProgressSecRef = React.useRef(0);
-  const mockGuestIndexRef = React.useRef(0);
-  const mockStudentIndexRef = React.useRef(0);
-  React.useEffect(() => {
-    elapsedSecondsRef.current = elapsedSeconds;
-  }, [elapsedSeconds]);
-  React.useEffect(() => {
-    mockProgressSecRef.current = mockProgressSec;
-  }, [mockProgressSec]);
+  const reconnectRef = React.useRef<ReturnType<
+    typeof createReconnectController
+  > | null>(null);
   React.useEffect(() => {
     replayFileRef.current = replayFile;
   }, [replayFile]);
@@ -403,6 +396,41 @@ export function ConversationLiveView({
     [clearPollTimer, queryClient, profile.slug],
   );
 
+  const stopReconnect = React.useCallback(() => {
+    reconnectRef.current?.stop();
+    reconnectRef.current = null;
+    setConnection('ok');
+  }, []);
+
+  const showTerminalStatus = React.useCallback(
+    (status: SessionStatus) => {
+      stopReconnect();
+      setSessionStatus(status);
+      setMicActive(false);
+      setMicFailed(false);
+      setCaptionLines([]);
+      notifyStudentSessionMutation(
+        queryClient,
+        profile.slug,
+        status.sessionSlug,
+      );
+      if (status.interactionStatus === 'cancelled') {
+        setPhase('cancelled');
+        return;
+      }
+      if (status.interactionStatus === 'failed') {
+        setPhase('error');
+        return;
+      }
+      setPhase('assessment-pending');
+      pollAssessmentUntilTerminal(
+        status.sessionSlug,
+        status.pollAfterMs ?? 1000,
+      );
+    },
+    [pollAssessmentUntilTerminal, queryClient, profile.slug, stopReconnect],
+  );
+
   const playReplay = React.useCallback(
     async (countStudentTurn: boolean, fileOverride?: File | null) => {
       const targetFile =
@@ -442,8 +470,10 @@ export function ConversationLiveView({
   const startLiveSession = React.useCallback(
     async (options?: { isCancelled?: () => boolean }) => {
       clearPollTimer();
+      stopReconnect();
       setActionError(null);
-      setMicWarning(null);
+      setMicFailed(false);
+      setMicMuted(false);
       setCaptionLines([]);
       setElapsedSeconds(0);
       setSessionScore(null);
@@ -471,153 +501,139 @@ export function ConversationLiveView({
         const ticket = await m03Client.issueTicket(createdSlug);
         if (options?.isCancelled?.()) return;
 
-        const client = new ConversationRealtimeClient({
-          onReady: async () => {
-            if (clientRef.current !== client || options?.isCancelled?.()) {
-              return;
-            }
-            setPhase(
-              created.data.progress.initiator === 'ai'
-                ? 'guest-speaking'
-                : 'listening',
-            );
-            const micResult = await client.startMicrophone();
-            if (clientRef.current !== client || options?.isCancelled?.()) {
-              return;
-            }
-            if (micResult.ok) {
-              setMicActive(true);
-              setMicMuted(false);
-            } else {
-              setMicActive(false);
-              setMicWarning(
-                locale === 'id'
-                  ? `Mikrofon tidak aktif (${micResult.reason}). Gunakan tombol simulasi suara di bawah.`
-                  : `Microphone unavailable (${micResult.reason}). Use the simulated speech button below.`,
-              );
-            }
-          },
-          onState: (status) => {
-            setSessionStatus(status);
-          },
-          onPlaybackStart: () => {
-            setPhase('guest-speaking');
-            setMockProgressSec(0);
-            const guestIndex = mockGuestIndexRef.current;
-            mockGuestIndexRef.current += 1;
-            const text =
-              MOCK_LOREM_GUEST_TURNS[
-                guestIndex % MOCK_LOREM_GUEST_TURNS.length
-              ]!;
-            const ts = formatDuration(elapsedSecondsRef.current);
-            setMockTurnsLog((prev) => [
-              ...prev.map((item) =>
-                item.final ? item : { ...item, final: true },
-              ),
-              {
-                id: `mock-guest-${guestIndex}`,
-                speaker: 'guest',
-                text,
-                final: false,
-                timestamp: ts,
-                secondsPerChar: MOCK_LOREM_SECONDS_PER_CHAR,
-              },
-            ]);
-          },
-          onPlaybackStop: (_gen, reason) => {
-            if (reason === 'interrupt') {
-              const interruptedProgress = mockProgressSecRef.current;
-              setMockTurnsLog((prev) =>
-                prev.map((item, idx) => {
-                  if (item.final || idx !== prev.length - 1) return item;
-                  const spokenOnly = sliceTextAtProgress(
-                    item.text,
-                    interruptedProgress,
-                    item.secondsPerChar,
-                  );
-                  return {
-                    ...item,
-                    text: spokenOnly || item.text.split(/\s+/)[0] || '',
-                    final: true,
-                  };
-                }),
-              );
-              setInterruptions((prev) => prev + 1);
-              setPhase('interrupted');
-            } else if (reason === 'finished') {
-              setCaptionLines([]);
-              setMockTurnsLog([]);
-              setPhase('assessment-pending');
-            } else if (reason === 'cancelled') {
-              setCaptionLines([]);
-              setMockTurnsLog([]);
-              setPhase('cancelled');
-            }
-          },
-          onPlaybackIdle: () => {
-            setMockTurnsLog((prev) =>
-              prev.map((item) =>
-                item.final ? item : { ...item, final: true },
-              ),
-            );
-            setPhase((prev) =>
-              prev === 'guest-speaking' ? 'listening' : prev,
-            );
-          },
-          onObjectiveProgress: (objectives) => {
-            setObjectiveProgress(objectives);
-          },
-          onTranscriptDelta: (payload) => {
-            setCaptionLines((prev) => appendCaptionLine(prev, payload));
-          },
-          onError: (err) => {
-            setActionError(`${err.code}: ${err.message}`);
-            if (err.code === 'MICROPHONE_UNAVAILABLE') {
-              setMicActive(false);
-            }
-            if (!err.retryable) {
-              setPhase('error');
-            }
-          },
-          onTerminal: (status) => {
-            setSessionStatus(status);
-            setMicActive(false);
-            setCaptionLines([]);
-            notifyStudentSessionMutation(
-              queryClient,
-              profile.slug,
-              status.sessionSlug,
-            );
-            if (status.interactionStatus === 'cancelled') {
-              setPhase('cancelled');
-              return;
-            }
-            if (status.interactionStatus === 'failed') {
-              setPhase('error');
-              return;
-            }
-            setPhase('assessment-pending');
-            pollAssessmentUntilTerminal(
-              status.sessionSlug,
-              status.pollAfterMs ?? 1000,
-            );
-          },
-          onClose: (ev) => {
-            setMicActive(false);
-            if (ev.code !== 1000 && ev.code !== 1001) {
-              setPhase((prev) =>
-                prev === 'assessment-pending' ||
-                prev === 'completed' ||
-                prev === 'cancelled' ||
-                prev === 'error'
-                  ? prev
+        const isStale = () =>
+          clientRef.current !== client || Boolean(options?.isCancelled?.());
+        const client: ConversationRealtimeClient =
+          new ConversationRealtimeClient({
+            onReady: async (payload) => {
+              if (isStale()) return;
+              reconnectRef.current?.connected();
+              setConnection('ok');
+              setActionError(null);
+              // A resumed session gets no new greeting from the server.
+              setPhase(
+                !payload.resumed && created.data.progress.initiator === 'ai'
+                  ? 'guest-speaking'
                   : 'listening',
               );
+              const micResult = await client.startMicrophone();
+              if (isStale()) return;
+              setMicActive(micResult.ok);
+              setMicFailed(!micResult.ok);
+            },
+            onState: (status) => {
+              setSessionStatus(status);
+            },
+            onPlaybackStart: () => {
+              setPhase('guest-speaking');
+            },
+            onPlaybackStop: (_gen, reason) => {
+              if (reason === 'interrupt') {
+                setInterruptions((prev) => prev + 1);
+                setPhase('interrupted');
+              } else if (reason === 'finished') {
+                setCaptionLines([]);
+                setPhase('assessment-pending');
+              } else if (reason === 'cancelled') {
+                setCaptionLines([]);
+                setPhase('cancelled');
+              }
+            },
+            onPlaybackIdle: () => {
+              setPhase((prev) =>
+                prev === 'guest-speaking' ? 'listening' : prev,
+              );
+            },
+            onObjectiveProgress: (objectives) => {
+              setObjectiveProgress(objectives);
+            },
+            onTranscriptDelta: (payload) => {
+              setCaptionLines((prev) => appendCaptionLine(prev, payload));
+            },
+            onError: (err) => {
+              setActionError(`${err.code}: ${err.message}`);
+              if (err.code === 'MICROPHONE_UNAVAILABLE') {
+                setMicActive(false);
+                setMicFailed(true);
+              }
+              if (!err.retryable) {
+                stopReconnect();
+                setPhase('error');
+              }
+            },
+            onTerminal: showTerminalStatus,
+            onClose: (ev) => {
+              if (isStale()) return;
+              setMicActive(false);
+              // Null once terminal, fatal or user-ended.
+              if (!reconnectRef.current) return;
+              if (!shouldReconnect(ev.code, ev.reason)) {
+                stopReconnect();
+                setPhase('error');
+                return;
+              }
+              setConnection('reconnecting');
+              // Playback callbacks do not fire for a dropped socket.
+              setPhase((prev) => (prev === 'connecting' ? prev : 'listening'));
+              reconnectRef.current.connectionLost();
+            },
+          });
+
+        // Drops a ticket that arrives after a newer attempt has started.
+        let attemptSeq = 0;
+        const controller = createReconnectController({
+          attempt: async () => {
+            const seq = attemptSeq;
+            const isSuperseded = () =>
+              seq !== attemptSeq ||
+              reconnectRef.current !== controller ||
+              isStale();
+            try {
+              const nextTicket = await m03Client.issueTicket(createdSlug);
+              if (isSuperseded()) return;
+              client.connect(nextTicket);
+            } catch (err) {
+              if (isSuperseded()) return;
+              const rejected =
+                err instanceof ApiProblemError &&
+                err.status >= 400 &&
+                err.status < 500 &&
+                err.status !== 408 &&
+                err.status !== 429;
+              if (!rejected) throw err;
+              // The server will never issue another ticket for this session.
+              stopReconnect();
+              client.close();
+              try {
+                const { data } = await m03Client.getSessionStatus(createdSlug);
+                if (isStale()) return;
+                if (
+                  ['finished', 'cancelled', 'failed'].includes(
+                    data.interactionStatus,
+                  )
+                ) {
+                  showTerminalStatus(data);
+                  return;
+                }
+              } catch {
+                // Fall through to the ticket rejection.
+              }
+              setActionError(err.message);
+              setPhase('error');
             }
+          },
+          onAttempt: () => {
+            attemptSeq += 1;
+            setConnection('reconnecting');
+          },
+          onGiveUp: () => {
+            client.close();
+            setConnection('lost');
           },
         });
 
         clientRef.current = client;
+        reconnectRef.current = controller;
         client.connect(ticket);
       } catch (err) {
         if (options?.isCancelled?.()) return;
@@ -630,11 +646,9 @@ export function ConversationLiveView({
     [
       clearPollTimer,
       copy.practice.stateErrorTitle,
-      locale,
-      pollAssessmentUntilTerminal,
-      queryClient,
-      profile.slug,
       scenarioSlug,
+      showTerminalStatus,
+      stopReconnect,
       unitSlug,
     ],
   );
@@ -702,6 +716,7 @@ export function ConversationLiveView({
     return () => {
       cancelled = true;
       clearPollTimer();
+      stopReconnect();
       stopReplay();
       clientRef.current?.close();
       clientRef.current = null;
@@ -713,14 +728,16 @@ export function ConversationLiveView({
     isAvailable,
     contentReady,
     scenarioSlug,
+    stopReconnect,
     stopReplay,
     unitSlug,
   ]);
 
   const isSessionTimingActive =
-    phase === 'listening' ||
-    phase === 'guest-speaking' ||
-    phase === 'interrupted';
+    connection === 'ok' &&
+    (phase === 'listening' ||
+      phase === 'guest-speaking' ||
+      phase === 'interrupted');
 
   React.useEffect(() => {
     if (!isSessionTimingActive) return;
@@ -729,64 +746,6 @@ export function ConversationLiveView({
     }, 1000);
     return () => clearInterval(timer);
   }, [isSessionTimingActive]);
-
-  const shouldTickMockTranscript =
-    captionsEnabled &&
-    !isReplay &&
-    captionLines.length === 0 &&
-    (phase === 'guest-speaking' ||
-      (phase === 'listening' && mockTurnsLog.length === 0));
-
-  React.useEffect(() => {
-    if (!shouldTickMockTranscript) return;
-    const timer = setInterval(() => {
-      setMockProgressSec((prev) => Number((prev + 0.07).toFixed(3)));
-    }, 70);
-    return () => clearInterval(timer);
-  }, [shouldTickMockTranscript]);
-
-  const activeTranscriptItems = React.useMemo<
-    readonly ConversationTranscriptItem[]
-  >(() => {
-    if (captionLines.length > 0) return captionLines;
-    if (isReplay) return [];
-
-    if (mockTurnsLog.length > 0) {
-      return mockTurnsLog.map((item, idx) =>
-        idx === mockTurnsLog.length - 1 && !item.final
-          ? { ...item, progressSeconds: mockProgressSec }
-          : item,
-      );
-    }
-
-    const useGuestInitial =
-      initiator === 'ai' ||
-      phase === 'guest-speaking' ||
-      phase === 'interrupted' ||
-      phase === 'connecting';
-
-    return [
-      {
-        id: 'mock-initial',
-        speaker: useGuestInitial ? 'guest' : 'student',
-        text: useGuestInitial
-          ? MOCK_LOREM_GUEST_TURNS[0]
-          : MOCK_LOREM_STUDENT_TURNS[0],
-        final: false,
-        timestamp: formatDuration(elapsedSeconds),
-        progressSeconds: mockProgressSec,
-        secondsPerChar: MOCK_LOREM_SECONDS_PER_CHAR,
-      },
-    ];
-  }, [
-    captionLines,
-    elapsedSeconds,
-    initiator,
-    isReplay,
-    mockProgressSec,
-    mockTurnsLog,
-    phase,
-  ]);
 
   const isActive =
     phase === 'connecting' ||
@@ -1019,12 +978,8 @@ export function ConversationLiveView({
   const handleStart = async () => {
     clearPollTimer();
     setActionError(null);
-    setMicWarning(null);
+    setMicFailed(false);
     setCaptionLines([]);
-    setMockTurnsLog([]);
-    setMockProgressSec(0);
-    mockGuestIndexRef.current = 0;
-    mockStudentIndexRef.current = 0;
     setElapsedSeconds(0);
 
     if (isReplay) {
@@ -1051,24 +1006,36 @@ export function ConversationLiveView({
     const client = clientRef.current;
     if (!client || !client.isOpen) return;
     client.sendSimulatedSpeechTurn(2);
-    const studentIdx = mockStudentIndexRef.current;
-    mockStudentIndexRef.current += 1;
-    const studentText =
-      MOCK_LOREM_STUDENT_TURNS[studentIdx % MOCK_LOREM_STUDENT_TURNS.length]!;
-    const ts = formatDuration(elapsedSecondsRef.current);
-    setMockTurnsLog((prev) => [
-      ...prev.map((item) => (item.final ? item : { ...item, final: true })),
-      {
-        id: `mock-student-${studentIdx}`,
-        speaker: 'student',
-        text: studentText,
-        final: true,
-        timestamp: ts,
-        secondsPerChar: MOCK_LOREM_SECONDS_PER_CHAR,
-      },
-    ]);
     setTurns((prev) => prev + 1);
     setPhase('guest-speaking');
+  };
+
+  const handleRetryMicrophone = async () => {
+    const client = clientRef.current;
+    if (!client?.isOpen) return;
+    setActionError(null);
+    const result = await client.startMicrophone();
+    if (clientRef.current !== client) return;
+    setMicActive(result.ok);
+    setMicFailed(!result.ok);
+  };
+
+  const handleRetryConnection = () => {
+    setConnection('reconnecting');
+    reconnectRef.current?.retry();
+  };
+
+  const cancelSessionOverRest = async (slug: string) => {
+    try {
+      const latest = await m03Client.getSession(slug);
+      if (latest.etag) {
+        const { data } = await m03Client.cancelSession(slug, latest.etag);
+        setSessionStatus(data);
+        notifyStudentSessionMutation(queryClient, profile.slug, slug);
+      }
+    } catch {
+      // Best-effort cancel if already closed.
+    }
   };
 
   const handleToggleMute = () => {
@@ -1120,6 +1087,8 @@ export function ConversationLiveView({
       client.finish();
       return;
     }
+    stopReconnect();
+    client?.close();
 
     try {
       setPhase('finishing');
@@ -1147,6 +1116,7 @@ export function ConversationLiveView({
 
   const handleCancelConfirm = async () => {
     clearPollTimer();
+    stopReconnect();
     setEndCallDialogOpen(false);
     setActionError(null);
     setCaptionLines([]);
@@ -1164,18 +1134,8 @@ export function ConversationLiveView({
       setPhase('cancelled');
       return;
     }
-    if (slug) {
-      try {
-        const latest = await m03Client.getSession(slug);
-        if (latest.etag) {
-          const { data } = await m03Client.cancelSession(slug, latest.etag);
-          setSessionStatus(data);
-          notifyStudentSessionMutation(queryClient, profile.slug, slug);
-        }
-      } catch {
-        // Best-effort cancel if already closed.
-      }
-    }
+    client?.close();
+    if (slug) await cancelSessionOverRest(slug);
     setPhase('cancelled');
   };
 
@@ -1185,6 +1145,7 @@ export function ConversationLiveView({
       return;
     }
     clearPollTimer();
+    stopReconnect();
     stopReplay();
     clientRef.current?.close();
     clientRef.current = null;
@@ -1194,9 +1155,12 @@ export function ConversationLiveView({
   const handleConfirmExit = () => {
     setExitDialogOpen(false);
     clearPollTimer();
+    stopReconnect();
     stopReplay();
     if (isActive && clientRef.current?.isOpen) {
       clientRef.current.cancel();
+    } else if (isActive && !isReplay && sessionSlugRef.current) {
+      void cancelSessionOverRest(sessionSlugRef.current);
     }
     clientRef.current?.close();
     clientRef.current = null;
@@ -1321,12 +1285,26 @@ export function ConversationLiveView({
                 ? copy.common.assessmentStatuses[sessionStatus.assessmentStatus]
                 : copy.conversation.summary.subtitleReady;
 
-  const orbAgentState = mapPhaseToOrbState(phase);
+  const isDisconnected = connection !== 'ok';
+  const statusLabel =
+    connection === 'reconnecting'
+      ? copy.conversation.live.reconnecting
+      : connection === 'lost'
+        ? copy.conversation.live.connectionLost
+        : voiceState.label;
+  const orbAgentState =
+    connection === 'reconnecting'
+      ? 'thinking'
+      : connection === 'lost'
+        ? 'idle'
+        : mapPhaseToOrbState(phase);
+  const canSimulate = enableSimulatedTurn || isReplay;
   const orbColors = ORB_PALETTE_BY_APPEARANCE[appearance];
   const orbVolumeMode: 'auto' | 'manual' =
-    phase === 'guest-speaking' ||
-    phase === 'listening' ||
-    phase === 'interrupted'
+    !isDisconnected &&
+    (phase === 'guest-speaking' ||
+      phase === 'listening' ||
+      phase === 'interrupted')
       ? 'manual'
       : 'auto';
 
@@ -1401,23 +1379,25 @@ export function ConversationLiveView({
               </span>
 
               <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-pressed={captionsEnabled}
-                  aria-label={`${copy.conversation.live.captionsToggleLabel}: ${captionsEnabled ? copy.conversation.live.captionsOn : copy.conversation.live.captionsOff}`}
-                  onClick={() => setCaptionsEnabled((prev) => !prev)}
-                  className={cn(
-                    'min-h-11 w-11 shrink-0 gap-1.5 px-0 sm:w-auto sm:px-3',
-                    captionsEnabled && CONVERSATION_SOFT_BUTTON_CLASS,
-                  )}
-                >
-                  <Captions className="size-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">
-                    {copy.conversation.live.transcriptLabel}
-                  </span>
-                </Button>
+                {enableTranscript ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-pressed={captionsEnabled}
+                    aria-label={`${copy.conversation.live.captionsToggleLabel}: ${captionsEnabled ? copy.conversation.live.captionsOn : copy.conversation.live.captionsOff}`}
+                    onClick={() => setCaptionsEnabled((prev) => !prev)}
+                    className={cn(
+                      'min-h-11 w-11 shrink-0 gap-1.5 px-0 sm:w-auto sm:px-3',
+                      captionsEnabled && CONVERSATION_SOFT_BUTTON_CLASS,
+                    )}
+                  >
+                    <Captions className="size-4" aria-hidden="true" />
+                    <span className="hidden sm:inline">
+                      {copy.conversation.live.transcriptLabel}
+                    </span>
+                  </Button>
+                ) : null}
 
                 <Button
                   type="button"
@@ -1510,7 +1490,7 @@ export function ConversationLiveView({
                 aria-live="polite"
                 className="mt-4 max-w-md truncate text-base font-semibold tracking-tight text-foreground sm:text-lg"
               >
-                {voiceState.label}
+                {statusLabel}
               </p>
 
               {micMuted && isActive ? (
@@ -1520,7 +1500,7 @@ export function ConversationLiveView({
                 </Badge>
               ) : null}
 
-              {actionError ? (
+              {actionError && !isDisconnected ? (
                 <p
                   role="alert"
                   className="mt-2 max-w-md rounded-lg border border-destructive/30 bg-destructive-subtle px-3 py-1.5 text-xs text-destructive-subtle-foreground"
@@ -1529,10 +1509,40 @@ export function ConversationLiveView({
                 </p>
               ) : null}
 
-              {micWarning && !actionError ? (
-                <p className="mt-2 max-w-md rounded-lg border border-border/70 bg-muted/75 px-3 py-1.5 text-xs text-muted-foreground">
-                  {micWarning}
-                </p>
+              {micFailed && isActive && !isDisconnected ? (
+                <div className="mt-2 flex max-w-md flex-col items-center gap-2 rounded-lg border border-border/70 bg-muted/75 px-3 py-2 text-xs text-muted-foreground">
+                  <p>{copy.conversation.live.micUnavailableGuidance}</p>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => void handleRetryMicrophone()}
+                  >
+                    <RotateCcw className="size-4" aria-hidden="true" />
+                    <span>{uiCopy.actions.retry}</span>
+                  </Button>
+                </div>
+              ) : null}
+
+              {connection === 'lost' && isActive ? (
+                <div className="mt-3 flex flex-wrap justify-center gap-2">
+                  <Button
+                    type="button"
+                    tone="conversation"
+                    onClick={handleRetryConnection}
+                  >
+                    <RotateCcw className="size-4" aria-hidden="true" />
+                    <span>{uiCopy.actions.retry}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleExitRequest}
+                  >
+                    <LogOut className="size-4" aria-hidden="true" />
+                    <span>{copy.conversation.live.exitLabel}</span>
+                  </Button>
+                </div>
               ) : null}
 
               {phase === 'ready' ? (
@@ -1593,7 +1603,7 @@ export function ConversationLiveView({
 
               {captionsEnabled && phase !== 'ready' ? (
                 <ConversationTranscript
-                  items={activeTranscriptItems}
+                  items={captionLines}
                   speakerLabels={{
                     student: copy.conversation.live.speakerYou,
                     guest: copy.conversation.live.speakerGuest,
@@ -1608,7 +1618,7 @@ export function ConversationLiveView({
               <div className="shrink-0 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2">
                 <div
                   role="group"
-                  aria-label={voiceState.label}
+                  aria-label={statusLabel}
                   className="mx-auto grid w-full max-w-md grid-cols-2 items-center gap-2.5 rounded-[var(--radius-card)] border border-border/70 bg-card/90 p-2.5 shadow-[var(--shadow-raised)] backdrop-blur-md sm:flex sm:w-fit sm:max-w-full sm:flex-wrap sm:justify-center sm:gap-3 sm:rounded-full sm:px-3 sm:py-2"
                 >
                   {micActive &&
@@ -1618,8 +1628,12 @@ export function ConversationLiveView({
                       size="xs"
                       variant={micMuted ? 'secondary' : 'outline'}
                       aria-pressed={micMuted}
+                      disabled={isDisconnected}
                       onClick={handleToggleMute}
-                      className="w-full sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4"
+                      className={cn(
+                        'w-full sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4',
+                        !canSimulate && 'col-span-2 sm:col-span-1',
+                      )}
                     >
                       {micMuted ? (
                         <MicOff className="size-4" aria-hidden="true" />
@@ -1639,8 +1653,12 @@ export function ConversationLiveView({
                       type="button"
                       variant="secondary-outline"
                       size="xs"
+                      disabled={isDisconnected}
                       onClick={handleBargeIn}
-                      className="w-full sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4"
+                      className={cn(
+                        'w-full sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4',
+                        !canSimulate && 'col-span-2 sm:col-span-1',
+                      )}
                     >
                       <PauseCircle className="size-4" aria-hidden="true" />
                       <span className="sm:hidden">
@@ -1652,9 +1670,10 @@ export function ConversationLiveView({
                     </Button>
                   ) : null}
 
-                  {phase === 'listening' ||
-                  phase === 'interrupted' ||
-                  (phase === 'guest-speaking' && !isReplay) ? (
+                  {canSimulate &&
+                  (phase === 'listening' ||
+                    phase === 'interrupted' ||
+                    (phase === 'guest-speaking' && !isReplay)) ? (
                     <Button
                       type="button"
                       size="xs"
@@ -1663,6 +1682,7 @@ export function ConversationLiveView({
                           ? 'outline'
                           : 'secondary'
                       }
+                      disabled={isDisconnected}
                       onClick={handleSimulatedSpeechTurn}
                       className={cn(
                         'w-full sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4',
@@ -1688,6 +1708,7 @@ export function ConversationLiveView({
                     type="button"
                     size="xs"
                     variant="destructive"
+                    disabled={isDisconnected || phase === 'connecting'}
                     onClick={() => setEndCallDialogOpen(true)}
                     className="col-span-2 w-full sm:col-span-1 sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4"
                   >
@@ -2090,6 +2111,7 @@ export function ConversationLiveView({
               type="button"
               tone="conversation"
               size="lg"
+              disabled={isDisconnected}
               onClick={() => void handleFinish()}
               className="w-full"
             >
@@ -2101,6 +2123,7 @@ export function ConversationLiveView({
               type="button"
               variant="destructive"
               size="lg"
+              disabled={isDisconnected}
               onClick={() => void handleCancelConfirm()}
               className="w-full"
             >

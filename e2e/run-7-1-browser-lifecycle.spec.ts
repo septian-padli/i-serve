@@ -877,6 +877,11 @@ test.describe.serial('Run 7.1 browser lifecycle and recovery', () => {
     expect(interrupted?.endReason).toBeNull();
     expect(interrupted?.assessmentCount).toBe(0);
 
+    // Bounded automatic retries fail while offline and then hand control back.
+    await expect(
+      page.getByText('Connection lost', { exact: true }),
+    ).toBeVisible({ timeout: 45_000 });
+
     // Repeated flaps while interrupted preserve the interrupted state.
     for (let cycle = 0; cycle < 2; cycle += 1) {
       await page.context().setOffline(false);
@@ -892,8 +897,11 @@ test.describe.serial('Run 7.1 browser lifecycle and recovery', () => {
     await page.context().setOffline(false);
     await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true);
 
-    // Recovery: ending the interrupted call finishes through the REST path
-    // instead of fabricating completion on the dead socket.
+    // Recovery: the student reconnects the same session, then ends it.
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(
+      page.getByText('Listening for student', { exact: true }),
+    ).toBeVisible({ timeout: 20_000 });
     await finishConversationViaUi(page);
     const pendingRow = await waitForSessionStatus(slug, 'finished');
     expect(pendingRow?.endReason).toBe('manual_finish');

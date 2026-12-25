@@ -3,6 +3,8 @@ import { headers } from 'next/headers';
 import { ProtectedPage } from '@/features/application/protected-page';
 import type { PageSearchParams } from '@/features/application/locale';
 import { ConversationLiveView } from '@/features/student/conversation-live-view';
+import { resolveAiProviderConfig } from '@/infrastructure/ai/config';
+import { getServerEnvironment } from '@/infrastructure/config/env';
 
 export const metadata: Metadata = {
   title: 'Live conversation',
@@ -32,6 +34,10 @@ export default async function StudentConversationLivePage({
         unitSlug={unitSlug}
         scenarioSlug={scenarioSlug}
         enableReplay={enableReplay}
+        enableTranscript={process.env.ENABLE_TRANSCRIPT_DELTA === 'true'}
+        enableSimulatedTurn={
+          resolveAiProviderConfig(getServerEnvironment()).live.mode === 'mock'
+        }
       />
     </ProtectedPage>
   );

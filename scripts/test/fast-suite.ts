@@ -28,6 +28,7 @@ export const FAST_TEST_FILES = [
   'src/features/activity/audio-validation.test.ts',
   'src/features/application/protected-access-denied.test.tsx',
   'src/features/banners/use-banners.test.ts',
+  'src/features/conversation/reconnect.test.ts',
   'src/features/landing/landing.test.tsx',
   'src/features/legal/legal.test.tsx',
   'src/features/learning-content/media-reuse.test.ts',

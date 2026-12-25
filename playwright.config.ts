@@ -31,6 +31,7 @@ const serverEnv = {
   ASSET_STORAGE_DRIVER: 'mock',
   ISERVE_E2E_SPEECH_FIXTURES: 'true',
   ENABLE_QUEUE_DISPATCH: 'false',
+  ENABLE_TRANSCRIPT_DELTA: 'true',
   /**
    * The browser suite always forces loopback SMTP configuration. The
    * start-e2e-production wrapper replaces this placeholder with its local

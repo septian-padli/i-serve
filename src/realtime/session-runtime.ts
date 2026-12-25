@@ -37,7 +37,10 @@ import type {
 } from '../infrastructure/ai/live/types';
 import { requireRole } from '../infrastructure/auth/guard';
 import type { DatabaseClient } from '../infrastructure/database/client';
-import { upsertTemporaryEvidenceRef } from '../infrastructure/evidence/evidence-refs';
+import {
+  extendSessionEvidenceRefs,
+  upsertTemporaryEvidenceRef,
+} from '../infrastructure/evidence/evidence-refs';
 import type {
   TemporaryEvidenceStore,
   TimelineEntry,
@@ -160,7 +163,6 @@ export class ConversationSessionRuntime {
   private segmentHasAudio = false;
   private segmentStartedAtMs = 0;
   private sessionOpenedAtMs = Date.now();
-  private lastTimelineWriteCount = 0;
   private latestAudioRef: {
     locator: string;
     byteSize: number;
@@ -414,6 +416,14 @@ export class ConversationSessionRuntime {
       return;
     }
 
+    if (this.isAbandoned()) {
+      // The close handler ran before this session was known to it.
+      await interruptConversationSession(this.options.db, {
+        sessionId: activated.context.sessionId,
+      });
+      return;
+    }
+
     this.context = activated.context;
     this.stateRevision = activated.context.stateRevision;
     this.objectiveEvaluator = new ConversationObjectiveEvaluator(
@@ -460,7 +470,7 @@ export class ConversationSessionRuntime {
     this.options.onSessionReady(activated.context.sessionId, this);
 
     try {
-      this.liveHandle = await this.options.liveAdapter.connect(
+      const liveHandle = await this.options.liveAdapter.connect(
         {
           sessionId: activated.context.sessionId,
           sessionSlug: activated.context.sessionSlug,
@@ -508,10 +518,19 @@ export class ConversationSessionRuntime {
             this.sendError(err.code, err.message, err.retryable);
             if (!err.retryable) {
               void this.handleFatalFailure();
+            } else {
+              // The provider session is gone; drop the socket so the browser
+              // reconnects instead of waiting on a dead session.
+              this.closeSocket(1011, 'Provider unavailable');
             }
           },
         },
       );
+      if (this.isAbandoned()) {
+        await liveHandle.close();
+        return;
+      }
+      this.liveHandle = liveHandle;
     } catch {
       this.sendError(
         'PROVIDER_UNAVAILABLE',
@@ -557,6 +576,13 @@ export class ConversationSessionRuntime {
     }
   }
 
+  /** The socket closed or was replaced while the handshake was still running. */
+  private isAbandoned(): boolean {
+    return (
+      this.superseded || this.phase === 'closing' || this.phase === 'closed'
+    );
+  }
+
   private armSessionTimers(): void {
     if (!this.context) return;
     const inactivityMs = this.context.config.inactivityLimitMs;
@@ -583,7 +609,18 @@ export class ConversationSessionRuntime {
         false,
       );
       this.closeSocket(1008, 'Authorization revoked');
+      return;
     }
+    this.messageQueue = this.messageQueue
+      .then(async () => {
+        if (this.phase === 'active') await this.persistEvidenceRefs();
+      })
+      .catch((err) => {
+        this.logger.warn(
+          { err: err instanceof Error ? err.message : 'unknown' },
+          'Failed to refresh evidence expiry',
+        );
+      });
   }
 
   private async handleBinaryAudio(raw: Uint8Array): Promise<void> {
@@ -1250,7 +1287,9 @@ export class ConversationSessionRuntime {
         expiresAt: this.latestAudioRef.expiresAt,
       });
     }
-    if (this.timeline.length > this.lastTimelineWriteCount) {
+    // Rewriting the timeline also extends the store's own expiry.
+    let expiresAt = this.latestAudioRef?.expiresAt;
+    if (this.timeline.length > 0) {
       const timelineRef = await this.options.evidenceStore.saveTimeline(
         this.context.sessionId,
         this.timeline,
@@ -1264,7 +1303,14 @@ export class ConversationSessionRuntime {
         contentType: 'application/json',
         expiresAt: timelineRef.expiresAt,
       });
-      this.lastTimelineWriteCount = this.timeline.length;
+      expiresAt = timelineRef.expiresAt;
+    }
+    if (expiresAt) {
+      await extendSessionEvidenceRefs(
+        this.options.db,
+        this.context.sessionId,
+        expiresAt,
+      );
     }
   }
 

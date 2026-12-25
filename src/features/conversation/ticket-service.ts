@@ -15,6 +15,7 @@ import {
   type ConnectionTicket,
 } from '../../contracts/dto';
 import { getAuthDb } from '../../infrastructure/auth/database';
+import { isResumeWindowClosed } from '../../infrastructure/evidence/evidence-refs';
 import type { DomainFailure } from './policy-gate';
 
 type AppDb = DatabaseClient['db'];
@@ -259,6 +260,7 @@ export async function issueConversationTicket(
       studentId: practiceSessions.studentId,
       activityType: practiceSessions.activityType,
       interactionStatus: practiceSessions.interactionStatus,
+      lastActivityAt: practiceSessions.lastActivityAt,
     })
     .from(practiceSessions)
     .where(
@@ -314,11 +316,7 @@ export async function issueConversationTicket(
       .from(temporaryEvidenceRefs)
       .where(eq(temporaryEvidenceRefs.sessionId, session.id));
 
-    const hasExpiredOrDeleting = evidenceRows.some(
-      (row) =>
-        row.state === 'deleting' || row.expiresAt.getTime() <= now.getTime(),
-    );
-    if (hasExpiredOrDeleting) {
+    if (isResumeWindowClosed(session.lastActivityAt, evidenceRows)) {
       return {
         ok: false,
         failure: {

@@ -228,6 +228,49 @@ describe('ConversationRealtimeClient volume metering', () => {
     expect(client.getOutputVolume()).toBe(0);
   });
 
+  test('an unanswered heartbeat reports the connection as closed', () => {
+    let tick = () => {};
+    const realSetInterval = globalThis.setInterval;
+    class SilentWebSocket {
+      static OPEN = 1;
+      static last: SilentWebSocket;
+      readyState = 1;
+      binaryType = 'arraybuffer';
+      onopen: (() => void) | null = null;
+      send = () => {};
+      close = () => {};
+      constructor() {
+        SilentWebSocket.last = this;
+      }
+    }
+    setGlobal('WebSocket', SilentWebSocket);
+    const closes: number[] = [];
+    const client = new ConversationRealtimeClient({
+      onClose: (ev) => closes.push(ev.code),
+    });
+    try {
+      globalThis.setInterval = ((handler: () => void) => {
+        tick = handler;
+        return 0;
+      }) as unknown as typeof setInterval;
+      client.connect({
+        url: 'wss://example.test/ws',
+        ticket: 'test-ticket',
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        protocolVersion: '1.0',
+      });
+      SilentWebSocket.last.onopen?.();
+    } finally {
+      globalThis.setInterval = realSetInterval;
+    }
+
+    tick();
+    expect(closes).toEqual([]);
+    tick();
+    expect(closes).toEqual([4000]);
+    expect(client.isOpen).toBe(false);
+  });
+
   test('computeAnalyserVolume handles null, silence, and clamped amplitude', () => {
     expect(computeAnalyserVolume(null, null)).toBe(0);
     const buf = new Uint8Array(4);

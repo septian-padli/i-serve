@@ -38,6 +38,7 @@ import {
   UnitDetailView,
   VocabFocusPractice,
 } from './index';
+import { shouldReconnect } from './conversation-live-view';
 import { getUiCopy } from '@/lib/ui/i18n';
 import { getStudentUiCopy } from './student-copy';
 import {
@@ -387,6 +388,7 @@ describe('student routes SSR rendering and boundaries', () => {
           scenarioSlug={PROTOTYPE_SLUGS.scenarios.reservationCall}
           initialUnit={reservationUnitFixture}
           initialScenario={reservationScenarioPublic}
+          enableTranscript
         />,
         locale,
         'dark',
@@ -438,6 +440,8 @@ describe('student routes SSR rendering and boundaries', () => {
         'light',
       );
       expect(convLiveLight).toContain('data-orb-appearance="light"');
+      // Transcript toggle is hidden unless the server emits transcript deltas.
+      expect(convLiveLight).not.toContain(convCopy.live.captionsToggleLabel);
 
       const act = renderWithStudentShell(
         <ActivityPractice
@@ -1139,4 +1143,19 @@ describe('student error state retry localization', () => {
       expect(markup).not.toContain(`>${other}</button>`);
     }
   });
+});
+
+test('live conversation reconnects only closes the server allows retrying', () => {
+  expect(shouldReconnect(1006, '')).toBe(true);
+  expect(shouldReconnect(1001, 'Server shutting down')).toBe(true);
+  expect(shouldReconnect(1011, 'Provider unavailable')).toBe(true);
+  expect(shouldReconnect(1008, 'Hello handshake timeout')).toBe(true);
+  expect(shouldReconnect(1008, 'Superseded by newer connection epoch')).toBe(
+    false,
+  );
+  expect(shouldReconnect(1008, 'Authorization revoked')).toBe(false);
+  // A terminal event stops the controller first, so a bare 1000 reconnects.
+  expect(shouldReconnect(1000, '')).toBe(true);
+  expect(shouldReconnect(4000, 'Heartbeat timeout')).toBe(true);
+  expect(shouldReconnect(1003, 'Unsupported audio format')).toBe(false);
 });

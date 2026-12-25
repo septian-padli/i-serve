@@ -1509,6 +1509,21 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **References:** [cooldown.ts](../src/infrastructure/auth/cooldown.ts), [http.ts](../src/infrastructure/auth/http.ts), [database.ts](../src/infrastructure/auth/database.ts), [sign-in-limit.test.ts](../tests/auth/sign-in-limit.test.ts), [DEPLOYMENT.md](DEPLOYMENT.md).
 - **Supersedes / superseded by:** Supersedes the native per-path limits in `ADR-053` clause 7 and `ADR-054` clause 6, and refines `ADR-070` clause 4.
 
+### ADR-120 — Meet the Guest Live View: Real Data Only and Bounded Reconnect (`INTERNAL`)
+
+- **Date / owner:** 2026-12-25; requested and approved by the project owner.
+- **Context:** The Student live view showed placeholder transcript text, offered the simulated-turn control against real providers, and stayed in "listening" after the realtime connection was lost (`FR-301`, `FR-307`).
+- **Decision:**
+  1. The transcript shows only server `transcript_delta` lines. The toggle is hidden unless `ENABLE_TRANSCRIPT_DELTA=true`; transcript visibility stays `OPEN` (CON-05).
+  2. The simulated-turn control appears only when the live provider mode is `mock` (and in local replay).
+  3. After an unexpected disconnect the browser requests a new ticket for the same session, at most three attempts, then offers Try again or Exit. It never finishes or assesses automatically.
+  4. The browser closes a silent socket after a missed heartbeat, and the gateway closes with `1011` after a retryable provider failure so the session becomes `interrupted` and resumable.
+  5. An interrupted session idle for the 15-minute evidence lifetime cannot be resumed (`EVIDENCE_EXPIRED`), even after the sweep has removed its evidence refs. An active session refreshes all its evidence on one expiry at each authorization recheck. A provider session that connects after its socket closed or was superseded is closed immediately.
+- **Rationale / alternatives:** Removing the simulated-turn control entirely was rejected because the offline browser journeys use it. Automatic assessment after a failed reconnect was rejected because the incomplete-session policy is `OPEN`.
+- **Consequences:** No database or API contract change. A session the Student abandons while disconnected stays `interrupted`.
+- **References:** [reconnect.ts](../src/features/conversation/reconnect.ts), [session-runtime.ts](../src/realtime/session-runtime.ts).
+- **Supersedes / superseded by:** Refines `ADR-095` clause 3.
+
 ## 4. Future Decision Entry Template
 
 Use the next stable ADR ID; do not reuse or silently rewrite a superseded decision. Record dates and explicit approvals when known. Link the replacing record when a decision changes.

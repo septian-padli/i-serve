@@ -735,6 +735,45 @@ describe('conversation REST session lifecycle', () => {
     expect(problemSchema.parse(await expiredResume.json()).code).toBe(
       'EVIDENCE_EXPIRED',
     );
+
+    // After the sweep removed the refs, an idle session must stay expired.
+    await sql`
+      DELETE FROM app.temporary_evidence_refs WHERE session_id = ${sessionRow.id}
+    `;
+    await sql`
+      UPDATE app.practice_sessions
+         SET created_at = created_at - interval '1 hour',
+             last_activity_at = now() - interval '16 minutes'
+       WHERE id = ${sessionRow.id}
+    `;
+    const statusAfterSweep = await sessionStatusRoute.GET(
+      new Request(`${BASE_URL}/api/v1/sessions/${slug2}/status`, {
+        headers: { cookie: student1Cookie },
+      }),
+      slugContext(slug2),
+    );
+    const sweptResume = await resumeRoute.POST(
+      new Request(`${BASE_URL}/api/v1/sessions/${slug2}/resume`, {
+        method: 'POST',
+        headers: {
+          origin: BASE_URL,
+          cookie: student1Cookie,
+          'if-match': statusAfterSweep.headers.get('etag')!,
+        },
+      }),
+      slugContext(slug2),
+    );
+    expect(sweptResume.status).toBe(409);
+    expect(problemSchema.parse(await sweptResume.json()).code).toBe(
+      'EVIDENCE_EXPIRED',
+    );
+    // Later tests in this file order sessions by creation time.
+    await sql`
+      UPDATE app.practice_sessions
+         SET created_at = created_at + interval '1 hour',
+             last_activity_at = now()
+       WHERE id = ${sessionRow.id}
+    `;
   });
 
   test('paginates own history with owner-bound cursors and projects ResultDetail without leaks across unpublish (RES-01)', async () => {
