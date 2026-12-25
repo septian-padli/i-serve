@@ -129,12 +129,10 @@ describe('legal document content helpers', () => {
   test('prefers the active locale and falls back to the other locale', () => {
     const en = localeRecord('en', sampleContent);
     const id = localeRecord('id', sampleContent);
-    expect(
-      resolveLegalDocumentContent({ en, id }, 'id')?.locale,
-    ).toBe('id');
-    expect(
-      resolveLegalDocumentContent({ en, id: null }, 'id')?.locale,
-    ).toBe('en');
+    expect(resolveLegalDocumentContent({ en, id }, 'id')?.locale).toBe('id');
+    expect(resolveLegalDocumentContent({ en, id: null }, 'id')?.locale).toBe(
+      'en',
+    );
     expect(
       resolveLegalDocumentContent(
         { en: null, id: localeRecord('id', emptyContent) },

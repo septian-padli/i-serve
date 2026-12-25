@@ -10,7 +10,8 @@ import type { DomainFailure } from '@/features/learning-content/http';
 
 export function parseLegalDocumentIdParam(
   raw: string,
-): { ok: true; value: LegalDocumentId } | { ok: false; failure: DomainFailure } {
+):
+  { ok: true; value: LegalDocumentId } | { ok: false; failure: DomainFailure } {
   if (!isLegalDocumentId(raw)) {
     return {
       ok: false,
@@ -26,7 +27,9 @@ export function parseLegalDocumentIdParam(
 
 export function parseLegalDocumentLocaleParam(
   raw: string,
-): { ok: true; value: LegalDocumentLocale } | { ok: false; failure: DomainFailure } {
+):
+  | { ok: true; value: LegalDocumentLocale }
+  | { ok: false; failure: DomainFailure } {
   if (!isLegalDocumentLocale(raw)) {
     return {
       ok: false,

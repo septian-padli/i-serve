@@ -939,83 +939,83 @@ export function RichTextEditor({
           </div>
         </Dialog>
         {allowImages ? (
-        <Dialog
-          open={imageOpen}
-          onOpenChange={setImageOpen}
-          title={copy.blockTypes.image}
-          closeLabel={copy.cancelLabel}
-          closeOnBackdropClick={false}
-          footer={
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setImageOpen(false)}
-              >
-                {copy.cancelLabel}
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={Boolean(imageError) || imageAlt.trim().length === 0}
-                onClick={insertImage}
-              >
-                {copy.insertLabel}
-              </Button>
-            </div>
-          }
-        >
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor={`${fieldId}-image-asset`}>
-                {copy.imageAssetLabel}
-              </Label>
-              <Input
-                id={`${fieldId}-image-asset`}
-                value={imageAssetId}
-                aria-invalid={imageError ? true : undefined}
-                aria-describedby={
-                  imageError ? `${fieldId}-image-error` : undefined
-                }
-                onChange={(event) => setImageAssetId(event.target.value)}
-              />
-              {imageError ? (
-                <p
-                  id={`${fieldId}-image-error`}
-                  role="alert"
-                  className="text-sm text-destructive"
+          <Dialog
+            open={imageOpen}
+            onOpenChange={setImageOpen}
+            title={copy.blockTypes.image}
+            closeLabel={copy.cancelLabel}
+            closeOnBackdropClick={false}
+            footer={
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setImageOpen(false)}
                 >
-                  {imageError}
-                </p>
-              ) : null}
+                  {copy.cancelLabel}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={Boolean(imageError) || imageAlt.trim().length === 0}
+                  onClick={insertImage}
+                >
+                  {copy.insertLabel}
+                </Button>
+              </div>
+            }
+          >
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor={`${fieldId}-image-asset`}>
+                  {copy.imageAssetLabel}
+                </Label>
+                <Input
+                  id={`${fieldId}-image-asset`}
+                  value={imageAssetId}
+                  aria-invalid={imageError ? true : undefined}
+                  aria-describedby={
+                    imageError ? `${fieldId}-image-error` : undefined
+                  }
+                  onChange={(event) => setImageAssetId(event.target.value)}
+                />
+                {imageError ? (
+                  <p
+                    id={`${fieldId}-image-error`}
+                    role="alert"
+                    className="text-sm text-destructive"
+                  >
+                    {imageError}
+                  </p>
+                ) : null}
+              </div>
+              <div className="space-y-1.5">
+                <Label
+                  htmlFor={`${fieldId}-image-alt`}
+                  required
+                  requiredText={uiCopy.actions.requiredIndicator}
+                >
+                  {copy.imageAltLabel}
+                </Label>
+                <Input
+                  id={`${fieldId}-image-alt`}
+                  value={imageAlt}
+                  aria-required="true"
+                  onChange={(event) => setImageAlt(event.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${fieldId}-image-title`}>
+                  {copy.imageTitleLabel}
+                </Label>
+                <Input
+                  id={`${fieldId}-image-title`}
+                  value={imageTitle}
+                  onChange={(event) => setImageTitle(event.target.value)}
+                />
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <Label
-                htmlFor={`${fieldId}-image-alt`}
-                required
-                requiredText={uiCopy.actions.requiredIndicator}
-              >
-                {copy.imageAltLabel}
-              </Label>
-              <Input
-                id={`${fieldId}-image-alt`}
-                value={imageAlt}
-                aria-required="true"
-                onChange={(event) => setImageAlt(event.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor={`${fieldId}-image-title`}>
-                {copy.imageTitleLabel}
-              </Label>
-              <Input
-                id={`${fieldId}-image-title`}
-                value={imageTitle}
-                onChange={(event) => setImageTitle(event.target.value)}
-              />
-            </div>
-          </div>
-        </Dialog>
+          </Dialog>
         ) : null}
       </>
       {description ? (

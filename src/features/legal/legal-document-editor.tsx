@@ -24,15 +24,9 @@ import type {
   LegalDocumentId,
   LegalDocumentLocale,
 } from '@/contracts/dto/legal';
-import {
-  ApiProblemError,
-  legalDocumentsClient,
-} from './legal-api-client';
+import { ApiProblemError, legalDocumentsClient } from './legal-api-client';
 import { formatLegalUpdatedAt } from './legal-content';
-import {
-  getLegalEditorCopy,
-  type LegalEditorCopy,
-} from './legal-copy';
+import { getLegalEditorCopy, type LegalEditorCopy } from './legal-copy';
 
 type LocaleContents = Record<LegalDocumentLocale, RichTextDocument>;
 type LocaleTimestamps = Record<LegalDocumentLocale, string | null>;
@@ -66,7 +60,11 @@ function saveErrorMessage(error: unknown, copy: LegalEditorCopy): string {
   }
 }
 
-export function LegalDocumentEditor({ document }: { document: LegalDocumentId }) {
+export function LegalDocumentEditor({
+  document,
+}: {
+  document: LegalDocumentId;
+}) {
   const { locale } = useProtectedSession();
   const copy = getLegalEditorCopy(locale);
   const lecturerCopy = getLecturerCopy(locale);
@@ -243,7 +241,11 @@ export function LegalDocumentEditor({ document }: { document: LegalDocumentId })
                 </span>
               </Text>
               {activeDirty ? (
-                <Text role="caption" as="p" className="text-warning-subtle-foreground">
+                <Text
+                  role="caption"
+                  as="p"
+                  className="text-warning-subtle-foreground"
+                >
                   {copy.unsavedNotice}
                 </Text>
               ) : null}

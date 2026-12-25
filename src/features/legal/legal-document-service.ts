@@ -5,10 +5,7 @@ import type {
   LegalDocumentLocaleAdmin,
   LegalDocumentWrite,
 } from '@/contracts/dto/legal';
-import {
-  eq,
-  type DatabaseClient,
-} from '@/infrastructure/database/client';
+import { eq, type DatabaseClient } from '@/infrastructure/database/client';
 import {
   legalDocuments,
   type LegalDocumentRow,

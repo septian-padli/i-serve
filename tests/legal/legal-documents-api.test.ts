@@ -82,12 +82,9 @@ async function provisionUserCookie(
 }
 
 function getRequest(documentId: string, cookie?: string): Request {
-  return new Request(
-    `${BASE_URL}/api/v1/admin/legal-documents/${documentId}`,
-    {
-      headers: cookie ? { cookie } : {},
-    },
-  );
+  return new Request(`${BASE_URL}/api/v1/admin/legal-documents/${documentId}`, {
+    headers: cookie ? { cookie } : {},
+  });
 }
 
 function putRequest(
@@ -118,12 +115,10 @@ beforeAll(async () => {
   await sql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
   await sql`DROP SCHEMA IF EXISTS pgboss CASCADE`;
   await runMigrations(testUrl);
-  documentRoute = await import(
-    '../../src/app/api/v1/admin/legal-documents/[documentId]/route'
-  );
-  localeRoute = await import(
-    '../../src/app/api/v1/admin/legal-documents/[documentId]/[locale]/route'
-  );
+  documentRoute =
+    await import('../../src/app/api/v1/admin/legal-documents/[documentId]/route');
+  localeRoute =
+    await import('../../src/app/api/v1/admin/legal-documents/[documentId]/[locale]/route');
   const suffix = Date.now().toString(36);
   studentCookie = await provisionUserCookie(
     'student',
@@ -166,9 +161,12 @@ describe('legal documents API', () => {
   });
 
   test('loads empty locales and saves both languages directly', async () => {
-    const empty = await documentRoute.GET(getRequest('privacy', lecturerCookie), {
-      params: Promise.resolve({ documentId: 'privacy' }),
-    });
+    const empty = await documentRoute.GET(
+      getRequest('privacy', lecturerCookie),
+      {
+        params: Promise.resolve({ documentId: 'privacy' }),
+      },
+    );
     expect(empty.status).toBe(200);
     expect(await empty.json()).toEqual({
       documentId: 'privacy',
@@ -210,17 +208,11 @@ describe('legal documents API', () => {
       putRequest('terms', 'id', { content: emptyContent }, lecturerCookie),
       { params: Promise.resolve({ documentId: 'terms', locale: 'id' }) },
     );
-    const { getAuthDb } = await import(
-      '../../src/infrastructure/auth/database'
-    );
-    const { getPublicLegalDocument } = await import(
-      '../../src/features/legal/legal-document-service'
-    );
-    const resolved = await getPublicLegalDocument(
-      getAuthDb(),
-      'terms',
-      'id',
-    );
+    const { getAuthDb } =
+      await import('../../src/infrastructure/auth/database');
+    const { getPublicLegalDocument } =
+      await import('../../src/features/legal/legal-document-service');
+    const resolved = await getPublicLegalDocument(getAuthDb(), 'terms', 'id');
     expect(resolved.resolvedLocale).toBe('en');
     expect(resolved.content).toEqual(sampleContent);
     expect(resolved.updatedAt).not.toBeNull();

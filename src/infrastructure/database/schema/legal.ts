@@ -1,10 +1,4 @@
-import {
-  check,
-  foreignKey,
-  primaryKey,
-  text,
-  uuid,
-} from 'drizzle-orm/pg-core';
+import { check, foreignKey, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
 import {
   appSchema,
   createdAt,

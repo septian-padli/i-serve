@@ -64,7 +64,10 @@ export function containsImageNode(node: RichTextNode): boolean {
   return (node.content ?? []).some(containsImageNode);
 }
 
-export function formatLegalUpdatedAt(value: string, locale: LegalDocumentLocale): string {
+export function formatLegalUpdatedAt(
+  value: string,
+  locale: LegalDocumentLocale,
+): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat(locale === 'id' ? 'id-ID' : 'en-US', {
