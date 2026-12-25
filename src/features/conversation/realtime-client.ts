@@ -156,6 +156,7 @@ export class ConversationRealtimeClient {
   private micStartToken = 0;
 
   private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private awaitingPong = false;
   private playbackIdleTimer: ReturnType<typeof setTimeout> | null = null;
 
   private mediaStream: MediaStream | null = null;
@@ -258,8 +259,19 @@ export class ConversationRealtimeClient {
         },
       });
 
+      this.awaitingPong = false;
       this.pingTimer = setInterval(() => {
         if (this.isOpen) {
+          // A dead network can leave the socket "open" with no close event.
+          if (this.awaitingPong) {
+            this.close();
+            this.callbacks.onClose?.({
+              code: 4000,
+              reason: 'Heartbeat timeout',
+            });
+            return;
+          }
+          this.awaitingPong = true;
           this.sendControl({
             type: 'ping',
             sequence: this.nextSeq(),
@@ -271,6 +283,7 @@ export class ConversationRealtimeClient {
 
     ws.onmessage = (event) => {
       if (this.socket !== ws) return;
+      this.awaitingPong = false;
       if (event.data instanceof ArrayBuffer) {
         this.handleBinaryFrame(event.data);
         return;

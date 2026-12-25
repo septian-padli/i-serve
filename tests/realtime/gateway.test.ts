@@ -2836,6 +2836,59 @@ describe('CON-02 voice streaming, barge-in, sequencing, objectives, timers, and 
     }
   });
 
+  test('retryable provider failure closes with 1011 and leaves the session resumable', async () => {
+    const fixture = await createPublishedConversationFixture(sql, {
+      synthetic: true,
+      initiator: 'student',
+    });
+    const gateway = await gatewayMod.createConversationGateway({
+      db: authDb.getAuthDb(),
+      ticketStore: ticketService.getTicketStore(),
+      evidenceStore: new MemoryEvidenceStore(),
+      liveAdapter: new MockLiveAdapter({
+        framesPerStudentTurn: 1,
+        errorOnTurn: { turn: 1, retryable: true },
+      }),
+    });
+
+    try {
+      const session = await createSessionAndTicket(
+        student1Cookie,
+        fixture.unitSlug,
+        fixture.scenarioSlug,
+      );
+      const client = new TestWsClient(
+        openWs(gateway.port, session.sessionSlug, { cookie: student1Cookie }),
+      );
+      await client.waitOpen();
+      client.sendHello(session.ticket.ticket);
+      await client.waitForEvent((e) => e.type === 'ready');
+      client.socket.send(
+        encodeBinaryAudioFrame({
+          audioSequence: 1n,
+          playbackGeneration: 0n,
+          captureOffsetMs: 0n,
+          payload: new Uint8Array(100).fill(7),
+        }),
+        { binary: true },
+      );
+      expect(await client.waitClose()).toBe(1011);
+
+      let status = '';
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const [row] = await sql`
+          SELECT interaction_status FROM app.practice_sessions WHERE slug = ${session.sessionSlug}
+        `;
+        status = row.interaction_status;
+        if (status === 'interrupted') break;
+        await Bun.sleep(40);
+      }
+      expect(status).toBe('interrupted');
+    } finally {
+      await gateway.close();
+    }
+  });
+
   test('supports WS cancel with evidence purge, connectionEpoch takeover supersede, and maxDurationMs hard limit', async () => {
     const durationFixture = await createPublishedConversationFixture(sql, {
       synthetic: true,
@@ -2996,6 +3049,112 @@ describe('CON-02 voice streaming, barge-in, sequencing, objectives, timers, and 
         expect(durTerminal.payload.status.endReason).toBe('duration_limit');
       }
       expect(await cDur.waitClose()).toBe(1000);
+    } finally {
+      await gateway.close();
+    }
+  });
+
+  test('refreshes evidence expiry while a session stays active', async () => {
+    const fixture = await createPublishedConversationFixture(sql, {
+      synthetic: true,
+      initiator: 'student',
+    });
+    const gateway = await gatewayMod.createConversationGateway({
+      db: authDb.getAuthDb(),
+      ticketStore: ticketService.getTicketStore(),
+      evidenceStore: new MemoryEvidenceStore(),
+      liveAdapter: new ManualLiveAdapter(),
+      authRecheckIntervalMs: 50,
+    });
+    try {
+      const { sessionSlug, ticket } = await createSessionAndTicket(
+        student1Cookie,
+        fixture.unitSlug,
+        fixture.scenarioSlug,
+      );
+      const client = new TestWsClient(
+        openWs(gateway.port, sessionSlug, { cookie: student1Cookie }),
+      );
+      await client.waitOpen();
+      client.sendHello(ticket.ticket);
+      await client.waitForEvent((e) => e.type === 'ready');
+      sendStudentAudio(client, 1n);
+      await client.waitForEvent((e) => e.type === 'audio_ack');
+      await Bun.sleep(300);
+      // Age every ref to just before expiry, as after a long resumed session.
+      await sql`
+        UPDATE app.temporary_evidence_refs r
+           SET expires_at = now() + interval '1 minute'
+          FROM app.practice_sessions s
+         WHERE s.id = r.session_id AND s.slug = ${sessionSlug}
+      `;
+      await Bun.sleep(300);
+      const refs = await sql`
+        SELECT r.expires_at > now() + interval '10 minutes' AS fresh
+          FROM app.temporary_evidence_refs r
+          JOIN app.practice_sessions s ON s.id = r.session_id
+         WHERE s.slug = ${sessionSlug}
+      `;
+      expect(refs.length).toBeGreaterThan(0);
+      expect(refs.every((ref: { fresh: boolean }) => ref.fresh)).toBe(true);
+      client.socket.close();
+      await client.waitClose();
+    } finally {
+      await gateway.close();
+    }
+  });
+
+  test('closes a provider session that connects after the browser left', async () => {
+    const fixture = await createPublishedConversationFixture(sql, {
+      synthetic: true,
+      initiator: 'student',
+    });
+    const connecting = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let closedCount = 0;
+    const liveAdapter: LiveAdapter = {
+      async connect() {
+        connecting.resolve();
+        await release.promise;
+        return {
+          sendAudio: async () => {},
+          triggerAiGreeting: async () => {},
+          cancelCurrentResponse: async () => {},
+          close: async () => {
+            closedCount += 1;
+          },
+        };
+      },
+    };
+    const gateway = await gatewayMod.createConversationGateway({
+      db: authDb.getAuthDb(),
+      ticketStore: ticketService.getTicketStore(),
+      evidenceStore: new MemoryEvidenceStore(),
+      liveAdapter,
+    });
+    try {
+      const { sessionSlug, ticket } = await createSessionAndTicket(
+        student1Cookie,
+        fixture.unitSlug,
+        fixture.scenarioSlug,
+      );
+      const client = new TestWsClient(
+        openWs(gateway.port, sessionSlug, { cookie: student1Cookie }),
+      );
+      await client.waitOpen();
+      client.sendHello(ticket.ticket);
+      await connecting.promise;
+      client.socket.close();
+      await client.waitClose();
+      await Bun.sleep(200);
+      release.resolve();
+      await Bun.sleep(200);
+      expect(closedCount).toBe(1);
+      const [row] = await sql`
+        SELECT interaction_status FROM app.practice_sessions
+         WHERE slug = ${sessionSlug}
+      `;
+      expect(row.interaction_status).toBe('interrupted');
     } finally {
       await gateway.close();
     }

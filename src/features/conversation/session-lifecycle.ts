@@ -23,6 +23,7 @@ import {
   type SessionCreate,
   type SessionStatus,
 } from '../../contracts/dto';
+import { isResumeWindowClosed } from '../../infrastructure/evidence/evidence-refs';
 import { type DomainFailure } from './policy-gate';
 import { createSessionSlug, requireIfMatch, sessionEtag } from './session-etag';
 import { OBJECTIVE_STATE_SCHEMA_VERSION } from './objective-evaluator';
@@ -843,8 +844,9 @@ export async function resumeOwnSession(
         id: string;
         interaction_status: string;
         state_revision: number;
+        last_activity_at: Date | string | null;
       }>(sql`
-        SELECT id, interaction_status, state_revision
+        SELECT id, interaction_status, state_revision, last_activity_at
           FROM app.practice_sessions
          WHERE slug = ${params.sessionSlug}
            AND student_id = ${params.studentId}
@@ -895,11 +897,7 @@ export async function resumeOwnSession(
         .from(temporaryEvidenceRefs)
         .where(eq(temporaryEvidenceRefs.sessionId, current.id));
 
-      const nowMs = Date.now();
-      const hasExpired = evidenceRows.some(
-        (row) => row.state === 'deleting' || row.expiresAt.getTime() <= nowMs,
-      );
-      if (hasExpired) {
+      if (isResumeWindowClosed(current.last_activity_at, evidenceRows)) {
         return {
           kind: 'failure',
           failure: {
@@ -1019,10 +1017,12 @@ export async function activateConversationSession(
       updated_at: Date;
       scenario_version_id: string;
       activity_configuration_version_id: string;
+      last_activity_at: Date | string | null;
     }>(sql`
       SELECT id, slug, activity_type, interaction_status, end_reason,
              state_revision, started_at, ended_at, created_at, updated_at,
-             scenario_version_id, activity_configuration_version_id
+             scenario_version_id, activity_configuration_version_id,
+             last_activity_at
         FROM app.practice_sessions
        WHERE id = ${params.sessionId}
          AND student_id = ${params.studentId}
@@ -1079,12 +1079,7 @@ export async function activateConversationSession(
         .from(temporaryEvidenceRefs)
         .where(eq(temporaryEvidenceRefs.sessionId, current.id));
 
-      const nowMs = Date.now();
-      if (
-        evidenceRows.some(
-          (row) => row.state === 'deleting' || row.expiresAt.getTime() <= nowMs,
-        )
-      ) {
+      if (isResumeWindowClosed(current.last_activity_at, evidenceRows)) {
         return {
           ok: false as const,
           failure: {
