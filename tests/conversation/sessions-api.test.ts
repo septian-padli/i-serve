@@ -206,7 +206,7 @@ afterAll(async () => {
 });
 
 describe('conversation REST session lifecycle', () => {
-  test('enforces auth, role, inactive status, origin, and privacy policy gates on POST /sessions', async () => {
+  test('enforces auth, role, inactive status, and origin gates on POST /sessions', async () => {
     const makePost = (
       cookie?: string,
       body: unknown = {
@@ -260,21 +260,18 @@ describe('conversation REST session lifecycle', () => {
       'PERMISSION_DENIED',
     );
 
-    // Non-synthetic content blocked by O-07 privacy gate -> 403 PRIVACY_APPROVAL_REQUIRED
+    // Unapproved rubric and missing in-app consent no longer block (ADR-118)
     const unapprovedFixture = await createPublishedConversationFixture(sql, {
       synthetic: false,
       enabled: true,
       publishUnit: true,
     });
-    const blocked = await makePost(student1Cookie, {
+    const allowed = await makePost(student1Cookie, {
       unitSlug: unapprovedFixture.unitSlug,
       scenarioSlug: unapprovedFixture.scenarioSlug,
       activityType: 'conversation',
     });
-    expect(blocked.status).toBe(403);
-    expect(problemSchema.parse(await blocked.json()).code).toBe(
-      'PRIVACY_APPROVAL_REQUIRED',
-    );
+    expect(allowed.status, await allowed.clone().text()).toBe(201);
 
     // Disabled / unpublished content -> 409 CONTENT_NOT_AVAILABLE
     const disabledFixture = await createPublishedConversationFixture(sql, {

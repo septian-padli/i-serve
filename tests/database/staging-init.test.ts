@@ -155,6 +155,12 @@ class FakeInitWorld {
         total: SEED_LEGAL_DOCUMENTS.length,
       };
     },
+    seedBanners: async (lecturerId) => {
+      this.calls.push(`seed-banners:${lecturerId}`);
+      const created = this.bannerCount === 0 ? 3 : 0;
+      this.bannerCount += created;
+      return { created };
+    },
     seedContent: async () => {
       this.calls.push('seed-content');
       if (this.failContentOnce) {
@@ -991,6 +997,24 @@ describe('staging init execution and idempotency', () => {
         (account) => account.email === 'public.student@example.com',
       ),
     ).toBe(true);
+  });
+
+  test('seeds the demonstration banners once on an empty banner table', async () => {
+    const world = new FakeInitWorld();
+    world.bannerCount = 0;
+    const input = {
+      env: STAGING_ENV,
+      execute: true,
+      confirmFingerprint: buildSeedTarget(STAGING_ENV).fingerprint,
+      deps: { store: world.store, bucket: world.bucket },
+    };
+    const first = await runStagingInit(input);
+    expect(first.planned.inserts.banners).toBe(3);
+    expect(first.execution?.banners).toEqual({ created: 3 });
+    const rerun = await runStagingInit(input);
+    expect(rerun.planned.inserts.banners).toBeUndefined();
+    expect(rerun.execution?.banners).toEqual({ created: 0 });
+    expect(world.bannerCount).toBe(3);
   });
 
   test('allows an extra Lecturer when the QA Lecturer already exists compatibly', async () => {

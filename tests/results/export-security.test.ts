@@ -15,7 +15,6 @@ import { createExportPseudonymizer } from '../../src/features/results/export-pse
 const BASE_URL = 'http://localhost:3000';
 const originalDevUrl = process.env.DATABASE_URL;
 const originalExportFlag = process.env.ENABLE_SYNTHETIC_CSV_EXPORT;
-const originalPrivacyFlag = process.env.ISERVE_PRIVACY_APPROVED;
 const originalRealExportFlag = process.env.ENABLE_REAL_CSV_EXPORT;
 const testUrl = process.env.TEST_DATABASE_URL;
 if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
@@ -265,7 +264,6 @@ beforeAll(async () => {
 
 afterAll(async () => {
   delete process.env.ENABLE_SYNTHETIC_CSV_EXPORT;
-  restoreEnv('ISERVE_PRIVACY_APPROVED', originalPrivacyFlag);
   restoreEnv('ENABLE_REAL_CSV_EXPORT', originalRealExportFlag);
   if (originalExportFlag === undefined) {
     delete process.env.ENABLE_SYNTHETIC_CSV_EXPORT;
@@ -342,7 +340,6 @@ describe('CSV serialization hardening', () => {
 describe('B10 synthetic-only export policy', () => {
   test('fails closed by default and for out-of-policy env flags', async () => {
     delete process.env.ENABLE_SYNTHETIC_CSV_EXPORT;
-    process.env.ISERVE_PRIVACY_APPROVED = 'true';
     process.env.ENABLE_REAL_CSV_EXPORT = 'true';
     const blocked = await exportCsv();
     expect(blocked.status).toBe(503);

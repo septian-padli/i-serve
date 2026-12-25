@@ -37,6 +37,11 @@ import {
   type SeedLegalDocumentsResult,
 } from './seed-legal-documents';
 import {
+  SEED_BANNERS,
+  seedBanners,
+  type SeedBannersResult,
+} from './seed-banners';
+import {
   STAGING_QA_UNIT_SLUGS,
   StagingQaContentConflictError,
   previewStagingQaContentInitialization,
@@ -58,11 +63,12 @@ import { writeDatabaseOwnershipMarker } from './ownership-marker';
  *   `mahasiswa@example.com`) with passwords injected at runtime through
  *   `STAGING_QA_LECTURER_PASSWORD` / `STAGING_QA_STUDENT_PASSWORD`;
  * - the shared Unit 2 / Unit 5 content from `seedStagingQaContent`;
- * - the bilingual legal documents owned by the QA Lecturer.
+ * - the bilingual legal documents owned by the QA Lecturer;
+ * - the demonstration banners, only while `app.banners` is empty (`ADR-117`).
  *
  * It never creates practice history, assessment results, AI usage,
- * statistics, consent records, or banners, and never deletes non-QA accounts
- * or QA sessions. Existing compatible records and user edits are preserved.
+ * statistics or consent records, and never deletes non-QA accounts or QA
+ * sessions. Existing compatible records and user edits are preserved.
  */
 
 export interface StagingInitQaCredentialSnapshot {
@@ -116,6 +122,7 @@ export interface StagingInitStore {
     createdAt: Date;
   }): Promise<StagingQaInitializationReport>;
   seedLegalDocuments(lecturerId: string): Promise<SeedLegalDocumentsResult>;
+  seedBanners(lecturerId: string): Promise<SeedBannersResult>;
 }
 
 export type StagingInitCredentialState =
@@ -227,6 +234,7 @@ export interface StagingInitReport {
     };
     legalDocuments: SeedLegalDocumentsResult;
     content: StagingQaInitializationReport;
+    banners: SeedBannersResult;
   };
 }
 
@@ -396,6 +404,7 @@ export async function buildStagingInitPlan(input: {
 
   preserved.practice_sessions = snapshot.practiceSessionCount;
   preserved.banners = snapshot.bannerCount;
+  if (snapshot.bannerCount === 0) inserts.banners = SEED_BANNERS.length;
 
   for (const definition of STAGING_QA_ACCOUNTS) {
     const matching = snapshot.qaUsers.filter(
@@ -916,6 +925,7 @@ export async function runStagingInit(
   const legalDocuments =
     await input.deps.store.seedLegalDocuments(lecturerProfileId);
   const content = await input.deps.store.seedContent({ createdAt });
+  const banners = await input.deps.store.seedBanners(lecturerProfileId);
   const contentReadiness = buildExecutedContentReadiness({
     plan,
     content,
@@ -936,6 +946,7 @@ export async function runStagingInit(
       },
       legalDocuments,
       content,
+      banners,
     },
   });
 }
@@ -1131,6 +1142,13 @@ export function createStagingInitStore(
     },
     async seedLegalDocuments(lecturerId) {
       return seedLegalDocuments(client.db, lecturerId);
+    },
+    async seedBanners(lecturerId) {
+      return seedBanners({
+        db: client.db,
+        storage: getAssetStorage(),
+        lecturerId,
+      });
     },
   };
 }

@@ -583,6 +583,8 @@ export interface LecturerCopy {
     questionSlotLabel: (position: number) => string;
     questionTextHidden: string;
     submissionAccepted: string;
+    comprehensionLabels: Record<'correct' | 'incorrect', string>;
+    mixedAnswerNotice: string;
     vocabTitle: string;
     vocabStatusLabels: Record<
       'pending' | 'in_progress' | 'passed' | 'exhausted' | 'failed' | 'skipped',
@@ -948,10 +950,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         title: 'Catch the Point question bank and answer points',
         description:
           'Maintain bank questions, expected answer points, and question audio status.',
-        readinessSummary: 'Activity eligibility readiness (FR-207)',
+        readinessSummary: 'Catch the Point publishing checklist',
         eligibleCountLabel: 'Distinct eligible questions',
         minimumRequiredNote:
-          'Exactly 5 unique eligible questions are selected per practice session; replacements are never fabricated.',
+          'Each session uses 5 different questions from this bank. Questions that are not ready are never picked.',
         addQuestionTitle: 'Add bank question',
         questionTextLabel: 'Question prompt',
         questionTextPlaceholder: 'Enter an English spoken-response question...',
@@ -982,14 +984,12 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         legacyCategoryHint:
           'This bank was authored before Catch the Point categories existed. Classify its questions here when you revise the draft.',
         activityReadinessReadyLabel: 'Publication ready',
-        activityReadinessBlockedLabel: 'Publication blocked',
+        activityReadinessBlockedLabel: 'Not ready to publish',
         activityReadinessLoadingLabel: 'Checking readiness',
-        activityReadinessLoading:
-          'Checking the authoritative publication readiness...',
+        activityReadinessLoading: 'Checking what is still needed...',
         activityReadinessError:
-          'Publication readiness could not be verified. Publishing stays disabled until the backend report loads.',
-        activityReadinessBlocked:
-          'Publication is blocked by the backend readiness report.',
+          'We could not check whether this is ready. Publishing stays off until the check succeeds.',
+        activityReadinessBlocked: 'Before you can publish',
         categoryInventoryCompleteNotice:
           'Category inventory is complete. Publication also requires ready, reviewed TTS audio for every required category.',
         categoryRequiredForNew:
@@ -999,13 +999,13 @@ const COPY: Record<UiLocale, LecturerCopy> = {
           INSUFFICIENT_QUESTIONS:
             'At least 5 distinct eligible questions are required.',
           UNREVIEWED_QUESTION_AUDIO:
-            'At least 5 eligible questions need ready, reviewed TTS audio.',
+            'Create and approve audio for at least 5 questions.',
           UNCLASSIFIED_QUESTIONS:
             'Every eligible question must carry an academic category.',
           INSUFFICIENT_QUESTION_CATEGORIES:
             'Add the missing categories needed for one five-question package.',
           INSUFFICIENT_CATEGORY_AUDIO:
-            'Every category needs enough eligible questions with ready, reviewed TTS audio.',
+            'Each category needs enough questions with approved audio: 2 Case Study, 1 True/False, 1 Sentence Completion, 1 Short Answer.',
           VERSION_MISSING: 'Create a configuration draft first.',
           CONFIG_MISSING: 'Create the activity configuration first.',
           SUBTYPE_MISSING: 'Save the activity configuration first.',
@@ -1371,6 +1371,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       questionSlotLabel: (position) => `Slot ${position}`,
       questionTextHidden: 'Question text is not displayed for this attempt',
       submissionAccepted: 'Accepted response',
+      comprehensionLabels: { correct: 'Correct', incorrect: 'Incorrect' },
+      mixedAnswerNotice:
+        'Catch the Point shows results per question. This session has no final score.',
       vocabTitle: 'Language Boost reference items',
       vocabStatusLabels: {
         pending: 'Pending',
@@ -1761,10 +1764,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         title: 'Bank soal Catch the Point dan poin jawaban',
         description:
           'Kelola bank soal, poin jawaban yang diharapkan, dan status audio soal.',
-        readinessSummary: 'Kesiapan kelayakan Catch the Point (FR-207)',
+        readinessSummary: 'Kesiapan publikasi Catch the Point',
         eligibleCountLabel: 'Soal unik memenuhi syarat',
         minimumRequiredNote:
-          'Setiap sesi memilih tepat 5 soal unik yang memenuhi syarat; pengganti tidak pernah dibuat secara otomatis.',
+          'Setiap sesi memakai 5 soal berbeda dari bank ini. Soal yang belum siap tidak ikut dipilih.',
         addQuestionTitle: 'Tambah soal ke bank',
         questionTextLabel: 'Teks soal',
         questionTextPlaceholder:
@@ -1796,14 +1799,12 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         legacyCategoryHint:
           'Bank ini dibuat sebelum kategori Catch the Point ada. Klasifikasikan soalnya di sini saat Anda merevisi draf.',
         activityReadinessReadyLabel: 'Siap terbit',
-        activityReadinessBlockedLabel: 'Terbit diblokir',
+        activityReadinessBlockedLabel: 'Belum siap terbit',
         activityReadinessLoadingLabel: 'Memeriksa kesiapan',
-        activityReadinessLoading:
-          'Memeriksa kesiapan publikasi yang otoritatif...',
+        activityReadinessLoading: 'Memeriksa apa saja yang masih kurang...',
         activityReadinessError:
-          'Kesiapan publikasi tidak dapat diverifikasi. Publikasi tetap nonaktif sampai laporan backend berhasil dimuat.',
-        activityReadinessBlocked:
-          'Publikasi diblokir oleh laporan kesiapan backend.',
+          'Kesiapan belum bisa diperiksa. Publikasi tetap nonaktif sampai pemeriksaan berhasil.',
+        activityReadinessBlocked: 'Lengkapi dulu sebelum publikasi',
         categoryInventoryCompleteNotice:
           'Komposisi kategori sudah lengkap. Publikasi juga memerlukan audio TTS siap dan sudah ditinjau untuk setiap kategori yang wajib.',
         categoryRequiredForNew:
@@ -1813,13 +1814,13 @@ const COPY: Record<UiLocale, LecturerCopy> = {
           INSUFFICIENT_QUESTIONS:
             'Minimal 5 soal unik yang memenuhi syarat diperlukan.',
           UNREVIEWED_QUESTION_AUDIO:
-            'Minimal 5 soal yang memenuhi syarat harus memiliki audio TTS siap dan sudah ditinjau.',
+            'Buat dan setujui audio untuk minimal 5 soal.',
           UNCLASSIFIED_QUESTIONS:
             'Setiap soal yang memenuhi syarat harus memiliki kategori akademik.',
           INSUFFICIENT_QUESTION_CATEGORIES:
             'Tambahkan kategori yang kurang untuk satu paket lima soal.',
           INSUFFICIENT_CATEGORY_AUDIO:
-            'Setiap kategori memerlukan cukup soal yang memenuhi syarat dengan audio TTS siap dan sudah ditinjau.',
+            'Setiap kategori perlu cukup soal dengan audio yang disetujui: 2 Studi Kasus, 1 Benar/Salah, 1 Melengkapi Kalimat, 1 Jawaban Singkat.',
           VERSION_MISSING: 'Buat draf konfigurasi terlebih dahulu.',
           CONFIG_MISSING: 'Buat konfigurasi aktivitas terlebih dahulu.',
           SUBTYPE_MISSING: 'Simpan konfigurasi aktivitas terlebih dahulu.',
@@ -2185,6 +2186,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       questionSlotLabel: (position) => `Slot ${position}`,
       questionTextHidden: 'Teks soal tidak ditampilkan untuk percobaan ini',
       submissionAccepted: 'Jawaban diterima',
+      comprehensionLabels: { correct: 'Benar', incorrect: 'Salah' },
+      mixedAnswerNotice:
+        'Catch the Point menampilkan hasil per soal. Sesi ini tidak memiliki skor akhir.',
       vocabTitle: 'Item referensi Language Boost',
       vocabStatusLabels: {
         pending: 'Menunggu',

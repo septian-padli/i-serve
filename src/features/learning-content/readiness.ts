@@ -3,9 +3,7 @@ import {
   and,
   desc,
   eq,
-  isNotNull,
   isNull,
-  sql,
   type DatabaseClient,
 } from '../../infrastructure/database/client';
 import {
@@ -20,7 +18,6 @@ import {
   scenarios,
   scenarioVersions,
   spokenActivityConfigurations,
-  syntheticProvenance,
   vocabConfigurations,
 } from '../../infrastructure/database/schema';
 import {
@@ -31,10 +28,6 @@ import {
 import { findUnreadyLinkedAssetIds } from './rich-text';
 import { verifiedFactDependencyIssues } from './verified-fact-dependencies';
 import type { ActivityType } from './synthetic-ai-config';
-import {
-  resolveSyntheticProvenance,
-  type SyntheticVersionTuple,
-} from '../conversation/synthetic-provenance';
 import { loadVocabPool, isSelectableVocabCandidate } from './vocab-eligibility';
 
 type DbReader = Pick<DatabaseClient['db'], 'select'>;
@@ -122,62 +115,17 @@ export async function validateAiConfigurationBinding(
   return { ok: true };
 }
 
-/**
- * Resolves synthetic content classification for publication from the exact
- * draft/published version tuple's server-owned provenance. A `[SYNTHETIC]`
- * title or synthetic-looking config key never grants synthetic status.
- */
-export async function isSyntheticPublicationTuple(
-  db: DbReader,
-  tuple: SyntheticVersionTuple,
-): Promise<boolean> {
-  const provenance = await resolveSyntheticProvenance(db, tuple);
-  return provenance.status === 'authorized' && provenance.synthetic;
-}
-
 export async function evaluateActivityPublicationReadiness(
   db: DbReader,
   scenarioId: string,
   activityType: ActivityType,
-): Promise<
-  Awaited<ReturnType<typeof evaluateActivityConfigReadiness>> & {
-    syntheticContent: boolean;
-  }
-> {
+): ReturnType<typeof evaluateActivityConfigReadiness> {
   const content = await evaluateActivityConfigReadiness(
     db,
     scenarioId,
     activityType,
   );
   const issues = [...content.issues];
-
-  const [unitParent] = await db
-    .select({
-      publishedVersionId: learningUnits.publishedVersionId,
-    })
-    .from(scenarios)
-    .innerJoin(learningUnits, eq(learningUnits.id, scenarios.unitId))
-    .where(eq(scenarios.id, scenarioId))
-    .limit(1);
-  const [unitVersion] = unitParent?.publishedVersionId
-    ? await db
-        .select({
-          id: learningUnitVersions.id,
-          sealedAt: learningUnitVersions.sealedAt,
-        })
-        .from(learningUnitVersions)
-        .where(eq(learningUnitVersions.id, unitParent.publishedVersionId))
-        .limit(1)
-    : [];
-  const [scenarioVersion] = await db
-    .select({
-      id: scenarioVersions.id,
-      sealedAt: scenarioVersions.sealedAt,
-    })
-    .from(scenarioVersions)
-    .where(eq(scenarioVersions.scenarioId, scenarioId))
-    .orderBy(desc(scenarioVersions.versionNo))
-    .limit(1);
 
   const [cfg] = await db
     .select({
@@ -255,31 +203,10 @@ export async function evaluateActivityPublicationReadiness(
     }
   }
 
-  let syntheticContent = false;
-  if (
-    unitVersion?.sealedAt &&
-    scenarioVersion?.sealedAt &&
-    targetVersion &&
-    aiConfigurationVersionId &&
-    targetVersion.rubricVersionId
-  ) {
-    const provenance = await resolveSyntheticProvenance(db, {
-      activityType,
-      unitVersionId: unitVersion.id,
-      scenarioVersionId: scenarioVersion.id,
-      configurationVersionId: targetVersion.id,
-      aiConfigurationVersionId,
-      rubricVersionId: targetVersion.rubricVersionId,
-    });
-    syntheticContent =
-      provenance.status === 'authorized' && provenance.synthetic;
-  }
-
   return {
     ...content,
     ready: issues.length === 0,
     issues,
-    syntheticContent,
   };
 }
 

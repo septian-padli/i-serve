@@ -466,6 +466,9 @@ export function ResultDetailView({
     assessmentStatus === 'failed' ||
     summary.status.interactionStatus === 'failed';
   const isWithheld = assessmentStatus === 'withheld';
+  const hasComprehensionResults = detail.activityQuestions.some(
+    (slot) => slot.comprehensionResult !== null,
+  );
   const isPendingAssessment =
     assessmentStatus === 'pending' || assessmentStatus === 'processing';
   const isUnfinished =
@@ -610,7 +613,11 @@ export function ResultDetailView({
                   variant="warning"
                   title={copy.resultDetail.assessmentLabel}
                 >
-                  <p>{copy.resultDetail.withheldNotice}</p>
+                  <p>
+                    {hasComprehensionResults
+                      ? copy.resultDetail.mixedAnswerNotice
+                      : copy.resultDetail.withheldNotice}
+                  </p>
                 </Alert>
               ) : null}
 
@@ -1087,14 +1094,20 @@ export function ResultDetailView({
                     </div>
                     <StatusBadge
                       status={
-                        slot.acceptedSubmissionNo !== null
-                          ? 'completed'
-                          : 'pending'
+                        slot.comprehensionResult === 'incorrect'
+                          ? 'failed'
+                          : slot.acceptedSubmissionNo !== null
+                            ? 'completed'
+                            : 'pending'
                       }
                       label={
-                        slot.acceptedSubmissionNo !== null
-                          ? copy.resultDetail.submissionAccepted
-                          : copy.common.assessmentStatuses.pending
+                        slot.comprehensionResult
+                          ? copy.resultDetail.comprehensionLabels[
+                              slot.comprehensionResult
+                            ]
+                          : slot.acceptedSubmissionNo !== null
+                            ? copy.resultDetail.submissionAccepted
+                            : copy.common.assessmentStatuses.pending
                       }
                       locale={locale}
                       className="self-start sm:self-center"

@@ -22,7 +22,6 @@ import {
 import {
   aggregateVocabScores,
   decideVocabAssessment,
-  PROVISIONAL_VOCAB_SCORING_POLICY,
   VOCAB_POLICY_VERSION,
   type VocabAssessmentDecision,
   type VocabAssessmentPolicy,
@@ -459,15 +458,6 @@ describe('V10 equivalent evidence scoring parity', () => {
         })),
       ];
       return {
-        synthetic: true,
-        policyCheck: {
-          provenance: {
-            status: 'authorized',
-            synthetic: true,
-            rowId: 'prov-mixed-parity',
-          },
-          rubricApprovedAt: null,
-        },
         interactionStatus: 'finished',
         endReason: 'all_answers',
         slots,
@@ -508,25 +498,12 @@ describe('V10 equivalent evidence scoring parity', () => {
       mixedInput(liveSpeechCount),
     );
     expect(liveMixed).toEqual(mockMixed);
-    expect(mockMixed.kind).toBe('synthetic_provisional');
-    if (mockMixed.kind === 'synthetic_provisional') {
-      expect(mockMixed.finalScore).toBe('100');
-      expect(mockMixed.scoreDetails.speaking.assessedAudioSlotCount).toBe(4);
-    }
-
-    const realMixed = evaluateMixedAnswerAssessment({
-      ...mixedInput(liveSpeechCount),
-      synthetic: false,
-    });
-    expect(realMixed.kind).toBe('withheld');
-    expect(realMixed.scoreDetails.withheldReason).toBe(
+    expect(mockMixed.kind).toBe('withheld');
+    expect(mockMixed.scoreDetails.withheldReason).toBe(
       'mixed_answer_final_formula_unapproved_v1',
     );
-    if (realMixed.kind === 'withheld') {
-      expect(realMixed.scoreDetails).not.toHaveProperty(
-        'provisionalSyntheticFinalScore',
-      );
-    }
+    expect(mockMixed.scoreDetails.comprehension.correct).toBe(1);
+    expect(mockMixed.scoreDetails.speaking.assessedAudioSlotCount).toBe(4);
   });
 
   test('vocab shared scoring policy produces identical normalized evidence outcomes and rounded aggregates', async () => {
@@ -623,9 +600,6 @@ describe('V10 equivalent evidence scoring parity', () => {
       expect(mockAggregate, aggregation).toBe(expected[aggregation]);
     }
     expect(VOCAB_POLICY_VERSION).toBe(1);
-    expect(PROVISIONAL_VOCAB_SCORING_POLICY.approvedForRealParticipants).toBe(
-      false,
-    );
   });
 
   test('bounded retry attempt handling is identical across evaluator doubles with the same script', async () => {

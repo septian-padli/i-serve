@@ -634,11 +634,8 @@ describe('student routes SSR rendering and boundaries', () => {
       expect(settings).toContain('aria-label="Bahasa Indonesia (ID)"');
       expect(settings).toContain(settingsCopy.audioPrivacyTitle);
       expect(settings).toContain(settingsCopy.audioPrivacyDetail);
-      expect(settings).toContain(
-        locale === 'en'
-          ? 'Research participation consent'
-          : 'Persetujuan partisipasi riset',
-      );
+      expect(settings).not.toContain('Research participation consent');
+      expect(settings).not.toContain('Persetujuan partisipasi riset');
       expect(settings).not.toContain('Better Auth');
       expect(settings).not.toContain('UTC');
     }

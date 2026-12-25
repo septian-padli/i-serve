@@ -5,39 +5,39 @@ info:
   description: Contract-first proposed implementation baseline. Academic/PoC dependencies remain gated. See contracts/README.md.
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 servers:
-- url: /
-  description: Same-origin deployment; host assigned by Deployment.
+  - url: /
+    description: Same-origin deployment; host assigned by Deployment.
 security:
-- sessionCookie: []
+  - sessionCookie: []
 tags:
-- name: identity
-  description: Identity
-- name: invitations
-  description: Invitations
-- name: learning
-  description: Learning
-- name: content
-  description: Content
-- name: configuration
-  description: Configuration
-- name: assets
-  description: Assets
-- name: sessions
-  description: Sessions
-- name: conversation
-  description: Conversation
-- name: activity
-  description: Activity
-- name: vocab-focus
-  description: Vocab Focus
-- name: results
-  description: Results
-- name: statistics
-  description: Statistics
-- name: legal
-  description: Legal
-- name: health
-  description: Health
+  - name: identity
+    description: Identity
+  - name: invitations
+    description: Invitations
+  - name: learning
+    description: Learning
+  - name: content
+    description: Content
+  - name: configuration
+    description: Configuration
+  - name: assets
+    description: Assets
+  - name: sessions
+    description: Sessions
+  - name: conversation
+    description: Conversation
+  - name: activity
+    description: Activity
+  - name: vocab-focus
+    description: Vocab Focus
+  - name: results
+    description: Results
+  - name: statistics
+    description: Statistics
+  - name: legal
+    description: Legal
+  - name: health
+    description: Health
 paths:
   /api/v1/me:
     $ref: ./contracts/paths/identity.yaml#/paths/~1api~1v1~1me
@@ -233,8 +233,6 @@ paths:
     $ref: ./contracts/paths/dashboard.yaml#/paths/~1api~1v1~1me~1dashboard
   /api/v1/statistics/dashboard:
     $ref: ./contracts/paths/dashboard.yaml#/paths/~1api~1v1~1statistics~1dashboard
-  /api/v1/privacy/consent:
-    $ref: ./contracts/paths/privacy.yaml#/paths/~1api~1v1~1privacy~1consent
   /api/health:
     $ref: ./contracts/paths/health.yaml#/paths/~1api~1health
   /api/health/ready:
@@ -245,5 +243,6 @@ components:
       type: apiKey
       in: cookie
       name: better-auth.session_token
-      description: Illustrative default Better Auth cookie name; actual secure prefix/configuration depends on pinned
+      description:
+        Illustrative default Better Auth cookie name; actual secure prefix/configuration depends on pinned
         auth setup. Server resolves identity and status; not a bearer provider credential.

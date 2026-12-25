@@ -79,7 +79,6 @@ async function createCategorizedFixture(
       questionTypes,
       questionBankMode: 'categorized',
       lecturerProfileId: await lecturerProfileId(sql),
-      synthetic: true,
     });
   });
 }

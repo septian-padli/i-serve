@@ -28,7 +28,6 @@ import {
 } from '../../contracts/dto';
 import type { DomainFailure } from '../conversation/policy-gate';
 import { buildSessionStatus } from '../conversation/session-read';
-import { reportingEligibilitySql } from '../policy/reporting-eligibility';
 import { parseResultFilters } from '../results/lecturer-results';
 
 type AppDb = DatabaseClient['db'];
@@ -123,10 +122,7 @@ export async function getLecturerDashboard(
   const parsedPeriod = parseLecturerDashboardPeriod(searchParams);
   if (!parsedPeriod.ok) return parsedPeriod;
   const { period } = parsedPeriod;
-  const eligibility = reportingEligibilitySql();
-  const eligibleSessionSql = sql`ps.id IN (SELECT id FROM app.practice_sessions WHERE ${eligibility})`;
-  const periodWhere = periodConditions(period);
-  const where = periodWhere ? and(periodWhere, eligibility) : eligibility;
+  const where = periodConditions(period);
   const periodSql = sql`${period.from ? sql`AND ps.created_at >= ${period.from}` : sql``} ${period.to ? sql`AND ps.created_at < ${period.to}` : sql``}`;
 
   const dashboard = await db.transaction(async (tx) => {
@@ -152,7 +148,6 @@ export async function getLecturerDashboard(
         FROM app.practice_sessions ps
         LEFT JOIN app.assessment_results ar ON ar.session_id = ps.id
         WHERE 1 = 1
-          AND ${eligibleSessionSql}
         ${periodSql}
     `);
 
@@ -171,7 +166,6 @@ export async function getLecturerDashboard(
         FROM app.practice_sessions ps
         LEFT JOIN app.assessment_results ar ON ar.session_id = ps.id
         WHERE 1 = 1
-          AND ${eligibleSessionSql}
         ${periodSql}
       GROUP BY ps.activity_type, ps.interaction_status, ar.status,
                (ar.status = 'completed' AND ar.final_score IS NOT NULL)
@@ -231,7 +225,6 @@ export async function getLecturerDashboard(
         JOIN app.assessment_results ar ON ar.session_id = ps.id
         JOIN app.rubric_versions rv ON rv.id = ar.rubric_version_id
         WHERE ar.status = 'completed'
-          AND ${eligibleSessionSql}
           AND ar.final_score IS NOT NULL
           AND rv.rubric_key IS NOT NULL
           AND rv.version_no IS NOT NULL
@@ -299,7 +292,6 @@ export async function getLecturerDashboard(
         JOIN app.users u ON u.id = up.auth_user_id
         LEFT JOIN app.assessment_results ar ON ar.session_id = ps.id
         WHERE 1 = 1
-          AND ${eligibleSessionSql}
         ${periodSql}
       GROUP BY ps.student_id, up.slug, u.name
       ORDER BY last_activity_at DESC, student_slug ASC
@@ -322,7 +314,6 @@ export async function getLecturerDashboard(
         JOIN app.learning_unit_versions luv ON luv.id = ps.unit_version_id
         JOIN app.learning_units lu ON lu.id = luv.unit_id
         WHERE 1 = 1
-          AND ${eligibleSessionSql}
         ${periodSql}
       GROUP BY lu.slug
     `);
@@ -536,7 +527,6 @@ export async function getLecturerDashboard(
              count(*) OVER ()::int AS total_days
         FROM app.practice_sessions ps
         WHERE 1 = 1
-          AND ${eligibleSessionSql}
         ${periodSql}
       GROUP BY (ps.created_at AT TIME ZONE 'UTC')::date
       ORDER BY day DESC
@@ -568,7 +558,6 @@ export async function getLecturerDashboard(
         JOIN app.assessment_results ar ON ar.session_id = ps.id
         WHERE ar.status = 'completed'
           AND ar.cefr_level IS NOT NULL
-          AND ${eligibleSessionSql}
           ${periodSql}
       GROUP BY ar.cefr_level
     `);

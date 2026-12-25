@@ -18,8 +18,6 @@ import {
   type DatabaseTarget,
 } from '../../scripts/database/guard';
 import { runMigrations } from '../../scripts/database/migrate';
-import { registerSyntheticProvenance } from '../../src/features/conversation/synthetic-provenance';
-import { createDatabaseFacade } from '../../src/infrastructure/database/client';
 import { createPublishedConversationFixture } from '../../tests/conversation/helpers/sealed-fixture';
 
 export const DRILL_TARGET_DATABASE = 'iserve_r5_h4_restore_test';
@@ -388,7 +386,6 @@ export async function seedDeterministicFixture(
   inventory: AssetInventory;
   sessionIds: string[];
   resultIds: string[];
-  provenanceIds: string[];
   assetIds: string[];
 }> {
   const sql = new SQL(sourceUrl, { max: 4 });
@@ -425,16 +422,6 @@ export async function seedDeterministicFixture(
       enabled: true,
       publishUnit: true,
       initiator: 'ai',
-    });
-    const db = createDatabaseFacade(sql, sourceUrl);
-    const provenance = await registerSyntheticProvenance(db, {
-      activityType: 'conversation',
-      unitVersionId: fixture.unitVersionId,
-      scenarioVersionId: fixture.scenarioVersionId,
-      configurationVersionId: fixture.configurationVersionId,
-      aiConfigurationVersionId: fixture.aiConfigurationVersionId,
-      rubricVersionId: fixture.rubricVersionId,
-      registeredBy: 'server:run5-h4-drill',
     });
 
     const entries: AssetInventoryEntry[] = [];
@@ -656,7 +643,6 @@ export async function seedDeterministicFixture(
       inventory,
       sessionIds,
       resultIds,
-      provenanceIds: [provenance.id],
       assetIds,
     };
   } finally {
@@ -755,7 +741,6 @@ async function verifyRestoredIntegrity(
     sourceCounts: Record<string, number>;
     sessionIds: string[];
     resultIds: string[];
-    provenanceIds: string[];
     assetIds: string[];
   },
 ): Promise<string[]> {
@@ -823,25 +808,6 @@ async function verifyRestoredIntegrity(
       throw new Error('Terminal assessment states not preserved');
     }
     verified.push('terminal_assessment_states');
-
-    const provenanceRows = await sql`
-      SELECT sp.id, sp.registration_source, sp.registered_by, sp.bundle_digest
-        FROM app.synthetic_provenance sp
-       WHERE sp.id::text = ANY(string_to_array(${expected.provenanceIds.join(',')}, ','))
-    `;
-    if (provenanceRows.length !== expected.provenanceIds.length) {
-      throw new Error('Synthetic provenance rows not preserved');
-    }
-    if (
-      provenanceRows.some(
-        (row: Record<string, unknown>) =>
-          row.registration_source !== 'trusted_fixture_registration' ||
-          row.registered_by !== 'server:test-fixture',
-      )
-    ) {
-      throw new Error('Synthetic provenance metadata changed');
-    }
-    verified.push('synthetic_provenance');
 
     const assetRows = await sql`
       SELECT object_key, sha256, byte_size, state

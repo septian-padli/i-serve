@@ -56,8 +56,6 @@ const REQUIRED_REAL_CREDENTIAL_VARIABLES = [
   'AZURE_SPEECH_KEY',
   'AZURE_SPEECH_REGION',
 ] as const;
-const AI_ACCESS_POLICY_VALUES = ['open', 'internal_qa_only'] as const;
-const PROFILE_SLUG_PATTERN = /^usr-[A-Za-z0-9_-]{22,}$/;
 
 function readValue(
   source: Readonly<Record<string, string | undefined>>,
@@ -130,30 +128,6 @@ export function evaluateDeploymentAiPreflight(
           );
         }
       }
-    }
-  }
-
-  const policy = readValue(source, 'ISERVE_AI_ACCESS_POLICY');
-  if (policy === '') {
-    if (strict) {
-      issues.push(
-        'ISERVE_AI_ACCESS_POLICY must be open or internal_qa_only for client/production deployments',
-      );
-    }
-  } else if (!(AI_ACCESS_POLICY_VALUES as readonly string[]).includes(policy)) {
-    issues.push('ISERVE_AI_ACCESS_POLICY must be open or internal_qa_only');
-  }
-
-  const slugList = readValue(source, 'ISERVE_INTERNAL_QA_PROFILE_SLUGS');
-  if (slugList !== '') {
-    const slugs = slugList
-      .split(',')
-      .map((slug) => slug.trim())
-      .filter((slug) => slug.length > 0);
-    if (!slugs.every((slug) => PROFILE_SLUG_PATTERN.test(slug))) {
-      issues.push(
-        'ISERVE_INTERNAL_QA_PROFILE_SLUGS must contain comma-separated usr-... profile slugs',
-      );
     }
   }
 

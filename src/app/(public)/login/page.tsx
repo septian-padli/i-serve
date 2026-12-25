@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { AuthPage } from '@/features/application/auth-page';
-import { getServerEnvironment } from '@/infrastructure/config/env';
 import { isGoogleOAuthConfigured } from '@/infrastructure/auth/google-identity';
 import {
   resolveLocale,
@@ -53,9 +52,6 @@ export default async function LoginPage({
       googleOAuthAvailable={isGoogleOAuthConfigured()}
       guidedLinkAvailable={guidedLinkAvailable}
       linkIntent={linkIntent}
-      internalQaDisclosure={
-        getServerEnvironment().ISERVE_INTERNAL_QA_DISCLOSURE
-      }
     />
   );
 }

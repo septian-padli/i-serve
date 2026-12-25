@@ -1,6 +1,4 @@
 import type { SQL } from 'bun';
-import { createDatabaseFacade } from '../../../src/infrastructure/database/client';
-import { registerSyntheticProvenance } from '../../../src/features/conversation/synthetic-provenance';
 import { getAssetStorage } from '../../../src/infrastructure/storage';
 import { computeTtsSourceDigest } from '../../../src/infrastructure/ai/tts/mock-tts-generator';
 import { SUPPLIED_CEFR_CRITERIA } from '../../conversation/helpers/sealed-fixture';
@@ -35,8 +33,6 @@ export async function createPublishedActivityFixture(
     /** Optional per-position published reference answer (Boolean key etc.). */
     referenceAnswers?: ReadonlyArray<string | null>;
     questionBankMode?: 'legacy' | 'categorized';
-    /** Register server-owned synthetic provenance (default true for fixtures). */
-    synthetic?: boolean;
     lecturerProfileId: string;
     unitTitle?: string;
     rubricKey?: string;
@@ -283,17 +279,6 @@ export async function createPublishedActivityFixture(
          SET enabled = true, published_version_id = ${configVersion.id}
        WHERE id = ${activity.id}
     `;
-    if (options.synthetic !== false) {
-      await registerSyntheticProvenance(createDatabaseFacade(sql), {
-        activityType: 'activity',
-        unitVersionId: unitVersion.id,
-        scenarioVersionId: scenarioVersion.id,
-        configurationVersionId: configVersion.id,
-        aiConfigurationVersionId: aiBundle.id,
-        rubricVersionId: rubricVersion.id,
-        registeredBy: 'server:test-fixture',
-      });
-    }
   }
 
   return {

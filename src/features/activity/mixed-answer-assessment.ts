@@ -1,29 +1,20 @@
-import type { PolicyCheckInput } from '../conversation/policy-gate';
-import {
-  formatRationalDecimal,
-  normalizeRational,
-} from '../conversation/scoring';
-
 /**
  * P04 mixed-answer assessment boundary.
  *
  * Boolean answers carry comprehension evidence only; audio answers carry
- * speaking evidence only. No final aggregate formula is approved for real
- * participants, so real-content sessions always withhold a final score.
+ * speaking evidence only. The researcher has not supplied a final aggregate
+ * formula, so mixed-answer sessions report per-question results and always
+ * withhold a final score.
  */
 
-export const MIXED_ANSWER_POLICY_ID = 'synthetic-provisional-comprehension-v0';
-export const MIXED_ANSWER_POLICY_SCOPE = 'synthetic_only';
-export const MIXED_ANSWER_POLICY_APPROVED_FOR_REAL_PARTICIPANTS = false;
+export const MIXED_ANSWER_POLICY_ID = 'per-question-comprehension-v1';
 export const MIXED_ANSWER_POLICY_VERSION = 1;
 
 export const WITHHELD_REASONS = {
   finalFormulaUnapproved: 'mixed_answer_final_formula_unapproved_v1',
   invalidAnswerKey: 'mixed_answer_invalid_key_v1',
-  unapprovedVersion: 'mixed_answer_unapproved_version_v1',
   inactivity: 'mixed_answer_no_accepted_answers_v1',
   incomplete: 'mixed_answer_incomplete_submission_v1',
-  speakingEvidenceMissing: 'mixed_answer_speech_unavailable_v1',
 } as const;
 
 export type BooleanParseOutcome =
@@ -150,9 +141,6 @@ export interface MixedAnswerScoreDetails {
   withheldReason?: string;
   policyId: typeof MIXED_ANSWER_POLICY_ID;
   policyVersion: number;
-  policyScope: typeof MIXED_ANSWER_POLICY_SCOPE;
-  approvedForRealParticipants: false;
-  synthetic: boolean;
   completion: 'complete' | 'partial' | 'incomplete' | 'abandoned';
   submission: {
     totalSlots: number;
@@ -164,32 +152,20 @@ export interface MixedAnswerScoreDetails {
   };
   comprehension: ComprehensionAssessment;
   speaking: SpeakingAssessment;
-  /** Only present for explicitly synthetic, complete sessions. */
-  provisionalSyntheticFinalScore?: string;
 }
 
 export interface MixedAnswerInput {
-  synthetic: boolean;
-  policyCheck: PolicyCheckInput;
   interactionStatus: string;
   endReason: string | null;
   slots: ComprehensionSlotInput[];
   speechEvidenceCount: number;
 }
 
-export type MixedAnswerResult =
-  | {
-      kind: 'withheld';
-      reason: string;
-      scoreDetails: MixedAnswerScoreDetails;
-    }
-  | {
-      kind: 'synthetic_provisional';
-      finalScore: string;
-      weightedMean: null;
-      cefrLevel: null;
-      scoreDetails: MixedAnswerScoreDetails;
-    };
+export interface MixedAnswerResult {
+  kind: 'withheld';
+  reason: string;
+  scoreDetails: MixedAnswerScoreDetails;
+}
 
 function classifyCompletion(
   input: MixedAnswerInput,
@@ -291,18 +267,10 @@ function computeComprehension(
   };
 }
 
-/**
- * Authoritative server-side policy decision. Client input cannot select a
- * policy or force a synthetic classification: the session's persisted
- * `synthetic` flag and the sealed unit/rubric provenance both have to agree.
- */
+/** Per-question comprehension results; never derives a final score. */
 export function evaluateMixedAnswerAssessment(
   input: MixedAnswerInput,
 ): MixedAnswerResult {
-  const synthetic =
-    input.synthetic &&
-    input.policyCheck.provenance.status === 'authorized' &&
-    input.policyCheck.provenance.synthetic;
   const acceptedBooleanSlots = input.slots.filter(
     (slot) => slot.status === 'accepted' && slot.answerType === 'boolean',
   ).length;
@@ -333,14 +301,10 @@ export function evaluateMixedAnswerAssessment(
     policyVersion: MIXED_ANSWER_POLICY_VERSION,
   };
 
-  const base: Omit<MixedAnswerScoreDetails, 'withheldReason'> = {
+  const base: MixedAnswerScoreDetails = {
     kind: 'activity_mixed_answer',
     policyId: MIXED_ANSWER_POLICY_ID,
     policyVersion: MIXED_ANSWER_POLICY_VERSION,
-    policyScope: MIXED_ANSWER_POLICY_SCOPE,
-    approvedForRealParticipants:
-      MIXED_ANSWER_POLICY_APPROVED_FOR_REAL_PARTICIPANTS,
-    synthetic,
     completion,
     submission: {
       totalSlots: input.slots.length,
@@ -354,48 +318,17 @@ export function evaluateMixedAnswerAssessment(
     speaking,
   };
 
-  let dataReason: string | null = null;
+  let reason: string = WITHHELD_REASONS.finalFormulaUnapproved;
   if (acceptedSlots === 0) {
-    dataReason = WITHHELD_REASONS.inactivity;
+    reason = WITHHELD_REASONS.inactivity;
   } else if (completion !== 'complete') {
-    dataReason = WITHHELD_REASONS.incomplete;
+    reason = WITHHELD_REASONS.incomplete;
   } else if (comprehension.status === 'insufficient_key_evidence') {
-    dataReason = WITHHELD_REASONS.invalidAnswerKey;
+    reason = WITHHELD_REASONS.invalidAnswerKey;
   }
-  // Required speaking evidence matters for provisional synthetic scoring, but
-  // it must not mask the authoritative unapproved-formula reason for real
-  // sessions (they are withheld regardless of speech collection).
-  const speakingMissing = speaking.status === 'evidence_unavailable';
-  const reason = !synthetic
-    ? (dataReason ?? WITHHELD_REASONS.finalFormulaUnapproved)
-    : (dataReason ??
-      (speakingMissing ? WITHHELD_REASONS.speakingEvidenceMissing : null));
-  if (!synthetic || reason !== null) {
-    const withheldReason = reason ?? WITHHELD_REASONS.finalFormulaUnapproved;
-    return {
-      kind: 'withheld',
-      reason: withheldReason,
-      scoreDetails: { ...base, withheldReason },
-    };
-  }
-
-  // Explicit synthetic-only provisional calculation: comprehension percentage,
-  // with genuine zero preserved separately from missing/withheld scores.
-  const finalScore = formatRationalDecimal(
-    normalizeRational(
-      BigInt(comprehension.correct * 100),
-      BigInt(comprehension.maxComprehensionPoints ?? 1),
-    ),
-    2,
-  );
   return {
-    kind: 'synthetic_provisional',
-    finalScore,
-    weightedMean: null,
-    cefrLevel: null,
-    scoreDetails: {
-      ...base,
-      provisionalSyntheticFinalScore: finalScore,
-    },
+    kind: 'withheld',
+    reason,
+    scoreDetails: { ...base, withheldReason: reason },
   };
 }

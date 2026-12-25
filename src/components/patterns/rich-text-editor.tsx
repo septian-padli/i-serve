@@ -736,7 +736,8 @@ export function RichTextEditor({
     if (!editor) {
       return;
     }
-    editor.setEditable(!disabled);
+    // No update event: toggling editability is not a content edit.
+    editor.setEditable(!disabled, false);
   }, [editor, disabled]);
   React.useEffect(() => {
     if (!editor) {

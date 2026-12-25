@@ -23,17 +23,7 @@ import { markFixtureAccountVerified } from '../auth/support/verified-accounts';
 const BASE_URL = 'http://localhost:3000';
 const originalDevUrl = process.env.DATABASE_URL;
 const originalExportFlag = process.env.ENABLE_SYNTHETIC_CSV_EXPORT;
-const originalPrivacyFlag = process.env.ISERVE_PRIVACY_APPROVED;
-const originalConsentVersion = process.env.RESEARCH_CONSENT_POLICY_VERSION;
-const originalConsentTextEn = process.env.RESEARCH_CONSENT_POLICY_TEXT_EN;
-const originalConsentTextId = process.env.RESEARCH_CONSENT_POLICY_TEXT_ID;
-const TEST_CONSENT_POLICY = 'test-consent-v1';
 const testUrl = process.env.TEST_DATABASE_URL;
-
-function restoreEnv(key: string, value: string | undefined) {
-  if (value === undefined) delete process.env[key];
-  else process.env[key] = value;
-}
 
 if (!testUrl) throw new Error('TEST_DATABASE_URL is required');
 if (!originalDevUrl) throw new Error('DATABASE_URL is required');
@@ -119,10 +109,6 @@ async function signUp(email: string, name: string) {
 }
 
 beforeAll(async () => {
-  process.env.ISERVE_PRIVACY_APPROVED = 'true';
-  process.env.RESEARCH_CONSENT_POLICY_VERSION = TEST_CONSENT_POLICY;
-  process.env.RESEARCH_CONSENT_POLICY_TEXT_EN = 'Approved EN test policy';
-  process.env.RESEARCH_CONSENT_POLICY_TEXT_ID = 'Kebijakan ID uji';
   sql = new SQL(testUrl, { max: 2 });
   await sql`DROP SCHEMA IF EXISTS app CASCADE`;
   await sql`DROP SCHEMA IF EXISTS drizzle CASCADE`;
@@ -370,10 +356,6 @@ afterAll(async () => {
   } else {
     process.env.ENABLE_SYNTHETIC_CSV_EXPORT = originalExportFlag;
   }
-  restoreEnv('ISERVE_PRIVACY_APPROVED', originalPrivacyFlag);
-  restoreEnv('RESEARCH_CONSENT_POLICY_VERSION', originalConsentVersion);
-  restoreEnv('RESEARCH_CONSENT_POLICY_TEXT_EN', originalConsentTextEn);
-  restoreEnv('RESEARCH_CONSENT_POLICY_TEXT_ID', originalConsentTextId);
   if (dbClient) await dbClient.close();
   if (auth) await auth.closeAuth();
   if (sql) await sql.close();
@@ -538,7 +520,7 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
     expect(notFoundDetail.status).toBe(404);
   });
 
-  test('fails closed on CSV export without opt-in and neutralizes formulas when enabled', async () => {
+  test('fails closed on CSV export without opt-in and excludes ordinary sessions when enabled', async () => {
     delete process.env.ENABLE_SYNTHETIC_CSV_EXPORT;
     try {
       const blockedRes = await resultsExportRoute.GET(
@@ -567,7 +549,9 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
       expect(csvBody).toContain(
         '"record_id","participant_ref","unit_slug","unit_version"',
       );
-      expect(csvBody).toMatch(/"rec_[0-9a-f]{24}"/);
+      // Ordinary sessions stay out of the synthetic-only export (O-08); row
+      // serialization is covered by export-security.test.ts.
+      expect(csvBody).not.toMatch(/"rec_[0-9a-f]{24}"/);
       expect(csvBody).not.toContain(convSessionSlug);
       expect(csvBody).not.toContain(actSessionSlug);
       // Direct identifiers must never appear in the synthetic export.
@@ -578,8 +562,6 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
       // No transcript or audio URLs appear in export.
       expect(csvBody).not.toContain('feedbackText');
       expect(csvBody).not.toContain('audio');
-      expect(csvBody).toContain('prt_');
-      expect(csvBody).toContain('"true"');
     } finally {
       if (originalExportFlag === undefined) {
         delete process.env.ENABLE_SYNTHETIC_CSV_EXPORT;
@@ -906,7 +888,6 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
       scoreMax: '10',
       approvedAt: new Date().toISOString(),
       approvalReference: `test-approval-${suffix}`,
-      synthetic: false,
     });
     const fixtureF = await createPublishedActivityFixture(sql, {
       ...fixtureOptions,
@@ -949,15 +930,6 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
       assessmentStatus: 'completed',
       finalScore: '0',
     });
-    await sql`
-      INSERT INTO app.research_consents (
-        subject_profile_id, policy_version, scope, decision, recorded_by
-      )
-      VALUES (
-        ${studentProfileId}, ${TEST_CONSENT_POLICY}, 'protected_processing',
-        'granted', 'test:integration'
-      )
-    `;
     const sessionE = await createSession(fixtureE, studentCookie, {
       assessmentStatus: 'completed',
       finalScore: '9',
@@ -1022,17 +994,17 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
     const findSeries = (fragment: string) =>
       series.find((entry) => entry.comparisonKey.includes(fragment));
     expect(
-      findSeries(`${rubricKeyA}:v1:test-formula:0-10:synthetic`)?.averageScore,
+      findSeries(`${rubricKeyA}:v1:test-formula:0-10:real`)?.averageScore,
     ).toBe('8');
     expect(
-      findSeries(`${rubricKeyA}:v2:test-formula:0-10:synthetic`)?.averageScore,
+      findSeries(`${rubricKeyA}:v2:test-formula:0-10:real`)?.averageScore,
     ).toBe('4');
     expect(
-      findSeries(`test-rubric-c-${suffix}:v1:test-formula-2:0-10:synthetic`)
+      findSeries(`test-rubric-c-${suffix}:v1:test-formula-2:0-10:real`)
         ?.averageScore,
     ).toBe('7');
     expect(
-      findSeries(`test-rubric-d-${suffix}:v1:test-formula:0-5:synthetic`)
+      findSeries(`test-rubric-d-${suffix}:v1:test-formula:0-5:real`)
         ?.averageScore,
     ).toBe('0');
     expect(
@@ -1045,7 +1017,7 @@ describe('M06 Results Monitoring, CSV Export Gate, and Statistics API', () => {
     expect(findSeries(`test-rubric-f-${suffix}`)).toBeUndefined();
     expect(findSeries(`test-rubric-g-${suffix}`)).toBeUndefined();
     expect(
-      findSeries(`test-rubric-h-${suffix}:v1:test-formula-h:0-10:synthetic`)
+      findSeries(`test-rubric-h-${suffix}:v1:test-formula-h:0-10:real`)
         ?.averageScore,
     ).toBe('6');
     // No series mixes synthetic and real provenance or combines distinct rubric versions.

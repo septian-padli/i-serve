@@ -47,6 +47,22 @@ function extractWordsFromMetricsDetails(details: unknown) {
   return parsed.success ? parsed.data : [];
 }
 
+const comprehensionDetailsSchema = z.object({
+  comprehension: z.object({
+    items: z.array(
+      z.object({
+        position: z.number(),
+        state: z.enum(['correct', 'incorrect']).nullable().catch(null),
+      }),
+    ),
+  }),
+});
+
+function comprehensionItems(scoreDetails: unknown) {
+  const parsed = comprehensionDetailsSchema.safeParse(scoreDetails);
+  return parsed.success ? parsed.data.comprehension.items : [];
+}
+
 export async function getOwnResult(
   db: AppDb,
   params: { studentId: string; sessionSlug: string },
@@ -274,6 +290,12 @@ export async function getOwnResult(
       bySlot.set(row.answer.sessionQuestionId, list);
     }
 
+    const comprehension = new Map(
+      comprehensionItems(assessmentRow?.scoreDetails).map((item) => [
+        item.position,
+        item.state,
+      ]),
+    );
     activityQuestionsProjected = slotRows.map((slot) => {
       const submissions = bySlot.get(slot.slotId) ?? [];
       const accepted = submissions.find((s) => s.status === 'accepted');
@@ -281,6 +303,7 @@ export async function getOwnResult(
         position: slot.position,
         questionText: revealText ? slot.questionText : null,
         acceptedSubmissionNo: accepted ? accepted.submissionNo : null,
+        comprehensionResult: comprehension.get(slot.position) ?? null,
         submissions: submissions.map((sub) => ({
           submissionNo: sub.submissionNo,
           position: slot.position,

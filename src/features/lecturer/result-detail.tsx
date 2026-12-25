@@ -412,7 +412,11 @@ export function ResultDetail({
 
                 {finalScore === null ? (
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    {copy.resultDetail.scoreClearedNote}
+                    {result.activityQuestions.some(
+                      (item) => item.comprehensionResult !== null,
+                    )
+                      ? copy.resultDetail.mixedAnswerNotice
+                      : copy.resultDetail.scoreClearedNote}
                   </p>
                 ) : null}
               </div>
@@ -786,14 +790,20 @@ export function ResultDetail({
                     </div>
                     <StatusBadge
                       status={
-                        item.acceptedSubmissionNo !== null
-                          ? 'completed'
-                          : 'pending'
+                        item.comprehensionResult === 'incorrect'
+                          ? 'failed'
+                          : item.acceptedSubmissionNo !== null
+                            ? 'completed'
+                            : 'pending'
                       }
                       label={
-                        item.acceptedSubmissionNo !== null
-                          ? copy.resultDetail.submissionAccepted
-                          : undefined
+                        item.comprehensionResult
+                          ? copy.resultDetail.comprehensionLabels[
+                              item.comprehensionResult
+                            ]
+                          : item.acceptedSubmissionNo !== null
+                            ? copy.resultDetail.submissionAccepted
+                            : undefined
                       }
                       locale={locale}
                       className="self-start sm:self-center"

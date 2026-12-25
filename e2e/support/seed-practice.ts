@@ -680,11 +680,6 @@ async function seedVocabFocus(
   await publishConfiguration(db, configuration.configurationId, version!.id);
 }
 
-/**
- * Registers trusted server-owned synthetic provenance for every published
- * activity configuration seeded for a scenario. Draft-only configurations are
- * intentionally skipped.
- */
 export async function withE2eDatabase<T>(
   fn: (db: SQL) => Promise<T>,
 ): Promise<T> {
@@ -729,51 +724,6 @@ export async function bindDraftE2eAiBundle(
     );
   }
 }
-export async function registerPublishedE2eProvenance(
-  db: Db,
-  unitSlug: string,
-  scenarioSlug: string,
-): Promise<void> {
-  const [parent] = await db`
-    SELECT sc.id AS scenario_id,
-           lu.published_version_id AS unit_version_id,
-           sc.published_version_id AS scenario_version_id
-      FROM app.scenarios sc
-      JOIN app.learning_units lu ON lu.id = sc.unit_id
-     WHERE lu.slug = ${unitSlug}
-       AND sc.slug = ${scenarioSlug}
-     LIMIT 1
-  `;
-  if (!parent?.unit_version_id || !parent.scenario_version_id) return;
-  const rows = await db`
-    SELECT acv.id AS configuration_version_id,
-           acv.activity_type,
-           acv.ai_configuration_version_id,
-           aiv.rubric_version_id
-      FROM app.activity_configuration_versions acv
-      JOIN app.activity_configurations ac ON ac.id = acv.configuration_id
-      JOIN app.ai_configuration_versions aiv
-        ON aiv.id = acv.ai_configuration_version_id
-     WHERE ac.scenario_id = ${parent.scenario_id}
-       AND ac.published_version_id = acv.id
-  `;
-  for (const row of rows) {
-    await db`
-      INSERT INTO app.synthetic_provenance (
-        activity_type, unit_version_id, scenario_version_id,
-        configuration_version_id, ai_configuration_version_id, rubric_version_id,
-        bundle_digest, registration_source, registered_by
-      )
-      VALUES (
-        ${row.activity_type}, ${parent.unit_version_id},
-        ${parent.scenario_version_id}, ${row.configuration_version_id},
-        ${row.ai_configuration_version_id}, ${row.rubric_version_id},
-        NULL, 'trusted_fixture_registration', 'server:e2e-seed'
-      )
-      ON CONFLICT DO NOTHING
-    `;
-  }
-}
 /**
  * Seeds playable E2E activity configurations for the units created by
  * `seedE2eLearningFixtures`. Scenario coverage is intentionally asymmetric so
@@ -791,11 +741,6 @@ export async function seedE2ePracticeConfigurations(
   ) {
     await seedConversation(db, target);
     await seedActivity(db, target);
-    await registerPublishedE2eProvenance(
-      db,
-      target.unitSlug,
-      target.scenarioSlug,
-    );
     return;
   }
   if (
@@ -817,9 +762,4 @@ export async function seedE2ePracticeConfigurations(
   ) {
     await seedVocabFocusB05Draft(db, target);
   }
-  await registerPublishedE2eProvenance(
-    db,
-    target.unitSlug,
-    target.scenarioSlug,
-  );
 }

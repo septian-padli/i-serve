@@ -1,4 +1,3 @@
-import { authorizeAiAccess } from '@/features/access/session-access';
 import {
   domainFailureResponse,
   jsonResponse,
@@ -12,7 +11,6 @@ import {
   getQuestionAudioSummary,
 } from '@/features/learning-content/question-bank-service';
 import { getAuthDb } from '@/infrastructure/auth/database';
-import { getServerEnvironment } from '@/infrastructure/config/env';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,13 +26,6 @@ export async function POST(
   if (!originCheck.ok) return originCheck.response;
   const authResult = await requireLecturerIdentity(request);
   if (!authResult.ok) return authResult.response;
-  const aiAccess = authorizeAiAccess(
-    getServerEnvironment(),
-    authResult.identity.profile,
-  );
-  if (!aiAccess.ok) {
-    return domainFailureResponse(request, aiAccess.failure);
-  }
   const { unitSlug, scenarioSlug } = await context.params;
   const unitParsed = parseSlugParam(unitSlug, 'unitSlug');
   if (!unitParsed.ok) return domainFailureResponse(request, unitParsed.failure);

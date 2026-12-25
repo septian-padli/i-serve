@@ -535,6 +535,8 @@ export interface StudentUiCopy {
     questionSlotLabel: (position: number) => string;
     questionTextHidden: string;
     submissionAccepted: string;
+    comprehensionLabels: Record<'correct' | 'incorrect', string>;
+    mixedAnswerNotice: string;
     vocabTitle: string;
     vocabStatusLabels: Record<
       'pending' | 'in_progress' | 'passed' | 'exhausted' | 'failed' | 'skipped',
@@ -1297,6 +1299,9 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       questionSlotLabel: (position) => `Slot ${position}`,
       questionTextHidden: 'Question text is not displayed for this attempt',
       submissionAccepted: 'Accepted response',
+      comprehensionLabels: { correct: 'Correct', incorrect: 'Incorrect' },
+      mixedAnswerNotice:
+        'Catch the Point shows results per question. This session has no final score.',
       vocabTitle: 'Language Boost reference items',
       vocabStatusLabels: {
         pending: 'Pending',
@@ -2085,6 +2090,9 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       questionSlotLabel: (position) => `Slot ${position}`,
       questionTextHidden: 'Teks soal tidak ditampilkan untuk percobaan ini',
       submissionAccepted: 'Jawaban diterima',
+      comprehensionLabels: { correct: 'Benar', incorrect: 'Salah' },
+      mixedAnswerNotice:
+        'Catch the Point menampilkan hasil per soal. Sesi ini tidak memiliki skor akhir.',
       vocabTitle: 'Daftar referensi Language Boost',
       vocabStatusLabels: {
         pending: 'Menunggu',

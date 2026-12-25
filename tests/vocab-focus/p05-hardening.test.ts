@@ -10,13 +10,6 @@ import {
   submitVocabAttempt,
 } from '../../src/features/vocab-focus/vocab-lifecycle';
 import { getLecturerResultDetail } from '../../src/features/results/lecturer-results';
-import {
-  PROTECTED_PROCESSING_CONSENT_SCOPE,
-  RESEARCH_CONSENT_POLICY_TEXT_EN_ENV,
-  RESEARCH_CONSENT_POLICY_TEXT_ID_ENV,
-  RESEARCH_CONSENT_POLICY_VERSION_ENV,
-  recordResearchConsent,
-} from '../../src/features/privacy/research-consent';
 import { getOwnResult } from '../../src/features/conversation/result-projection';
 import { setSharedSpeechAssessmentAdapterForTest } from '../../src/infrastructure/ai/runtime';
 import { MockAzureSpeechAdapter } from '../../src/infrastructure/ai/speech/mock-azure-speech-adapter';
@@ -683,7 +676,7 @@ describe('P05-A15/P05-A19/I2-07 DB-backed hardening', () => {
     expect(resultRow.failure_code).toBe('ACADEMIC_POLICY_INVALID');
   }, 15_000);
 
-  test('non-synthetic sessions withhold finalScore and create no feedback usage row', async () => {
+  test('ordinary sessions average item scores without an explicit policy', async () => {
     const fixture = await createPublishedVocabFixture(sql, {
       referenceCount: 3,
       itemCount: 3,
@@ -707,7 +700,7 @@ describe('P05-A15/P05-A19/I2-07 DB-backed hardening', () => {
       { db: clientA.db },
       { sessionId: real.sessionId },
     );
-    expect(outcome.outcome).toBe('withheld');
+    expect(outcome.outcome).toBe('completed');
     const [resultRow] = (await sql`
       SELECT final_score, status, feedback_status, feedback
         FROM app.assessment_results WHERE session_id = ${real.sessionId}
@@ -717,16 +710,16 @@ describe('P05-A15/P05-A19/I2-07 DB-backed hardening', () => {
       feedback_status: string;
       feedback: string | null;
     }>;
-    expect(resultRow.final_score).toBeNull();
-    expect(resultRow.status).toBe('withheld');
-    expect(resultRow.feedback_status).toBe('not_applicable');
-    expect(resultRow.feedback).toBeNull();
+    expect(resultRow.final_score).toBe('90');
+    expect(resultRow.status).toBe('completed');
+    expect(resultRow.feedback_status).toBe('completed');
+    expect(resultRow.feedback).not.toBeNull();
     const [usage] = (await sql`
       SELECT count(*)::int AS count FROM app.ai_usage_records
        WHERE session_id = ${real.sessionId} AND capability = 'vocab_feedback'
     `) as Array<{ count: number }>;
-    expect(usage.count).toBe(0);
-    observedTiming.withheldReal = {
+    expect(usage.count).toBe(1);
+    observedTiming.ordinaryAverage = {
       finalScore: resultRow.final_score,
       feedbackUsageCount: usage.count,
     };
@@ -1018,22 +1011,6 @@ describe('P05-A15/P05-A19/I2-07 DB-backed hardening', () => {
     });
     expect(detail.ok).toBe(true);
 
-    // Reporting eligibility requires an eligible consented participant with an
-    // approved rubric; the withheld result must still stay visible as withheld.
-    process.env.ISERVE_PRIVACY_APPROVED = 'true';
-    process.env[RESEARCH_CONSENT_POLICY_VERSION_ENV] = 'p05-hardening-v1';
-    process.env[RESEARCH_CONSENT_POLICY_TEXT_EN_ENV] =
-      'Approved EN policy for p05 hardening';
-    process.env[RESEARCH_CONSENT_POLICY_TEXT_ID_ENV] =
-      'Kebijakan uji p05 hardening';
-    const consentOutcome = await recordResearchConsent(clientA.db, {
-      subjectProfileId: student2ProfileId,
-      policyVersion: 'p05-hardening-v1',
-      scope: PROTECTED_PROCESSING_CONSENT_SCOPE,
-      decision: 'granted',
-      recordedBy: 'test:p05-hardening',
-    });
-    expect(consentOutcome.ok).toBe(true);
     const realFixture = await createPublishedVocabFixture(sql, {
       referenceCount: 3,
       itemCount: 3,
@@ -1061,30 +1038,28 @@ describe('P05-A15/P05-A19/I2-07 DB-backed hardening', () => {
           { sessionId: real.sessionId },
         )
       ).outcome,
-    ).toBe('withheld');
-    const withheldStudent = await getOwnResult(clientA.db, {
+    ).toBe('completed');
+    const realStudent = await getOwnResult(clientA.db, {
       studentId: student2ProfileId,
       sessionSlug: real.slug,
     });
-    expect(withheldStudent.ok).toBe(true);
-    if (withheldStudent.ok) {
-      const parsed = resultDetailSchema.parse(withheldStudent.result);
-      expect(parsed.assessment?.status).toBe('withheld');
-      expect(parsed.assessment?.finalScore).toBeNull();
+    expect(realStudent.ok).toBe(true);
+    if (realStudent.ok) {
+      const parsed = resultDetailSchema.parse(realStudent.result);
+      expect(parsed.assessment?.status).toBe('completed');
+      expect(parsed.assessment?.finalScore).toBe('90');
     }
-    const withheldLecturer = await getLecturerResultDetail(clientA.db, {
+    const realLecturer = await getLecturerResultDetail(clientA.db, {
       sessionSlug: real.slug,
     });
-    expect(withheldLecturer.ok).toBe(true);
-    if (withheldLecturer.ok) {
-      expect(withheldLecturer.detail.result.assessment?.status).toBe(
-        'withheld',
-      );
-      expect(withheldLecturer.detail.result.assessment?.finalScore).toBeNull();
+    expect(realLecturer.ok).toBe(true);
+    if (realLecturer.ok) {
+      expect(realLecturer.detail.result.assessment?.status).toBe('completed');
+      expect(realLecturer.detail.result.assessment?.finalScore).toBe('90');
     }
     observedTiming.projections = {
       syntheticFinalScore: '82.0',
-      realFinalScore: null,
+      realFinalScore: '90',
     };
   }, 20_000);
 });

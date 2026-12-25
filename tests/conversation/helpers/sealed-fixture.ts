@@ -1,6 +1,4 @@
 import type { SQL } from 'bun';
-import { createDatabaseFacade } from '../../../src/infrastructure/database/client';
-import { registerSyntheticProvenance } from '../../../src/features/conversation/synthetic-provenance';
 import { randomSuffix } from '../../database/helpers';
 
 export const SUPPLIED_CEFR_CRITERIA = [
@@ -45,8 +43,8 @@ export interface SealedConversationFixture {
 /**
  * Seeds a complete published & sealed Conversation closure (`unit -> scenario ->
  * conversation config -> AI bundle -> 6-criterion rubric`). Synthetic fixtures
- * carry explicit `[SYNTHETIC]` markers; non-synthetic fixtures are used only to
- * test that privacy/academic policy gates fail closed.
+ * carry explicit `[SYNTHETIC]` markers; non-synthetic fixtures mirror
+ * ordinary Lecturer-authored content with an unapproved rubric.
  */
 export async function createPublishedConversationFixture(
   sql: SQL,
@@ -66,7 +64,7 @@ export async function createPublishedConversationFixture(
       closing?: boolean;
       verifiedFactKeys?: string[];
     }>;
-    /** Test-only approval marker for isolated non-synthetic gate fixtures. */
+    /** Test-only approval marker for isolated fixtures. */
     approvedAt?: string;
     approvalReference?: string;
   } = {},
@@ -255,17 +253,6 @@ export async function createPublishedConversationFixture(
            enabled = ${enabled}
      WHERE id = ${activity.id}
   `;
-  if (synthetic) {
-    await registerSyntheticProvenance(createDatabaseFacade(sql), {
-      activityType: 'conversation',
-      unitVersionId: unitVersion.id,
-      scenarioVersionId: scenarioVersion.id,
-      configurationVersionId: configVersion.id,
-      aiConfigurationVersionId: aiBundle.id,
-      rubricVersionId: rubric.id,
-      registeredBy: 'server:test-fixture',
-    });
-  }
 
   return {
     unitId: unit.id,

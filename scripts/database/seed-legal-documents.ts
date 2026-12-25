@@ -61,7 +61,6 @@ export const SEED_LEGAL_DOCUMENTS: readonly SeedLegalDocument[] = [
         'Optional Google sign-in linking: if you explicitly link a Google account, basic identity details required to authenticate your sign-in method. The request uses openid, email, and profile scopes with online access only and stores no refresh token.',
         'Learning activity records: selected units and scenarios, activity types (Meet the Guest, Catch the Point, Language Boost), timestamps, attempt history, session status, scores, rubric breakdowns, textual feedback, conversation objective outcomes, and learning statistics.',
         'Operational and security records: session cookies, basic request logs, anti-abuse records, and AI usage metadata such as provider, capability, status, timing, and usage metrics. These records do not include raw voice recordings or transcript content.',
-        'Research consent records: when the research consent flow is enabled, consent status, policy version, and withdrawal events needed to evidence participant choices.',
       ]),
       heading('3. Voice recordings and transcripts'),
       paragraph(
@@ -117,6 +116,9 @@ export const SEED_LEGAL_DOCUMENTS: readonly SeedLegalDocument[] = [
       ),
       heading('8. Your choices and contact'),
       paragraph(
+        'By creating an account, you agree to the processing described in this policy, including voice processing by the AI providers listed in section 5. You may withdraw this agreement at any time through the contact below.',
+      ),
+      paragraph(
         'You can update basic profile settings and appearance preferences inside your account settings. For privacy questions, consent withdrawal, data access, correction, or deletion requests, contact the data controller: Luh Eka Susanti Research Team, email i.serve2027@gmail.com.',
       ),
       paragraph(
@@ -144,7 +146,6 @@ export const SEED_LEGAL_DOCUMENTS: readonly SeedLegalDocument[] = [
         'Penautan login Google opsional: jika Anda menautkan akun Google secara eksplisit, data identitas dasar yang diperlukan untuk autentikasi. Permintaan memakai scope openid, email, dan profile dengan akses online saja dan tidak menyimpan refresh token.',
         'Catatan aktivitas belajar: unit dan skenario yang dipilih, jenis aktivitas (Meet the Guest, Catch the Point, Language Boost), waktu pelaksanaan, riwayat percobaan, status sesi, skor, rincian rubrik, umpan balik tekstual, capaian objektif percakapan, dan statistik belajar.',
         'Catatan operasional dan keamanan: cookie sesi, log permintaan dasar, catatan pencegahan penyalahgunaan, serta metadata penggunaan AI seperti provider, kapabilitas, status, waktu, dan metrik penggunaan. Catatan ini tidak memuat rekaman suara mentah atau isi transkrip.',
-        'Catatan persetujuan penelitian: saat alur persetujuan penelitian diaktifkan, status persetujuan, versi kebijakan, dan peristiwa penarikan yang diperlukan untuk membuktikan pilihan partisipan.',
       ]),
       heading('3. Rekaman suara dan transkrip'),
       paragraph(
@@ -199,6 +200,9 @@ export const SEED_LEGAL_DOCUMENTS: readonly SeedLegalDocument[] = [
         'Kata sandi disimpan sebagai hash, token login Google dienkripsi saat disimpan, kredensial provider tetap di server, dan cadangan basis data dienkripsi. Jaga kerahasiaan kata sandi Anda dan hindari membagikan informasi pribadi, sensitif, atau rahasia pihak ketiga selama latihan berbicara.',
       ),
       heading('8. Pilihan Anda dan kontak'),
+      paragraph(
+        'Dengan membuat akun, Anda menyetujui pemrosesan yang dijelaskan dalam kebijakan ini, termasuk pemrosesan suara oleh provider AI pada bagian 5. Anda dapat menarik persetujuan ini kapan saja melalui kontak di bawah.',
+      ),
       paragraph(
         'Anda dapat memperbarui pengaturan profil dasar dan preferensi tampilan di pengaturan akun. Untuk pertanyaan privasi, penarikan persetujuan, akses data, koreksi, atau permintaan penghapusan, hubungi pengendali data: Tim Peneliti Luh Eka Susanti, email i.serve2027@gmail.com.',
       ),

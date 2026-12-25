@@ -211,7 +211,7 @@ flowchart TD
 - Lecturer manages permitted training parameters and reference pool; scoring rules remain system-configured. Define selection, threshold, count, retry limit, exhaustion action, eligible attempt and session aggregation in approved versioned configuration. No hardcoded values, best/latest-attempt rule, or implicit pass on exhausted retries.
 - When approved, reuse the Activity TTS preparation/review pattern for example pronunciations. Do not assume the audio is available during assessment or when it can be played. Rule-based feedback must derive from actual metrics. Final LLM feedback summarizes all eligible item outcomes and cannot alter score, retry disposition or invent phoneme errors.
 - Purge each item's audio once no further authorized processing needs it; retain valid result evidence and version binding. A sub-attempt is not a separate full Vocab session. Distinguish technical processing retries from student practice retries.
-- **Current-build caveat (`ADR-072`, refined by `ADR-087`):** `assess-vocab.ts` derives the session score as the unweighted mean of the selected item scores only for explicitly synthetic sessions. Real-participant sessions are withheld and never persist a numeric score. That mean is provisional engineering output, not an approved aggregation rule; it remains non-evidential for pilot/research reporting until `O-06` is resolved.
+- **Current build (`ADR-118`):** `assess-vocab.ts` derives the session score as the unweighted mean of the selected item scores for every session, unless the configuration carries an explicit policy. Sessions without a scored item are withheld. The mean is the owner-selected working rule; academic validation remains open under `O-06`.
 
 ## 6. Shared Assessment and Scoring Contract
 

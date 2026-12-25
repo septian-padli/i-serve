@@ -40,10 +40,8 @@ import { UNIT_TWO } from './fixtures/unit-02-taking-order';
  *   as drafts: a Lecturer publishes them only after approval. NULL never means
  *   "unlimited" or "invented".
  *
- * Every unit title keeps the `[SYNTHETIC]` marker required by
- * `assertConversationCreationAllowed`: until `O-03`/`O-07` approvals exist, the
- * session gate admits only explicitly labeled development fixtures. Removing
- * the marker silently blocks every student session started from seeded content.
+ * Seeded unit titles keep the `[SYNTHETIC]` marker so staff can recognise
+ * development content. It has no effect on access (`ADR-118`).
  *
  * The academic content of both Units is transcribed from the client-supplied
  * source documents (see `docs/feature/learning-content/seed-content/`); it is

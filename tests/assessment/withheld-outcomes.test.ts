@@ -4,7 +4,6 @@ import type {
   NormalizedSpeechEvidence,
   ProviderJudgment,
 } from '../../src/contracts/dto';
-import { evaluateEvidencePolicy } from '../../src/features/policy/evidence-policy';
 import {
   enforceSpeechPronunciationPolicy,
   validateProviderJudgment,
@@ -16,7 +15,6 @@ import {
 } from '../../src/features/conversation/scoring';
 import {
   aggregateVocabScores,
-  assertVocabScoringAllowed,
   decideVocabAssessment,
   validateVocabAssessmentPolicy,
 } from '../../src/features/vocab-focus/vocab-scoring';
@@ -132,26 +130,6 @@ function speechEvidence(
 }
 
 describe('V11 typed withheld outcomes without fabricated grades', () => {
-  test('missing rubric approval blocks protected processing and score release for participants', () => {
-    const decision = evaluateEvidencePolicy({
-      provenance: { status: 'unknown', synthetic: false },
-      sessionSynthetic: false,
-      rubricApproved: false,
-      privacyApproved: true,
-      consent: { state: 'active', recorded: true },
-      providers: [],
-      assessmentStatus: 'completed',
-    });
-    expect(decision.processing).toEqual({
-      allowed: false,
-      withholdReason: 'rubric_unapproved',
-    });
-    expect(decision.result).toEqual({
-      scoreReleasable: false,
-      reason: 'rubric_unapproved',
-    });
-  });
-
   test('pronunciation criterion without valid speech evidence withholds aggregate null instead of zero', () => {
     const judgment = ratedJudgment();
     const noSpeech = speechEvidence({
@@ -293,18 +271,6 @@ describe('V11 typed withheld outcomes without fabricated grades', () => {
     if (!malformed.ok) {
       expect(malformed.failure.code).toBe('ACADEMIC_POLICY_REQUIRED');
     }
-
-    const realGate = assertVocabScoringAllowed({ synthetic: false });
-    expect(realGate.ok).toBe(false);
-    if (!realGate.ok) {
-      expect(realGate.failure.code).toBe('ACADEMIC_POLICY_REQUIRED');
-    }
-    const syntheticGate = assertVocabScoringAllowed({ synthetic: true });
-    expect(syntheticGate).toMatchObject({
-      ok: true,
-      provisional: true,
-      policyId: 'synthetic-provisional-v0',
-    });
 
     expect(
       aggregateVocabScores([], { aggregation: 'average', roundingDecimals: 2 }),

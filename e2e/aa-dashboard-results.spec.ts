@@ -446,7 +446,7 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
     await expect(activitySection).toContainText(
       'e2e-synthetic-activity-rubric:v2:cefr-weighted-v1:0-10',
     );
-    await expect(activitySection).toContainText('Practice series');
+    await expect(activitySection).not.toContainText('Practice series');
     await expect(activitySection).not.toContainText('Synthetic series');
     await expect(activitySection).not.toContainText(':synthetic');
 
@@ -482,7 +482,7 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
     );
     expect(v1Series?.averageScore).toBe('0');
     expect(v2Series?.averageScore).toBe('6');
-    expect(v1Series?.synthetic).toBe(true);
+    expect(v1Series?.synthetic).toBe(false);
     expect(v2Series?.comparisonKey).not.toBe(v1Series?.comparisonKey);
     const conversationAggregate = stats.activities.find(
       (entry) => entry.activityType === 'conversation',

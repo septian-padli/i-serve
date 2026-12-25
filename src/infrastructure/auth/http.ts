@@ -3,7 +3,11 @@ import { getSessionCookie } from 'better-auth/cookies';
 import { accounts, users, verifications } from '../database/schema';
 import { profileSchema } from '../../contracts/dto/profile';
 import { getServerEnvironment } from '../config/env';
-import { consumeAuthCooldown } from './cooldown';
+import {
+  beginLoginAttempt,
+  clearLoginFailures,
+  consumeAuthCooldown,
+} from './cooldown';
 import { getAuthDb } from './database';
 import { getCurrentIdentity } from './guard';
 import { getAuth } from './index';
@@ -22,6 +26,7 @@ const ALLOWED_GET: Record<string, true> = {
   '/error': true,
 };
 const SIGN_UP_PATH = '/sign-up/email';
+const SIGN_IN_PATH = '/sign-in/email';
 const SEND_VERIFICATION_PATH = '/send-verification-email';
 const ALLOWED_POST: Record<string, true> = {
   '/sign-up/email': true,
@@ -300,6 +305,45 @@ function validateSignUpBody(
   return null;
 }
 
+/**
+ * Limits wrong passwords per email address. Known and unknown addresses are
+ * treated alike, so a refusal never reveals whether an account exists. Only a
+ * 401 keeps its slot: unverified accounts, invalid input and server failures
+ * give it back.
+ */
+async function handleSignIn(request: Request): Promise<Response> {
+  const email = (await readSignUpBody(request))?.email;
+  if (typeof email !== 'string') {
+    return problemResponse(
+      request,
+      400,
+      'VALIDATION_FAILED',
+      'Email and password are required',
+    );
+  }
+
+  const attempt = beginLoginAttempt(email);
+  if (!attempt.allowed) {
+    return problemResponse(
+      request,
+      429,
+      'RATE_LIMITED',
+      'Too many failed sign-in attempts for this email address',
+      { headers: { 'retry-after': String(attempt.retryAfterSeconds) } },
+    );
+  }
+
+  let wrongPassword = false;
+  try {
+    const response = await getAuth().handler(request);
+    wrongPassword = response.status === 401;
+    if (response.ok) clearLoginFailures(email);
+    return response;
+  } finally {
+    if (!wrongPassword) attempt.release();
+  }
+}
+
 function authPath(request: Request): string {
   const pathname = new URL(request.url).pathname;
   const path = pathname.startsWith('/api/auth')
@@ -465,6 +509,10 @@ export async function handleAuthRequest(request: Request): Promise<Response> {
     ) {
       return emailUnavailableResponse(request);
     }
+  }
+
+  if (method === 'POST' && path === SIGN_IN_PATH) {
+    return handleSignIn(request);
   }
 
   // Sign-up swallows a failed verification send after commit (Better Auth

@@ -2,18 +2,6 @@ import { z } from 'zod';
 import type { NormalizedSpeechEvidence } from '../../contracts/dto';
 import type { DomainFailure } from '../conversation/policy-gate';
 
-/**
- * Authoritative scoring-policy metadata. A09 final scoring formulas and
- * best-attempt aggregation remain unapproved, so only explicitly synthetic
- * sessions may use this provisional item-decision policy.
- */
-
-export const PROVISIONAL_VOCAB_SCORING_POLICY = {
-  id: 'synthetic-provisional-v0',
-  scope: 'synthetic_only',
-  approvedForRealParticipants: false,
-} as const;
-
 export const VOCAB_POLICY_VERSION = 1 as const;
 
 export const VOCAB_AGGREGATION_MODES = [
@@ -306,40 +294,6 @@ export function classifyVocabItemOutcome(input: {
   }
   return 'in_progress';
 }
-export type VocabScoringPolicyGate =
-  | {
-      ok: true;
-      provisional: true;
-      policyId: typeof PROVISIONAL_VOCAB_SCORING_POLICY.id;
-    }
-  | { ok: false; failure: DomainFailure };
-
-/**
- * Runtime policy gate rechecked at session creation, attempt submission and
- * worker boundaries. Privacy/rubric approval and configured thresholds are not
- * substitutes for the missing A09 scoring-policy approval.
- */
-
-export function assertVocabScoringAllowed(input: {
-  synthetic: boolean;
-}): VocabScoringPolicyGate {
-  if (input.synthetic) {
-    return {
-      ok: true,
-      provisional: true,
-      policyId: PROVISIONAL_VOCAB_SCORING_POLICY.id,
-    };
-  }
-  return {
-    ok: false,
-    failure: {
-      status: 409,
-      code: 'ACADEMIC_POLICY_REQUIRED',
-      detail:
-        'Real-participant Language Boost assessment requires an approved A09 scoring policy and real speech provider integration',
-    },
-  };
-}
 
 export type VocabAssessmentDecision =
   | {
@@ -361,12 +315,11 @@ export type VocabAssessmentDecision =
     };
 
 /**
- * Minimal B05 speech-to-item boundary. This is deliberately not the final A09
- * scoring formula: it only normalizes raw provider evidence, preserves technical
+ * Minimal B05 speech-to-item boundary. It only normalizes raw provider evidence, preserves technical
  * and insufficient responses as non-academic outcomes, and requires the
  * pronunciation metric instead of silently substituting an arbitrary metric.
- * Threshold comparison and translation to item progression remain in the
- * lifecycle until A09 approves the final formula.
+ * Threshold comparison and translation to item progression live in the
+ * lifecycle.
  */
 
 export function decideVocabAssessment(

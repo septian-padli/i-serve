@@ -109,8 +109,8 @@ async function insertSealedBundle(options: {
   return { rubricId: rubric.id, configId: config.id };
 }
 
-describe('R21-06 synthetic classification requires server-owned provenance', () => {
-  test('sealed publication classification uses the published title version, not an unsealed draft title', async () => {
+describe('R21-06 readiness ignores synthetic-looking names', () => {
+  test('a [SYNTHETIC] draft title never replaces the required AI configuration', async () => {
     const sealed = await createSealedUnitAndScenario(
       'Real Hospitality Conversation Unit',
     );
@@ -129,17 +129,13 @@ describe('R21-06 synthetic classification requires server-owned provenance', () 
       sealed.scenarioId,
       'conversation',
     );
-    expect(readiness.syntheticContent).toBe(false);
     expect(readiness.ready).toBe(false);
     expect(readiness.issues.map((issue) => issue.code)).toContain(
       'AI_CONFIGURATION_REQUIRED',
     );
   });
 
-  test('synthetic config key and rubric source never grant synthetic classification on their own', async () => {
-    const syntheticTitle = await createSealedUnitAndScenario(
-      '[SYNTHETIC] Fixture Conversation Unit',
-    );
+  test('binding validation treats synthetic-looking and ordinary bundles alike', async () => {
     const syntheticBundle = await insertSealedBundle({
       configurationKey: 'synthetic-default-conversation-bundle',
       sourceReference: 'synthetic-rubric-source',
@@ -165,37 +161,5 @@ describe('R21-06 synthetic classification requires server-owned provenance', () 
         realBundle.configId,
       ),
     ).toEqual({ ok: true });
-
-    // A `[SYNTHETIC]` title plus synthetic-looking config key and rubric source
-    // still yields non-synthetic publication classification without provenance.
-    const [scenarioVersion] = (await sql`
-      INSERT INTO app.scenario_versions
-        (scenario_id, version_no, sealed_at, title, summary, objectives, context)
-      VALUES (
-        ${syntheticTitle.scenarioId}, 1, now(), 'Scenario', 'Summary',
-        ${[]}::jsonb, '{}'::jsonb
-      )
-      RETURNING id
-    `) as Array<{ id: string }>;
-    await sql`
-      UPDATE app.scenarios SET published_version_id = ${scenarioVersion.id}
-       WHERE id = ${syntheticTitle.scenarioId}
-    `;
-    const [activity] = (await sql`
-      INSERT INTO app.activity_configurations (scenario_id, activity_type)
-      VALUES (${syntheticTitle.scenarioId}, 'conversation')
-      RETURNING id
-    `) as Array<{ id: string }>;
-    await sql`
-      INSERT INTO app.activity_configuration_versions
-        (configuration_id, version_no, activity_type, ai_configuration_version_id)
-      VALUES (${activity.id}, 1, 'conversation', ${syntheticBundle.configId})
-    `;
-    const readiness = await evaluateActivityPublicationReadiness(
-      dbClient.db,
-      syntheticTitle.scenarioId,
-      'conversation',
-    );
-    expect(readiness.syntheticContent).toBe(false);
   });
 });

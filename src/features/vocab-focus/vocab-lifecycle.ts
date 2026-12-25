@@ -53,18 +53,12 @@ import {
 import { isReusableAudioForItem } from '../learning-content/audio-reuse-validation';
 import { selectVocabReferences } from './vocab-selection';
 import {
-  assertVocabScoringAllowed,
   classifyVocabItemOutcome,
   decideVocabAssessment,
   formatVocabDecimal,
   validateVocabAssessmentPolicy,
 } from './vocab-scoring';
-import {
-  assertConversationCreationAllowed,
-  type DomainFailure,
-} from '../conversation/policy-gate';
-import { resolveSyntheticProvenance } from '../conversation/synthetic-provenance';
-import { requireActiveResearchConsent } from '../privacy/research-consent';
+import { type DomainFailure } from '../conversation/policy-gate';
 import {
   effectiveCapabilityProvider,
   recordedProvider,
@@ -745,7 +739,6 @@ export async function createVocabSession(
         .select({
           id: rubricVersions.id,
           sourceReference: rubricVersions.sourceReference,
-          approvedAt: rubricVersions.approvedAt,
           sealedAt: rubricVersions.sealedAt,
         })
         .from(rubricVersions)
@@ -763,40 +756,6 @@ export async function createVocabSession(
         };
       }
 
-      const provenance = await resolveSyntheticProvenance(tx, {
-        activityType: 'vocab_focus',
-        unitVersionId: unitVersion.id,
-        scenarioVersionId: scenarioVersion.id,
-        configurationVersionId: configVersion.id,
-        aiConfigurationVersionId: aiBundle.id,
-        rubricVersionId: rubric.id,
-      });
-      const policyCheck = assertConversationCreationAllowed({
-        provenance,
-        rubricApprovedAt: rubric.approvedAt,
-      });
-      if (!policyCheck.ok) {
-        return { kind: 'failure', failure: policyCheck.failure };
-      }
-      // Real-participant processing additionally requires a recorded, current
-      // research consent; synthetic fixtures remain governed by provenance.
-      if (!policyCheck.synthetic) {
-        const consentCheck = await requireActiveResearchConsent(tx, {
-          subjectProfileId: params.studentId,
-        });
-        if (!consentCheck.ok) {
-          return { kind: 'failure', failure: consentCheck.failure };
-        }
-      }
-      // A09 scoring policy is a separate approval from privacy and rubric
-      // approval. Real-participant sessions fail closed before any provider
-      // call or attempt is created while the policy is unavailable.
-      const scoringGate = assertVocabScoringAllowed({
-        synthetic: policyCheck.synthetic,
-      });
-      if (!scoringGate.ok) {
-        return { kind: 'failure', failure: scoringGate.failure };
-      }
       const policyValidation = validateVocabAssessmentPolicy(configVersion);
       if (!policyValidation.ok) {
         return { kind: 'failure', failure: policyValidation.failure };
@@ -807,19 +766,15 @@ export async function createVocabSession(
           kind: 'failure',
           failure: {
             status: 409,
-            code: policyCheck.synthetic
-              ? 'READINESS_FAILED'
-              : 'ACADEMIC_POLICY_REQUIRED',
-            detail: policyCheck.synthetic
-              ? 'Language Boost itemCount must be configured before session start'
-              : 'Approved Language Boost item_count is required before non-synthetic session creation',
+            code: 'READINESS_FAILED',
+            detail:
+              'Language Boost itemCount must be configured before session start',
           },
         };
       }
       if (
-        !policyCheck.synthetic &&
-        (configVersion.minimumScore === null ||
-          configVersion.maxAcademicAttempts === null)
+        configVersion.minimumScore === null ||
+        configVersion.maxAcademicAttempts === null
       ) {
         return {
           kind: 'failure',
@@ -827,7 +782,7 @@ export async function createVocabSession(
             status: 409,
             code: 'ACADEMIC_POLICY_REQUIRED',
             detail:
-              'Approved Language Boost minimumScore and maxAcademicAttempts are required before non-synthetic session creation',
+              'Language Boost requires configured minimumScore and maxAcademicAttempts before session start',
           },
         };
       }
@@ -869,7 +824,7 @@ export async function createVocabSession(
           creationKey,
           interactionStatus: 'created',
           stateRevision: 0,
-          synthetic: policyCheck.synthetic,
+          synthetic: false,
         })
         .returning({ id: practiceSessions.id, slug: practiceSessions.slug });
 
@@ -1452,14 +1407,6 @@ export async function submitVocabAttempt(
         };
       }
 
-      // Recheck the scoring policy at submission time so a direct API call or
-      // stale session cannot invoke the mock provider for a real participant.
-      const scoringGate = assertVocabScoringAllowed({
-        synthetic: current.synthetic === true,
-      });
-      if (!scoringGate.ok) {
-        return { ok: false, failure: scoringGate.failure };
-      }
       const [vocabConfig] = await tx
         .select({
           itemCount: vocabConfigurations.itemCount,
@@ -1640,8 +1587,6 @@ export async function submitVocabAttempt(
           usageMetrics: {
             ...speechResult.usageMetrics,
             providerKind: speechResult.providerKind,
-            syntheticSession: scoringGate.provisional,
-            scoringPolicyId: scoringGate.policyId,
           },
           failureCode:
             evidence.status === 'technical_failed'
@@ -1763,10 +1708,6 @@ export async function submitVocabAttempt(
             status: 'failed',
             startedAt: callStartedAt,
             endedAt: failedAt,
-            usageMetrics: {
-              syntheticSession: scoringGate.provisional,
-              scoringPolicyId: scoringGate.policyId,
-            },
             failureCode: 'SPEECH_PROVIDER_UNAVAILABLE',
           })
           .onConflictDoNothing({ target: aiUsageRecords.operationKey });

@@ -138,3 +138,30 @@ test.describe.serial('Student authentication journey', () => {
     await expect(page).toHaveURL(/\/app(\?|$)/);
   });
 });
+
+test('a locked email explains the wait and offers password reset', async ({
+  page,
+}) => {
+  const email = `locked.${Date.now()}@example.test`;
+  await page.goto('/login?locale=id');
+  const origin = new URL(page.url()).origin;
+  for (let index = 0; index < 10; index += 1) {
+    const response = await page.request.post('/api/auth/sign-in/email', {
+      headers: { origin },
+      data: { email, password: 'Wrong-Horse-9' },
+    });
+    expect(response.status()).toBe(401);
+  }
+
+  await page.getByRole('textbox', { name: EMAIL_FIELD }).fill(email);
+  await page
+    .getByRole('textbox', { name: PASSWORD_FIELD })
+    .fill('Wrong-Horse-9');
+  await page.locator('button[type="submit"]').click();
+  await expect(
+    page.getByText(/Terlalu banyak percobaan gagal.*Coba lagi dalam \d+ menit/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Lupa kata sandi?' }),
+  ).toBeVisible();
+});

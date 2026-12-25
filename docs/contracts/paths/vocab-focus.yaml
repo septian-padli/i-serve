@@ -140,7 +140,7 @@ paths:
       operationId: submitVocabAttempt
       summary: Submit temporary spoken response for validation/assessment
       description: Candidate backend-mediated multipart submission, gated by audio PoC. Validate pinned position,
-        media, consent, state and scoped idempotency before processing. Activity accepts valid response (not academic
+        media, state and scoped idempotency before processing. Activity accepts valid response (not academic
         correctness); optional re-record supersedes prior accepted only per policy. Vocab immediate Azure evaluation
         and deterministic item outcome; technical failure does not consume academic retry. No client score or transcript.
         If Activity processing is pending, poll submission; Vocab response normally terminal, recover uncertain

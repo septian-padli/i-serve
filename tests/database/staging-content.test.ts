@@ -1,7 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import type { SQL } from 'bun';
-import { assertConversationCreationAllowed } from '../../src/features/conversation/policy-gate';
-import { resolveSyntheticProvenance } from '../../src/features/conversation/synthetic-provenance';
 import {
   getPublishedScenario,
   getPublishedUnit,
@@ -233,7 +231,7 @@ describe('staging internal-QA content initialization', () => {
     expect(keys.size).toBe(12);
   });
 
-  test('keeps Meet the Guest published with validated configs and server-owned provenance', () => {
+  test('keeps Meet the Guest published with validated configs', () => {
     const conversationRows = readiness.matrix.filter(
       (row) => row.activityType === 'conversation',
     );
@@ -250,22 +248,11 @@ describe('staging internal-QA content initialization', () => {
       expect(
         row.availableContent.conversation?.simulationFactCount,
       ).toBeGreaterThan(0);
-      expect(row.evidence.syntheticProvenance).toBe('authorized');
-      expect(row.evidence.syntheticContent).toBe(true);
-      expect(row.evidence.policyGateAllowsSyntheticSession).toBe(true);
       expect(row.qaReadiness).toEqual({
         runnable: true,
         state: 'runnable',
         reasons: [],
       });
-      expect(row.participantReadiness.runnable).toBe(false);
-      expect(row.participantReadiness.state).toBe('withheld');
-      expect(row.participantReadiness.reasons).toEqual(
-        expect.arrayContaining([
-          'rubric_not_approved',
-          'research_consent_required',
-        ]),
-      );
     }
   });
 
@@ -372,47 +359,6 @@ describe('staging internal-QA content initialization', () => {
     }
   });
 
-  test('satisfies Meet the Guest creation preconditions from provenance alone', async () => {
-    const tuples = await sql`
-      SELECT
-        lu.published_version_id AS unit_version_id,
-        s.published_version_id AS scenario_version_id,
-        ac.published_version_id AS configuration_version_id,
-        acv.ai_configuration_version_id,
-        a.rubric_version_id
-      FROM app.learning_units lu
-      JOIN app.scenarios s ON s.unit_id = lu.id
-      JOIN app.activity_configurations ac
-        ON ac.scenario_id = s.id AND ac.activity_type = 'conversation'
-      JOIN app.activity_configuration_versions acv
-        ON acv.id = ac.published_version_id
-      JOIN app.ai_configuration_versions a
-        ON a.id = acv.ai_configuration_version_id
-      WHERE ac.enabled = TRUE
-      ORDER BY lu.slug, s.slug
-    `;
-    expect(tuples).toHaveLength(4);
-    for (const tuple of tuples) {
-      const provenance = await resolveSyntheticProvenance(client.db, {
-        activityType: 'conversation',
-        unitVersionId: tuple.unit_version_id,
-        scenarioVersionId: tuple.scenario_version_id,
-        configurationVersionId: tuple.configuration_version_id,
-        aiConfigurationVersionId: tuple.ai_configuration_version_id,
-        rubricVersionId: tuple.rubric_version_id,
-      });
-      const gate = assertConversationCreationAllowed({
-        provenance,
-        rubricApprovedAt: null,
-      });
-      expect(gate).toEqual({
-        ok: true,
-        synthetic: true,
-        provenanceStatus: 'authorized',
-      });
-    }
-  });
-
   test('keeps referential integrity across units, scenarios, configs and children', async () => {
     const [counts] = await sql`
       SELECT
@@ -437,7 +383,7 @@ describe('staging internal-QA content initialization', () => {
       conversation_configs: 4,
       questions: 80,
       vocab_references: 110,
-      provenance: 4,
+      provenance: 0,
     });
 
     const configTypes = await sql`

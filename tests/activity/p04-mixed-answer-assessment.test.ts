@@ -4,27 +4,12 @@ import { UNIT_TWO } from '../../scripts/database/fixtures/unit-02-taking-order';
 import { UNIT_FIVE } from '../../scripts/database/fixtures/unit-05-handling-complaint';
 import {
   evaluateMixedAnswerAssessment,
-  MIXED_ANSWER_POLICY_APPROVED_FOR_REAL_PARTICIPANTS,
   MIXED_ANSWER_POLICY_ID,
   parseBooleanReferenceAnswer,
   WITHHELD_REASONS,
   type BooleanParseOutcome,
   type ComprehensionSlotInput,
 } from '../../src/features/activity/mixed-answer-assessment';
-
-const POLICY_CHECK: {
-  provenance:
-    | { status: 'authorized'; synthetic: true; rowId: string }
-    | { status: 'unknown' | 'contradictory'; synthetic: false };
-  rubricApprovedAt: Date | null;
-} = {
-  provenance: {
-    status: 'authorized',
-    synthetic: true,
-    rowId: 'provenance-test-row',
-  },
-  rubricApprovedAt: null,
-};
 
 function slot(
   position: number,
@@ -44,8 +29,6 @@ function slot(
 }
 
 const BASE_INPUT = {
-  synthetic: true,
-  policyCheck: POLICY_CHECK,
   interactionStatus: 'finished',
   endReason: 'all_answers',
   speechEvidenceCount: 4,
@@ -202,7 +185,9 @@ describe('P04 mixed-answer assessment policy', () => {
         slot(5),
       ],
     });
-    expect(result.kind).toBe('synthetic_provisional');
+    expect(result.scoreDetails.withheldReason).toBe(
+      WITHHELD_REASONS.finalFormulaUnapproved,
+    );
     expect(result.scoreDetails.comprehension).toMatchObject({
       answered: 1,
       correct: 1,
@@ -216,14 +201,9 @@ describe('P04 mixed-answer assessment policy', () => {
       expectedAnswer: false,
     });
     expect(result.scoreDetails.speaking.status).toBe('not_scored');
-    expect(result.scoreDetails).not.toHaveProperty('withheldReason');
-    if (result.kind === 'synthetic_provisional') {
-      expect(result.weightedMean).toBeNull();
-      expect(result.cefrLevel).toBeNull();
-    }
   });
 
-  test('all-incorrect Boolean answer produces a genuine zero, not withheld', () => {
+  test('all-incorrect Boolean answer keeps its genuine zero comprehension points', () => {
     const result = evaluateMixedAnswerAssessment({
       ...BASE_INPUT,
       slots: [
@@ -234,9 +214,8 @@ describe('P04 mixed-answer assessment policy', () => {
         slot(5),
       ],
     });
-    expect(result.kind).toBe('synthetic_provisional');
-    expect(result.kind === 'synthetic_provisional' && result.finalScore).toBe(
-      '0',
+    expect(result.scoreDetails.withheldReason).toBe(
+      WITHHELD_REASONS.finalFormulaUnapproved,
     );
     expect(result.scoreDetails.comprehension).toMatchObject({
       status: 'scored',
@@ -286,7 +265,9 @@ describe('P04 mixed-answer assessment policy', () => {
         slot(5),
       ],
     });
-    expect(correct.kind).toBe('synthetic_provisional');
+    expect(correct.scoreDetails.withheldReason).toBe(
+      WITHHELD_REASONS.finalFormulaUnapproved,
+    );
     expect(correct.scoreDetails.comprehension).toMatchObject({
       status: 'scored',
       answered: 1,
@@ -311,10 +292,9 @@ describe('P04 mixed-answer assessment policy', () => {
         slot(5),
       ],
     });
-    expect(incorrect.kind).toBe('synthetic_provisional');
-    expect(
-      incorrect.kind === 'synthetic_provisional' && incorrect.finalScore,
-    ).toBe('0');
+    expect(incorrect.scoreDetails.withheldReason).toBe(
+      WITHHELD_REASONS.finalFormulaUnapproved,
+    );
     expect(incorrect.scoreDetails.comprehension).toMatchObject({
       status: 'scored',
       correct: 0,
@@ -346,10 +326,9 @@ describe('P04 mixed-answer assessment policy', () => {
     expect(result.scoreDetails.comprehension.invalidRepresentations).toBe(1);
   });
 
-  test('real sessions always withhold even with genuine synthetic-looking content', () => {
+  test('complete mixed sessions withhold the final score but keep comprehension', () => {
     const result = evaluateMixedAnswerAssessment({
       ...BASE_INPUT,
-      synthetic: false,
       slots: [
         slot(1, { referenceAnswer: 'True', booleanValue: true }),
         slot(2),
@@ -361,37 +340,8 @@ describe('P04 mixed-answer assessment policy', () => {
     expect(result.kind).toBe('withheld');
     expect(result.scoreDetails.withheldReason).toBe(
       WITHHELD_REASONS.finalFormulaUnapproved,
-    );
-    expect(result.scoreDetails.approvedForRealParticipants).toBe(
-      MIXED_ANSWER_POLICY_APPROVED_FOR_REAL_PARTICIPANTS,
     );
     expect(result.scoreDetails.policyId).toBe(MIXED_ANSWER_POLICY_ID);
-    expect(result.scoreDetails).not.toHaveProperty(
-      'provisionalSyntheticFinalScore',
-    );
-  });
-
-  test('client synthetic flag cannot activate synthetic policy without authoritative provenance', () => {
-    const result = evaluateMixedAnswerAssessment({
-      ...BASE_INPUT,
-      synthetic: true,
-      policyCheck: {
-        provenance: { status: 'unknown' as const, synthetic: false },
-        rubricApprovedAt: new Date('2026-01-01'),
-      },
-      slots: [
-        slot(1, { referenceAnswer: 'True', booleanValue: true }),
-        slot(2),
-        slot(3),
-        slot(4),
-        slot(5),
-      ],
-    });
-    expect(result.kind).toBe('withheld');
-    expect(result.scoreDetails.synthetic).toBe(false);
-    expect(result.scoreDetails.withheldReason).toBe(
-      WITHHELD_REASONS.finalFormulaUnapproved,
-    );
   });
 
   test('partial and abandoned submissions withhold with separated evidence', () => {
@@ -425,62 +375,9 @@ describe('P04 mixed-answer assessment policy', () => {
     expect(abandoned.scoreDetails.completion).toBe('abandoned');
     expect(abandoned.scoreDetails.speaking.status).toBe('evidence_unavailable');
   });
-  test('missing speech evidence withholds a complete synthetic mixed session even with correct Boolean answers', () => {
+  test('missing speech evidence is reported without losing correct Boolean answers', () => {
     const result = evaluateMixedAnswerAssessment({
       ...BASE_INPUT,
-      speechEvidenceCount: 0,
-      slots: [
-        slot(1, { referenceAnswer: 'True', booleanValue: true }),
-        slot(2),
-        slot(3),
-        slot(4),
-        slot(5),
-      ],
-    });
-    expect(result.kind).toBe('withheld');
-    expect(result.scoreDetails.withheldReason).toBe(
-      WITHHELD_REASONS.speakingEvidenceMissing,
-    );
-    expect(result.scoreDetails).not.toHaveProperty(
-      'provisionalSyntheticFinalScore',
-    );
-    expect(result.scoreDetails.comprehension).toMatchObject({
-      status: 'scored',
-      answered: 1,
-      correct: 1,
-      earnedPoints: 1,
-    });
-    expect(result.scoreDetails.speaking).toMatchObject({
-      status: 'evidence_unavailable',
-      audioSlotCount: 4,
-      assessedAudioSlotCount: 0,
-    });
-  });
-  test('missing speech evidence never turns an all-incorrect mixed session into a genuine zero', () => {
-    const result = evaluateMixedAnswerAssessment({
-      ...BASE_INPUT,
-      speechEvidenceCount: 0,
-      slots: [
-        slot(1, { referenceAnswer: 'True', booleanValue: false }),
-        slot(2),
-        slot(3),
-        slot(4),
-        slot(5),
-      ],
-    });
-    expect(result.kind).toBe('withheld');
-    expect(result.scoreDetails.withheldReason).toBe(
-      WITHHELD_REASONS.speakingEvidenceMissing,
-    );
-    expect(result.scoreDetails.comprehension.earnedPoints).toBe(0);
-    expect(result.scoreDetails).not.toHaveProperty(
-      'provisionalSyntheticFinalScore',
-    );
-  });
-  test('real mixed sessions stay withheld for the unapproved formula even when speech evidence is absent', () => {
-    const result = evaluateMixedAnswerAssessment({
-      ...BASE_INPUT,
-      synthetic: false,
       speechEvidenceCount: 0,
       slots: [
         slot(1, { referenceAnswer: 'True', booleanValue: true }),
@@ -494,12 +391,37 @@ describe('P04 mixed-answer assessment policy', () => {
     expect(result.scoreDetails.withheldReason).toBe(
       WITHHELD_REASONS.finalFormulaUnapproved,
     );
-    expect(result.scoreDetails.speaking.status).toBe('evidence_unavailable');
-    expect(result.scoreDetails).not.toHaveProperty(
-      'provisionalSyntheticFinalScore',
-    );
+    expect(result.scoreDetails.comprehension).toMatchObject({
+      status: 'scored',
+      answered: 1,
+      correct: 1,
+      earnedPoints: 1,
+    });
+    expect(result.scoreDetails.speaking).toMatchObject({
+      status: 'evidence_unavailable',
+      audioSlotCount: 4,
+      assessedAudioSlotCount: 0,
+    });
   });
-  test('Boolean-only mixed sessions score comprehension provisionally without speaking evidence', () => {
+  test('missing speech evidence keeps all-incorrect answers as zero comprehension points only', () => {
+    const result = evaluateMixedAnswerAssessment({
+      ...BASE_INPUT,
+      speechEvidenceCount: 0,
+      slots: [
+        slot(1, { referenceAnswer: 'True', booleanValue: false }),
+        slot(2),
+        slot(3),
+        slot(4),
+        slot(5),
+      ],
+    });
+    expect(result.kind).toBe('withheld');
+    expect(result.scoreDetails.withheldReason).toBe(
+      WITHHELD_REASONS.finalFormulaUnapproved,
+    );
+    expect(result.scoreDetails.comprehension.earnedPoints).toBe(0);
+  });
+  test('Boolean-only mixed sessions score comprehension without speaking evidence', () => {
     const result = evaluateMixedAnswerAssessment({
       ...BASE_INPUT,
       speechEvidenceCount: 0,
@@ -512,10 +434,9 @@ describe('P04 mixed-answer assessment policy', () => {
         }),
       ),
     });
-    expect(result.kind).toBe('synthetic_provisional');
-    if (result.kind === 'synthetic_provisional') {
-      expect(result.finalScore).toBe('100');
-    }
+    expect(result.scoreDetails.withheldReason).toBe(
+      WITHHELD_REASONS.finalFormulaUnapproved,
+    );
     expect(result.scoreDetails.comprehension).toMatchObject({
       status: 'scored',
       answered: 2,
