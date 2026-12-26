@@ -235,10 +235,10 @@ describe('development content seed', () => {
     `;
 
     expect(rows).toEqual([
-      { slug: 'disappointing-anniversary-dinner', references: 35 },
-      { slug: 'guest-allergy-order-changes', references: 20 },
-      { slug: 'indecisive-guest-dietary-requirements', references: 20 },
-      { slug: 'wrong-order-tight-schedule', references: 35 },
+      { slug: 'disappointing-anniversary-dinner', references: 53 },
+      { slug: 'guest-allergy-order-changes', references: 30 },
+      { slug: 'indecisive-guest-dietary-requirements', references: 30 },
+      { slug: 'wrong-order-tight-schedule', references: 53 },
     ]);
   });
 
@@ -283,8 +283,9 @@ describe('development content seed', () => {
     const unitTwoVocabulary = UNIT_TWO.scenarios[0].vocabFocus!.references;
     const unitFiveVocabulary = UNIT_FIVE.scenarios[0].vocabFocus!.references;
 
-    expect(unitTwoVocabulary).toHaveLength(20);
-    expect(unitFiveVocabulary).toHaveLength(35);
+    // Words and phrases plus the sentences added for Language Boost.
+    expect(unitTwoVocabulary).toHaveLength(30);
+    expect(unitFiveVocabulary).toHaveLength(53);
     // Unit 2 supplies no Indonesian meanings, so none may be invented.
     expect(UNIT_TWO.scenarios[1].vocabFocus!.references).toEqual(
       unitTwoVocabulary,
@@ -292,7 +293,7 @@ describe('development content seed', () => {
     expect(UNIT_FIVE.scenarios[1].vocabFocus!.references).toEqual(
       unitFiveVocabulary,
     );
-    expect(unitTwoVocabulary.length + unitFiveVocabulary.length).toBe(55);
+    expect(unitTwoVocabulary.length + unitFiveVocabulary.length).toBe(83);
 
     // Every scenario keeps its own canonical copy of the unit pool.
     expect(
@@ -304,7 +305,7 @@ describe('development content seed', () => {
           (total, scenario) => total + scenario.vocabFocus!.references.length,
           0,
         ),
-    ).toBe(110);
+    ).toBe(166);
   });
 
   test('keeps every open academic parameter NULL instead of inventing values', async () => {

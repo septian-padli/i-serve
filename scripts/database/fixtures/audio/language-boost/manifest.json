@@ -1,0 +1,642 @@
+{
+  "recommend-beef09": {
+    "sourceDigest": "2e17ee6de88b57be10fbb3728cb27bb3e165e1155973485dad14f39ca5c2adad",
+    "sha256": "a0c4c55cfedf0751b6f473d48cbf3b3bc06603599f0a375d3e42e4a093c6def1",
+    "byteSize": 43280,
+    "durationMs": 740,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "ingredients-87675d": {
+    "sourceDigest": "35975dd414219d4c6854fc717c7671c8214776e1a565002a20974fc0c76f6aba",
+    "sha256": "753bc4689564bb706dbe9f06ac94c54c4a03e4bb0493bf8fda3e94e772c8d2ea",
+    "byteSize": 48080,
+    "durationMs": 840,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "preparation-method-ac9fa8": {
+    "sourceDigest": "2e756743e1d5c8db7ee88910dc849484bd859db096a265188ddc3b315f47ef09",
+    "sha256": "32779ed1ce7db067aec20cbe73955404e5cfaded273d4d7691c1d8504c133a85",
+    "byteSize": 54320,
+    "durationMs": 970,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "dietary-requirement-dff496": {
+    "sourceDigest": "403655c1b2b3225fd560bc726d2e1b02300258c3af41ebea9eeca972b8aeaf23",
+    "sha256": "67a1afa26bb5aad593e780157e729d0475a5fbd5f278f6fed182651b42d17b4b",
+    "byteSize": 70160,
+    "durationMs": 1300,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "food-allergy-8c0775": {
+    "sourceDigest": "0297a4b0c89bbf2936553a2292d3cf3d4f954cb5ad3dbfcc751e921cc3b5ce51",
+    "sha256": "06dc736cdc557a91c2c80cb42f0d3197096926994698c9a1e9ba6252fb0921ba",
+    "byteSize": 53360,
+    "durationMs": 950,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "cross-contact-2d55b3": {
+    "sourceDigest": "1ee852f8e8a8b7d689b0975075c0a322299a467f66866529cf61649a3acd02ed",
+    "sha256": "7fef47de1e38ebb52573ef34a84bf9f2c3111bff0bc7bf8c1244dba8fd22f489",
+    "byteSize": 63920,
+    "durationMs": 1170,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "allergen-fd9117": {
+    "sourceDigest": "cc436b0d1e95353ba5278c4209d7c86a664794840aeff5af4ffc30cb4f2a4072",
+    "sha256": "0a86afd56827620375f8148a1cffc9dc30659ffac09bc83e8abb9b5dd1e82ae1",
+    "byteSize": 42800,
+    "durationMs": 730,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "preference-a0dc19": {
+    "sourceDigest": "ca3e1bd8a10bd78620e214148c7dae5a9df2375338cc923d4ea3c1629245b12e",
+    "sha256": "44f9b9c19e703d0f02e51e7f8e9e58833fb0221bce617db443c31673a4571ff7",
+    "byteSize": 45680,
+    "durationMs": 790,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "substitution-fdf182": {
+    "sourceDigest": "0c163699ff26dbc4ee79401665d459a3a417143c532d65ba63e51bae77337558",
+    "sha256": "1292261532b39939afc05e0b368babf4047422c3a20c3e7eeed5a067b8892309",
+    "byteSize": 59600,
+    "durationMs": 1080,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "modification-46889b": {
+    "sourceDigest": "74ecf890bb7e9aa69c68f7a6109e53bd78034ce621ffa5e7fa5e0e40905249a7",
+    "sha256": "1099eb7313bddf33514988aa9251de64e6adbdbe1382625cc6e564184a42dc7c",
+    "byteSize": 56240,
+    "durationMs": 1010,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "additional-charge-ffc242": {
+    "sourceDigest": "3c549721004c082f15626eeb00c61182fcd18c414603fd505cba08472673b624",
+    "sha256": "46e71d706ab6de621c1afe7f2d6cdd20d65fb8350d5c9b8c2cd5fc7a108626e0",
+    "byteSize": 61040,
+    "durationMs": 1110,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "special-request-1f8036": {
+    "sourceDigest": "93a9a1692eb17c5f1780939d6d4fcbc8f12921f4aa1a1aa02dff0bb2d87a4ad9",
+    "sha256": "238f2bf4bef07eb97b5044e0bf8912bda705909ed11f7f4bcaf3c224439e4e0a",
+    "byteSize": 73040,
+    "durationMs": 1360,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "clarify-64e9ac": {
+    "sourceDigest": "8d968e4b1b5f4891cd7b4e204ece63a2a60e05fcf186bfa7440f6e99926617a1",
+    "sha256": "7f9065e0bd2544e5224874c1378660677b5f643770da97234ab64ee988b6db04",
+    "byteSize": 40400,
+    "durationMs": 680,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "verify-eea274": {
+    "sourceDigest": "27614c86015e46c9e3d0812de4afc4db4cc77a485ca4c75b1dafca9ec548994b",
+    "sha256": "3adcdc13e39e0b94b1d8b10688c18499821ab7e66bf050bdc216dfcad682f9ba",
+    "byteSize": 41360,
+    "durationMs": 700,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "confirm-eebdd2": {
+    "sourceDigest": "e56b3ad14230debf96d78c1892fc51b3591c998161b6585ff2a6dbcf411b7915",
+    "sha256": "125651a16a1354496aeff28b0b72fa94f32b7048eaf60c6f42e9894fc7e7d8ed",
+    "byteSize": 48080,
+    "durationMs": 840,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "alternative-b59b72": {
+    "sourceDigest": "372aeb7ffcf5a2361f6b8efd196b8da76476ff3e6baa5d2e9e2e37d37b16d688",
+    "sha256": "21f13ab80e3acaef841a5232a11ed2c04dcf707778b48983db2e0b2c90af9512",
+    "byteSize": 50000,
+    "durationMs": 880,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "order-ticket-1f49b0": {
+    "sourceDigest": "505112cfffb031f2a96ed764536017d88dac6b3d14a7d3a623d3223fd68e3b25",
+    "sha256": "acbe30e68d2d8a22ce8af743de19a3af4583a73d3b76175f48ca79cd757bc511",
+    "byteSize": 44720,
+    "durationMs": 770,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "serving-sequence-73cc87": {
+    "sourceDigest": "71ef6150f15be2d0c397443771a7ef1b01452dc206a603833da0dff6e78e87d0",
+    "sha256": "532eda2bf0854a40954dc245b51afd1caa0bb8f3e32562f3c43946da10214fb0",
+    "byteSize": 68720,
+    "durationMs": 1270,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "estimated-preparation-time-8f85ed": {
+    "sourceDigest": "920713f6e5a417d5c53c3e5facc4114fc55137dd0f370ce4b71d91fe270875ae",
+    "sha256": "582ad0d4f11f1416ab719bfcd088f38b855792d583450e7e1c9a37a27b5b3fc3",
+    "byteSize": 93680,
+    "durationMs": 1790,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "final-order-a1525c": {
+    "sourceDigest": "01581bddd706c884b8297ee670944a09f81571fb506aff05bb207a9d0eb7a219",
+    "sha256": "0d11f7c64df4ca45e91c7ba00c16b544cab7ddc3c1a98dbc479925f554fec796",
+    "byteSize": 50480,
+    "durationMs": 890,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "may-i-assist-you-with-the-menu-a92666": {
+    "sourceDigest": "32dafcc46881f019c53cbdf3ee69e21d85ba912c555c4393b1576939aa1c5bc1",
+    "sha256": "5f03b551cc9948ae1786ce421c4f68f4ec376cd0a201d08f70a2b00e2ad4cfc8",
+    "byteSize": 90320,
+    "durationMs": 1720,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "may-i-know-what-kind-of-food-you-usually-enjoy-c7ec31": {
+    "sourceDigest": "0f3e0df059864616768e405c0a2e442875b178c3fd6c3cdcc9e5644d4eb8303d",
+    "sha256": "70110c72e43a2a429199bab8d979d18f1e605168c156330b4eabbc624a0f45a9",
+    "byteSize": 128720,
+    "durationMs": 2520,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "if-you-prefer-something-light-may-i-recommend-ou-a24581": {
+    "sourceDigest": "a857dfb295f1343c54ea48517eac1528f1708fa89e5d0adbc81418b7f14653e2",
+    "sha256": "5a6d4562b4908e35385a59e6e70a5620f7c2acb545b5a7a847e4cddb89c34339",
+    "byteSize": 231440,
+    "durationMs": 4660,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "may-i-clarify-whether-you-have-a-milk-allergy-la-6b00f1": {
+    "sourceDigest": "6f23d7b3975a67eb2e1974b215edec7e3847247b8db1303906f9ae375d63c0a5",
+    "sha256": "65f492b2713f4503a2ab13fb7fa31bab450ba349de30cc26fcb04fc8dbf3a67e",
+    "byteSize": 362960,
+    "durationMs": 7400,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "i-will-make-a-note-of-that-and-verify-the-ingred-84a6e9": {
+    "sourceDigest": "8ab398240d1c3db5a681840d7b29f3657d28491a3eca819e784dc4c8b0f3072c",
+    "sha256": "db7515acfacc7fe1aae7234945576b5df30449d54578a0b9d23b9fb0320352d0",
+    "byteSize": 265520,
+    "durationMs": 5370,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "i-will-check-the-marinade-with-our-chef-and-ask-df17c0": {
+    "sourceDigest": "99a9373d0fb9c54eda2de0b491dde940324100951b081fb41343a0a222e04416",
+    "sha256": "d82cbbf01b8710de422266eeac67d1ffb9cfe25f797a37b876040464f86442c4",
+    "byteSize": 227120,
+    "durationMs": 4570,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "would-you-prefer-steamed-rice-instead-subject-to-f1ab5a": {
+    "sourceDigest": "37d34542903dd875a62f82bdfb05d92eae1d0c53d93a9dda7c7538ee85dbbd64",
+    "sha256": "a0796c3bd4c27dc4e5ffa21c89f73ac38203d6f4bfc6f19f5cd3e25cdce2c568",
+    "byteSize": 194960,
+    "durationMs": 3900,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "i-will-check-whether-the-substitution-and-additi-a93297": {
+    "sourceDigest": "2279f2400b2a1f7109734d444aec0f0ca6980ddd3d658732e6a4edd72e3ca6f9",
+    "sha256": "6965eccbc381192f341deaae27cc97ca7b9d8d43ff9fdb1e0fc7eceb8aa9aa92",
+    "byteSize": 306320,
+    "durationMs": 6220,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "our-grilled-chicken-is-a-chicken-breast-grilled-efe745": {
+    "sourceDigest": "e90743c64cc0f773d912a3aee56ea768a1ce703aca9b3f7b2f5d9094a2d43ea5",
+    "sha256": "35deecaf8faa0c07b31c3935f84285c8f484a845f86e57db2cdb7589c3c1a420",
+    "byteSize": 266000,
+    "durationMs": 5380,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "may-i-repeat-your-order-to-ensure-everything-is-81188e": {
+    "sourceDigest": "87e35ba97d2c757991252bf1f799a3df31654c34662781ed1d017dec53559a66",
+    "sha256": "63e7146837b01e734b4743c15d88c4ed3b154b9d79f338f060130b2c7743df43",
+    "byteSize": 149840,
+    "durationMs": 2960,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "complaint-f5a84a": {
+    "sourceDigest": "160047928d1a5f8c398a98060aa393bd6baafa8e42ba3346566c61e242712f7d",
+    "sha256": "e73fc48bfcf9376ee011beadbc14f74bfba1b80558f4a9ed04e03e049029a904",
+    "byteSize": 45200,
+    "durationMs": 780,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "dissatisfaction-61e4b9": {
+    "sourceDigest": "3a5db7152e6c52a3c0b28eae590a9fe260a430a4a8a023f80a9cfbf4f262bfcc",
+    "sha256": "66f3f2a2ba767fdc7fd902ce5c60639bf7785624dbf7dfbe9dff65054158a401",
+    "byteSize": 69680,
+    "durationMs": 1290,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "disappointment-f92e7f": {
+    "sourceDigest": "742c7d9d3888fb3f616c389173ddf2db9f86efb974be71669695ebc5f45c8dde",
+    "sha256": "40bba7b45c69782d8f5a1335112c4b589166a74519691a5dbdb3609747f65695",
+    "byteSize": 67760,
+    "durationMs": 1250,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "frustration-830292": {
+    "sourceDigest": "69c347324a7e5dbce20eb72e80a103c291b707ee70ad0135d6f7a89d2c715d7a",
+    "sha256": "2766c1dc5ad73e45de47a9a84ff9c42338e60be69259d504f8ee15adca058699",
+    "byteSize": 53360,
+    "durationMs": 950,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "inconvenience-5e1d07": {
+    "sourceDigest": "8508951b8e2374576182761fc3dba44ba3202e5e209dd03c4321c917e223ee6e",
+    "sha256": "c119f0455e637f739c246e8add0ccd488f95186ec365afcda5972da4f985de22",
+    "byteSize": 61040,
+    "durationMs": 1110,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "acknowledge-f9236d": {
+    "sourceDigest": "ab9510e1bb007274d1c4de326fc10fa2c2830d3e9c83854886f22cf41dc0c72a",
+    "sha256": "4c21d116d374418f43433f4593f5a141dec6be4fb4b5bcda84d0cb7cf82e2f10",
+    "byteSize": 48080,
+    "durationMs": 840,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "empathy-0c54fa": {
+    "sourceDigest": "19223870c376e54742d37773a926e59c777e626260f2ac5aed86b2cb06f57431",
+    "sha256": "6432aca5e4df337092fda2affde2fa363507d278745720cdc8b33aef2111d3a2",
+    "byteSize": 35600,
+    "durationMs": 580,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "sincerely-apologize-86209f": {
+    "sourceDigest": "221f317bad059f77f594d2a72fdbd001480cd832b301b4dbff3217198ce5c30c",
+    "sha256": "dde55fc45cb44fa4b62d78bd9345c022bde225679f4ebeec6a76c48195521240",
+    "byteSize": 90320,
+    "durationMs": 1720,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "concern-bead1b": {
+    "sourceDigest": "f2498f1011321c83cf1ab28ace3fc7b1c789f6132d3f1f01e71f8777f16f2180",
+    "sha256": "059fcc6c47ca125250dd6b67b1e29cbda570643db63089b01de30f008fa94fd9",
+    "byteSize": 39920,
+    "durationMs": 670,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "misunderstanding-fc970a": {
+    "sourceDigest": "ebe8af54154c1decc42016bf77aa61d664169b133fcdd0a1aa37aca310408691",
+    "sha256": "192484b3e481cecc51a7c3ed203a6229be9194e81df11b032c2118dad850a579",
+    "byteSize": 65840,
+    "durationMs": 1210,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "incorrect-order-15d75f": {
+    "sourceDigest": "f3196ddc2a2a29c3d274d58ff10fd4a7f3e189d0b9974ba33da57563a1b3a08b",
+    "sha256": "16ecddc18d4cf0779c0a695d26edc04d0ada4ec100ce04968a6ded1012b844d6",
+    "byteSize": 73040,
+    "durationMs": 1360,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "delayed-service-84e29f": {
+    "sourceDigest": "bb3343a3981a702cbbfa8cdb0c52a4e5fbd525fad795a453b4338087954dbc0b",
+    "sha256": "bd9dc8731ebe095029aff37fa4eadd85a6bf539ad16cadb2f7577253e170a4ff",
+    "byteSize": 67760,
+    "durationMs": 1250,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "insufficient-attention-4198fc": {
+    "sourceDigest": "3044d4a6bc2b0cd7d2fc0d585e21c670920d9784e50520098cd7079acad97eb4",
+    "sha256": "fa57fcfe0dbe0749761d55fa6d8b23b51b29220bf7e1381cd28d359cf98b222a",
+    "byteSize": 88400,
+    "durationMs": 1680,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "food-quality-3e8253": {
+    "sourceDigest": "ff1827efc819aff0a9a46b33bc1138912c1fda58bc7e84f0d64e1d3685a0aa34",
+    "sha256": "fc9ace7c05277183c6645bd3af22983abf219204c1f4d675b579e69aa3934ef2",
+    "byteSize": 66320,
+    "durationMs": 1220,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "food-temperature-42c2e3": {
+    "sourceDigest": "75dae8fae69cc52db35680be7aa40d3b057b209b5b83a7c19bc70e78aeab2df3",
+    "sha256": "2475aea54361b94bb4a7ed90a58a94f3e0b839a55db661cc5a4682684563adfb",
+    "byteSize": 61040,
+    "durationMs": 1110,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "replacement-cefd66": {
+    "sourceDigest": "0f27180fb217627f1041362447c9d49617638a448652201c238ec0cd73acdc67",
+    "sha256": "2b57eed800b6588bcbd1ad9c2aa2438bca6f5ee652e802fad9a1ff4d8354c8b9",
+    "byteSize": 54800,
+    "durationMs": 980,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "appropriate-solution-0ec0c2": {
+    "sourceDigest": "c604120e1f9c5ae4f36ec0cd49e0e903b180d4e5db75cdc55265bcb47ba9bd19",
+    "sha256": "102a578b72c9d9ab300bcf0801058879842febf5596dfea2db2ccf7a364e0802",
+    "byteSize": 80720,
+    "durationMs": 1520,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "resolve-c8f193": {
+    "sourceDigest": "bc52926666c359713a9dc6b2769cb8cfceb3e2702a7f8a673c5e1f4e68697d1e",
+    "sha256": "ddec35e64eedade07391392089a5a297728b38840f618e91de5d0bef5054b48e",
+    "byteSize": 42320,
+    "durationMs": 720,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "compensation-e1f270": {
+    "sourceDigest": "4364cf76265b77167c57f02da0cc08528f1cbc17494cb3317c1dd418a1a272f5",
+    "sha256": "93f84c585aed0b0d0c1e17eb6b3d95471edbedde27c2bb019f8fb0b9ce22a322",
+    "byteSize": 65360,
+    "durationMs": 1200,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "complimentary-40a759": {
+    "sourceDigest": "0a7c423a9a28f5e67ac4204918d1f2f046d6f441369f6368982c4d2d7d794dd2",
+    "sha256": "af1d48edc0ce8845a330baae00dfac7e189a04efe3a98af99723bd18a86869de",
+    "byteSize": 55280,
+    "durationMs": 990,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "gesture-of-goodwill-e1d2c2": {
+    "sourceDigest": "772394c54bda6ad7f460fc348f51c15b4ef6caefee2f0148ca8d5405218d2cdb",
+    "sha256": "89fd5642bc9b5063616da48aa358a8bb8eb32ecfa24dde1aa0c0145b57183dd7",
+    "byteSize": 78320,
+    "durationMs": 1470,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "authorization-ca5839": {
+    "sourceDigest": "e6ee379aed37059568dbceeff32e66aac26b58a0bf5e68a676bb32c164512af9",
+    "sha256": "9a62caf5e3f26d2fe2d04539dac5f7e1c648ae1dca45e1275f81af7335890c67",
+    "byteSize": 58640,
+    "durationMs": 1060,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "escalate-d563aa": {
+    "sourceDigest": "0d9b080311c9f7364a706ccce4a66c710dd6a1e6d8ca76d1a67ef4405e84dfb8",
+    "sha256": "dbe33ecee7c1cb3c3e20b9993908ea620545ba3ee58f2fad04f8eb37d709579a",
+    "byteSize": 58160,
+    "durationMs": 1050,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "service-recovery-2490c8": {
+    "sourceDigest": "9eace61d4fb0f380deccc46c0cb6b35042f37941585162996605f6756cc582ba",
+    "sha256": "ef651424d92afaf591ba63b5028cc06c2429e7d6e7b2d32ab81587fd3402193b",
+    "byteSize": 65360,
+    "durationMs": 1200,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "billing-adjustment-dafa12": {
+    "sourceDigest": "5c4bb202e674903d04f81a40e53ebd37b8bc49848bff3a3ff47a9b111df18e5b",
+    "sha256": "3ba54dfe58eba69b21401fd4b1ae26f2d8464378f7a9732b38045629f9ec65fd",
+    "byteSize": 57680,
+    "durationMs": 1040,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "manage-expectations-4cd076": {
+    "sourceDigest": "8ce9a643a7482a8e90e0be1a7fd79a842b5d63719ac6e1b657b5a5466b92de42",
+    "sha256": "6ab04ed76fc8d4df0cf1f00b3014108ef3d1db0112db95b32996f06455b414df",
+    "byteSize": 81680,
+    "durationMs": 1540,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "follow-up-action-001c04": {
+    "sourceDigest": "f145b45b04c2a224c9790d3bec3f9d00cfc23a2ffaed984aa3e3b2f3b76e3eec",
+    "sha256": "1b779a059b5d16ca198ebac5cb76b6dbaba3542fd0ee82032afa4109155cb9b1",
+    "byteSize": 67280,
+    "durationMs": 1240,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "accountability-189cba": {
+    "sourceDigest": "3594e6c62814d714cc46f635712e7fb5d3fe75457f30aa21e35b975e55187f70",
+    "sha256": "0d71074c5ffeb7665a608ef4687d6ee080a5620b9171ee7c7dba568af9d0c094",
+    "byteSize": 60560,
+    "durationMs": 1100,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "monitor-4c2e1d": {
+    "sourceDigest": "6746097df96a4f07fd18cad687bf68b99dd8595ec49b68d76e9abe81afb60dd0",
+    "sha256": "ad093f61dbd950f5eed7906c2d780a42d66c536482a83a15fc6ccdb9fee4ae3b",
+    "byteSize": 43280,
+    "durationMs": 740,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "valuable-feedback-c1724f": {
+    "sourceDigest": "3ef603e756425df9f862c96d0cc8d08f224cd430ad5dca0a610bb9ab7151a647",
+    "sha256": "8057b316f7188a2f47a371ff61c408a0dfcfc1d1829c67a7ca1635ae5cee5eb3",
+    "byteSize": 81200,
+    "durationMs": 1530,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "exceed-expectations-a6a967": {
+    "sourceDigest": "add7ce2cd5ed9cfb5648a55e309fd186dcfb3d588fca9f0b8a5ee791f3c799fc",
+    "sha256": "39ae388b6d7dd7da63f6ddbda9f4b351164370cc7a86a9fb11baa4e1fd270a59",
+    "byteSize": 100400,
+    "durationMs": 1930,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "restore-confidence-7e32de": {
+    "sourceDigest": "945836aa271a9706b8c8f9e3b41f2bc69ce61586d271b017f430a4a5eece50aa",
+    "sha256": "aa26bfa5a34e2ead397f52cd3b0e904fdaa8c97ff4a6ce77588428cc05970088",
+    "byteSize": 86480,
+    "durationMs": 1640,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "thank-you-for-bringing-this-matter-to-my-attenti-0061c2": {
+    "sourceDigest": "d7f8472ca85b9185ca54a01cb5d3817f36a240355e5085a67173c4f326da2f12",
+    "sha256": "11c37017da195fa29f3363b4a7ea47fa4d2721d6e2e7f408226de17a012f9c25",
+    "byteSize": 118160,
+    "durationMs": 2300,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "may-i-confirm-that-i-have-understood-your-concer-62bc7a": {
+    "sourceDigest": "c1b0c0fef1089ab1a011581f9cc3f57782b48fdd60ef22d704c2647cdfaeb2fa",
+    "sha256": "f1a6899663a36d40028b465edde51b5a64e15f6ee13294c3cf235f358468f647",
+    "byteSize": 182000,
+    "durationMs": 3630,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "i-completely-understand-how-disappointing-this-m-cac1ca": {
+    "sourceDigest": "d6000482f16b7309ac5203bf1995cad6b528bdac3e82fb2e6f1db6186e3dc02d",
+    "sha256": "821138ff4d3d90396831e7251edd837907c0c0578f69471e1cc3d0e22d68f728",
+    "byteSize": 174320,
+    "durationMs": 3470,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "please-accept-our-sincere-apologies-for-the-inco-a1153a": {
+    "sourceDigest": "48238026a34e6d0b06eefdd97e63d89c5ec37390f586adf17eeef5e4304c3997",
+    "sha256": "2d9805fc8b6cbaa6c917e074bc95f97dbc126994feae7d74d2b4bcc2ab2eb90a",
+    "byteSize": 182000,
+    "durationMs": 3630,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "we-have-not-delivered-the-standard-of-service-yo-17b993": {
+    "sourceDigest": "2a1216eabc8c8967e8e4ece245d013e4bdc15a46d5cea14ca445cfc296397d66",
+    "sha256": "64b8276ff884b8bd2fd0646bd4cb5b1783f8d2a859ad0884047b38d328e9bada",
+    "byteSize": 169040,
+    "durationMs": 3360,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "may-i-clarify-a-few-details-so-that-i-can-addres-3e9cbe": {
+    "sourceDigest": "e209c2f154d2c969bfe5f03419a60083b02514db1f085229c0a202305b39965e",
+    "sha256": "6ae7acd4681c4be0d6cadfbb81f3495942da229bc32ddc8421c1817c6aeea243",
+    "byteSize": 201680,
+    "durationMs": 4040,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "with-your-permission-i-would-like-to-arrange-a-f-68bb5b": {
+    "sourceDigest": "f594ac7dcb5679b6d406e07d4af24023990041fee07f2af9aea1ce15dd761a66",
+    "sha256": "6227e1249ca5ba90ef4e0965f5d8d4ab9693b8b8449c14be33dab64af9d5248a",
+    "byteSize": 212240,
+    "durationMs": 4260,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "would-you-consider-an-alternative-with-a-shorter-e3327b": {
+    "sourceDigest": "4ada6feea1846f26100f23e5df6d3f665c10c47e638c7a057ee4ef2588d13d79",
+    "sha256": "e920d58b7f0393043daf4f13e4ba0c172abae02db9639697988a5b1a932205ea",
+    "byteSize": 176240,
+    "durationMs": 3510,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "would-this-arrangement-be-acceptable-to-you-b74a86": {
+    "sourceDigest": "e3c7490741c486b9e2caabd8e7671730cf6224f24d88ceb2c3d402b63e325fb2",
+    "sha256": "7dfb0937f6244c6c222171002f064706a66934a097d2a22710092363fdfaa7ea",
+    "byteSize": 117680,
+    "durationMs": 2290,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "i-would-prefer-to-confirm-the-preparation-time-b-7af225": {
+    "sourceDigest": "d7d2e2ac8aa34b82fa96f1160a9abb487f803183230734ef88c3401a4634a8dd",
+    "sha256": "c31c0014fba704b33205f062c5fd57b148a41460625d8895dfad5224b92070d4",
+    "byteSize": 190640,
+    "durationMs": 3810,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "i-m-afraid-i-am-not-authorized-to-approve-that-i-7d6301": {
+    "sourceDigest": "c96e4358c2d3bd7899d79a6628270758074686aa37ebcd9b04f864050ec352fc",
+    "sha256": "cb2d15b475545c3574f5f4fc52f371ddd44675a13b6096f24590ae8c2029fbb4",
+    "byteSize": 179120,
+    "durationMs": 3570,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "our-supervisor-has-authorized-a-complimentary-be-da119e": {
+    "sourceDigest": "6469a706536a37967977db17ed79b2b3f1002b8aad75ff22f271258fc732035e",
+    "sha256": "95bd33517691f5d4adf0cf491b6a819769f98be004ab0712139fa2f160b90b16",
+    "byteSize": 220880,
+    "durationMs": 4440,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "may-i-arrange-for-our-restaurant-supervisor-to-s-7262de": {
+    "sourceDigest": "5c5e1843c7feb6fa12ea9c4e151f5bd62f5b42942ce424f53e19905d98cc47f8",
+    "sha256": "164ebb3357556b7344c777b19cdb00268d35b98ce5eff9e748987c85e33bd407",
+    "byteSize": 165200,
+    "durationMs": 3280,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "may-i-summarize-the-arrangements-we-have-agreed-dabd8f": {
+    "sourceDigest": "54e0fa7ceae00aab8d7fb4fb6050eef9b4fe7472201ff15593a1b6b387e11ba1",
+    "sha256": "f752f71e68cdff70ca0bda12b4f32d57402a5f42d4d7685e7c406521ed62cd21",
+    "byteSize": 144080,
+    "durationMs": 2840,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "i-will-personally-monitor-your-order-and-keep-yo-2c0477": {
+    "sourceDigest": "d92c1b57a466b77aec88b616770a10eac7c91ec69ac49d639320f8a970cd3c05",
+    "sha256": "0fb96e4a183ef41b0c1ef33c1d01d9b71e5ed12b51a53033dd0823b4f6bd0bb0",
+    "byteSize": 186800,
+    "durationMs": 3730,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "may-i-check-whether-the-replacement-dish-is-to-y-f65b73": {
+    "sourceDigest": "4e64ca75ab22541751bd8de8bf019aa975a8a678a579d96f2c7955251c183a3f",
+    "sha256": "1aba87946fe4cb248a2175220021bb3228de5c4ff4acf54c22cd68b8db1ec241",
+    "byteSize": 166640,
+    "durationMs": 3310,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "thank-you-for-giving-us-the-opportunity-to-resol-23c326": {
+    "sourceDigest": "616d4e323206ba2a004190db230262dd5f9e8dc1fd293e4e3b1aa2acfc448ac0",
+    "sha256": "9e1ca0277c8d991288a0787c4264981ca2f07bf1888e612bb1185abdf990a8aa",
+    "byteSize": 177680,
+    "durationMs": 3540,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  },
+  "we-hope-to-provide-you-with-a-better-dining-expe-873cb4": {
+    "sourceDigest": "49a1fe1ba2d8150bd43c048eae9ef146136068ba05e3e2822facb22d5f32bcbf",
+    "sha256": "80f8bcd330477e29b3627cf874de2c69eaf2e32325c9b9404e1a01a867f530a1",
+    "byteSize": 187760,
+    "durationMs": 3750,
+    "model": "gemini-3.8-flash-tts",
+    "voice": "Kore"
+  }
+}

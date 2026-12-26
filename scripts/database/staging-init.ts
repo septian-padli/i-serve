@@ -32,9 +32,9 @@ import {
 import { createAssetStorageMarkerBucket } from './seed-profile';
 import { SEED_UNITS } from './seed-content';
 import {
-  seedCatchThePointAudio,
-  type QuestionAudioSeedReport,
-} from './seed-question-audio';
+  seedStagingAudio,
+  type StagingAudioSeedReport,
+} from './seed-staging-audio';
 import {
   SEED_LEGAL_DOCUMENTS,
   seedLegalDocuments,
@@ -68,7 +68,8 @@ import { writeDatabaseOwnershipMarker } from './ownership-marker';
  *   `mahasiswa@example.com`) with passwords injected at runtime through
  *   `STAGING_QA_LECTURER_PASSWORD` / `STAGING_QA_STUDENT_PASSWORD`;
  * - the shared Unit 2 / Unit 5 content from `seedStagingQaContent`;
- * - the committed Catch the Point audio, which publishes those banks;
+ * - the committed Catch the Point and Language Boost audio, which publishes
+ *   those activities;
  * - the bilingual legal documents owned by the QA Lecturer;
  * - the demonstration banners, only while `app.banners` is empty (`ADR-117`).
  *
@@ -126,7 +127,7 @@ export interface StagingInitStore {
   previewContent?(): Promise<StagingQaInitializationReport>;
   seedContent(input: { createdAt: Date; lecturerId: string }): Promise<
     StagingQaInitializationReport & {
-      questionAudio?: QuestionAudioSeedReport;
+      seededAudio?: StagingAudioSeedReport;
     }
   >;
   seedLegalDocuments(lecturerId: string): Promise<SeedLegalDocumentsResult>;
@@ -1150,14 +1151,14 @@ export function createStagingInitStore(
     },
     async seedContent({ createdAt, lecturerId }) {
       const report = await seedStagingQaContent(client.db, { createdAt });
-      const questionAudio = await seedCatchThePointAudio({
+      const seededAudio = await seedStagingAudio({
         db: client.db,
         storage: getAssetStorage(),
         reviewerId: lecturerId,
         now: createdAt,
       });
       const readiness = await evaluateStagingQaContentReadiness(client.db);
-      return { ...report, ok: readiness.ready, readiness, questionAudio };
+      return { ...report, ok: readiness.ready, readiness, seededAudio };
     },
     async seedLegalDocuments(lecturerId) {
       return seedLegalDocuments(client.db, lecturerId);

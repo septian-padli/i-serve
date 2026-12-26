@@ -1,4 +1,4 @@
-# Catch the Point audio transcripts
+# Audio transcripts
 
 - `U2-C1-01.wav`: Sarah prefers a heavy meal with strong, spicy flavours.
 - `U2-C1-02.wav`: Sarah has lactose intolerance rather than a milk allergy.

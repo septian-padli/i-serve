@@ -269,6 +269,10 @@ const vocabularyReferences: NonNullable<
   { referenceText: 'Valuable feedback', textKind: 'phrase' },
   { referenceText: 'Exceed expectations', textKind: 'phrase' },
   { referenceText: 'Restore confidence', textKind: 'phrase' },
+  ...UNIT_FIVE_FUNCTIONAL_EXPRESSIONS.map(({ expression }) => ({
+    referenceText: expression,
+    textKind: 'sentence' as const,
+  })),
 ];
 
 const UNIT_FIVE_OBJECTIVES: SeedUnit['objectives'] = [

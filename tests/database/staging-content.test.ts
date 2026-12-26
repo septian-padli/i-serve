@@ -11,7 +11,10 @@ import {
   type DatabaseClient,
 } from '../../src/infrastructure/database/client';
 import { SEED_UNITS } from '../../scripts/database/seed-content';
-import { seedCatchThePointAudio } from '../../scripts/database/seed-question-audio';
+import { seedStagingAudio } from '../../scripts/database/seed-staging-audio';
+import { VOCAB_AUDIO } from '../../scripts/database/staging-audio-fixtures';
+import { loadVocabPool } from '../../src/features/learning-content/vocab-eligibility';
+import { selectVocabReferences } from '../../src/features/vocab-focus/vocab-selection';
 import { selectCategorizedQuestionPackage } from '../../src/features/activity/question-selection';
 import { loadQuestionPool } from '../../src/features/learning-content/question-eligibility';
 import { userProfiles, users } from '../../src/infrastructure/database/schema';
@@ -164,7 +167,7 @@ describe('staging internal-QA content initialization', () => {
       draftCatchThePointBanks: 4,
       draftVocabFocusPools: 4,
       totalQuestions: 80,
-      totalVocabReferences: 110,
+      totalVocabReferences: 166,
     });
     expect(readiness.inventory.expected).toMatchObject({
       units: 2,
@@ -173,12 +176,12 @@ describe('staging internal-QA content initialization', () => {
       questionsPerScenario: 20,
       questionsPerUnit: 40,
       totalQuestions: 80,
-      totalVocabReferences: 110,
+      totalVocabReferences: 166,
     });
     expect(readiness.inventory.byUnit['menu-talk-and-order-taking']).toEqual({
       scenarios: 2,
       questions: 40,
-      vocabReferences: 40,
+      vocabReferences: 60,
       publishedConversations: 2,
       draftCatchThePointBanks: 2,
       draftVocabFocusPools: 2,
@@ -186,7 +189,7 @@ describe('staging internal-QA content initialization', () => {
     expect(readiness.inventory.byUnit['handling-complaint']).toEqual({
       scenarios: 2,
       questions: 40,
-      vocabReferences: 70,
+      vocabReferences: 106,
       publishedConversations: 2,
       draftCatchThePointBanks: 2,
       draftVocabFocusPools: 2,
@@ -388,7 +391,7 @@ describe('staging internal-QA content initialization', () => {
       sealed_versions: 4,
       conversation_configs: 4,
       questions: 80,
-      vocab_references: 110,
+      vocab_references: 166,
       provenance: 0,
     });
 
@@ -611,7 +614,7 @@ const storage = {
   },
 } as unknown as AssetStoragePort;
 
-describe('Catch the Point audio seeding', () => {
+describe('staging audio seeding', () => {
   beforeAll(async () => {
     await resetAndMigrate(sql);
     const authUserId = `lecturer-${randomSuffix()}`;
@@ -634,61 +637,95 @@ describe('Catch the Point audio seeding', () => {
     await seedStagingQaContent(client.db);
   }, 60_000);
 
-  test('leaves an edited bank alone and publishes the others as reviewed', async () => {
+  const vocabTexts = new Set(VOCAB_AUDIO.items().map((item) => item.text));
+  const draftVersion = (scenarioSlug: string) => sql`
+    SELECT v.id FROM app.activity_configuration_versions v
+    JOIN app.activity_configurations c ON c.id = v.configuration_id
+    JOIN app.scenarios s ON s.id = c.scenario_id
+    WHERE c.activity_type = 'vocab_focus' AND s.slug = ${scenarioSlug}
+  `;
+
+  test('publishes reviewed audio and leaves Lecturer changes alone', async () => {
     await sql`
       UPDATE app.activity_questions SET question_text = 'Edited by a Lecturer'
       WHERE source_key = (
         SELECT min(source_key) FROM app.activity_questions
       )
     `;
-    const report = await seedCatchThePointAudio({
+    // One Lecturer-changed setting, and one draft from before sentences.
+    const [edited] = await draftVersion(SEED_UNITS[0]!.scenarios[0]!.slug);
+    await sql`
+      UPDATE app.vocab_configurations SET item_count = 9
+      WHERE configuration_version_id = ${edited.id}
+    `;
+    const [older] = await draftVersion(SEED_UNITS[1]!.scenarios[0]!.slug);
+    await sql`
+      DELETE FROM app.vocab_references
+      WHERE configuration_version_id = ${older.id} AND text_kind = 'sentence'
+    `;
+    const report = await seedStagingAudio({
       db: client.db,
       storage,
       reviewerId,
     });
 
-    expect(report.published).toHaveLength(3);
-    expect(report.attached).toBe(60);
-    expect(report.skipped.map((entry) => entry.reason)).toEqual([
+    expect(report.published).toHaveLength(6);
+    expect(report.skipped.map((entry) => entry.reason).sort()).toEqual([
       'questions_edited',
+      'settings_edited',
     ]);
+    const references = SEED_UNITS.flatMap((unit) => unit.scenarios).reduce(
+      (total, scenario) =>
+        total + (scenario.vocabFocus?.references.length ?? 0),
+      -SEED_UNITS[0]!.scenarios[0]!.vocabFocus!.references.length,
+    );
+    expect(report.attached).toBe(60 + references);
+    const uploaded = 60 + vocabTexts.size;
     const [assets] = await sql`
       SELECT count(*)::int AS total, count(reviewed_at)::int AS reviewed
       FROM app.learning_assets
     `;
-    expect(assets).toEqual({ total: 60, reviewed: 60 });
+    expect(assets).toEqual({ total: uploaded, reviewed: uploaded });
     const readiness = await evaluateStagingQaContentReadiness(client.db);
     expect(readiness.ready).toBe(true);
     expect(
-      readiness.matrix
-        .filter((row) => row.activityType === 'activity')
-        .filter((row) => row.qaReadiness.runnable),
-    ).toHaveLength(3);
+      readiness.matrix.filter(
+        (row) =>
+          row.activityType !== 'conversation' && row.qaReadiness.runnable,
+      ),
+    ).toHaveLength(6);
   }, 60_000);
 
-  test('selects a five-question package from every published bank', async () => {
-    const banks = await sql`
+  test('selects from every published bank and vocabulary list', async () => {
+    const published = await sql`
       SELECT scenario_id AS "scenarioId",
-             published_version_id AS "versionId"
+             published_version_id AS "versionId",
+             activity_type AS "activityType"
       FROM app.activity_configurations
-      WHERE activity_type = 'activity' AND published_version_id IS NOT NULL
+      WHERE activity_type <> 'conversation' AND published_version_id IS NOT NULL
     `;
-    expect(banks).toHaveLength(3);
-    for (const bank of banks) {
-      const pool = await loadQuestionPool(client.db, bank.versionId);
-      const selection = await client.db.transaction((tx) =>
-        selectCategorizedQuestionPackage(tx, {
-          studentId: reviewerId,
-          scenarioId: bank.scenarioId,
-          pool,
-        }),
-      );
+    expect(published).toHaveLength(6);
+    for (const entry of published) {
+      const scope = { studentId: reviewerId, scenarioId: entry.scenarioId };
+      const selection =
+        entry.activityType === 'activity'
+          ? await loadQuestionPool(client.db, entry.versionId).then((pool) =>
+              client.db.transaction((tx) =>
+                selectCategorizedQuestionPackage(tx, { ...scope, pool }),
+              ),
+            )
+          : await loadVocabPool(client.db, entry.versionId).then((pool) =>
+              client.db.transaction((tx) =>
+                selectVocabReferences(tx, { ...scope, pool, targetCount: 5 }),
+              ),
+            );
       expect(selection).toMatchObject({ ok: true });
     }
   }, 60_000);
 
   test('does not duplicate or touch anything on a second run', async () => {
-    const report = await seedCatchThePointAudio({
+    const before = objects.size;
+    const report = await seedStagingAudio({
       db: client.db,
       storage,
       reviewerId,
@@ -696,12 +733,7 @@ describe('Catch the Point audio seeding', () => {
 
     expect(report.attached).toBe(0);
     expect(report.published).toEqual([]);
-    expect(report.skipped.map((entry) => entry.reason).sort()).toEqual([
-      'already_published',
-      'already_published',
-      'already_published',
-      'questions_edited',
-    ]);
-    expect(objects.size).toBe(60);
+    expect(report.skipped).toHaveLength(8);
+    expect(objects.size).toBe(before);
   }, 60_000);
 });

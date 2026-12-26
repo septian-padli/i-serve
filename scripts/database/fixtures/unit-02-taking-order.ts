@@ -121,6 +121,22 @@ const vocabularyReferences: NonNullable<
   { referenceText: 'Serving sequence', textKind: 'phrase' },
   { referenceText: 'Estimated preparation time', textKind: 'phrase' },
   { referenceText: 'Final order', textKind: 'phrase' },
+  // Waiter sentences taken verbatim from this unit's materials.
+  ...[
+    'May I assist you with the menu?',
+    'May I know what kind of food you usually enjoy?',
+    'If you prefer something light, may I recommend our Garden Salad or Grilled Chicken?',
+    'May I clarify whether you have a milk allergy, lactose intolerance, or simply prefer to avoid dairy products?',
+    'I will make a note of that and verify the ingredients with our kitchen before confirming your order.',
+    'I will check the marinade with our chef and ask whether the chicken can be prepared without chilli.',
+    'Would you prefer steamed rice instead, subject to confirmation from our kitchen?',
+    'I will check whether the substitution and additional vegetables are available and whether there is an additional charge.',
+    'Our Grilled Chicken is a chicken breast grilled with herbs and served with mashed potatoes and vegetables.',
+    'May I repeat your order to ensure everything is correct?',
+  ].map((referenceText) => ({
+    referenceText,
+    textKind: 'sentence' as const,
+  })),
 ];
 
 const UNIT_MATERIALS = materialDoc([
