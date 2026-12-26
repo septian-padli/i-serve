@@ -59,10 +59,12 @@ function formatExpectedScore(raw: string | null): string {
   const rounded = Math.round(parsed * 1000) / 1000;
   return String(rounded);
 }
-function formatEnUtcTimestamp(value: Date): string {
+/** The QA Lecturer keeps the default account zone, WITA (UTC+8). */
+function formatEnWitaTimestamp(instant: Date): string {
+  const value = new Date(instant.getTime() + 8 * 3_600_000);
   const hours = String(value.getUTCHours()).padStart(2, '0');
   const minutes = String(value.getUTCMinutes()).padStart(2, '0');
-  return `${MONTH_NAMES_EN[value.getUTCMonth()]} ${value.getUTCDate()}, ${value.getUTCFullYear()}, ${hours}:${minutes} UTC`;
+  return `${MONTH_NAMES_EN[value.getUTCMonth()]} ${value.getUTCDate()}, ${value.getUTCFullYear()}, ${hours}:${minutes} WITA`;
 }
 
 /**
@@ -105,11 +107,11 @@ async function expectedRows(filters: {
       conditions.push(`ar.status = $${values.length}`);
     }
     if (filters.fromDate) {
-      values.push(`${filters.fromDate}T00:00:00.000Z`);
+      values.push(`${filters.fromDate}T00:00:00+08:00`);
       conditions.push(`ps.created_at >= $${values.length}::timestamptz`);
     }
     if (filters.toDate) {
-      values.push(`${filters.toDate}T00:00:00.000Z`);
+      values.push(`${filters.toDate}T00:00:00+08:00`);
       conditions.push(
         `ps.created_at < ($${values.length}::timestamptz + interval '1 day')`,
       );
@@ -156,7 +158,7 @@ async function expectedRows(filters: {
         unitTitle: row.unit_title.replace(/^\[SYNTHETIC\]\s*/i, ''),
         status: row.assessment_status ?? 'Pending',
         score: formatExpectedScore(row.final_score),
-        createdAt: formatEnUtcTimestamp(row.created_at),
+        createdAt: formatEnWitaTimestamp(row.created_at),
       })),
     };
   } finally {
@@ -391,12 +393,12 @@ test.describe
         status: 'completed',
       });
 
-      // Date range filter (half-open UTC days).
+      // Date range filter (half-open WITA days).
       await page
-        .getByRole('textbox', { name: 'From date (UTC)' })
+        .getByRole('textbox', { name: 'From date (WITA)' })
         .fill('2026-12-19');
       await page
-        .getByRole('textbox', { name: 'To date (UTC, inclusive)' })
+        .getByRole('textbox', { name: 'To date (WITA, inclusive)' })
         .fill('2026-12-19');
       await expectRowsMatch(page, {
         activity: 'conversation',

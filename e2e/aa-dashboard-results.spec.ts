@@ -394,7 +394,7 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
     ).toBeVisible();
     await expect(
       page.getByRole('img', {
-        name: 'Stacked bar chart showing daily sessions by speaking activity in UTC',
+        name: 'Stacked bar chart showing daily sessions by speaking activity in WITA',
       }),
     ).toBeVisible();
 
@@ -548,8 +548,8 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
     ).toBeVisible();
     await page.getByRole('button', { name: 'Reset filters' }).first().click();
 
-    await page.getByLabel('From date (UTC)').fill('2026-12-10');
-    await page.getByLabel('To date (UTC, inclusive)').fill('2026-12-11');
+    await page.getByLabel('From date (WITA)').fill('2026-12-10');
+    await page.getByLabel('To date (WITA, inclusive)').fill('2026-12-11');
     await expect(page.getByText('Page 1 of 1')).toBeVisible();
     await expect(page.getByText('(2 items)')).toBeVisible();
     await expect(
@@ -558,8 +558,8 @@ test.describe.serial('B08/B09 persisted dashboard integration', () => {
     await expect(
       page.getByRole('link', { name: fixtures.studentB.name }).first(),
     ).toBeVisible();
-    await page.getByLabel('From date (UTC)').fill('2030-01-01');
-    await page.getByLabel('To date (UTC, inclusive)').fill('2030-01-01');
+    await page.getByLabel('From date (WITA)').fill('2030-01-01');
+    await page.getByLabel('To date (WITA, inclusive)').fill('2030-01-01');
     await expect(
       page.getByText('No results match these filters', { exact: true }),
     ).toBeVisible();
