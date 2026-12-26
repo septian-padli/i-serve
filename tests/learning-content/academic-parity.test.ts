@@ -410,7 +410,8 @@ describe('P08 approved academic source parity', () => {
     for (const { unit } of UNITS) {
       for (const scenario of unit.scenarios) {
         const references = scenario.vocabFocus?.references ?? [];
-        expect(references).toHaveLength(unit === UNIT_TWO ? 20 : 35);
+        // The supplied vocabulary plus sentences from the same unit materials.
+        expect(references).toHaveLength(unit === UNIT_TWO ? 30 : 53);
         for (const reference of references) {
           expect(reference.referenceText.trim().length).toBeGreaterThan(0);
           expect(

@@ -340,18 +340,23 @@ export function ScenarioDetail({
         nextConfigs[item.activityType] = { config: item, etag: null };
       }
 
-      let nextQuestions: Question[] = [];
-      let nextVocab: VocabReference[] = [];
       const tabData = await fetchTabData(tab);
       if (tabData) {
         nextConfigs[tabData.activityType] = tabData.entry;
-        if (tabData.nextQuestions !== undefined) {
-          nextQuestions = tabData.nextQuestions;
-        }
-        if (tabData.nextVocab !== undefined) {
-          nextVocab = tabData.nextVocab;
-        }
       }
+
+      // The tab badges count these lists, so they load even while the tab is
+      // closed. Tab config details stay lazy.
+      const [nextQuestions, nextVocab] = await Promise.all([
+        tabData?.nextQuestions ??
+          (nextConfigs.activity.config
+            ? fetchAllQuestions(unitSlug, scenarioSlug)
+            : []),
+        tabData?.nextVocab ??
+          (nextConfigs.vocab_focus.config
+            ? fetchAllVocab(unitSlug, scenarioSlug)
+            : []),
+      ]);
 
       return {
         unitRes,

@@ -1,3 +1,5 @@
+import type { TimelineEntry } from '../../src/infrastructure/evidence/types';
+import { LiveTranscript } from '../../src/realtime/live-transcript';
 import { describe, expect, test } from 'bun:test';
 import {
   BINARY_HEADER_BYTES,
@@ -62,5 +64,84 @@ describe('25-byte big-endian binary audio framing', () => {
     zeroSeq[0] = 1;
     zeroSeq[25] = 0x11;
     expect(parseBinaryAudioFrame(zeroSeq).ok).toBe(false);
+  });
+});
+
+const at = (nowMs: number, guestIndex: number | null = null) => ({
+  startedAtMs: nowMs,
+  nowMs,
+  guestIndex,
+});
+
+const guestTurn = (turnNo: number, text: string): TimelineEntry => ({
+  turnNo,
+  speaker: 'guest',
+  text,
+  startedAtMs: 0,
+  endedAtMs: 0,
+});
+
+const lines = (timeline: TimelineEntry[]) =>
+  timeline.map((entry) => `${entry.turnNo} ${entry.speaker}: ${entry.text}`);
+
+describe('LiveTranscript with fragments that are never flagged final', () => {
+  test('records one turn per exchange for both speakers', () => {
+    const transcript = new LiveTranscript();
+    const timeline: TimelineEntry[] = [];
+
+    expect(transcript.addStudent(timeline, ' Good', false, at(1))).toBe(true);
+    expect(transcript.addStudent(timeline, ' evening.', false, at(2))).toBe(
+      false,
+    );
+    // Guest text can precede the audio that starts its turn.
+    transcript.addGuest(null, 'Hi,', false, false);
+    timeline.push(guestTurn(2, transcript.startGuestTurn()));
+    transcript.addGuest(timeline[1]!, ' there.', false, true);
+    transcript.closeStudentTurn();
+    expect(transcript.addStudent(timeline, ' Sorry.', false, at(3))).toBe(true);
+
+    expect(lines(timeline)).toEqual([
+      '1 student: Good evening.',
+      '2 guest: Hi, there.',
+      '3 student: Sorry.',
+    ]);
+  });
+
+  test('places speech transcribed late before the answer to it', () => {
+    const transcript = new LiveTranscript();
+    const timeline = [guestTurn(1, 'Certainly.')];
+
+    transcript.addStudent(timeline, 'A table, please.', false, at(1, 0));
+
+    expect(lines(timeline)).toEqual([
+      '1 student: A table, please.',
+      '2 guest: Certainly.',
+    ]);
+  });
+
+  test('keeps flagged final sentences apart and ignores blank speech', () => {
+    const transcript = new LiveTranscript();
+    const timeline: TimelineEntry[] = [];
+
+    expect(transcript.addStudent(timeline, '  ', false, at(1))).toBe(false);
+    transcript.addStudent(timeline, 'One.', true, at(2));
+    transcript.addStudent(timeline, 'Two.', true, at(3));
+    timeline.push(guestTurn(3, transcript.startGuestTurn()));
+    transcript.addGuest(timeline[2]!, 'Yes.', true, true);
+    transcript.addGuest(timeline[2]!, 'Of course.', true, true);
+
+    expect(lines(timeline)).toEqual([
+      '1 student: One.',
+      '2 student: Two.',
+      '3 guest: Yes. Of course.',
+    ]);
+  });
+
+  test('closes the audio segment once per student turn', () => {
+    const transcript = new LiveTranscript();
+    transcript.addStudent([], 'Hello', false, at(1));
+
+    expect(transcript.takeAudioSegment()).toBe(true);
+    expect(transcript.takeAudioSegment()).toBe(false);
   });
 });

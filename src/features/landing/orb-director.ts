@@ -2,7 +2,6 @@ export type OrbVoiceState =
   'idle' | 'listening' | 'processing' | 'speaking' | 'transition';
 
 export interface QualityProfile {
-  readonly isMobile: boolean;
   readonly maxDpr: number;
   readonly coreSegments: number;
   readonly particleCount: number;
@@ -47,10 +46,23 @@ export function createOrbDirector(
   };
 }
 
-export function resolveQualityProfile(viewportWidth: number): QualityProfile {
-  if (viewportWidth < 640) {
+export interface DeviceHints {
+  readonly hardwareConcurrency?: number;
+  /** Approximate RAM in GB; Chromium only. */
+  readonly deviceMemory?: number;
+}
+
+export function resolveQualityProfile(
+  viewportWidth: number,
+  device: DeviceHints = typeof navigator === 'undefined' ? {} : navigator,
+): QualityProfile {
+  // A wide screen says nothing about the hardware behind it. These hints do not
+  // measure the GPU, but 4 cores or 4 GB and below gets the lightest profile.
+  const lowEnd =
+    (device.hardwareConcurrency || Infinity) <= 4 ||
+    (device.deviceMemory || Infinity) <= 4;
+  if (lowEnd || viewportWidth < 640) {
     return {
-      isMobile: true,
       maxDpr: 1.15,
       coreSegments: 36,
       particleCount: 140,
@@ -59,7 +71,6 @@ export function resolveQualityProfile(viewportWidth: number): QualityProfile {
   }
   if (viewportWidth < 1024) {
     return {
-      isMobile: false,
       maxDpr: 1.3,
       coreSegments: 46,
       particleCount: 280,
@@ -67,7 +78,6 @@ export function resolveQualityProfile(viewportWidth: number): QualityProfile {
     };
   }
   return {
-    isMobile: false,
     maxDpr: 1.5,
     coreSegments: 80,
     particleCount: 520,

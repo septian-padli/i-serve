@@ -7,6 +7,7 @@ import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared
 import type { UiLocale } from '@/lib/ui/types';
 import { getLandingCopy, type LandingCopy } from './landing-copy';
 import { LandingPage, type LandingPageProps } from './landing-page';
+import { resolveQualityProfile } from './orb-director';
 
 const SOURCE_DIR = dirname(fileURLToPath(import.meta.url));
 
@@ -456,5 +457,21 @@ describe('landing server-rendered information architecture', () => {
       expect(markup).not.toContain('<canvas');
       expect(markup).not.toContain('aria-pressed');
     }
+  });
+});
+
+describe('finale orb quality profile', () => {
+  test('gives weak hardware the lightest profile regardless of width', () => {
+    const phone = resolveQualityProfile(390, {});
+    expect(resolveQualityProfile(1440, { hardwareConcurrency: 4 })).toEqual(
+      phone,
+    );
+    expect(resolveQualityProfile(1440, { deviceMemory: 4 })).toEqual(phone);
+    expect(
+      resolveQualityProfile(1440, { hardwareConcurrency: 8, deviceMemory: 8 })
+        .particleCount,
+    ).toBe(520);
+    // Browsers that expose neither hint keep the width-based profile.
+    expect(resolveQualityProfile(1440, {}).particleCount).toBe(520);
   });
 });

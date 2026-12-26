@@ -1,0 +1,82 @@
+# Audio transcripts
+
+- `recommend-beef09.wav`: Recommend
+- `ingredients-87675d.wav`: Ingredients
+- `preparation-method-ac9fa8.wav`: Preparation method
+- `dietary-requirement-dff496.wav`: Dietary requirement
+- `food-allergy-8c0775.wav`: Food allergy
+- `cross-contact-2d55b3.wav`: Cross-contact
+- `allergen-fd9117.wav`: Allergen
+- `preference-a0dc19.wav`: Preference
+- `substitution-fdf182.wav`: Substitution
+- `modification-46889b.wav`: Modification
+- `additional-charge-ffc242.wav`: Additional charge
+- `special-request-1f8036.wav`: Special request
+- `clarify-64e9ac.wav`: Clarify
+- `verify-eea274.wav`: Verify
+- `confirm-eebdd2.wav`: Confirm
+- `alternative-b59b72.wav`: Alternative
+- `order-ticket-1f49b0.wav`: Order ticket
+- `serving-sequence-73cc87.wav`: Serving sequence
+- `estimated-preparation-time-8f85ed.wav`: Estimated preparation time
+- `final-order-a1525c.wav`: Final order
+- `may-i-assist-you-with-the-menu-a92666.wav`: May I assist you with the menu?
+- `may-i-know-what-kind-of-food-you-usually-enjoy-c7ec31.wav`: May I know what kind of food you usually enjoy?
+- `if-you-prefer-something-light-may-i-recommend-ou-a24581.wav`: If you prefer something light, may I recommend our Garden Salad or Grilled Chicken?
+- `may-i-clarify-whether-you-have-a-milk-allergy-la-6b00f1.wav`: May I clarify whether you have a milk allergy, lactose intolerance, or simply prefer to avoid dairy products?
+- `i-will-make-a-note-of-that-and-verify-the-ingred-84a6e9.wav`: I will make a note of that and verify the ingredients with our kitchen before confirming your order.
+- `i-will-check-the-marinade-with-our-chef-and-ask-df17c0.wav`: I will check the marinade with our chef and ask whether the chicken can be prepared without chilli.
+- `would-you-prefer-steamed-rice-instead-subject-to-f1ab5a.wav`: Would you prefer steamed rice instead, subject to confirmation from our kitchen?
+- `i-will-check-whether-the-substitution-and-additi-a93297.wav`: I will check whether the substitution and additional vegetables are available and whether there is an additional charge.
+- `our-grilled-chicken-is-a-chicken-breast-grilled-efe745.wav`: Our Grilled Chicken is a chicken breast grilled with herbs and served with mashed potatoes and vegetables.
+- `may-i-repeat-your-order-to-ensure-everything-is-81188e.wav`: May I repeat your order to ensure everything is correct?
+- `complaint-f5a84a.wav`: Complaint
+- `dissatisfaction-61e4b9.wav`: Dissatisfaction
+- `disappointment-f92e7f.wav`: Disappointment
+- `frustration-830292.wav`: Frustration
+- `inconvenience-5e1d07.wav`: Inconvenience
+- `acknowledge-f9236d.wav`: Acknowledge
+- `empathy-0c54fa.wav`: Empathy
+- `sincerely-apologize-86209f.wav`: Sincerely apologize
+- `concern-bead1b.wav`: Concern
+- `misunderstanding-fc970a.wav`: Misunderstanding
+- `incorrect-order-15d75f.wav`: Incorrect order
+- `delayed-service-84e29f.wav`: Delayed service
+- `insufficient-attention-4198fc.wav`: Insufficient attention
+- `food-quality-3e8253.wav`: Food quality
+- `food-temperature-42c2e3.wav`: Food temperature
+- `replacement-cefd66.wav`: Replacement
+- `appropriate-solution-0ec0c2.wav`: Appropriate solution
+- `resolve-c8f193.wav`: Resolve
+- `compensation-e1f270.wav`: Compensation
+- `complimentary-40a759.wav`: Complimentary
+- `gesture-of-goodwill-e1d2c2.wav`: Gesture of goodwill
+- `authorization-ca5839.wav`: Authorization
+- `escalate-d563aa.wav`: Escalate
+- `service-recovery-2490c8.wav`: Service recovery
+- `billing-adjustment-dafa12.wav`: Billing adjustment
+- `manage-expectations-4cd076.wav`: Manage expectations
+- `follow-up-action-001c04.wav`: Follow-up action
+- `accountability-189cba.wav`: Accountability
+- `monitor-4c2e1d.wav`: Monitor
+- `valuable-feedback-c1724f.wav`: Valuable feedback
+- `exceed-expectations-a6a967.wav`: Exceed expectations
+- `restore-confidence-7e32de.wav`: Restore confidence
+- `thank-you-for-bringing-this-matter-to-my-attenti-0061c2.wav`: Thank you for bringing this matter to my attention.
+- `may-i-confirm-that-i-have-understood-your-concer-62bc7a.wav`: May I confirm that I have understood your concerns correctly?
+- `i-completely-understand-how-disappointing-this-m-cac1ca.wav`: I completely understand how disappointing this must be for you.
+- `please-accept-our-sincere-apologies-for-the-inco-a1153a.wav`: Please accept our sincere apologies for the inconvenience.
+- `we-have-not-delivered-the-standard-of-service-yo-17b993.wav`: We have not delivered the standard of service you expected.
+- `may-i-clarify-a-few-details-so-that-i-can-addres-3e9cbe.wav`: May I clarify a few details so that I can address your concerns properly?
+- `with-your-permission-i-would-like-to-arrange-a-f-68bb5b.wav`: With your permission, I would like to arrange a freshly prepared replacement.
+- `would-you-consider-an-alternative-with-a-shorter-e3327b.wav`: Would you consider an alternative with a shorter preparation time?
+- `would-this-arrangement-be-acceptable-to-you-b74a86.wav`: Would this arrangement be acceptable to you?
+- `i-would-prefer-to-confirm-the-preparation-time-b-7af225.wav`: I would prefer to confirm the preparation time before giving you an estimate.
+- `i-m-afraid-i-am-not-authorized-to-approve-that-i-7d6301.wav`: I’m afraid I am not authorized to approve that independently.
+- `our-supervisor-has-authorized-a-complimentary-be-da119e.wav`: Our supervisor has authorized a complimentary beverage as a gesture of goodwill.
+- `may-i-arrange-for-our-restaurant-supervisor-to-s-7262de.wav`: May I arrange for our restaurant supervisor to speak with you?
+- `may-i-summarize-the-arrangements-we-have-agreed-dabd8f.wav`: May I summarize the arrangements we have agreed upon?
+- `i-will-personally-monitor-your-order-and-keep-yo-2c0477.wav`: I will personally monitor your order and keep you informed.
+- `may-i-check-whether-the-replacement-dish-is-to-y-f65b73.wav`: May I check whether the replacement dish is to your satisfaction?
+- `thank-you-for-giving-us-the-opportunity-to-resol-23c326.wav`: Thank you for giving us the opportunity to resolve the situation.
+- `we-hope-to-provide-you-with-a-better-dining-expe-873cb4.wav`: We hope to provide you with a better dining experience on your next visit.

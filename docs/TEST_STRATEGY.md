@@ -282,7 +282,7 @@ Landing-specific evidence: `bun run test:artifacts` confirms no landing motion/s
 - Shared foundation tests (`src/components/patterns/data-table/data-table.test.tsx`) cover server pagination/sorting markup, states, selection default-off, expandable rows and client pagination.
 - Backend query tests cover results search validation (`tests/results/lecturer-results-search.test.ts`) and Student History cursor scope binding for search (`tests/conversation/history-search-scope.test.ts`).
 - Representative browser coverage continues to assert table row links, result filters/pagination, question bank creation/audio actions and vocabulary bank audio actions. Editable bank E2E helpers locate rows by reference text and expand the row before inspecting editor inputs/audio players.
-- Seeded QA acceptance uses the isolated full local dataset (28 accounts, 2 units, 4 scenarios, 12 activities, 80 questions, 110 vocabulary references, 190 audio associations, 300 sessions, 273 results). No external Gemini/Azure provider is used in automated tests.
+- Seeded QA acceptance uses the isolated full local dataset (28 accounts, 2 units, 4 scenarios, 12 activities, 80 questions, 166 vocabulary references, 246 audio associations, 300 sessions, 273 results). No external Gemini/Azure provider is used in automated tests.
 - Full migration contract and inventory live in `docs/chore/full-tanstack-table-migration/`.
 
 ## 11.2 Run 8.1 staging initialization and deployment verification

@@ -1,0 +1,642 @@
+{
+  "U2-C1-01": {
+    "sourceDigest": "39593eadcf80b6e1695172830e0d1084236bb0eb46ed256e8cec6e01b609aa6e",
+    "sha256": "11233fe81fcee8587a788a0297f4be4a5959507d70d5bbd68e157a286bbedcf2",
+    "byteSize": 213680,
+    "durationMs": 4290,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-02": {
+    "sourceDigest": "88f593cbfcad81ad407830accb06bf13c27b4160f8efa16f1833d6f62965965b",
+    "sha256": "1f21651699ccb73bb0637e22f54f4e2d2b842e95f99b3d08f1a494b93e0eb985",
+    "byteSize": 183440,
+    "durationMs": 3660,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-03": {
+    "sourceDigest": "534102172f9aeac9477a5634f08974559bd459324a5834ddcd39b0040e3d1c2c",
+    "sha256": "4849520b5e66b4fcc49faa384cb5903154517cfde05ebe2d8e7259e8d4a6cf15",
+    "byteSize": 218960,
+    "durationMs": 4400,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-04": {
+    "sourceDigest": "c167d6b137bfdb91c2fd9f8d9a73edb634ea9c32a036a10f4c11a0cb7da1cdc5",
+    "sha256": "d95819d49d3a97b720b7310ba55589a4121a863993721f4a443a5d0132b25c3a",
+    "byteSize": 241040,
+    "durationMs": 4860,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-05": {
+    "sourceDigest": "7c23537144876578026d3ded705082ad51bd2a3ea05004177f7157c714832387",
+    "sha256": "95f63bd05803eee1841f21a4159a021a05785f625aa48c9f3c7f5f9996087a18",
+    "byteSize": 186320,
+    "durationMs": 3720,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-06": {
+    "sourceDigest": "6474dec30c70a78d177cbc27b9aa3a321473cc7dd30854e22ed2804dd11d7b00",
+    "sha256": "054381adb71a75b580adda17522fb7907354dfab9249d9dbc2ef3bb2a03580b6",
+    "byteSize": 192560,
+    "durationMs": 3850,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-07": {
+    "sourceDigest": "8169aa9bcb00592dec24644325b886f274650bcaa51b55a55637dd8e309dc5fa",
+    "sha256": "2676f720f2b241b2134f50116100675f55144d9b2c8e97b41ea4b84f338b4c1d",
+    "byteSize": 188720,
+    "durationMs": 3770,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-08": {
+    "sourceDigest": "fdc55fdc6ac25477d28e6e638f7175e0a8e9f8a64a759e039f8c95a060c8da9a",
+    "sha256": "efe835cadef17ee521ba7ca61c1b5fa978d536369b1aeef730dc0f8874a77e89",
+    "byteSize": 211760,
+    "durationMs": 4250,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-09": {
+    "sourceDigest": "e37aaf60e49fcde21a2238dfb344594c5cd689ff94c8935be8170568175d8d5d",
+    "sha256": "16c3f10b25e8056ce7c0aef0cef832a665b3bc2cd4efa284fa03fb3ea464eb69",
+    "byteSize": 188240,
+    "durationMs": 3760,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-10": {
+    "sourceDigest": "43a5360047818e7a70a1b99e20d234b1667aba2e7e15bfb5a19674130ba1e53f",
+    "sha256": "bfe882933289a75c7a283d3cc970e01cfda0f1084ecd24adc75a0d996180aced",
+    "byteSize": 274640,
+    "durationMs": 5560,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-11": {
+    "sourceDigest": "cfa9c4f04a8006641062a0d991c9b8d50d0d883b089fd832a2557588077cf069",
+    "sha256": "bcd91cf7ef7a660b7ff73981297645df7e23fafd1424b9e2b18d4cc54c5887cd",
+    "byteSize": 206960,
+    "durationMs": 4150,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-12": {
+    "sourceDigest": "d5dc11f1366ea6d25790d8a5b93f3f28aff40fe3469146ea01b4a698b95ff2d2",
+    "sha256": "8c89c061e5b6679a9796614472f6060a5d5c586aba6929085ca7c8618cd68c4c",
+    "byteSize": 117680,
+    "durationMs": 2290,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-13": {
+    "sourceDigest": "6a36fa6ed3ee9e6aaf8b1212d71f99ca0b6cacb9cda0caac864e6b0724f0693b",
+    "sha256": "3c092cd1d556a75aa88c8d75b3a2fdae5d5b450907bf2ce045327e2b52e9d287",
+    "byteSize": 215120,
+    "durationMs": 4320,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-14": {
+    "sourceDigest": "7b90190cfc88a90b6908e00d464ca75c8abcc775327d92c2e0150b14d4d59a2b",
+    "sha256": "32ddff3666437d661a16cea46c515193e85ae8d862dcd179b9b5b68bb1661a7c",
+    "byteSize": 188720,
+    "durationMs": 3770,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-15": {
+    "sourceDigest": "d8cf304eeef00f8fbddf32ebd87a56a4c809cbdca634654d6e6e26623401043f",
+    "sha256": "bbb8842b1be2f00cd3a530605ac1d51b008095753ad9e4243e19f4a02d9971df",
+    "byteSize": 252560,
+    "durationMs": 5100,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-16": {
+    "sourceDigest": "c209f2d89ae6a0b95a62f22ea4afa8f17efdaba8deec15fc957145abfd96aa53",
+    "sha256": "db1161124e2cadcf6bbc68448fc8fcefdcb66d284973279991aa03da4fc1c44c",
+    "byteSize": 392240,
+    "durationMs": 8010,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-17": {
+    "sourceDigest": "900f280b5cb69a464e296e5b38757309742eb4d01d7469f855531d344f493df4",
+    "sha256": "8460bf24bd7cd225f5842f36063817be9e5a5c44ae9773f131ba30914987455b",
+    "byteSize": 410960,
+    "durationMs": 8400,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-18": {
+    "sourceDigest": "2023d9e8f3c46aa0c54136a516714e532d3dc021c95f3d31a879efd273211832",
+    "sha256": "9391056f38632eacc0e0c55154a29dd943d279a2f6e4d245e1513f8860e72ef2",
+    "byteSize": 307760,
+    "durationMs": 6250,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-19": {
+    "sourceDigest": "7ea3f8bde14bf253ed933444b14be55cb3f66bdf2c36a0563d2eb0bb5c2ccde0",
+    "sha256": "8e52eb9d60c001be32cf8164ffff8f39908c30c18626c9f1b0ec6df5902ea663",
+    "byteSize": 407120,
+    "durationMs": 8320,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C1-20": {
+    "sourceDigest": "7479f703d6d03f4242e0257762b88fd0ade3e9b07418d0486962ac968aefe31f",
+    "sha256": "0de8cb0090c46d90419864e2839885c611b3f837926eae0988dcb57e305b9586",
+    "byteSize": 395120,
+    "durationMs": 8070,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-01": {
+    "sourceDigest": "5a49a0779cd55b6e7c9cdce04692a4dd3263a43eeb23675fb98fd8717c23b404",
+    "sha256": "d5c3e66c75b3bc739b94fd2819a9b8537943e7e563af4ea0fce189f544dc0799",
+    "byteSize": 227600,
+    "durationMs": 4580,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-02": {
+    "sourceDigest": "726c1a623915329f397ed6ab59166b6557aa6794de1106f2853738346a47933e",
+    "sha256": "8dc083cb5d1e2266e917977b0b155debb0d01b013266add2441c2dedb3e219aa",
+    "byteSize": 258800,
+    "durationMs": 5230,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-03": {
+    "sourceDigest": "81f5960869c5d42535b6324a0c4a2c0672e802e391e20c79ce556ac0de27cad5",
+    "sha256": "2615fee3d77a4f24ec62825e2a76f23944ffcdcaff457ee49a5bb4130201b94d",
+    "byteSize": 204080,
+    "durationMs": 4090,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-04": {
+    "sourceDigest": "0bc5ebb7760c2cdddf1cae63f2603e6e55b0888a070046df8c35c0700672f6f4",
+    "sha256": "176bbf9eb7b109fa9ae9c881e11e6809bdd4db7ca30a67d93bc5afdd25f3c3f2",
+    "byteSize": 318800,
+    "durationMs": 6480,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-05": {
+    "sourceDigest": "bf982bb2bf215999cea913e601b0655953a7750c9f587fc91a9c9b2dbd470be7",
+    "sha256": "f0bd9a7e41674d36c6ddfce5815686dbd0d9ed6b1b51761168525cb533023431",
+    "byteSize": 163280,
+    "durationMs": 3240,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-06": {
+    "sourceDigest": "a7759a1fb0e55d90b05f346e645d35b14c891734353a47c9059812d25138e2d6",
+    "sha256": "87b3b3f0d29eff7596e174c2e2a1a545000dc502ef3c611328407a4c338e4e0a",
+    "byteSize": 175280,
+    "durationMs": 3490,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-07": {
+    "sourceDigest": "1bc7e1e1f219c697224a13635acc92b770e3df409d844975f59d14748d400307",
+    "sha256": "108145b968fe78d49331ce9206e0b7d7f7c07a03d1852f7e82f5fd30f3e3b531",
+    "byteSize": 216560,
+    "durationMs": 4350,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-08": {
+    "sourceDigest": "c44a5bde33a1a4714fbf133b3c93d411eaed648563365dd2660700af62955858",
+    "sha256": "f551e4dfdf66e87d3a6e203608d65ddc8fb68d19add0448b3be7f1d2e71abf36",
+    "byteSize": 193520,
+    "durationMs": 3870,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-09": {
+    "sourceDigest": "8eca5f2fc1f0fc8ad2792d79f58c6d5643f3c79b7781879b23f81169f79bb74b",
+    "sha256": "43da768fa85b3f1694e86123d376c4500987d3cbf56651e374ecadebb2ff4f8b",
+    "byteSize": 195920,
+    "durationMs": 3920,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-10": {
+    "sourceDigest": "abecb46540d5a470ec041e5c57154119c53c0208c28482f01161d103eeed7a37",
+    "sha256": "269553b22a2d17c31c50d067b5f84c7cff041f1847190f60ff9bb081731b0c78",
+    "byteSize": 199280,
+    "durationMs": 3990,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-11": {
+    "sourceDigest": "a61906b83730d2fd4629b88a3f3d8c6c45f05b5018e44f500b520cb6a151ca92",
+    "sha256": "9cdaf5f9ed23b1307ef4edbb941f1a7299d1bcb6ccc9266d87ae3808eb578c06",
+    "byteSize": 150320,
+    "durationMs": 2970,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-12": {
+    "sourceDigest": "05dc06b69ce2e9741ab2d4ece16d449c1f901a9e1a7c2637291df6ef79549bb4",
+    "sha256": "97421b7a993f389fa43584ff9bdecc650f4f7f75d8a333de8f23d153719f0042",
+    "byteSize": 323600,
+    "durationMs": 6580,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-13": {
+    "sourceDigest": "6dd7259c3b26e30b6284341f17b14553cd8475eab5690648951d4ce61ad1a336",
+    "sha256": "1ee454b082e5e646fae6b637a8b52e27caff1690dfcba80e801f6f8fdbf740f9",
+    "byteSize": 221840,
+    "durationMs": 4460,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-14": {
+    "sourceDigest": "999ddbe193057e5fd84ec76f1df2b904b4aa1d65215b5a117aff7218906f31ce",
+    "sha256": "250246078461cf8cf64d12217ba3d04d49856acf2a11a80188548bb2e9bf7be8",
+    "byteSize": 163280,
+    "durationMs": 3240,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-15": {
+    "sourceDigest": "964f6ac50e6fea617290020fcb741f9ec21fd5d0a5102be295494cf112469a88",
+    "sha256": "1f965b1f20a8d6312586c37b54c20fd3df51bbe01be3534db5fc1b0a530c6251",
+    "byteSize": 293360,
+    "durationMs": 5950,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-16": {
+    "sourceDigest": "ddedea1048f9bad38d285b6b6171aa59417b225b70622cb81f1c219f9fa16874",
+    "sha256": "f79e2ca19a33fba66470fdbe79370aa9f4609bb63b47146eacc647dbd516e0b9",
+    "byteSize": 344240,
+    "durationMs": 7010,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-17": {
+    "sourceDigest": "ae3c7dcd8257f9b24e0d451a0fcc3e5656a5fb729d60d98b6638601861dc79f1",
+    "sha256": "4619d6b2ee5671f39aed3eebe0ad0879655009d2fee8d2dea69bda8eeeeb6104",
+    "byteSize": 368720,
+    "durationMs": 7520,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-18": {
+    "sourceDigest": "3cb24259a9127fda7a6f45bd1d6ac639d1e11edb9165824f32f8146f3a13be19",
+    "sha256": "c91591abf47bfa6d1888574463613a14754c89ac544dc035d158700c85b49f27",
+    "byteSize": 324080,
+    "durationMs": 6590,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-19": {
+    "sourceDigest": "a23d79dbaa17e47e6b34f7e5f0f0e09222bb463853515be3aa8f7ec3105391c8",
+    "sha256": "ada898efffc4664a2a8736a173964a4130db240b75550ceac9743f64039a1ac2",
+    "byteSize": 435440,
+    "durationMs": 8910,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U2-C2-20": {
+    "sourceDigest": "16a6a2ea8f1f8c619cf434a14ab97c29b4e3ebaf69039a4b82ffebae3ee43962",
+    "sha256": "e534124181fed04c8960c38f64ac026086c8a71f49cf8ce868f86ccf5e3c9524",
+    "byteSize": 385040,
+    "durationMs": 7860,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-01": {
+    "sourceDigest": "1eec7cb7b09e4aedc4ba19be351d3c773d5a7327b45fd0860e1dd4829f5a49ac",
+    "sha256": "2c1b3e9493337955b9b8925b5ad016ea2996c6b3708640d00052e28a3081e06e",
+    "byteSize": 191120,
+    "durationMs": 3820,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-02": {
+    "sourceDigest": "d66e964441d34b9f1bcc9517cfcbd8a5e31c9d8d2271b07e3eed872ecb3085b4",
+    "sha256": "639072d260a2252d2a81771db4f360f11a341f2286ea496900952c690ed50472",
+    "byteSize": 192080,
+    "durationMs": 3840,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-03": {
+    "sourceDigest": "baf28a6e7ec0fd1738662ed30025a097ff844f3b9885e275a8c57f6dbdfd4253",
+    "sha256": "9c8649cc61fefbbd472614e06b22c1ed89ad39cc96b9cda0776397b2350e7608",
+    "byteSize": 190640,
+    "durationMs": 3810,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-04": {
+    "sourceDigest": "ae74e3431594f8245e7f6a5a5b51b3af74921ef7beaeeec5fb1074e82442c439",
+    "sha256": "abe95950a374e3cd24d2f6352f4e85756674b8d03ec58ac0de9e2e794c43a79d",
+    "byteSize": 185840,
+    "durationMs": 3710,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-05": {
+    "sourceDigest": "2a1753a976735c853660ad9894db429a58d6049646ebd076be1dfddc2a6845ec",
+    "sha256": "82ea7dc22920581d9dce832545ccaf12afb938c89cf4b88356c947bc9f25d700",
+    "byteSize": 162320,
+    "durationMs": 3220,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-06": {
+    "sourceDigest": "6621ebc105c275db9025b23a8e53d23880e8f1078b316b271dd498051a002bf7",
+    "sha256": "6e65d7efcd683e36a0354dab2c16f3c39b1639078bc59e3c066bf5436c6ecf8b",
+    "byteSize": 226640,
+    "durationMs": 4560,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-07": {
+    "sourceDigest": "c57ee414ea926d1bc004b4bc0d1c3ede2f641a43a4b4812ef5770f2e5df6760e",
+    "sha256": "591daaba972ed198c85a5324cc2345da46afe5d815d5dd3094ba0a280a66346d",
+    "byteSize": 195440,
+    "durationMs": 3910,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-08": {
+    "sourceDigest": "7cdbb2c7b3108c0fe076edf092b0f2d16ea98a5122e5d4e38392c1c2f370254c",
+    "sha256": "a1c2460b89d097cf4f07be02094dcb13f311a1bfd336b5ef8b474bcb036923a8",
+    "byteSize": 189200,
+    "durationMs": 3780,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-09": {
+    "sourceDigest": "ea274e4ee8b70ad08343c463b85501d2d55f6c3095bb83a09e2798f1649f12c2",
+    "sha256": "4dc3a4551bff8c89d893dfc965ba681b939cfe37d7bb1b5aa17b49e96e12fa39",
+    "byteSize": 218960,
+    "durationMs": 4400,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-10": {
+    "sourceDigest": "e5050de07eb5e0337f2284defad57b9c7350d119e37bea20ab3c7a29786beef8",
+    "sha256": "7a792d1315320964c30d3fd5c256ad77b5dbb69934c1cda465f40bea975cc860",
+    "byteSize": 158480,
+    "durationMs": 3140,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-11": {
+    "sourceDigest": "a9c824869a10c6656447877b9cf3c11c5b982c5832697ed897874c89c889f919",
+    "sha256": "681878a55aaf280e4f38921bc3b7ff3a4ddac6ffb2ae3fd8462d623ff4f4f8ba",
+    "byteSize": 262640,
+    "durationMs": 5310,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-12": {
+    "sourceDigest": "2dba5945c56bca94571f1bae770549b92714fa1d5eda5aa305b64fb2485f4d21",
+    "sha256": "1b77eb92774c1b9a7d0a78f8b6195fafff1226467c2467521ce09ff82bf3c338",
+    "byteSize": 165680,
+    "durationMs": 3290,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-13": {
+    "sourceDigest": "96eeb856f56df777fbb3a2daef856acbc69133e24b7b6c01b708f01183d73af3",
+    "sha256": "1f2279dd258989301dc68b31ee2e4aacc694d54113906bb4f8c5a1e1835a8565",
+    "byteSize": 320720,
+    "durationMs": 6520,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-14": {
+    "sourceDigest": "b0e0d0a0312ca47d194d64d5486915b2e6242fd567c023a3521e716a3cfe9810",
+    "sha256": "d36abc977476916423537424fc2bf4a501e9184d69b9856fb003ace41043b7a5",
+    "byteSize": 295760,
+    "durationMs": 6000,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-15": {
+    "sourceDigest": "afbef21b2f6f3d03ec1c2575b7ec7fa72be0d75a77ec2d059d46ddd06327eb04",
+    "sha256": "f702d6c52f433af8388b632cf32e15a3b23940bbb63102383fb284bce2ed1a03",
+    "byteSize": 290000,
+    "durationMs": 5880,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-16": {
+    "sourceDigest": "e96766386ddcaaea0aa079eb1486b0f707dd2bb6f97958c909f17cf578950e00",
+    "sha256": "e2fb42f79259ca58d8baa792075449b280a48656056479f14927f7363ca71c4d",
+    "byteSize": 435920,
+    "durationMs": 8920,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-17": {
+    "sourceDigest": "f376ec04478dce39c05ae26443d5774c739796dcd46f24916ee5b87cfc7163b5",
+    "sha256": "e7f59f5898a8e1f6feae76d90dba74369cfcd29dc27c1fbfee0163de9e5cad5b",
+    "byteSize": 429680,
+    "durationMs": 8790,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-18": {
+    "sourceDigest": "16344b2ad96316323d6d3d4b78d9bc4484a82cded1630ebedb37439e1c923bd3",
+    "sha256": "e147241f4e69d12df0dfb4305c30981b6954dfd4a17252a8e287a26025d70ff8",
+    "byteSize": 381680,
+    "durationMs": 7790,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-19": {
+    "sourceDigest": "89c3e981b0e46b148d206119f9ba6902f93234ecc74f299088a763391e1a68ac",
+    "sha256": "1d3275ff04e7cefd55b4b06d7040d906bd6b1bbce7514e13eddba27bd00173e7",
+    "byteSize": 381680,
+    "durationMs": 7790,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C1-20": {
+    "sourceDigest": "f0e97dfd7f54e969fe9cc7726496cfa7bafa74e7fa4b718ac9aadbfd732fe457",
+    "sha256": "af3f0443577de1b55e24a75c8fb4cb12b17b1b4eb9293b27a52ba4856282d38d",
+    "byteSize": 343280,
+    "durationMs": 6990,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-01": {
+    "sourceDigest": "e7f766eb5795866001cde2398c5a269beccabecd4232c29c9756da1fbc206d8b",
+    "sha256": "7e10852d8dd2ace641d66528a465fe6cd1b8c1355dd9465f9adf0a410b703d32",
+    "byteSize": 202640,
+    "durationMs": 4060,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-02": {
+    "sourceDigest": "e030abc782ce96d6f4f61a1db8c3c3db0297993cfd46202e4fb67d32718b25a0",
+    "sha256": "15f25064604c37c8bff25497e536c73a362665caf548105efb250802c6342415",
+    "byteSize": 123440,
+    "durationMs": 2410,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-03": {
+    "sourceDigest": "78709b633877ab6e3a10bc0fdcaa3347845b71a9b52d87fb7f134221bf1f91dd",
+    "sha256": "f4839ddb89ed0569570bf6925e7becb7f7b86dc1a09ec4476ca5fa226f3773d9",
+    "byteSize": 258800,
+    "durationMs": 5230,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-04": {
+    "sourceDigest": "930c4239ba94fab4921b67f80c37b5d81377011c48f4a72d76caa43a385a3e9d",
+    "sha256": "b2ae2191842e8938db172ca28939773a19b9e843427f00af17045a9d447dd1a2",
+    "byteSize": 209840,
+    "durationMs": 4210,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-05": {
+    "sourceDigest": "81f7e3405b5a5a3abcfa835def3de9859c4e459759bb64a2bb2a80317910c17b",
+    "sha256": "ec4213516318300efa7959e96a2db08bdf7db35e7ec03bc903641ab2a5a643f8",
+    "byteSize": 347600,
+    "durationMs": 7080,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-06": {
+    "sourceDigest": "d1d0fb82f7917e31f29a524e006c15b4c80324744fc91c56c9dc9cac8a1972c5",
+    "sha256": "77ffe4776b4022460ac25a8b8893977f6261848d0820e6ba63a84f5c17f58b64",
+    "byteSize": 155120,
+    "durationMs": 3070,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-07": {
+    "sourceDigest": "05f1703a2ebca010edb6f0da37f7c7e209f38d8806b587b09e8d8d486e001a1e",
+    "sha256": "22394a4d820650ee50ebccdb6999343841a7e866ae3b19008a07564c32046640",
+    "byteSize": 213680,
+    "durationMs": 4290,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-08": {
+    "sourceDigest": "5a5b156a564881cf790108d26995f3f4479a435c5716abebd9e7d90d1aa53af9",
+    "sha256": "58efb2c54c05ce2c9d64ef7e5f3842978bafd40bdf87749c3b7793ebaa56f320",
+    "byteSize": 250160,
+    "durationMs": 5050,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-09": {
+    "sourceDigest": "43662f1f985147878d3e27a20c282f6c382170ac92486e04ce87079fa2430891",
+    "sha256": "4e206275cb51ad8274d6b909ff2c7b69022e8103d938dd72fae2ed1a14759612",
+    "byteSize": 159440,
+    "durationMs": 3160,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-10": {
+    "sourceDigest": "dfb3dd5cb98994167f1499cfc9293f9d3c0993c50b8f96205232f4e23754ba3f",
+    "sha256": "a1aadbf195a519685c39a39d5aad7e54b1fb80b1705d7dd7695299140157ff90",
+    "byteSize": 220400,
+    "durationMs": 4430,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-11": {
+    "sourceDigest": "9cdf900bff12a52ac324a90b223b2b2358e7a55cee75cbdf9f2fc599ae5a0e1b",
+    "sha256": "e239d95012cbdc86ad48fce43c236fa1e1cfa836932412a8b685a9599102e66f",
+    "byteSize": 301040,
+    "durationMs": 6110,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-12": {
+    "sourceDigest": "9ec01b3a4d78d5d330ad6ceb855d5c880ef5681b57400a5301453c2f22d979b8",
+    "sha256": "e40a6fa1517ea12504b57ac9b6cf589405678efe3276a31e33313e110e32a1c8",
+    "byteSize": 244400,
+    "durationMs": 4930,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-13": {
+    "sourceDigest": "eecd097d6e8890156076653b76881c166d38888ca75ecfe87b7dc80792c6dcd8",
+    "sha256": "88d7913c2c90888e4bf861edb806823a9bfcef7ac7d5ec75f5552076fcf20e86",
+    "byteSize": 248240,
+    "durationMs": 5010,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-14": {
+    "sourceDigest": "14629177ef2af98555a7aeb92dcb10a89055d11eed7d5bea25ff480c36b85736",
+    "sha256": "007a3b31f2dea7dc3fab16147aca9d893195f4edf45e6c1b7bee0aaa32125847",
+    "byteSize": 254000,
+    "durationMs": 5130,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-15": {
+    "sourceDigest": "111ba945a2770b785f27d03068cde381b0837e9282df5a6e4d360248ca898c30",
+    "sha256": "7408a093b07b3b29979330dc5e7f8b9d9e3f27997a1dadc70336a7c5329d4264",
+    "byteSize": 253040,
+    "durationMs": 5110,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-16": {
+    "sourceDigest": "28ef1fc29145406d32702abe1207392b8256060ca2b4761a9b6a199b5099e416",
+    "sha256": "bd2de0119db76b1333cf1cc8a5756dbdb99d7b75c18778cea74e4013960dc930",
+    "byteSize": 488720,
+    "durationMs": 10020,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-17": {
+    "sourceDigest": "0a1381af960b7791732848420f745bf2162a732825ede84b63298647686a75f4",
+    "sha256": "306b6bdd6f3b1305e1e50c38e6983f81d774dd873a194cb7d20599c2b1208e3e",
+    "byteSize": 388400,
+    "durationMs": 7930,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-18": {
+    "sourceDigest": "fab69feee19b10d3b7d1712605cf77025a5e195f628f0a18fdd2534975a96293",
+    "sha256": "6658000d8ed91d74707d9d2082c4480b7911885e4e4e6eeb3f62efd6d390af10",
+    "byteSize": 447920,
+    "durationMs": 9170,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-19": {
+    "sourceDigest": "5aa33b2a0defa6bb83f20aa373c86831cb7d9c0b3e4b2014e205b85044fe448a",
+    "sha256": "d953af01dc0d9a68de844ddf47b192924fae2badc09fb165affd137981f0175e",
+    "byteSize": 422480,
+    "durationMs": 8640,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  },
+  "U5-C2-20": {
+    "sourceDigest": "bf5b96a0f864e2bf575fb8d17e73f968944f4926e0ae589f14d0a9c453020686",
+    "sha256": "bb3e44555fb03975d4841e4913b5d6e214dd495ea69363f94e445617ec45cb94",
+    "byteSize": 378320,
+    "durationMs": 7720,
+    "model": "gemini-3.8-flash-lite-tts",
+    "voice": "Kore"
+  }
+}

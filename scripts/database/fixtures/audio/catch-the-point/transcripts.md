@@ -1,0 +1,82 @@
+# Audio transcripts
+
+- `U2-C1-01.wav`: Sarah prefers a heavy meal with strong, spicy flavours.
+- `U2-C1-02.wav`: Sarah has lactose intolerance rather than a milk allergy.
+- `U2-C1-03.wav`: The kitchen confirmed that replacing mashed potatoes with steamed rice would cost extra.
+- `U2-C1-04.wav`: Sarah chose the regular portion of vegetables after hearing the extra charge.
+- `U2-C1-05.wav`: Sarah wanted the starter and main course served together.
+- `U2-C1-06.wav`: What two kinds of food does Sarah usually enjoy?
+- `U2-C1-07.wav`: Why did Sarah decide against the Balinese Grilled Fish?
+- `U2-C1-08.wav`: Why did the waiter recommend Garden Salad instead of Pumpkin Soup?
+- `U2-C1-09.wav`: What was Sarah’s final beverage order, including its temperature?
+- `U2-C1-10.wav`: What additional instruction did Sarah give about the vegetables during the order recap?
+- `U2-C1-11.wav`: Sarah’s main-course budget was approximately IDR ________.
+- `U2-C1-12.wav`: The Grilled Chicken cost IDR ________.
+- `U2-C1-13.wav`: The kitchen confirmed that extra vegetables cost IDR ________.
+- `U2-C1-14.wav`: Sarah requested the lemon dressing to be served on the ________.
+- `U2-C1-15.wav`: Sarah initially ordered unsweetened iced tea with ________ ice.
+- `U2-C1-16.wav`: If you were the waiter and Sarah asked whether the chicken marinade contained chilli, but you were unsure, what would you say or do?
+- `U2-C1-17.wav`: If you were the waiter and Sarah wanted extra vegetables while keeping her main course around IDR 100,000, how would you explain her options?
+- `U2-C1-18.wav`: If you were the waiter and Sarah changed her drink after you recorded iced tea, how would you update the order?
+- `U2-C1-19.wav`: If you were the waiter and Sarah asked for butter-free vegetables only after you repeated the order, how would you respond?
+- `U2-C1-20.wav`: If you were the waiter, give a final spoken order confirmation for Sarah, including her dietary requests and serving sequence.
+- `U2-C2-01.wav`: Michael can eat finfish but has a severe allergy to crustaceans.
+- `U2-C2-02.wav`: The chef confirmed that the Balinese Grilled Fish spice mixture contained no shrimp paste.
+- `U2-C2-03.wav`: Michael’s partner avoids both dairy products and eggs.
+- `U2-C2-04.wav`: The waiter guaranteed that a separately cleaned pan would eliminate all cross-contact risk.
+- `U2-C2-05.wav`: Pumpkin Soup remained part of the final confirmed order.
+- `U2-C2-06.wav`: Which three crustaceans did Michael say he needed to avoid?
+- `U2-C2-07.wav`: What two reasons made the Balinese Grilled Fish unsuitable for Michael?
+- `U2-C2-08.wav`: Why did Michael and his partner need to leave in about forty minutes?
+- `U2-C2-09.wav`: What changes did Michael request for his partner’s Mushroom Pasta?
+- `U2-C2-10.wav`: What were the final beverage choices, including special instructions?
+- `U2-C2-11.wav`: The chef confirmed that today’s fish was ________.
+- `U2-C2-12.wav`: The chicken was to be prepared in a separately cleaned ________ rather than on the shared grill.
+- `U2-C2-13.wav`: The estimated preparation time for both main courses was ________ minutes.
+- `U2-C2-14.wav`: The additional mushrooms cost IDR ________.
+- `U2-C2-15.wav`: Michael requested steamed rice instead of ________ and no extra sauce.
+- `U2-C2-16.wav`: If you were the waiter and Michael asked whether removing shrimp paste from the fish would make it safe, how would you respond?
+- `U2-C2-17.wav`: If you were the waiter and Michael asked you to guarantee that the chicken was completely free from allergens, what would you say?
+- `U2-C2-18.wav`: If you were the waiter and the guest asked for vegetarian pasta, what would you verify before confirming the order?
+- `U2-C2-19.wav`: If you were the waiter and the kitchen could not meet the estimated 20–25-minute preparation time, how would you handle the guest’s forty-minute deadline?
+- `U2-C2-20.wav`: If you were the waiter, summarise the final order after the soup was cancelled and explain how you would communicate the allergy to the kitchen.
+- `U5-C1-01.wav`: Michael received Pan-Seared Salmon instead of his original order.
+- `U5-C1-02.wav`: Michael had already waited for fifteen minutes when he complained.
+- `U5-C1-03.wav`: Michael accepted the Garden Salad as his final main course.
+- `U5-C1-04.wav`: The waiter guaranteed an exact serving time for the replacement.
+- `U5-C1-05.wav`: The complimentary beverage required supervisor approval.
+- `U5-C1-06.wav`: What was Michael’s original order, including his requested side dish?
+- `U5-C1-07.wav`: Why did Michael reject the offer of freshly prepared Grilled Chicken?
+- `U5-C1-08.wav`: Why did Michael prefer something more substantial than a salad?
+- `U5-C1-09.wav`: What was the final replacement dish and how did Michael want it prepared?
+- `U5-C1-10.wav`: Which two food items were removed from the bill?
+- `U5-C1-11.wav`: The chef estimated that the Mushroom Pasta would take approximately ______ minutes.
+- `U5-C1-12.wav`: The price of the Mushroom Pasta was IDR ______.
+- `U5-C1-13.wav`: Michael requested complimentary iced tea without ______ and with very little ice.
+- `U5-C1-14.wav`: Michael asked the waiter to prepare the ______ in advance so he could leave promptly.
+- `U5-C1-15.wav`: After the replacement arrived, Michael said that the pasta was quite good and arrived ______ than expected.
+- `U5-C1-16.wav`: If you were the waiter and Michael said, “This is not what I ordered,” how would you acknowledge the mistake and clarify his original order? Give your spoken response.
+- `U5-C1-17.wav`: If you were the waiter and the kitchen reported a new 20-minute delay for the pasta, what would you say to Michael and what action would you take?
+- `U5-C1-18.wav`: If you were the waiter and Michael demanded a free main course before you had received approval, how would you respond?
+- `U5-C1-19.wav`: If you were the waiter and the kitchen could not confirm that the pasta was non-spicy, how would you handle Michael’s dietary request?
+- `U5-C1-20.wav`: If you were the waiter and the replacement meal had just been served, what would you say to check whether the complaint had been resolved?
+- `U5-C2-01.wav`: Elizabeth and her husband were celebrating their wedding anniversary.
+- `U5-C2-02.wav`: The couple’s beverages never arrived.
+- `U5-C2-03.wav`: Elizabeth wanted the two replacement main courses served at different times.
+- `U5-C2-04.wav`: The supervisor approved a 50% discount on the entire bill.
+- `U5-C2-05.wav`: The waiter kept the dessert order pending until Elizabeth’s husband confirmed his decision after consultation.
+- `U5-C2-06.wav`: What four service problems did Elizabeth report?
+- `U5-C2-07.wav`: Why did Elizabeth initially reject the offer of replacement dishes?
+- `U5-C2-08.wav`: What two modifications did Elizabeth request for her husband’s Mushroom Pasta?
+- `U5-C2-09.wav`: Which two nuts was Elizabeth’s husband allergic to?
+- `U5-C2-10.wav`: Why did the waiter advise against the complimentary chocolate cake?
+- `U5-C2-11.wav`: The couple’s replacement main courses were estimated to be served together in ______ minutes.
+- `U5-C2-12.wav`: Elizabeth asked to speak directly with the ______ after requesting compensation.
+- `U5-C2-13.wav`: The authorized discount applied to the final food ______, not the entire bill.
+- `U5-C2-14.wav`: The complimentary anniversary dessert finally accepted was a fresh ______.
+- `U5-C2-15.wav`: After tasting her replacement dish, Elizabeth reported that the salmon was ______.
+- `U5-C2-16.wav`: If you were the waiter and Elizabeth complained about four service failures at once, how would you summarize her concerns and show empathy? Give your spoken response.
+- `U5-C2-17.wav`: If you were the waiter and Elizabeth insisted on a 50% discount that you were not authorized to approve, what would you say?
+- `U5-C2-18.wav`: If you were the waiter and the kitchen could not verify whether the fruit platter had been exposed to walnuts or almonds, what would you do before serving dessert?
+- `U5-C2-19.wav`: If you were the waiter and the salmon was ready but the pasta needed another ten minutes, how would you respect the couple’s request to eat together?
+- `U5-C2-20.wav`: If you were the waiter and Elizabeth requested a supervisor without wanting to repeat her complaint, how would you arrange the handover?

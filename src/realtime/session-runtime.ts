@@ -1,3 +1,4 @@
+import { LiveTranscript } from './live-transcript';
 import type { RawData, WebSocket } from 'ws';
 import type {
   AudioFormat,
@@ -172,6 +173,7 @@ export class ConversationSessionRuntime {
   private superseded = false;
   private terminalized = false;
   private activeGuestTurnIndex: number | null = null;
+  private readonly transcript = new LiveTranscript();
   private activeGuestGeneration: bigint = 0n;
   private closePromise: Promise<void> | null = null;
   private readonly closeComplete = Promise.withResolvers<void>();
@@ -794,11 +796,13 @@ export class ConversationSessionRuntime {
       this.timeline.push({
         turnNo: this.timeline.length + 1,
         speaker: 'guest',
-        text: '',
+        text: this.transcript.startGuestTurn(),
         startedAtMs: nowOffset,
         endedAtMs: nowOffset,
         playbackGeneration: genStr,
       }) - 1;
+    // The guest answering means the student finished speaking.
+    if (this.transcript.studentTurnOpen) this.closeStudentAudioSegment();
 
     this.sendEvent({
       type: 'playback_start',
@@ -847,6 +851,7 @@ export class ConversationSessionRuntime {
         entry.endedAtMs = Date.now() - this.sessionOpenedAtMs;
       }
     }
+    this.transcript.closeStudentTurn();
     this.guestTurnActive = false;
     this.completedGuestTurnCount += 1;
     this.completedTurnPlayback =
@@ -896,7 +901,14 @@ export class ConversationSessionRuntime {
     this.maybeCompleteObjectives();
   }
 
+  private closeStudentAudioSegment(): void {
+    if (!this.segmentHasAudio || !this.transcript.takeAudioSegment()) return;
+    this.currentAudioSegmentNo += 1;
+    this.segmentHasAudio = false;
+  }
+
   private markGuestTurnInterrupted(): void {
+    this.transcript.closeStudentTurn();
     if (this.activeGuestTurnIndex !== null) {
       const entry = this.timeline[this.activeGuestTurnIndex];
       if (entry) {
@@ -908,29 +920,27 @@ export class ConversationSessionRuntime {
 
   private handleLiveInputTranscript(text: string, final: boolean): void {
     const nowOffset = Date.now() - this.sessionOpenedAtMs;
-    if (final) {
-      this.timeline.push({
-        turnNo: this.timeline.length + 1,
-        speaker: 'student',
-        text,
-        startedAtMs: this.segmentHasAudio ? this.segmentStartedAtMs : nowOffset,
-        endedAtMs: nowOffset,
+    const opened = this.transcript.addStudent(this.timeline, text, final, {
+      startedAtMs: this.segmentHasAudio ? this.segmentStartedAtMs : nowOffset,
+      nowMs: nowOffset,
+      guestIndex: this.guestTurnActive ? this.activeGuestTurnIndex : null,
+    });
+    if (opened && this.guestTurnActive && this.activeGuestTurnIndex !== null) {
+      this.activeGuestTurnIndex += 1;
+    }
+    // A final fragment, or one arriving after the guest began to answer, ends
+    // the utterance; otherwise the segment closes when the guest turn starts.
+    if (final || this.guestTurnActive) this.closeStudentAudioSegment();
+    if (opened && this.context) {
+      void updateConversationRuntime(this.options.db, {
+        sessionId: this.context.sessionId,
+        studentTurnDelta: 1,
+      }).catch((err) => {
+        this.logger.warn(
+          { err: err instanceof Error ? err.message : 'unknown' },
+          'Failed to record student turn count',
+        );
       });
-      if (this.segmentHasAudio) {
-        this.currentAudioSegmentNo += 1;
-        this.segmentHasAudio = false;
-      }
-      if (this.context) {
-        void updateConversationRuntime(this.options.db, {
-          sessionId: this.context.sessionId,
-          studentTurnDelta: 1,
-        }).catch((err) => {
-          this.logger.warn(
-            { err: err instanceof Error ? err.message : 'unknown' },
-            'Failed to record student turn count',
-          );
-        });
-      }
     }
 
     if (this.options.enableTranscriptDelta) {
@@ -943,12 +953,14 @@ export class ConversationSessionRuntime {
   }
 
   private handleLiveOutputTranscript(text: string, final: boolean): void {
-    if (final && this.activeGuestTurnIndex !== null) {
-      const entry = this.timeline[this.activeGuestTurnIndex];
-      if (entry) {
-        entry.text = entry.text ? `${entry.text} ${text}` : text;
-      }
-    }
+    this.transcript.addGuest(
+      this.activeGuestTurnIndex === null
+        ? null
+        : this.timeline[this.activeGuestTurnIndex],
+      text,
+      final,
+      this.guestTurnActive,
+    );
 
     if (this.options.enableTranscriptDelta) {
       this.sendEvent({
