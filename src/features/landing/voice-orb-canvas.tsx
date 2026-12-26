@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
   AdditiveBlending,
   BufferGeometry,
@@ -368,6 +368,33 @@ function VoiceOrbRig({ directorRef, quality, onReady }: VoiceOrbSceneProps) {
   );
 }
 
+const FRAME_INTERVAL_MS = 1000 / 30;
+
+/**
+ * Drives the demand frameloop at 30 fps regardless of the display refresh rate.
+ * A decorative orb does not justify rendering at 60 or 120 fps.
+ */
+function FrameLimiter({ paused }: { paused: boolean }) {
+  const invalidate = useThree((state) => state.invalidate);
+
+  React.useEffect(() => {
+    if (paused) return;
+    let frame = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      // 1 ms tolerance so vsync jitter does not drop a 60 Hz display to 20 fps.
+      if (now - last < FRAME_INTERVAL_MS - 1) return;
+      last = now;
+      invalidate();
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [paused, invalidate]);
+
+  return null;
+}
+
 export interface VoiceOrbCanvasProps {
   directorRef: React.RefObject<OrbDirectorState>;
   quality: QualityProfile;
@@ -394,12 +421,11 @@ export default function VoiceOrbCanvas({
   return (
     <Canvas
       dpr={[1, quality.maxDpr]}
-      frameloop={paused ? 'demand' : 'always'}
+      frameloop="demand"
       camera={{ position: [0, 0, 4.35], fov: 40, near: 0.1, far: 30 }}
       gl={{
         alpha: true,
         antialias: false,
-        powerPreference: 'high-performance',
       }}
       onCreated={({ gl }) => {
         const canvas = gl.domElement;
@@ -414,6 +440,7 @@ export default function VoiceOrbCanvas({
       }}
       style={{ pointerEvents: 'none' }}
     >
+      <FrameLimiter paused={paused} />
       <VoiceOrbRig
         key={`${quality.particleCount}-${quality.coreSegments}`}
         directorRef={directorRef}
