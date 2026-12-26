@@ -456,6 +456,69 @@ describe('Run 5 H2 - conversation resilience gateway', () => {
     }
   });
 
+  test('counts student turns when transcription is never flagged final', async () => {
+    const fixture = await createPublishedConversationFixture(sql, {
+      synthetic: true,
+      initiator: 'student',
+    });
+    // Gemini Live streams fragments without a `finished` flag.
+    const mock = new MockLiveAdapter({ framesPerStudentTurn: 1 });
+    const liveAdapter: typeof mock = Object.create(mock);
+    liveAdapter.connect = (config, callbacks) =>
+      mock.connect(config, {
+        ...callbacks,
+        onInputTranscript: (text) => {
+          callbacks.onInputTranscript(text.slice(0, 5), false);
+          callbacks.onInputTranscript(text.slice(5), false);
+        },
+        onOutputTranscript: (text) => callbacks.onOutputTranscript(text, false),
+      });
+    const evidenceStore = new MemoryEvidenceStore();
+    const gateway = await gatewayMod.createConversationGateway({
+      db: authDb.getAuthDb(),
+      ticketStore: ticketService.getTicketStore(),
+      evidenceStore,
+      liveAdapter,
+    });
+    try {
+      const { sessionSlug, ticket } = await createSessionAndTicket(
+        fixture.unitSlug,
+        fixture.scenarioSlug,
+      );
+      const client = new TestWsClient(openWs(gateway.port, sessionSlug));
+      await client.waitOpen();
+      client.sendHello(ticket.ticket);
+      const ready = await client.waitForEvent((e) => e.type === 'ready');
+      if (ready.type !== 'ready') throw new Error('Expected ready');
+      client.sendAudio(1n);
+      await client.waitForBinaryCount(1);
+      await Bun.sleep(100);
+      client.sendControl(
+        'finish',
+        { expectedStateRevision: ready.payload.stateRevision },
+        '3',
+      );
+      await client.waitForEvent((e) => e.type === 'terminal');
+      const [row] = await sql`
+        SELECT c.session_id AS "sessionId",
+               c.student_turn_count AS "turns"
+        FROM app.conversation_sessions c
+        JOIN app.practice_sessions p ON p.id = c.session_id
+        WHERE p.slug = ${sessionSlug}
+      `;
+      expect(row.turns).toBe(1);
+      const evidence = await evidenceStore.loadSessionEvidence(row.sessionId);
+      expect(evidence?.timeline.map((entry) => entry.speaker)).toEqual([
+        'student',
+        'guest',
+      ]);
+      expect(evidence?.timeline[0]?.text).toContain('SYNTHETIC STUDENT TURN 1');
+      expect(evidence?.timeline[1]?.text).not.toBe('');
+    } finally {
+      await gateway.close();
+    }
+  });
+
   test('P13-A18: repeated session creation idempotency key replays same session', async () => {
     const fixture = await createPublishedConversationFixture(sql, {
       synthetic: true,

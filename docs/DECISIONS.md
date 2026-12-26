@@ -1540,6 +1540,19 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **References:** [seed-staging-audio.ts](../scripts/database/seed-staging-audio.ts), [feature notes](feature/catch-the-point-seed-audio/post-execution.md).
 - **Supersedes / superseded by:** Narrows the draft-only statement for staging Catch the Point and Language Boost seeding.
 
+### ADR-122 — Build Meet the Guest Turns From Transcription Fragments (`INTERNAL`)
+
+- **Date / owner:** 2026-12-26; requested by the project owner.
+- **Context:** The runtime recorded a turn only for transcriptions flagged `finished`. Real sessions on staging ended with a student turn count of 0 and a withheld assessment, consistent with Gemini Live not sending that flag.
+- **Decision:**
+  1. A student turn opens with its first fragment and closes when the guest turn completes or is interrupted, or on a final flag.
+  2. Guest fragments are appended to the guest turn they belong to, including those that arrive before its audio.
+  3. The student audio segment closes once per student turn, so each utterance is assessed separately.
+- **Rationale / alternatives:** Waiting for a silence timer was rejected because it adds a threshold and can lose the last utterance.
+- **Consequences:** No database or API contract change. Speech transcribed after its guest turn completed may count as an extra turn. Sessions already assessed are not re-scored.
+- **References:** [live-transcript.ts](../src/realtime/live-transcript.ts), [session-runtime.ts](../src/realtime/session-runtime.ts).
+- **Supersedes / superseded by:** —
+
 ## 4. Future Decision Entry Template
 
 Use the next stable ADR ID; do not reuse or silently rewrite a superseded decision. Record dates and explicit approvals when known. Link the replacing record when a decision changes.
