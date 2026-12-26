@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import type { SQL } from 'bun';
 import {
   getPublishedScenario,
@@ -10,6 +11,11 @@ import {
   type DatabaseClient,
 } from '../../src/infrastructure/database/client';
 import { SEED_UNITS } from '../../scripts/database/seed-content';
+import { seedCatchThePointAudio } from '../../scripts/database/seed-question-audio';
+import { selectCategorizedQuestionPackage } from '../../src/features/activity/question-selection';
+import { loadQuestionPool } from '../../src/features/learning-content/question-eligibility';
+import { userProfiles, users } from '../../src/infrastructure/database/schema';
+import type { AssetStoragePort } from '../../src/infrastructure/storage/asset-storage';
 import {
   STAGING_QA_OPEN_POLICY_IDS,
   STAGING_QA_UNIT_SLUGS,
@@ -584,4 +590,118 @@ describe('staging internal-QA content initialization', () => {
       await sql`DELETE FROM app.learning_assets WHERE id = ${asset.id}`;
     }
   });
+});
+
+const reviewerId = Bun.randomUUIDv7();
+const objects = new Map<string, Uint8Array>();
+const storage = {
+  async putGeneratedObject(input: { objectKey: string; bytes: Uint8Array }) {
+    objects.set(input.objectKey, input.bytes);
+    return {
+      byteSize: input.bytes.byteLength,
+      sha256: createHash('sha256').update(input.bytes).digest('hex'),
+    };
+  },
+  async getStoredObject(objectKey: string) {
+    const bytes = objects.get(objectKey);
+    return bytes ? { bytes } : null;
+  },
+  async deleteObject(objectKey: string) {
+    objects.delete(objectKey);
+  },
+} as unknown as AssetStoragePort;
+
+describe('Catch the Point audio seeding', () => {
+  beforeAll(async () => {
+    await resetAndMigrate(sql);
+    const authUserId = `lecturer-${randomSuffix()}`;
+    const now = new Date();
+    await client.db.insert(users).values({
+      id: authUserId,
+      name: 'Seed Lecturer',
+      email: `${authUserId}@example.test`,
+      emailVerified: true,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await client.db.insert(userProfiles).values({
+      id: reviewerId,
+      authUserId,
+      slug: `usr-${crypto.randomUUID().replaceAll('-', '')}`,
+      role: 'lecturer',
+      status: 'active',
+    });
+    await seedStagingQaContent(client.db);
+  }, 60_000);
+
+  test('leaves an edited bank alone and publishes the others as reviewed', async () => {
+    await sql`
+      UPDATE app.activity_questions SET question_text = 'Edited by a Lecturer'
+      WHERE source_key = (
+        SELECT min(source_key) FROM app.activity_questions
+      )
+    `;
+    const report = await seedCatchThePointAudio({
+      db: client.db,
+      storage,
+      reviewerId,
+    });
+
+    expect(report.published).toHaveLength(3);
+    expect(report.attached).toBe(60);
+    expect(report.skipped.map((entry) => entry.reason)).toEqual([
+      'questions_edited',
+    ]);
+    const [assets] = await sql`
+      SELECT count(*)::int AS total, count(reviewed_at)::int AS reviewed
+      FROM app.learning_assets
+    `;
+    expect(assets).toEqual({ total: 60, reviewed: 60 });
+    const readiness = await evaluateStagingQaContentReadiness(client.db);
+    expect(readiness.ready).toBe(true);
+    expect(
+      readiness.matrix
+        .filter((row) => row.activityType === 'activity')
+        .filter((row) => row.qaReadiness.runnable),
+    ).toHaveLength(3);
+  }, 60_000);
+
+  test('selects a five-question package from every published bank', async () => {
+    const banks = await sql`
+      SELECT scenario_id AS "scenarioId",
+             published_version_id AS "versionId"
+      FROM app.activity_configurations
+      WHERE activity_type = 'activity' AND published_version_id IS NOT NULL
+    `;
+    expect(banks).toHaveLength(3);
+    for (const bank of banks) {
+      const pool = await loadQuestionPool(client.db, bank.versionId);
+      const selection = await client.db.transaction((tx) =>
+        selectCategorizedQuestionPackage(tx, {
+          studentId: reviewerId,
+          scenarioId: bank.scenarioId,
+          pool,
+        }),
+      );
+      expect(selection).toMatchObject({ ok: true });
+    }
+  }, 60_000);
+
+  test('does not duplicate or touch anything on a second run', async () => {
+    const report = await seedCatchThePointAudio({
+      db: client.db,
+      storage,
+      reviewerId,
+    });
+
+    expect(report.attached).toBe(0);
+    expect(report.published).toEqual([]);
+    expect(report.skipped.map((entry) => entry.reason).sort()).toEqual([
+      'already_published',
+      'already_published',
+      'already_published',
+      'questions_edited',
+    ]);
+    expect(objects.size).toBe(60);
+  }, 60_000);
 });
