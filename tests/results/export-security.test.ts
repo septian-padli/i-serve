@@ -446,7 +446,7 @@ describe('B10 synthetic-only export policy', () => {
     expect(narrowedRecord.record_id).toMatch(/^rec_[0-9a-f]{24}$/);
     expect(narrowedRecord.record_id).not.toBe(zeroSlug);
     expect(narrowedRecord.final_score).toBe('0');
-    expect(narrowedRecord.created_at).toBe('2026-12-10T10:00:00.000Z');
+    expect(narrowedRecord.created_at).toBe('2026-12-10T18:00:00.000+08:00');
 
     const byStudent = await exportCsv(`?studentSlug=${studentSlug}`);
     expect(byStudent.status).toBe(200);

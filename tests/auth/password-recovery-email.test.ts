@@ -65,7 +65,7 @@ describe('password reset email template', () => {
       'Jika Anda tidak meminta ini, abaikan email ini; kata sandi Anda tidak berubah.',
     );
     expect(text).toContain(RESET_URL);
-    expect(text).toContain('02-01-2026 03:04');
+    expect(text).toContain('02-01-2026 11:04 WITA');
   });
 
   test('HTML has both language sections, fuchsia CTAs, and no remote resources', () => {

@@ -11,7 +11,7 @@ import { useProtectedSession } from '@/features/application/protected-dashboard'
 import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
 import { keys } from '@/lib/query/keys';
 import {
-  formatUtcTimestamp,
+  formatZonedTimestamp,
   splitSyntheticTitle,
 } from '@/features/dashboard/dashboard-shared';
 import { m02Client } from '@/features/learning-content/api-client';
@@ -30,6 +30,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getLecturerCopy } from './copy';
+import { useTimeZone } from '@/lib/ui/time-zone-context';
 const UNITS_DEFAULT_SORT = { sort: 'updatedAt', direction: 'desc' as const };
 
 function unitDisplayContent(unit: UnitManagementDto) {
@@ -61,6 +62,7 @@ function renderMetricCount(count: number) {
 }
 
 export function UnitManagement() {
+  const timeZone = useTimeZone();
   const { profile, locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
 
@@ -235,7 +237,7 @@ export function UnitManagement() {
         cellClassName: 'whitespace-nowrap',
         cell: (unit) => (
           <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
-            {formatUtcTimestamp(unit.updatedAt, locale)}
+            {formatZonedTimestamp(unit.updatedAt, locale, timeZone)}
           </span>
         ),
       },
@@ -255,7 +257,13 @@ export function UnitManagement() {
         ),
       },
     ],
-    [copy.learning, locale, renderUnitStatus, copy.common.unavailableLabel],
+    [
+      copy.learning,
+      locale,
+      renderUnitStatus,
+      copy.common.unavailableLabel,
+      timeZone,
+    ],
   );
 
   const hasActiveFilters = urlState.hasActiveFilters;
@@ -332,7 +340,7 @@ export function UnitManagement() {
               {copy.learning.columns.updatedAt}
             </dt>
             <dd className="text-sm tabular-nums text-muted-foreground">
-              {formatUtcTimestamp(unit.updatedAt, locale)}
+              {formatZonedTimestamp(unit.updatedAt, locale, timeZone)}
             </dd>
           </div>
         </dl>

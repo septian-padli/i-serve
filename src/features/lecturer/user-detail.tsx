@@ -26,7 +26,7 @@ import { invalidateTargets } from '@/lib/query/invalidation';
 import { keys } from '@/lib/query/keys';
 import {
   ActivityTypeBadge,
-  formatUtcTimestamp,
+  formatZonedTimestamp,
   splitSyntheticTitle,
 } from '@/features/dashboard/dashboard-shared';
 import {
@@ -55,8 +55,10 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
+import { useTimeZone } from '@/lib/ui/time-zone-context';
 
 export function UserDetail({ userSlug }: { userSlug: string }) {
+  const timeZone = useTimeZone();
   const { profile, locale } = useProtectedSession();
   const queryClient = useQueryClient();
   const copy = getLecturerCopy(locale);
@@ -354,7 +356,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
       sortKey: 'createdAt',
       cell: (row) => (
         <span className="text-xs text-muted-foreground">
-          {formatUtcTimestamp(row.session.status.createdAt, locale)}
+          {formatZonedTimestamp(row.session.status.createdAt, locale, timeZone)}
         </span>
       ),
     },
@@ -405,7 +407,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
             {splitSyntheticTitle(row.session.unitTitle)}
           </p>
           <p className="text-xs text-muted-foreground">
-            {formatUtcTimestamp(s.createdAt, locale)}
+            {formatZonedTimestamp(s.createdAt, locale, timeZone)}
           </p>
         </div>
 
@@ -608,7 +610,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
                 {copy.userDetail.createdLabel}
               </dt>
               <dd className="mt-1.5 text-sm text-foreground">
-                {formatUtcTimestamp(user.createdAt, locale)}
+                {formatZonedTimestamp(user.createdAt, locale, timeZone)}
               </dd>
             </div>
             <div>
@@ -616,7 +618,7 @@ export function UserDetail({ userSlug }: { userSlug: string }) {
                 {copy.userDetail.updatedLabel}
               </dt>
               <dd className="mt-1.5 text-sm text-foreground">
-                {formatUtcTimestamp(user.updatedAt, locale)}
+                {formatZonedTimestamp(user.updatedAt, locale, timeZone)}
               </dd>
             </div>
           </dl>

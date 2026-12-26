@@ -4,6 +4,7 @@ import { getMailer } from '@/infrastructure/email';
 import { createLogger } from '@/infrastructure/observability/logger';
 import { findProfileByAuthUserId } from '@/features/identity/profile';
 import { buildPasswordResetEmail } from './email-template';
+import { DEFAULT_TIME_ZONE, toTimeZone, type TimeZone } from '@/lib/time-zone';
 
 const RESET_LINK_TTL_MS = 30 * 60 * 1000;
 const logger = createLogger({ name: 'password-recovery-mailer' });
@@ -34,9 +35,11 @@ async function deliverPasswordResetEmail(input: {
       '',
     );
     let locale: 'en' | 'id' = 'en';
+    let timeZone: TimeZone = DEFAULT_TIME_ZONE;
     try {
       const profile = await findProfileByAuthUserId(getAuthDb(), input.userId);
       locale = profile?.profile.preferredLocale === 'id' ? 'id' : 'en';
+      timeZone = toTimeZone(profile?.profile.preferredTimeZone);
     } catch {
       locale = 'en';
     }
@@ -49,6 +52,7 @@ async function deliverPasswordResetEmail(input: {
     const email = buildPasswordResetEmail({
       resetUrl,
       expiresAt: new Date(Date.now() + RESET_LINK_TTL_MS),
+      timeZone,
     });
 
     await getMailer().send({

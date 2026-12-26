@@ -61,6 +61,7 @@ import {
   formatStudentDateTime,
   interactionStatusBadgeKind,
 } from './student-helpers';
+import { useTimeZone } from '@/lib/ui/time-zone-context';
 
 const PAGE_LIMIT = 10;
 
@@ -223,6 +224,7 @@ export function HistoryList({
 }: {
   initialPage?: HistoryPage | null;
 }) {
+  const timeZone = useTimeZone();
   const { locale } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
   const uiCopy = getUiCopy(locale);
@@ -453,6 +455,7 @@ export function HistoryList({
         const absolute = formatStudentDateTime(
           row.summary.status.createdAt,
           locale,
+          timeZone,
         );
         const relative = formatRelativeTimestamp(
           row.summary.status.createdAt,
@@ -553,6 +556,7 @@ export function HistoryList({
     const absoluteDate = formatStudentDateTime(
       summary.status.createdAt,
       locale,
+      timeZone,
     );
     const relativeDate = formatRelativeTimestamp(
       summary.status.createdAt,

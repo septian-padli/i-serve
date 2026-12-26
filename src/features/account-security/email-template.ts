@@ -10,6 +10,7 @@ import {
   renderSupportingBlock,
 } from '@/infrastructure/email/template';
 import { EMAIL_THEME } from '@/infrastructure/email/theme';
+import type { TimeZone } from '@/lib/time-zone';
 
 export type SignInMethodChangeEvent =
   'google_connected' | 'google_disconnected' | 'password_added';
@@ -23,6 +24,7 @@ export interface SignInMethodChangeEmail {
 export interface SignInMethodChangeEmailParams {
   event: SignInMethodChangeEvent;
   occurredAt: Date;
+  timeZone?: TimeZone;
   settingsUrl: string;
 }
 
@@ -56,7 +58,7 @@ const ENGLISH: LocalizedContent = {
   body: 'This is a notification that a sign-in method on your i-serve account changed. If you made this change, no action is needed.',
   changeTitle: 'Sign-in method updated',
   changeBody: (timestamp) =>
-    `Your i-serve account sign-in methods were updated on ${timestamp} (UTC).`,
+    `Your i-serve account sign-in methods were updated on ${timestamp}.`,
   ctaLabel: 'Review sign-in methods',
   guidanceEyebrow: 'Security',
   guidanceTitle: 'Not you?',
@@ -70,7 +72,7 @@ const INDONESIAN: LocalizedContent = {
   body: 'Ini adalah pemberitahuan bahwa metode masuk pada akun i-serve Anda berubah. Jika Anda yang melakukan perubahan ini, tidak ada tindakan yang diperlukan.',
   changeTitle: 'Metode masuk diperbarui',
   changeBody: (timestamp) =>
-    `Metode masuk akun i-serve Anda diperbarui pada ${timestamp} (UTC).`,
+    `Metode masuk akun i-serve Anda diperbarui pada ${timestamp}.`,
   ctaLabel: 'Tinjau metode masuk',
   guidanceEyebrow: 'Keamanan',
   guidanceTitle: 'Bukan Anda?',
@@ -121,7 +123,7 @@ function bodyParagraph(html: string): string {
  * Bilingual (English first, Indonesian second) security notification for a
  * sign-in method change.
  *
- * The message carries only the settings URL and a UTC timestamp. It never
+ * The message carries only the settings URL and a timestamp. It never
  * embeds tokens, passwords, provider identifiers, or personal data, and it
  * references no external resource or tracking pixel.
  */
@@ -129,7 +131,7 @@ export function buildSignInMethodChangeEmail(
   params: SignInMethodChangeEmailParams,
 ): SignInMethodChangeEmail {
   const subject = SUBJECTS[params.event];
-  const timestamp = formatEmailTimestamp(params.occurredAt);
+  const timestamp = formatEmailTimestamp(params.occurredAt, params.timeZone);
   const summary = CHANGE_SUMMARY[params.event];
 
   const text = [
@@ -140,7 +142,7 @@ export function buildSignInMethodChangeEmail(
     ENGLISH.body,
     '',
     summary.english,
-    `Changed (UTC): ${timestamp}`,
+    `Changed: ${timestamp}`,
     `Review sign-in methods: ${params.settingsUrl}`,
     '',
     'If you did not make this change, review your sign-in methods immediately and secure your account.',
@@ -151,7 +153,7 @@ export function buildSignInMethodChangeEmail(
     INDONESIAN.body,
     '',
     summary.indonesian,
-    `Diubah (UTC): ${timestamp}`,
+    `Diubah: ${timestamp}`,
     `Tinjau metode masuk: ${params.settingsUrl}`,
     '',
     'Jika Anda tidak melakukan perubahan ini, segera tinjau metode masuk Anda dan amankan akun.',
@@ -215,7 +217,7 @@ export function buildSignInMethodChangeEmail(
 
   const html = renderEmailDocument({
     title: subject,
-    preheader: `Your i-serve sign-in methods changed on ${timestamp} (UTC). / Metode masuk i-serve Anda berubah pada ${timestamp} (UTC).`,
+    preheader: `Your i-serve sign-in methods changed on ${timestamp}. / Metode masuk i-serve Anda berubah pada ${timestamp}.`,
     lang: 'en',
     brandHeaderHtml: renderBrandHeader({
       markText: 'iS',

@@ -16,7 +16,7 @@ import { keys } from '@/lib/query/keys';
 import { identityClient } from '@/features/identity/api-client';
 import {
   ActivityTypeBadge,
-  formatUtcTimestamp,
+  formatZonedTimestamp,
   splitSyntheticTitle,
 } from '@/features/dashboard/dashboard-shared';
 import { m02Client } from '@/features/learning-content/api-client';
@@ -60,25 +60,17 @@ import {
   type LookupPaginationState,
 } from './lookup-pagination';
 import type { QueryKey } from '@tanstack/react-query';
+import {
+  exclusiveEndOfZonedDate,
+  startOfZonedDate,
+  TIME_ZONE_LABELS,
+} from '@/lib/time-zone';
+import { useTimeZone } from '@/lib/ui/time-zone-context';
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const RESULTS_DEFAULT_SORT = {
   sort: 'createdAt',
   direction: 'desc' as const,
 };
-
-function utcStartOfDate(value: string): string | undefined {
-  if (!DATE_ONLY_RE.test(value)) return undefined;
-  return `${value}T00:00:00.000Z`;
-}
-
-function utcExclusiveEndOfDate(value: string): string | undefined {
-  if (!DATE_ONLY_RE.test(value)) return undefined;
-  const [year, month, day] = value.split('-').map(Number);
-  if (!year || !month || !day) return undefined;
-  const date = new Date(Date.UTC(year, month - 1, day + 1));
-  if (Number.isNaN(date.getTime())) return undefined;
-  return date.toISOString();
-}
 
 const LOOKUP_PAGE_SIZE = 20;
 const LOOKUP_DEBOUNCE_MS = 300;
@@ -286,6 +278,7 @@ export function ResultMonitoring({
   initialFromDate?: string;
   initialToDate?: string;
 } = {}) {
+  const timeZone = useTimeZone();
   const { profile, locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
 
@@ -330,8 +323,8 @@ export function ResultMonitoring({
         interactionFilter === 'all' ? undefined : interactionFilter,
       assessmentStatus: statusFilter === 'all' ? undefined : statusFilter,
       studentSlug: studentFilter === 'all' ? undefined : studentFilter,
-      from: utcStartOfDate(fromDate),
-      to: utcExclusiveEndOfDate(toDate),
+      from: startOfZonedDate(fromDate, timeZone),
+      to: exclusiveEndOfZonedDate(toDate, timeZone),
       search: search || undefined,
     }),
     [
@@ -342,6 +335,7 @@ export function ResultMonitoring({
       search,
       statusFilter,
       studentFilter,
+      timeZone,
       toDate,
       unitFilter,
     ],
@@ -618,7 +612,7 @@ export function ResultMonitoring({
       sortKey: 'createdAt',
       cell: (row) => (
         <span className="text-xs text-muted-foreground">
-          {formatUtcTimestamp(row.session.status.createdAt, locale)}
+          {formatZonedTimestamp(row.session.status.createdAt, locale, timeZone)}
         </span>
       ),
     },
@@ -952,7 +946,10 @@ export function ResultMonitoring({
                       htmlFor="results-date-from"
                       className="mb-1.5 block text-sm leading-5 font-medium"
                     >
-                      {copy.results.dateFromLabel}
+                      {copy.results.dateFromLabel.replace(
+                        '{zone}',
+                        TIME_ZONE_LABELS[timeZone],
+                      )}
                     </Label>
                     <Input
                       id="results-date-from"
@@ -969,7 +966,10 @@ export function ResultMonitoring({
                       htmlFor="results-date-to"
                       className="mb-1.5 block text-sm leading-5 font-medium"
                     >
-                      {copy.results.dateToLabel}
+                      {copy.results.dateToLabel.replace(
+                        '{zone}',
+                        TIME_ZONE_LABELS[timeZone],
+                      )}
                     </Label>
                     <Input
                       id="results-date-to"
@@ -983,7 +983,14 @@ export function ResultMonitoring({
                   </div>
                 </>
               ),
-              helperText: <p>{copy.results.dateRangeNote}</p>,
+              helperText: (
+                <p>
+                  {copy.results.dateRangeNote.replace(
+                    '{zone}',
+                    TIME_ZONE_LABELS[timeZone],
+                  )}
+                </p>
+              ),
             }}
             loadingState={<LoadingState label={copy.results.loadingLabel} />}
             errorState={

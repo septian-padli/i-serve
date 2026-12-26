@@ -6,6 +6,7 @@ import { exportLecturerResultsCsv } from '@/features/results/lecturer-results';
 import { getAuthDb } from '@/infrastructure/auth/database';
 import { requestIdFrom } from '@/infrastructure/auth/problem';
 import { getLogger } from '@/infrastructure/observability/logger';
+import { toTimeZone } from '@/lib/time-zone';
 export const dynamic = 'force-dynamic';
 /** Export authorized CSV dataset (`exportResults`), gated by O-07/O-08. */
 export async function GET(request: Request): Promise<Response> {
@@ -24,6 +25,7 @@ export async function GET(request: Request): Promise<Response> {
   const outcome = await exportLecturerResultsCsv(
     getAuthDb(),
     new URL(request.url).searchParams,
+    toTimeZone(authResult.identity.profile.preferredTimeZone),
   );
   if (!outcome.ok) {
     logger.warn(

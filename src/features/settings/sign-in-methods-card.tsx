@@ -17,20 +17,26 @@ import {
   signInMethodsClient,
   signInMethodsProblemCopy,
 } from './sign-in-methods-client';
+import type { TimeZone } from '@/lib/time-zone';
+import { useTimeZone } from '@/lib/ui/time-zone-context';
 
 const PASSWORD_MIN_LENGTH = 8;
 const PASSWORD_MAX_LENGTH = 128;
 
 type PendingAction = 'load' | 'link' | 'disconnect' | 'setPassword' | 'reauth';
 
-function formatLinkedDate(isoTimestamp: string, locale: UiLocale): string {
+function formatLinkedDate(
+  isoTimestamp: string,
+  locale: UiLocale,
+  timeZone: TimeZone,
+): string {
   const date = new Date(isoTimestamp);
   if (Number.isNaN(date.getTime())) return isoTimestamp;
   return new Intl.DateTimeFormat(locale === 'id' ? 'id-ID' : 'en-US', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-    timeZone: 'Asia/Jakarta',
+    timeZone,
   }).format(date);
 }
 
@@ -76,6 +82,7 @@ export function SignInMethodsCard({
   showSetPassword = true,
   refreshKey = 0,
 }: SignInMethodsCardProps) {
+  const timeZone = useTimeZone();
   const copy = getSharedSettingsCopy(locale).signInMethods;
   const [methods, setMethods] = React.useState<SignInMethods | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
@@ -318,7 +325,7 @@ export function SignInMethodsCard({
                       ? google.linkedAt
                         ? copy.googleConnectedDescription(
                             google.email ?? '',
-                            formatLinkedDate(google.linkedAt, locale),
+                            formatLinkedDate(google.linkedAt, locale, timeZone),
                           )
                         : copy.googleConnectedNoDateDescription(
                             google.email ?? '',

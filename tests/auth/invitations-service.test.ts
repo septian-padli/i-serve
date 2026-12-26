@@ -104,6 +104,7 @@ async function createActor(
     status: row.status,
     preferredLocale: row.preferred_locale ?? null,
     preferredTheme: row.preferred_theme ?? 'dark',
+    preferredTimeZone: row.preferred_time_zone ?? 'Asia/Makassar',
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
   });
@@ -172,7 +173,7 @@ describe('buildInvitationEmail', () => {
     expect(email.text).toContain('Anda diundang bergabung ke i-serve');
     expect(email.text).toContain('https://i-serve.example/invite?token=abc');
     expect(email.text).toContain('Dr. Issuer');
-    expect(email.text).toContain('19-12-2026 12:00');
+    expect(email.text).toContain('19-12-2026 20:00 WITA');
     expect(email.text.toLowerCase()).toContain('do not forward');
     expect(email.html).toContain('https://i-serve.example/invite?token=abc');
   });

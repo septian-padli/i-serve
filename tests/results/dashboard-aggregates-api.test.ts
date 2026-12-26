@@ -333,7 +333,7 @@ describe('B12 dashboard aggregate endpoints', () => {
     expect(dashboard.reportingPeriod).toEqual({
       from: null,
       to: null,
-      timezone: 'UTC',
+      timezone: 'Asia/Makassar',
     });
     expect(dashboard.summary.participantCount).toBe('2');
     expect(dashboard.summary.totalSessions).toBe('7');
@@ -393,7 +393,7 @@ describe('B12 dashboard aggregate endpoints', () => {
     expect(ranged.reportingPeriod).toEqual({
       from: '2026-12-11T00:00:00.000Z',
       to: '2026-12-11T00:03:00.000Z',
-      timezone: 'UTC',
+      timezone: 'Asia/Makassar',
     });
     expect(ranged.summary.totalSessions).toBe('3');
     expect(ranged.summary.participantCount).toBe('1');
@@ -430,6 +430,34 @@ describe('B12 dashboard aggregate endpoints', () => {
       '?from=not-a-date',
     );
     expect(malformed.status).toBe(422);
+  });
+
+  test('buckets the daily trend by the calendar day of the Lecturer zone', async () => {
+    // 16:30 UTC is still 10 December in WIB and already 11 December in WITA.
+    const from = '2026-12-10T16:00:00.000Z';
+    const to = '2026-12-10T17:00:00.000Z';
+    const [session] = (await sql`
+      SELECT id, created_at::text AS created_at FROM app.practice_sessions
+      WHERE created_at >= '2026-12-11T00:00:00Z' ORDER BY created_at LIMIT 1
+    `) as Array<{ id: string; created_at: string }>;
+    await sql`UPDATE app.practice_sessions SET created_at = '2026-12-10T16:30:00Z' WHERE id = ${session!.id}`;
+    try {
+      const days: string[] = [];
+      for (const zone of ['Asia/Makassar', 'Asia/Jakarta'] as const) {
+        await sql`UPDATE app.user_profiles SET preferred_time_zone = ${zone} WHERE role = 'lecturer'`;
+        const res = await getLecturerDashboard(
+          lecturerCookie,
+          `?from=${from}&to=${to}`,
+        );
+        const dashboard = lecturerDashboardSchema.parse(await res.json());
+        expect(dashboard.reportingPeriod.timezone).toBe(zone);
+        days.push(dashboard.dailyActivityTrend[0]!.date);
+      }
+      expect(days).toEqual(['2026-12-11', '2026-12-10']);
+    } finally {
+      await sql`UPDATE app.user_profiles SET preferred_time_zone = 'Asia/Makassar' WHERE role = 'lecturer'`;
+      await sql`UPDATE app.practice_sessions SET created_at = ${session!.created_at} WHERE id = ${session!.id}`;
+    }
   });
 
   test('non-scored counts follow total minus scored across assessment states', async () => {

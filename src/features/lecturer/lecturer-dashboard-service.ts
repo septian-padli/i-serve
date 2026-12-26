@@ -29,6 +29,7 @@ import {
 import type { DomainFailure } from '../conversation/policy-gate';
 import { buildSessionStatus } from '../conversation/session-read';
 import { parseResultFilters } from '../results/lecturer-results';
+import { DEFAULT_TIME_ZONE, type TimeZone } from '@/lib/time-zone';
 
 type AppDb = DatabaseClient['db'];
 const ACTIVITY_ORDER: readonly ActivityType[] = [
@@ -115,6 +116,7 @@ function buildStatusCounts(
 export async function getLecturerDashboard(
   db: AppDb,
   searchParams: URLSearchParams,
+  timeZone: TimeZone = DEFAULT_TIME_ZONE,
 ): Promise<
   | { ok: true; dashboard: LecturerDashboard }
   | { ok: false; failure: DomainFailure }
@@ -514,7 +516,7 @@ export async function getLecturerDashboard(
       completed_interactions: number | string;
       total_days: number | string;
     }>(sql`
-      SELECT to_char((ps.created_at AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD') AS day,
+      SELECT to_char((ps.created_at AT TIME ZONE ${timeZone})::date, 'YYYY-MM-DD') AS day,
              count(*)::int AS total_sessions,
              count(*) FILTER (WHERE ps.activity_type = 'conversation')::int AS conversation_sessions,
              count(*) FILTER (WHERE ps.activity_type = 'activity')::int AS activity_sessions,
@@ -528,7 +530,7 @@ export async function getLecturerDashboard(
         FROM app.practice_sessions ps
         WHERE 1 = 1
         ${periodSql}
-      GROUP BY (ps.created_at AT TIME ZONE 'UTC')::date
+      GROUP BY 1
       ORDER BY day DESC
       LIMIT ${DASHBOARD_TREND_LIMIT}
     `);
@@ -616,7 +618,7 @@ export async function getLecturerDashboard(
       reportingPeriod: {
         from: period.from ? period.from.toISOString() : null,
         to: period.to ? period.to.toISOString() : null,
-        timezone: 'UTC' as const,
+        timezone: timeZone,
       },
       summary: {
         calculatedAt,

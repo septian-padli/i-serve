@@ -49,7 +49,7 @@ describe('dashboard preview data', () => {
     expect(day.reportingPeriod).toEqual({
       from: '2026-12-09T00:00:00.000Z',
       to: '2026-12-10T00:00:00.000Z',
-      timezone: 'UTC',
+      timezone: 'Asia/Makassar',
     });
     const earliest = buildPreviewDashboardData('2026-12-07', '2026-12-07');
     expect(earliest.summary.totalSessions).toBe(2);

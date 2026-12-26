@@ -370,6 +370,31 @@ describe('PATCH /api/v1/me profile & preference updates', () => {
     );
     expect(persisted.preferredTheme).toBe('light');
   });
+
+  test('defaults to WITA, saves another zone and rejects unsupported ones', async () => {
+    const current = await callMeGet(studentACookie);
+    const currentProfile = profileSchema.parse(await current.json());
+    expect(currentProfile.preferredTimeZone).toBe('Asia/Makassar');
+    const saved = await callMePatch(
+      studentACookie,
+      { preferredTimeZone: 'Asia/Jayapura' },
+      { ifMatch: current.headers.get('etag') ?? '' },
+    );
+    expect(saved.status).toBe(200);
+    expect(profileSchema.parse(await saved.json()).preferredTimeZone).toBe(
+      'Asia/Jayapura',
+    );
+    const unsupported = await callMePatch(
+      studentACookie,
+      { preferredTimeZone: 'Europe/London' },
+      { ifMatch: saved.headers.get('etag') ?? '' },
+    );
+    expect(unsupported.status).toBe(422);
+    const persisted = profileSchema.parse(
+      await (await callMeGet(studentACookie)).json(),
+    );
+    expect(persisted.preferredTimeZone).toBe('Asia/Jayapura');
+  });
 });
 
 describe('POST /api/auth/change-password', () => {

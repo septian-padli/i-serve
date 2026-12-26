@@ -6,6 +6,7 @@ import type {
   InteractionStatus,
 } from '@/contracts/dto';
 import type { UiLocale } from '@/lib/ui/types';
+import type { TimeZone } from '@/lib/time-zone';
 
 export function interactionStatusBadgeKind(
   status: InteractionStatus,
@@ -110,11 +111,12 @@ export function formatRelativeTimestamp(
 }
 
 /**
- * Formats an ISO timestamp as a deterministic date in Asia/Jakarta time.
+ * Formats an ISO timestamp as a deterministic date in the account time zone.
  */
 export function formatStudentDate(
   isoTimestamp: string,
   locale: UiLocale,
+  timeZone: TimeZone,
 ): string {
   const date = new Date(isoTimestamp);
   if (Number.isNaN(date.getTime())) {
@@ -124,17 +126,18 @@ export function formatStudentDate(
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-    timeZone: 'Asia/Jakarta',
+    timeZone,
   }).format(date);
 }
 
 /**
- * Formats an ISO timestamp with WIB time in Asia/Jakarta time so students
- * never see raw UTC offsets.
+ * Formats an ISO timestamp with its WIB, WITA or WIT time so students never see
+ * raw UTC offsets.
  */
 export function formatStudentDateTime(
   isoTimestamp: string,
   locale: UiLocale,
+  timeZone: TimeZone,
 ): string {
-  return formatLocalDateTime(isoTimestamp, locale);
+  return formatLocalDateTime(isoTimestamp, locale, timeZone);
 }

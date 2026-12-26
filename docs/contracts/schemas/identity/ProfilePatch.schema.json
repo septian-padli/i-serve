@@ -13,10 +13,7 @@
       "anyOf": [
         {
           "type": "string",
-          "enum": [
-            "en",
-            "id"
-          ]
+          "enum": ["en", "id"]
         },
         {
           "type": "null"
@@ -25,10 +22,11 @@
     },
     "preferredTheme": {
       "type": "string",
-      "enum": [
-        "dark",
-        "light"
-      ]
+      "enum": ["dark", "light"]
+    },
+    "preferredTimeZone": {
+      "type": "string",
+      "enum": ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"]
     }
   },
   "required": [],

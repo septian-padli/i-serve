@@ -117,6 +117,7 @@ export async function provisionInvitedLecturer(
     status: profileRow.status,
     preferredLocale: profileRow.preferredLocale,
     preferredTheme: profileRow.preferredTheme,
+    preferredTimeZone: profileRow.preferredTimeZone,
     profileCreatedAt: profileRow.createdAt,
     profileUpdatedAt: profileRow.updatedAt,
     name: user.name,

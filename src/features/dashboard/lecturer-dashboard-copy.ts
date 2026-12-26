@@ -3,6 +3,7 @@ import {
   getDashboardCommonCopy,
   type DashboardCommonCopy,
 } from './dashboard-copy';
+import { DEFAULT_TIME_ZONE, TIME_ZONE_LABELS } from '@/lib/time-zone';
 
 export interface LecturerDashboardCopy {
   common: DashboardCommonCopy;
@@ -163,13 +164,13 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
       `${publishedUnits}/${totalUnits} units · ${publishedScenarios} live scenarios · ${activeBanners} active banners`,
     trendTitle: 'Daily session trend',
     trendDescription:
-      'UTC daily practice volume split across the three independent speaking activities.',
+      'Daily ({zone}) practice volume split across the three independent speaking activities.',
     trendSessionsAxisLabel: 'Sessions',
     trendEmptyLabel: 'No daily session data in this reporting period.',
     trendChartAriaLabel:
-      'Stacked bar chart showing daily sessions by speaking activity in UTC',
+      'Stacked bar chart showing daily sessions by speaking activity in {zone}',
     trendTruncatedNotice: (returned, total) =>
-      `Showing the latest ${returned} of ${total} UTC days in this period.`,
+      `Showing the latest ${returned} of ${total} {zone} days in this period.`,
     outcomeTitle: 'Session & assessment outcomes',
     outcomeDescription:
       'Outcome distribution separating assessed scores from pending, withheld, and failed attempts.',
@@ -275,10 +276,10 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
       '7d': 'Last 7 days',
       '30d': 'Last 30 days',
     },
-    periodFromLabel: 'From (UTC)',
-    periodToLabel: 'To (UTC, inclusive)',
+    periodFromLabel: 'From ({zone})',
+    periodToLabel: 'To ({zone}, inclusive)',
     periodNote:
-      'UTC day boundaries apply to session trends, outcomes, and participant counts; catalog and workspace counts stay current.',
+      '{zone} day boundaries apply to session trends, outcomes, and participant counts; catalog and workspace counts stay current.',
     clearPeriodAction: 'Clear',
     activePeriodLabel: 'Active period',
     allTimePeriodLabel: 'All time',
@@ -318,13 +319,13 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
       `${publishedUnits}/${totalUnits} unit · ${publishedScenarios} skenario terbit · ${activeBanners} banner aktif`,
     trendTitle: 'Tren sesi harian',
     trendDescription:
-      'Volume latihan harian (UTC) yang dipisah pada tiga aktivitas berbicara independen.',
+      'Volume latihan harian ({zone}) yang dipisah pada tiga aktivitas berbicara independen.',
     trendSessionsAxisLabel: 'Sesi',
     trendEmptyLabel: 'Belum ada data sesi harian pada periode laporan ini.',
     trendChartAriaLabel:
-      'Diagram batang bertumpuk jumlah sesi harian per aktivitas berbicara dalam UTC',
+      'Diagram batang bertumpuk jumlah sesi harian per aktivitas berbicara dalam {zone}',
     trendTruncatedNotice: (returned, total) =>
-      `Menampilkan ${returned} hari UTC terbaru dari total ${total} hari pada periode ini.`,
+      `Menampilkan ${returned} hari {zone} terbaru dari total ${total} hari pada periode ini.`,
     outcomeTitle: 'Status sesi & penilaian',
     outcomeDescription:
       'Komposisi hasil yang memisahkan sesi ternilai dari menunggu, ditahan, dan gagal.',
@@ -430,10 +431,10 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
       '7d': '7 hari terakhir',
       '30d': '30 hari terakhir',
     },
-    periodFromLabel: 'Dari (UTC)',
-    periodToLabel: 'Sampai (UTC, inklusif)',
+    periodFromLabel: 'Dari ({zone})',
+    periodToLabel: 'Sampai ({zone}, inklusif)',
     periodNote:
-      'Batas hari UTC berlaku untuk tren sesi, status hasil, dan ringkasan peserta; kapasitas katalog & akun selalu terkini.',
+      'Batas hari {zone} berlaku untuk tren sesi, status hasil, dan ringkasan peserta; kapasitas katalog & akun selalu terkini.',
     clearPeriodAction: 'Hapus',
     activePeriodLabel: 'Periode aktif',
     allTimePeriodLabel: 'Semua waktu',
@@ -448,9 +449,21 @@ const LECTURER_COPY: Record<UiLocale, LecturerDashboardCopy['lecturer']> = {
 
 export function getLecturerDashboardCopy(
   locale: UiLocale,
+  zoneLabel: string = TIME_ZONE_LABELS[DEFAULT_TIME_ZONE],
 ): LecturerDashboardCopy {
+  const copy = LECTURER_COPY[locale];
+  const named = (text: string) => text.replaceAll('{zone}', zoneLabel);
   return {
     common: getDashboardCommonCopy(locale),
-    lecturer: LECTURER_COPY[locale],
+    lecturer: {
+      ...copy,
+      periodFromLabel: named(copy.periodFromLabel),
+      periodToLabel: named(copy.periodToLabel),
+      periodNote: named(copy.periodNote),
+      trendDescription: named(copy.trendDescription),
+      trendChartAriaLabel: named(copy.trendChartAriaLabel),
+      trendTruncatedNotice: (returned, total) =>
+        named(copy.trendTruncatedNotice(returned, total)),
+    },
   };
 }

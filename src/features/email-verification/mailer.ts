@@ -7,6 +7,7 @@ import {
 import { getLogger } from '../../infrastructure/observability/logger';
 import { findProfileByAuthUserId } from '../identity/profile';
 import { buildEmailVerificationEmail } from './email-template';
+import { toTimeZone } from '@/lib/time-zone';
 
 const EXPIRY_SECONDS = 60 * 60 * 24;
 
@@ -67,7 +68,11 @@ export async function sendEmailVerificationEmail(input: {
       token: input.token,
     });
     const expiresAt = new Date(Date.now() + EXPIRY_SECONDS * 1000);
-    const message = buildEmailVerificationEmail({ verifyUrl, expiresAt });
+    const message = buildEmailVerificationEmail({
+      verifyUrl,
+      expiresAt,
+      timeZone: toTimeZone(found?.profile.preferredTimeZone),
+    });
 
     await getMailer().send({
       to: input.email,

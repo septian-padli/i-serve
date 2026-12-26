@@ -48,6 +48,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { getLecturerCopy } from './copy';
+import { useTimeZone } from '@/lib/ui/time-zone-context';
 
 type VocabStatus =
   'pending' | 'in_progress' | 'passed' | 'exhausted' | 'failed' | 'skipped';
@@ -215,6 +216,7 @@ export function ResultDetail({
   sessionSlug: string;
   initialDetail?: LecturerResultDetailDto | null;
 }) {
+  const timeZone = useTimeZone();
   const { locale } = useProtectedSession();
   const copy = getLecturerCopy(locale);
   const [showAllSpeech, setShowAllSpeech] = React.useState(false);
@@ -454,7 +456,11 @@ export function ResultDetail({
                     {copy.resultDetail.assessedAtLabel}:
                   </span>
                   <time dateTime={assessment.assessedAt}>
-                    {formatLocalDateTime(assessment.assessedAt, locale)}
+                    {formatLocalDateTime(
+                      assessment.assessedAt,
+                      locale,
+                      timeZone,
+                    )}
                   </time>
                 </p>
               ) : null}
@@ -979,7 +985,7 @@ export function ResultDetail({
                 </dt>
                 <dd className="break-words text-xs font-medium tabular-nums text-foreground">
                   {status.startedAt
-                    ? formatLocalDateTime(status.startedAt, locale)
+                    ? formatLocalDateTime(status.startedAt, locale, timeZone)
                     : copy.common.notSet}
                 </dd>
               </div>
@@ -990,7 +996,7 @@ export function ResultDetail({
                 </dt>
                 <dd className="break-words text-xs font-medium tabular-nums text-foreground">
                   {status.endedAt
-                    ? formatLocalDateTime(status.endedAt, locale)
+                    ? formatLocalDateTime(status.endedAt, locale, timeZone)
                     : copy.common.notSet}
                 </dd>
               </div>

@@ -36,6 +36,11 @@ import type { DomainFailure } from '../conversation/policy-gate';
 import { getOwnResult } from '../conversation/result-projection';
 import { buildSessionStatus } from '../conversation/session-read';
 import { createExportPseudonymizer } from './export-pseudonym';
+import {
+  DEFAULT_TIME_ZONE,
+  toOffsetIsoString,
+  type TimeZone,
+} from '@/lib/time-zone';
 
 type AppDb = DatabaseClient['db'];
 
@@ -604,6 +609,7 @@ export function escapeCsvCell(
 export async function exportLecturerResultsCsv(
   db: AppDb,
   searchParams: URLSearchParams,
+  timeZone: TimeZone = DEFAULT_TIME_ZONE,
 ): Promise<
   | { ok: true; csv: string; filename: string; rowCount: number }
   | { ok: false; failure: DomainFailure }
@@ -739,8 +745,8 @@ export async function exportLecturerResultsCsv(
       row.scoreMin,
       row.scoreMax,
       row.synthetic === true ? 'true' : 'false',
-      row.createdAt.toISOString(),
-      row.assessedAt ? row.assessedAt.toISOString() : null,
+      toOffsetIsoString(row.createdAt, timeZone),
+      row.assessedAt ? toOffsetIsoString(row.assessedAt, timeZone) : null,
     ]
       .map(escapeCsvCell)
       .join(','),

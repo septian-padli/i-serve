@@ -5,6 +5,7 @@ import {
 } from '@/features/learning-content/http';
 import { getLecturerDashboard } from '@/features/lecturer/lecturer-dashboard-service';
 import { getAuthDb } from '@/infrastructure/auth/database';
+import { toTimeZone } from '@/lib/time-zone';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +16,7 @@ export async function GET(request: Request): Promise<Response> {
   const outcome = await getLecturerDashboard(
     getAuthDb(),
     new URL(request.url).searchParams,
+    toTimeZone(authResult.identity.profile.preferredTimeZone),
   );
   if (!outcome.ok) {
     return domainFailureResponse(request, outcome.failure);

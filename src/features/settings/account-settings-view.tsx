@@ -32,6 +32,15 @@ import {
   signInMethodsClient,
   signInMethodsProblemCopy,
 } from './sign-in-methods-client';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { TIME_ZONE_LABELS, TIME_ZONES, toTimeZone } from '@/lib/time-zone';
+import { CACHE_CLEAR_EVENT } from '@/lib/query/protected-query-provider';
 
 export interface AccountSettingsViewProps {
   /** Route of this settings page, used to rebuild locale switch links. */
@@ -89,6 +98,7 @@ export function AccountSettingsView({
   const [localePending, setLocalePending] = React.useState<UiLocale | null>(
     null,
   );
+  const [timeZonePending, setTimeZonePending] = React.useState(false);
 
   const [currentPassword, setCurrentPassword] = React.useState('');
   const [newPassword, setNewPassword] = React.useState('');
@@ -200,6 +210,42 @@ export function AccountSettingsView({
       }
     } finally {
       setProfilePending(false);
+    }
+  };
+
+  const handleTimeZoneChange = async (nextZone: string) => {
+    if (nextZone === profile.preferredTimeZone) return;
+    setTimeZonePending(true);
+    try {
+      const etag = await ensureEtag();
+      const updated = await identityClient.updateMe(
+        { preferredTimeZone: toTimeZone(nextZone) },
+        etag,
+      );
+      etagRef.current = updated.etag;
+      updateProfile(updated.data);
+      // Cached day-bucketed lists were computed for the previous zone.
+      window.dispatchEvent(new CustomEvent(CACHE_CLEAR_EVENT));
+      toast.success(copy.timeZoneSavedFeedback);
+      router.refresh();
+    } catch (error) {
+      if (error instanceof ApiProblemError && error.status === 412) {
+        const refreshed = await identityClient.getMe().catch(() => null);
+        if (refreshed) {
+          etagRef.current = refreshed.etag;
+          updateProfile(refreshed.data);
+          setDisplayName(refreshed.data.name);
+        }
+        toast.error(copy.staleProfileError);
+      } else {
+        toast.error(
+          error instanceof ApiProblemError
+            ? error.message
+            : copy.timeZoneSaveError,
+        );
+      }
+    } finally {
+      setTimeZonePending(false);
     }
   };
 
@@ -428,6 +474,44 @@ export function AccountSettingsView({
                   },
                 ]}
               />
+            </div>
+          </div>
+          <div className="py-4">
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0 space-y-0.5">
+                <p
+                  id="settings-time-zone-label"
+                  className="text-sm font-medium leading-snug text-foreground"
+                >
+                  {copy.timeZoneLabel}
+                </p>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {copy.timeZoneHelper}
+                </p>
+              </div>
+              <Select
+                value={profile.preferredTimeZone}
+                onValueChange={(nextZone) =>
+                  void handleTimeZoneChange(nextZone)
+                }
+                disabled={timeZonePending}
+              >
+                <SelectTrigger
+                  size="sm"
+                  className="w-28 shrink-0"
+                  aria-labelledby="settings-time-zone-label"
+                  aria-busy={timeZonePending}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  {TIME_ZONES.map((zone) => (
+                    <SelectItem key={zone} value={zone}>
+                      {TIME_ZONE_LABELS[zone]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 

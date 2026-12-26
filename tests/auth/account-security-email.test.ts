@@ -64,8 +64,8 @@ describe('buildSignInMethodChangeEmail', () => {
       expect(text).toContain('Your sign-in methods changed.');
       expect(text).toContain('Metode masuk Anda berubah.');
       expect(text).toContain(TIMESTAMP);
-      expect(text).toContain(`Changed (UTC): ${TIMESTAMP}`);
-      expect(text).toContain(`Diubah (UTC): ${TIMESTAMP}`);
+      expect(text).toContain(`Changed: ${TIMESTAMP}`);
+      expect(text).toContain(`Diubah: ${TIMESTAMP}`);
       expect(text).toContain(SETTINGS_URL);
       expect(text).toContain('Review sign-in methods:');
       expect(text).toContain('Tinjau metode masuk:');

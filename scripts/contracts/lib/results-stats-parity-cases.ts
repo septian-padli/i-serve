@@ -126,7 +126,7 @@ const lecturerDashboardSample = {
   reportingPeriod: {
     from: '2026-12-01T00:00:00.000Z',
     to: '2026-12-12T00:00:00.000Z',
-    timezone: 'UTC',
+    timezone: 'Asia/Makassar',
   },
   summary: {
     calculatedAt: '2026-12-11T00:10:00Z',
@@ -421,7 +421,7 @@ export const resultsStatsAuthoredCases: DtoParityCase[] = [
       },
     },
     expectedValid: false,
-    note: 'lecturer dashboard reporting timezone must be UTC',
+    note: 'lecturer dashboard reporting timezone must be a supported account zone',
     origin: 'tests/contracts authored case',
   },
   {

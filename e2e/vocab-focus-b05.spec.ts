@@ -118,7 +118,6 @@ test.describe.serial('B05 Language Boost browser verification', () => {
       ).toBeVisible({ timeout: 30_000 });
       if (text === REFERENCE_TEXTS[0]) {
         await row.getByRole('button', { name: 'Expand row' }).click();
-        await row.getByRole('button', { name: 'Preview audio' }).click();
         await expect(
           page.locator('tr[data-expanded-for] audio'),
         ).toHaveAttribute('src', /\/api\/v1\/assets\//);

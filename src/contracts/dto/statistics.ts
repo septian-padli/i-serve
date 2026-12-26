@@ -9,6 +9,7 @@ import {
 } from './session';
 import { userSlugSchema } from './profile';
 import { lecturerResultSummarySchema } from './results';
+import { TIME_ZONES } from '../../lib/time-zone';
 
 /** Canonical source: urn:iserve:contract:1:StatusCounts (docs/contracts/schemas/statistics/StatusCounts.schema.json). */
 export const STATUS_COUNTS_SOURCE_ID = 'urn:iserve:contract:1:StatusCounts';
@@ -227,7 +228,7 @@ export const lecturerDashboardSchema = z.strictObject({
   reportingPeriod: z.strictObject({
     from: dateTime().nullable(),
     to: dateTime().nullable(),
-    timezone: z.literal('UTC'),
+    timezone: z.enum(TIME_ZONES),
   }),
   summary: z.strictObject({
     calculatedAt: dateTime(),

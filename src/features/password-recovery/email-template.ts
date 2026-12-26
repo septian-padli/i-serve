@@ -10,6 +10,7 @@ import {
   renderSupportingBlock,
 } from '@/infrastructure/email/template';
 import { EMAIL_THEME } from '@/infrastructure/email/theme';
+import type { TimeZone } from '@/lib/time-zone';
 
 export interface PasswordResetEmail {
   subject: string;
@@ -43,8 +44,9 @@ function spacerRow(heightPx: number): string {
 export function buildPasswordResetEmail(params: {
   resetUrl: string;
   expiresAt: Date;
+  timeZone?: TimeZone;
 }): PasswordResetEmail {
-  const expiryStamp = formatEmailTimestamp(params.expiresAt);
+  const expiryStamp = formatEmailTimestamp(params.expiresAt, params.timeZone);
   const safeExpiry = escapeHtml(expiryStamp);
 
   const text = [
@@ -55,7 +57,7 @@ export function buildPasswordResetEmail(params: {
     'We received a request to reset the password for your i-serve account.',
     'This link expires in 30 minutes.',
     `Reset password: ${params.resetUrl}`,
-    `Link expiry (UTC): ${expiryStamp}`,
+    `Link expiry: ${expiryStamp}`,
     ENGLISH_SECURITY_NOTICE,
     '',
     'ATUR ULANG KATA SANDI',
@@ -63,7 +65,7 @@ export function buildPasswordResetEmail(params: {
     'Kami menerima permintaan untuk mengatur ulang kata sandi akun i-serve Anda.',
     'Tautan ini berlaku selama 30 menit.',
     `Atur ulang kata sandi: ${params.resetUrl}`,
-    `Masa berlaku tautan (UTC): ${expiryStamp}`,
+    `Masa berlaku tautan: ${expiryStamp}`,
     INDONESIAN_SECURITY_NOTICE,
   ].join('\n');
 
@@ -80,7 +82,7 @@ export function buildPasswordResetEmail(params: {
       label: 'Reset password',
       variant: 'primary',
     }),
-    `<p style="margin: 12px 0 0 0; font-family: ${fonts.body}; font-size: 13px; font-weight: 400; line-height: 1.5; color: ${colors.inkMuted};">This link expires in 30 minutes. Link expiry (UTC): <strong style="color: ${colors.ink}; font-weight: 600;">${safeExpiry}</strong></p>`,
+    `<p style="margin: 12px 0 0 0; font-family: ${fonts.body}; font-size: 13px; font-weight: 400; line-height: 1.5; color: ${colors.inkMuted};">This link expires in 30 minutes. Link expiry: <strong style="color: ${colors.ink}; font-weight: 600;">${safeExpiry}</strong></p>`,
     spacerRow(18),
     renderSupportingBlock({
       eyebrow: 'Security',
@@ -101,7 +103,7 @@ export function buildPasswordResetEmail(params: {
       label: 'Atur ulang kata sandi',
       variant: 'primary',
     }),
-    `<p style="margin: 12px 0 0 0; font-family: ${fonts.body}; font-size: 13px; font-weight: 400; line-height: 1.5; color: ${colors.inkMuted};">Tautan ini berlaku selama 30 menit. Masa berlaku tautan (UTC): <strong style="color: ${colors.ink}; font-weight: 600;">${safeExpiry}</strong></p>`,
+    `<p style="margin: 12px 0 0 0; font-family: ${fonts.body}; font-size: 13px; font-weight: 400; line-height: 1.5; color: ${colors.inkMuted};">Tautan ini berlaku selama 30 menit. Masa berlaku tautan: <strong style="color: ${colors.ink}; font-weight: 600;">${safeExpiry}</strong></p>`,
     spacerRow(18),
     renderSupportingBlock({
       eyebrow: 'Keamanan',

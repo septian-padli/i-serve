@@ -20,6 +20,7 @@ interface ProfileRow {
   status: string;
   preferredLocale: string | null;
   preferredTheme: string;
+  preferredTimeZone: string;
   profileCreatedAt: Date;
   profileUpdatedAt: Date;
   name: string;
@@ -34,6 +35,7 @@ const PROFILE_SELECTION = {
   status: userProfiles.status,
   preferredLocale: userProfiles.preferredLocale,
   preferredTheme: userProfiles.preferredTheme,
+  preferredTimeZone: userProfiles.preferredTimeZone,
   profileCreatedAt: userProfiles.createdAt,
   profileUpdatedAt: userProfiles.updatedAt,
   name: users.name,
@@ -57,6 +59,7 @@ export function toProfileDto(row: ProfileRow): Profile {
     status: row.status,
     preferredLocale: row.preferredLocale,
     preferredTheme: row.preferredTheme,
+    preferredTimeZone: row.preferredTimeZone,
     createdAt: row.profileCreatedAt.toISOString(),
     updatedAt: row.profileUpdatedAt.toISOString(),
   });

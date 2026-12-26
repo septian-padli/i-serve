@@ -7,6 +7,7 @@ import {
   buildSignInMethodChangeEmail,
   type SignInMethodChangeEvent,
 } from './email-template';
+import { DEFAULT_TIME_ZONE, toTimeZone, type TimeZone } from '@/lib/time-zone';
 
 /**
  * Resolves the settings path for a role.
@@ -48,10 +49,12 @@ export async function sendSignInMethodChangeEmail(
 
     let locale: 'en' | 'id' = 'en';
     let role: 'student' | 'lecturer' = 'student';
+    let timeZone: TimeZone = DEFAULT_TIME_ZONE;
     try {
       const found = await findProfileByAuthUserId(getAuthDb(), input.userId);
       if (found?.profile.preferredLocale === 'id') locale = 'id';
       if (found?.profile.role === 'lecturer') role = 'lecturer';
+      timeZone = toTimeZone(found?.profile.preferredTimeZone);
     } catch {
       locale = 'en';
       role = 'student';
@@ -65,6 +68,7 @@ export async function sendSignInMethodChangeEmail(
     const message = buildSignInMethodChangeEmail({
       event: input.event,
       occurredAt: input.occurredAt,
+      timeZone,
       settingsUrl,
     });
 

@@ -3,6 +3,7 @@
 import { cn } from '@/lib/ui/cn';
 import { cardVariants } from '@/components/ui/card';
 import * as React from 'react';
+import { toast } from 'sonner';
 import { Plus, Trash2 } from 'lucide-react';
 import type {
   ConfigManagement,
@@ -210,12 +211,27 @@ export function ScenarioConversationTab({
     readinessState === 'ready' &&
     readiness?.ready === true;
 
+  const readyToPublish =
+    hasDraft && readinessState === 'ready' && readiness?.ready === true;
+  React.useEffect(() => {
+    if (!readyToPublish) return;
+    toast.success(copy.common.readinessReady, {
+      id: 'ready-to-publish-conversation',
+      description: copy.common.readinessReadyNote,
+    });
+  }, [
+    readyToPublish,
+    copy.common.readinessReady,
+    copy.common.readinessReadyNote,
+  ]);
+
   return (
     <div className="space-y-6">
       <form onSubmit={handleSave} className="space-y-6">
         <SectionCard
           title={copy.scenarioDetail.conversation.title}
           description={copy.scenarioDetail.conversation.description}
+          contentClassName="space-y-5"
           badge={
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge
@@ -276,11 +292,7 @@ export function ScenarioConversationTab({
                   ))}
                 </ul>
               </Alert>
-            ) : (
-              <Alert variant="success" title={copy.common.readinessReady}>
-                {copy.common.readinessReadyNote}
-              </Alert>
-            )
+            ) : null
           ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField

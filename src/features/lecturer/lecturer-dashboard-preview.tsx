@@ -17,11 +17,12 @@ import { useProtectedSession } from '@/features/application/protected-dashboard'
 import { LecturerDashboard } from '@/features/dashboard/lecturer-dashboard';
 import {
   SessionOutcomeDisplay,
-  formatUtcTimestamp,
+  formatZonedTimestamp,
   splitSyntheticTitle,
 } from '@/features/dashboard/dashboard-shared';
 import type { DashboardState } from '@/features/dashboard/types';
 import { buildPreviewDashboardData } from './lecturer-dashboard-preview-data';
+import { useTimeZone } from '@/lib/ui/time-zone-context';
 
 const STORAGE_KEY = 'iserve:admin-dashboard-preview:v1';
 type Source = 'persisted' | 'mock';
@@ -100,6 +101,7 @@ function PreviewControls({
 }: {
   renderPersisted: (controls: React.ReactNode) => React.ReactNode;
 }) {
+  const timeZone = useTimeZone();
   const { profile, locale } = useProtectedSession();
   const id = locale === 'id';
   const [initial] = React.useState(readPreference);
@@ -179,13 +181,13 @@ function PreviewControls({
       className="bg-card/80"
       aria-label={id ? 'Pratinjau data dasbor' : 'Dashboard data preview'}
     >
-      <CardContent className="space-y-2.5 px-4 py-3 sm:px-5 sm:py-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
+      <CardContent className="space-y-3 pt-4 sm:space-y-2.5 sm:px-5 sm:py-3.5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
               <Label
                 htmlFor="dashboard-data-source"
-                className="text-xs text-muted-foreground whitespace-nowrap"
+                className="text-xs text-muted-foreground sm:whitespace-nowrap"
               >
                 {id ? 'Sumber data' : 'Data source'}
               </Label>
@@ -193,7 +195,10 @@ function PreviewControls({
                 value={source}
                 onValueChange={(value) => changeSource(value as Source)}
               >
-                <SelectTrigger id="dashboard-data-source" className="w-40">
+                <SelectTrigger
+                  id="dashboard-data-source"
+                  className="w-full whitespace-nowrap sm:w-auto sm:min-w-40"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -208,10 +213,10 @@ function PreviewControls({
             </div>
             {source === 'mock' ? (
               <>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
                   <Label
                     htmlFor="dashboard-preview-state"
-                    className="text-xs text-muted-foreground whitespace-nowrap"
+                    className="text-xs text-muted-foreground sm:whitespace-nowrap"
                   >
                     {id ? 'Skenario' : 'Preset'}
                   </Label>
@@ -221,7 +226,7 @@ function PreviewControls({
                   >
                     <SelectTrigger
                       id="dashboard-preview-state"
-                      className="w-36"
+                      className="w-full whitespace-nowrap sm:w-auto sm:min-w-36"
                     >
                       <SelectValue />
                     </SelectTrigger>
@@ -241,19 +246,31 @@ function PreviewControls({
                     </SelectContent>
                   </Select>
                 </div>
-                <Button variant="outline" size="sm" onClick={reset}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full sm:w-auto"
+                  onClick={reset}
+                >
                   {id ? 'Atur ulang' : 'Reset'}
                 </Button>
               </>
             ) : null}
           </div>
           {source === 'mock' ? (
-            <Badge variant="secondary" size="sm">
+            <Badge
+              variant="secondary"
+              size="sm"
+              className="order-first self-start sm:order-none sm:self-center"
+            >
               {id ? 'Pratinjau · Data UI' : 'Preview · UI data'}
             </Badge>
           ) : null}
         </div>
-        <p className="text-xs text-muted-foreground" role="status">
+        <p
+          className="text-xs leading-relaxed text-muted-foreground"
+          role="status"
+        >
           {source === 'mock'
             ? id
               ? 'Data pratinjau di memori (contoh: 7–9 Des 2026). Detail baris dibuka di sandbox; bukan penilaian akademik.'
@@ -382,7 +399,11 @@ function PreviewControls({
               {student ? (
                 <p className="text-sm">
                   {id ? 'Aktivitas terakhir' : 'Last activity'}:{' '}
-                  {formatUtcTimestamp(student.lastActivityAt, locale)}
+                  {formatZonedTimestamp(
+                    student.lastActivityAt,
+                    locale,
+                    timeZone,
+                  )}
                 </p>
               ) : null}
               {unit ? (

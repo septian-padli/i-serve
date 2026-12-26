@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { Check, Play, Plus, Save, Trash2, Volume2 } from 'lucide-react';
+import { Check, Plus, Save, Trash2, Volume2 } from 'lucide-react';
 import type {
   Asset,
   ConfigManagement,
@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { getLecturerCopy } from './copy';
+import { loadAudioAssets } from './load-audio-assets';
 import {
   isVocabSettingsDirty,
   toVocabSettingsDraft,
@@ -83,9 +84,7 @@ export function ScenarioVocabTab({
 
   const [items, setItems] = React.useState<VocabReference[]>(initialReferences);
   const [assetMap, setAssetMap] = React.useState<Record<string, Asset>>({});
-  const [assetAccessMap, setAssetAccessMap] = React.useState<
-    Record<string, string>
-  >({});
+  const [audioUrls, setAudioUrls] = React.useState<Record<string, string>>({});
   const [newText, setNewText] = React.useState('');
   const [newKind, setNewKind] =
     React.useState<VocabReference['textKind']>('phrase');
@@ -111,28 +110,11 @@ export function ScenarioVocabTab({
   }, [settingsDirty, copy.scenarioDetail.vocab.settingsUnsavedNotice]);
 
   React.useEffect(() => {
-    const assetIds = initialReferences
-      .map((r) => r.audioAssetId)
-      .filter((id): id is string => Boolean(id));
-    if (assetIds.length === 0) return;
-
     let cancelled = false;
-    void Promise.all(
-      [...new Set(assetIds)].map(async (id) => {
-        try {
-          const res = await m02Client.getAsset(id);
-          return [id, res.data] as const;
-        } catch {
-          return null;
-        }
-      }),
-    ).then((entries) => {
+    void loadAudioAssets(initialReferences).then((result) => {
       if (cancelled) return;
-      const next: Record<string, Asset> = {};
-      for (const e of entries) {
-        if (e) next[e[0]] = e[1];
-      }
-      setAssetMap(next);
+      setAssetMap(result.assets);
+      setAudioUrls(result.urls);
     });
     return () => {
       cancelled = true;
@@ -305,22 +287,6 @@ export function ScenarioVocabTab({
     }
   };
 
-  const handlePreviewAudio = async (assetId: string) => {
-    setBusy(true);
-    try {
-      const access = await m02Client.accessAsset(assetId);
-      setAssetAccessMap((prev) => ({ ...prev, [assetId]: access.url }));
-    } catch (err) {
-      onError(
-        err instanceof Error
-          ? `${copy.common.errorPrefix}: ${err.message}`
-          : copy.common.errorPrefix,
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handlePublishVocab = async () => {
     if (settingsDirty) {
       toast.warning(copy.scenarioDetail.vocab.settingsUnsavedNotice);
@@ -386,10 +352,7 @@ export function ScenarioVocabTab({
           ? ('ready' as const)
           : ('pending' as const)
         : ('unavailable' as const),
-      audioUrl:
-        item.audioAssetId && assetAccessMap[item.audioAssetId]
-          ? assetAccessMap[item.audioAssetId]
-          : undefined,
+      audioUrl: item.audioAssetId ? audioUrls[item.audioAssetId] : undefined,
     };
   };
 
@@ -620,19 +583,6 @@ export function ScenarioVocabTab({
             >
               <Check className="size-4" aria-hidden="true" />
               <span>{locale === 'id' ? 'Setujui Audio' : 'Approve Audio'}</span>
-            </Button>
-          ) : null}
-          {item.audioAssetId &&
-          assetMap[item.audioAssetId]?.state === 'ready' ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={busy}
-              onClick={() => void handlePreviewAudio(item.audioAssetId!)}
-            >
-              <Play className="size-4" aria-hidden="true" />
-              <span>{copy.scenarioDetail.vocab.previewAudioAction}</span>
             </Button>
           ) : null}
           <Button

@@ -80,6 +80,7 @@ async function createActor(
       status: row.status,
       preferredLocale: row.preferred_locale ?? null,
       preferredTheme: row.preferred_theme ?? 'dark',
+      preferredTimeZone: row.preferred_time_zone ?? 'Asia/Makassar',
       createdAt: new Date(row.created_at).toISOString(),
       updatedAt: new Date(row.updated_at).toISOString(),
     }),
