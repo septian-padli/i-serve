@@ -75,7 +75,8 @@ describe('seed statistics integrity', () => {
     ];
     const expected = computeAggregateFromRows(expanded);
     const actual = computeAggregateFromRows(grouped);
-    expect(actual).toEqual(expected);
+    // calculatedAt is the wall clock of each call, so it may differ by a millisecond.
+    expect(actual).toEqual({ ...expected, calculatedAt: actual.calculatedAt });
     expect(actual.sourceSessionCount).toBe(3);
     expect(actual.scoredSessionCount).toBe(2);
     expect(actual.scoreSeries[0]?.averageScore).toBe('80');
