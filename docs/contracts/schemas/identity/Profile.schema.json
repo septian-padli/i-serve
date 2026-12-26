@@ -29,26 +29,17 @@
     },
     "role": {
       "type": "string",
-      "enum": [
-        "student",
-        "lecturer"
-      ]
+      "enum": ["student", "lecturer"]
     },
     "status": {
       "type": "string",
-      "enum": [
-        "active",
-        "inactive"
-      ]
+      "enum": ["active", "inactive"]
     },
     "preferredLocale": {
       "anyOf": [
         {
           "type": "string",
-          "enum": [
-            "en",
-            "id"
-          ]
+          "enum": ["en", "id"]
         },
         {
           "type": "null"
@@ -57,10 +48,11 @@
     },
     "preferredTheme": {
       "type": "string",
-      "enum": [
-        "dark",
-        "light"
-      ]
+      "enum": ["dark", "light"]
+    },
+    "preferredTimeZone": {
+      "type": "string",
+      "enum": ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"]
     },
     "createdAt": {
       "type": "string",
@@ -80,6 +72,7 @@
     "status",
     "preferredLocale",
     "preferredTheme",
+    "preferredTimeZone",
     "createdAt",
     "updatedAt"
   ]

@@ -51,6 +51,7 @@ function buildProfileFromRows(
     status: profileRow.status,
     preferredLocale: profileRow.preferredLocale,
     preferredTheme: profileRow.preferredTheme,
+    preferredTimeZone: profileRow.preferredTimeZone,
     profileCreatedAt: profileRow.createdAt,
     profileUpdatedAt: profileRow.updatedAt,
     name: userRow.name,
@@ -143,8 +144,11 @@ export async function updateOwnProfile(
     const themeChanged =
       patch.preferredTheme !== undefined &&
       patch.preferredTheme !== profileRow.preferredTheme;
+    const timeZoneChanged =
+      patch.preferredTimeZone !== undefined &&
+      patch.preferredTimeZone !== profileRow.preferredTimeZone;
 
-    if (!nameChanged && !localeChanged && !themeChanged) {
+    if (!nameChanged && !localeChanged && !themeChanged && !timeZoneChanged) {
       return {
         ok: true,
         data: {
@@ -171,6 +175,9 @@ export async function updateOwnProfile(
           : {}),
         ...(patch.preferredTheme !== undefined
           ? { preferredTheme: patch.preferredTheme }
+          : {}),
+        ...(patch.preferredTimeZone !== undefined
+          ? { preferredTimeZone: patch.preferredTimeZone }
           : {}),
       })
       .where(eq(userProfiles.id, profileRow.id))
@@ -333,6 +340,7 @@ export async function listUsers(
       status: userProfiles.status,
       preferredLocale: userProfiles.preferredLocale,
       preferredTheme: userProfiles.preferredTheme,
+      preferredTimeZone: userProfiles.preferredTimeZone,
       profileCreatedAt: userProfiles.createdAt,
       profileUpdatedAt: userProfiles.updatedAt,
       name: users.name,
@@ -373,6 +381,7 @@ export async function getUserBySlug(
       status: userProfiles.status,
       preferredLocale: userProfiles.preferredLocale,
       preferredTheme: userProfiles.preferredTheme,
+      preferredTimeZone: userProfiles.preferredTimeZone,
       profileCreatedAt: userProfiles.createdAt,
       profileUpdatedAt: userProfiles.updatedAt,
       name: users.name,

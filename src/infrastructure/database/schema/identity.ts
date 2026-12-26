@@ -167,6 +167,9 @@ export const userProfiles = appSchema.table(
     status: text().notNull(),
     preferredLocale: text('preferred_locale'),
     preferredTheme: text('preferred_theme').notNull().default('dark'),
+    preferredTimeZone: text('preferred_time_zone')
+      .notNull()
+      .default('Asia/Makassar'),
     statusChangedAt: timestamp('status_changed_at', {
       withTimezone: true,
       mode: 'date',
@@ -208,6 +211,14 @@ export const userProfiles = appSchema.table(
     check(
       'user_profiles_theme_chk',
       oneOf(table.preferredTheme, ['dark', 'light']),
+    ),
+    check(
+      'user_profiles_time_zone_chk',
+      oneOf(table.preferredTimeZone, [
+        'Asia/Jakarta',
+        'Asia/Makassar',
+        'Asia/Jayapura',
+      ]),
     ),
     check('user_profiles_slug_chk', isUserSlug(table.slug)),
   ],

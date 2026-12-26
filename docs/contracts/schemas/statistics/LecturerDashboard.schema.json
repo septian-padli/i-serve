@@ -28,7 +28,7 @@
         },
         "timezone": {
           "type": "string",
-          "const": "UTC"
+          "enum": ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura"]
         }
       },
       "required": ["from", "to", "timezone"]

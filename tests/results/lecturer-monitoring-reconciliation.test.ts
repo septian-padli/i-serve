@@ -455,6 +455,9 @@ describe('P17 lecturer monitoring reconciliation against independent DB expectat
       );
       expect(withheld).toHaveLength(1);
       expect(withheld[0]?.[scoreIndex!]).toBe('""');
+      // Timestamps carry the offset of the default account zone.
+      const createdIndex = header.indexOf('"created_at"');
+      expect(rows[0]![createdIndex]).toEndWith('+08:00"');
     }
     delete process.env.ENABLE_SYNTHETIC_CSV_EXPORT;
   });

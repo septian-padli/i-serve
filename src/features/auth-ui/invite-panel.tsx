@@ -9,7 +9,7 @@ import type { InvitationPreview, Profile } from '@/contracts/dto';
 import { profileSchema } from '@/contracts/dto/profile';
 import { localeHref } from '@/features/application/locale';
 import { publishSessionEnded } from '@/lib/query/cache-sync';
-import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
+import { formatZonedTimestamp } from '@/features/dashboard/dashboard-shared';
 import {
   ApiProblemError,
   createInvitationIdempotencyKey,
@@ -32,6 +32,7 @@ import { LecturerInvitationForm } from './lecturer-invitation-form';
 import type { AuthCapabilityAvailability, AuthSubmitResult } from './types';
 import type { AuthLinkTokenState } from './token-state';
 import { classifyAuthLinkToken } from './token-state';
+import { DEFAULT_TIME_ZONE } from '@/lib/time-zone';
 
 const HEADING_CLASS_NAME =
   'text-balance text-2xl font-bold leading-[1.15] tracking-tight text-card-foreground sm:text-[1.75rem]';
@@ -400,7 +401,11 @@ export function InvitePanel({
               </p>
               <p className="text-sm leading-relaxed text-muted-foreground">
                 {copy.invite.validBody(
-                  formatUtcTimestamp(view.preview.expiresAt, locale),
+                  formatZonedTimestamp(
+                    view.preview.expiresAt,
+                    locale,
+                    DEFAULT_TIME_ZONE,
+                  ),
                 )}
               </p>
             </div>
@@ -445,7 +450,11 @@ export function InvitePanel({
               </p>
               <p className="text-sm leading-relaxed text-muted-foreground">
                 {copy.invite.validBody(
-                  formatUtcTimestamp(view.preview.expiresAt, locale),
+                  formatZonedTimestamp(
+                    view.preview.expiresAt,
+                    locale,
+                    DEFAULT_TIME_ZONE,
+                  ),
                 )}
               </p>
             </div>
@@ -462,7 +471,11 @@ export function InvitePanel({
           <div className="space-y-4">
             <Alert variant="success" title={copy.invite.validTitle}>
               {copy.invite.validBody(
-                formatUtcTimestamp(view.preview.expiresAt, locale),
+                formatZonedTimestamp(
+                  view.preview.expiresAt,
+                  locale,
+                  DEFAULT_TIME_ZONE,
+                ),
               )}
             </Alert>
             <div className="space-y-1">

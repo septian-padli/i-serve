@@ -5,6 +5,7 @@ import type {
   LecturerDashboardData,
 } from '@/features/dashboard/types';
 import { buildLecturerDashboardData } from './lecturer-dashboard-data';
+import { DEFAULT_TIME_ZONE } from '@/lib/time-zone';
 
 const CALCULATED_AT = '2026-12-09T23:59:59.000Z';
 const ACTIVITIES = ['conversation', 'activity', 'vocab_focus'] as const;
@@ -191,7 +192,7 @@ export function buildPreviewDashboardData(
     reportingPeriod: {
       from: from === null ? null : new Date(from).toISOString(),
       to: to === null ? null : new Date(to).toISOString(),
-      timezone: 'UTC',
+      timezone: DEFAULT_TIME_ZONE,
     },
     unitStatistics: catalog.map((unit) => {
       const activity = data.unitStatistics.find(

@@ -159,8 +159,8 @@ describe('buildInvitationEmail presentation and safety', () => {
     const hrefs = extractAnchorHrefs(email.html);
     expect(hrefs).toEqual([sampleUrl, sampleUrl]);
 
-    // Dynamic UTC expiry and onboarding rules in both languages
-    expect(email.html).toContain('20-12-2026 14:30 (UTC)');
+    // Dynamic zoned expiry and onboarding rules in both languages
+    expect(email.html).toContain('20-12-2026 22:30 WITA');
     expect(email.html).toContain('New to i-serve?');
     expect(email.html).toContain('Already have an eligible account?');
     expect(email.html).toContain('Belum memiliki akun i-serve?');
@@ -179,7 +179,7 @@ describe('buildInvitationEmail presentation and safety', () => {
     // Plain-text fallback matches essential details
     expect(email.text).toContain('Dr. Clara Wijaya');
     expect(email.text).toContain(sampleUrl);
-    expect(email.text).toContain('20-12-2026 14:30 (UTC)');
+    expect(email.text).toContain('20-12-2026 22:30 WITA');
     expect(email.text).toContain('Accept your invitation:');
     expect(email.text).toContain('Terima undangan Anda:');
     expect(email.text).toContain('Already have an eligible account?');

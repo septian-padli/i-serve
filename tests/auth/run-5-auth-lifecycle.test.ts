@@ -233,6 +233,7 @@ async function createLecturerIdentity() {
     status: row.status,
     preferredLocale: row.preferredLocale ?? null,
     preferredTheme: row.preferredTheme ?? 'dark',
+    preferredTimeZone: row.preferredTimeZone ?? 'Asia/Makassar',
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   });

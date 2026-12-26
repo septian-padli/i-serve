@@ -40,6 +40,8 @@ export interface LecturerCopy {
     readinessReadyNote: string;
     readinessPublished: string;
     readinessPublishedNote: string;
+    publishedInactive: string;
+    publishedInactiveNote: string;
     readinessBlocked: string;
     blockingTag: string;
     advisoryTag: string;
@@ -359,7 +361,6 @@ export interface LecturerCopy {
       audioUnsetOption: string;
       audioRequiredOption: string;
       audioDisabledOption: string;
-      previewAudioAction: string;
       policyPreservedNotice: string;
     };
   };
@@ -705,6 +706,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       readinessReadyNote: 'All publishing requirements are met.',
       readinessPublished: 'Published',
       readinessPublishedNote: 'Published and available to students.',
+      publishedInactive: 'Published, but not visible to students',
+      publishedInactiveNote:
+        'Turn this activity on under Activity availability.',
       readinessBlocked: 'Blocked by readiness requirements',
       blockingTag: 'Required',
       advisoryTag: 'Advisory',
@@ -1122,7 +1126,6 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         audioUnsetOption: 'Unconfigured (legacy)',
         audioRequiredOption: 'Required and reviewed',
         audioDisabledOption: 'Disabled',
-        previewAudioAction: 'Preview audio',
         policyPreservedNotice:
           'Selection and progression policy values are preserved from the current configuration.',
       },
@@ -1253,10 +1256,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       activityFilterLabel: 'Activity',
       interactionFilterLabel: 'Interaction status',
       assessmentFilterLabel: 'Assessment status',
-      dateFromLabel: 'From date (UTC)',
-      dateToLabel: 'To date (UTC, inclusive)',
+      dateFromLabel: 'From date ({zone})',
+      dateToLabel: 'To date ({zone}, inclusive)',
       dateRangeNote:
-        'Calendar dates convert to UTC boundaries; the start is inclusive and the end date includes the full UTC day.',
+        'Calendar dates convert to {zone} boundaries; the start is inclusive and the end date includes the full {zone} day.',
       periodFilterLabel: 'Period',
       allOption: 'All',
       loadMoreLabel: 'Load more',
@@ -1520,6 +1523,9 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       readinessReadyNote: 'Semua syarat penerbitan telah terpenuhi.',
       readinessPublished: 'Sudah diterbitkan',
       readinessPublishedNote: 'Aktif dan tersedia untuk mahasiswa.',
+      publishedInactive: 'Sudah terbit, tetapi belum tampil di mahasiswa',
+      publishedInactiveNote:
+        'Aktifkan aktivitas ini di Ketersediaan aktivitas.',
       readinessBlocked: 'Terhalang syarat kesiapan',
       blockingTag: 'Wajib',
       advisoryTag: 'Saran',
@@ -1940,7 +1946,6 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         audioUnsetOption: 'Belum dikonfigurasi (legacy)',
         audioRequiredOption: 'Wajib dan sudah ditinjau',
         audioDisabledOption: 'Dinonaktifkan',
-        previewAudioAction: 'Pratinjau audio',
         policyPreservedNotice:
           'Nilai kebijakan pemilihan dan progres dipertahankan dari konfigurasi saat ini.',
       },
@@ -2068,10 +2073,10 @@ const COPY: Record<UiLocale, LecturerCopy> = {
       activityFilterLabel: 'Aktivitas',
       interactionFilterLabel: 'Status interaksi',
       assessmentFilterLabel: 'Status penilaian',
-      dateFromLabel: 'Dari tanggal (UTC)',
-      dateToLabel: 'Sampai tanggal (UTC, inklusif)',
+      dateFromLabel: 'Dari tanggal ({zone})',
+      dateToLabel: 'Sampai tanggal ({zone}, inklusif)',
       dateRangeNote:
-        'Tanggal kalender dikonversi ke batas UTC; awal inklusif dan tanggal akhir mencakup satu hari UTC penuh.',
+        'Tanggal kalender dikonversi ke batas {zone}; awal inklusif dan tanggal akhir mencakup satu hari {zone} penuh.',
       periodFilterLabel: 'Periode',
       allOption: 'Semua',
       loadMoreLabel: 'Muat lebih banyak',

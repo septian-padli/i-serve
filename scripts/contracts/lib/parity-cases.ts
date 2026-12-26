@@ -303,6 +303,7 @@ const validProfile = {
   status: 'active',
   preferredLocale: 'id',
   preferredTheme: 'dark',
+  preferredTimeZone: 'Asia/Makassar',
   createdAt: '2026-12-09T00:00:00Z',
   updatedAt: '2026-12-09T00:00:00.123Z',
 };

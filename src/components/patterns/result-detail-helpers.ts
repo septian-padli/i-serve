@@ -1,5 +1,6 @@
 import type { Assessment, SpeechEvidenceView } from '@/contracts/dto';
 import type { UiLocale } from '@/lib/ui/types';
+import { TIME_ZONE_LABELS, type TimeZone } from '@/lib/time-zone';
 
 /**
  * Formats numeric decimal strings from assessments cleanly (up to 3 decimals),
@@ -16,12 +17,13 @@ export function formatResultScore(rawScore: string | null): string | null {
 }
 
 /**
- * Formats an ISO timestamp with WIB time in Asia/Jakarta time for deterministic
+ * Formats an ISO timestamp in the viewer's account time zone for deterministic
  * SSR/client display in the active UI locale.
  */
 export function formatLocalDateTime(
   isoTimestamp: string,
   locale: UiLocale,
+  timeZone: TimeZone,
 ): string {
   const date = new Date(isoTimestamp);
   if (Number.isNaN(date.getTime())) {
@@ -36,10 +38,10 @@ export function formatLocalDateTime(
       hour: '2-digit',
       minute: '2-digit',
       hour12: false,
-      timeZone: 'Asia/Jakarta',
+      timeZone,
     },
   ).format(date);
-  return `${formatted} WIB`;
+  return `${formatted} ${TIME_ZONE_LABELS[timeZone]}`;
 }
 
 /**

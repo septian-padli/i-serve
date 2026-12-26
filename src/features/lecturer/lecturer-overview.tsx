@@ -9,6 +9,12 @@ import type { DashboardState } from '@/features/dashboard/types';
 import { loadLecturerDashboardData } from './lecturer-dashboard-data';
 import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
 import { keys } from '@/lib/query/keys';
+import {
+  exclusiveEndOfZonedDate,
+  startOfZonedDate,
+  zonedDateString,
+} from '@/lib/time-zone';
+import { useTimeZone } from '@/lib/ui/time-zone-context';
 
 const AVAILABLE_LECTURER_ROUTES = [
   '/admin',
@@ -19,30 +25,6 @@ const AVAILABLE_LECTURER_ROUTES = [
   '/admin/results',
   '/admin/settings',
 ] as const;
-const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
-function utcDateOffsetString(daysDelta: number): string {
-  const now = new Date();
-  const shifted = new Date(
-    Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCDate() + daysDelta,
-    ),
-  );
-  return shifted.toISOString().slice(0, 10);
-}
-function utcStartOfDate(value: string): string | undefined {
-  if (!DATE_ONLY_RE.test(value)) return undefined;
-  return `${value}T00:00:00.000Z`;
-}
-function utcExclusiveEndOfDate(value: string): string | undefined {
-  if (!DATE_ONLY_RE.test(value)) return undefined;
-  const [year, month, day] = value.split('-').map(Number);
-  if (!year || !month || !day) return undefined;
-  const date = new Date(Date.UTC(year, month - 1, day + 1));
-  if (Number.isNaN(date.getTime())) return undefined;
-  return date.toISOString();
-}
 const DevelopmentPreview =
   process.env.NODE_ENV === 'development'
     ? dynamic(() =>
@@ -69,11 +51,12 @@ function PersistedLecturerOverview({
 }: {
   previewControls?: React.ReactNode;
 }) {
+  const timeZone = useTimeZone();
   const { profile, locale } = useProtectedSession();
   const [fromDate, setFromDate] = React.useState('');
   const [toDate, setToDate] = React.useState('');
-  const from = utcStartOfDate(fromDate);
-  const to = utcExclusiveEndOfDate(toDate);
+  const from = startOfZonedDate(fromDate, timeZone);
+  const to = exclusiveEndOfZonedDate(toDate, timeZone);
   const rangeInvalid = Boolean(from && to && from >= to);
   const dashboardQuery = useAuthorizedQuery({
     profileSlug: profile.slug,
@@ -161,8 +144,8 @@ function PersistedLecturerOverview({
               setToDate('');
               return;
             }
-            setFromDate(utcDateOffsetString(preset === '7d' ? -6 : -29));
-            setToDate(utcDateOffsetString(0));
+            setFromDate(zonedDateString(timeZone, preset === '7d' ? -6 : -29));
+            setToDate(zonedDateString(timeZone));
           },
         }}
         resultsHref={resultsHref}

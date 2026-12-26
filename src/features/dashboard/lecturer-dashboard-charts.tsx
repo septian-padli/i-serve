@@ -59,7 +59,7 @@ const SHORT_MONTHS: Readonly<Record<UiLocale, readonly string[]>> = {
   ],
 };
 
-function formatShortUtcDate(isoDate: string, locale: UiLocale): string {
+function formatShortDate(isoDate: string, locale: UiLocale): string {
   const parts = isoDate.split('-').map(Number);
   if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate;
   const [, month, day] = parts;
@@ -124,7 +124,7 @@ export function DailyActivityTrendChart({
 
   const tidyRows = React.useMemo(() => {
     return data.flatMap((point) => {
-      const dateLabel = formatShortUtcDate(point.date, locale);
+      const dateLabel = formatShortDate(point.date, locale);
       return [
         {
           key: `${point.date}|conversation`,

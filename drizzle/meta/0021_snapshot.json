@@ -1,6 +1,6 @@
 {
-  "id": "4a4a9e16-7bde-4b09-beee-7cfd152cd006",
-  "prevId": "254d45a5-5c03-417b-bc79-064e11cc2a21",
+  "id": "76e4a069-5877-48e0-83da-e46f66ed2aca",
+  "prevId": "4a4a9e16-7bde-4b09-beee-7cfd152cd006",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2031,7 +2031,7 @@
         },
         "ai_usage_records_provider_chk": {
           "name": "ai_usage_records_provider_chk",
-          "value": "\"app\".\"ai_usage_records\".\"provider\" IN ('google', 'azure', 'mock-tts')"
+          "value": "\"app\".\"ai_usage_records\".\"provider\" IN ('google', 'azure', 'mock-google', 'mock-azure', 'mock-tts')"
         },
         "ai_usage_records_status_chk": {
           "name": "ai_usage_records_status_chk",

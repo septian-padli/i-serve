@@ -38,7 +38,7 @@ import {
   ProgressMeter,
   deriveUnitProgressStatus,
   formatAttemptTimestamp,
-  formatUtcTimestamp,
+  formatZonedTimestamp,
   splitSyntheticTitle,
 } from './dashboard-shared';
 import {
@@ -56,6 +56,7 @@ import {
   type StudentLearningUnitView,
   type StudentProgressSummary,
 } from './types';
+import { useTimeZone } from '@/lib/ui/time-zone-context';
 
 export interface StudentDashboardProps {
   profile?: DashboardIdentity;
@@ -725,6 +726,7 @@ function RecentAttemptRow({
   canOpenHistory: boolean;
   isLast: boolean;
 }) {
+  const timeZone = useTimeZone();
   const { activityType, interactionStatus, assessmentStatus, createdAt } =
     summary.status;
   const Icon = ACTIVITY_ICON[activityType];
@@ -762,10 +764,10 @@ function RecentAttemptRow({
               <span aria-hidden="true">·</span>
               <time
                 dateTime={createdAt}
-                title={formatUtcTimestamp(createdAt, locale)}
+                title={formatZonedTimestamp(createdAt, locale, timeZone)}
                 className="whitespace-nowrap"
               >
-                {formatAttemptTimestamp(createdAt, locale)}
+                {formatAttemptTimestamp(createdAt, locale, timeZone)}
               </time>
             </div>
 

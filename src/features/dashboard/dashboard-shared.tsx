@@ -20,6 +20,7 @@ import type {
   StatisticsView,
   SyntheticStudentActivitySummary,
 } from './types';
+import { TIME_ZONE_LABELS, wallClock, type TimeZone } from '@/lib/time-zone';
 
 const MONTH_NAMES: Readonly<Record<UiLocale, readonly string[]>> = {
   en: [
@@ -52,9 +53,10 @@ const MONTH_NAMES: Readonly<Record<UiLocale, readonly string[]>> = {
   ],
 };
 
-function parseUtcParts(
+function parseZonedParts(
   isoTimestamp: string,
   locale: UiLocale,
+  timeZone: TimeZone,
 ): {
   day: number;
   month: string;
@@ -62,10 +64,11 @@ function parseUtcParts(
   hours: string;
   minutes: string;
 } | null {
-  const date = new Date(isoTimestamp);
-  if (Number.isNaN(date.getTime())) {
+  const instant = new Date(isoTimestamp);
+  if (Number.isNaN(instant.getTime())) {
     return null;
   }
+  const date = wallClock(instant, timeZone);
   return {
     day: date.getUTCDate(),
     month: MONTH_NAMES[locale][date.getUTCMonth()],
@@ -75,34 +78,38 @@ function parseUtcParts(
   };
 }
 
-export function formatUtcTimestamp(
+export function formatZonedTimestamp(
   isoTimestamp: string,
   locale: UiLocale,
+  timeZone: TimeZone,
 ): string {
-  const parts = parseUtcParts(isoTimestamp, locale);
+  const parts = parseZonedParts(isoTimestamp, locale, timeZone);
   if (!parts) {
     return isoTimestamp;
   }
   const { day, month, year, hours, minutes } = parts;
+  const zone = TIME_ZONE_LABELS[timeZone];
   if (locale === 'id') {
-    return `${day} ${month} ${year}, ${hours}.${minutes} UTC`;
+    return `${day} ${month} ${year}, ${hours}.${minutes} ${zone}`;
   }
-  return `${month} ${day}, ${year}, ${hours}:${minutes} UTC`;
+  return `${month} ${day}, ${year}, ${hours}:${minutes} ${zone}`;
 }
 
 export function formatAttemptTimestamp(
   isoTimestamp: string,
   locale: UiLocale,
+  timeZone: TimeZone,
 ): string {
-  const parts = parseUtcParts(isoTimestamp, locale);
+  const parts = parseZonedParts(isoTimestamp, locale, timeZone);
   if (!parts) {
     return isoTimestamp;
   }
   const { day, month, year, hours, minutes } = parts;
+  const zone = TIME_ZONE_LABELS[timeZone];
   if (locale === 'id') {
-    return `${day} ${month} ${year} · ${hours}.${minutes}`;
+    return `${day} ${month} ${year} · ${hours}.${minutes} ${zone}`;
   }
-  return `${month} ${day}, ${year} · ${hours}:${minutes}`;
+  return `${month} ${day}, ${year} · ${hours}:${minutes} ${zone}`;
 }
 
 export function OverallCountsSummary({

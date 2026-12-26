@@ -66,6 +66,7 @@ import {
   writeValidatedResultSummary,
   type SafeFinalizedResultSummary,
 } from './result-summary-cache';
+import { useTimeZone } from '@/lib/ui/time-zone-context';
 
 type VocabStatus =
   'pending' | 'in_progress' | 'passed' | 'exhausted' | 'failed' | 'skipped';
@@ -86,6 +87,7 @@ export function ResultDetailView({
   sessionSlug: string;
   initialDetail?: ResultDetail | null;
 }) {
+  const timeZone = useTimeZone();
   const { locale, profile } = useProtectedSession();
   const copy = getStudentUiCopy(locale);
   const queryClient = useQueryClient();
@@ -756,7 +758,11 @@ export function ResultDetailView({
                     {copy.resultDetail.assessedAtLabel}:
                   </span>
                   <time dateTime={assessment.assessedAt}>
-                    {formatStudentDateTime(assessment.assessedAt, locale)}
+                    {formatStudentDateTime(
+                      assessment.assessedAt,
+                      locale,
+                      timeZone,
+                    )}
                   </time>
                 </p>
               ) : null}
@@ -1199,7 +1205,11 @@ export function ResultDetailView({
                 </dt>
                 <dd className="break-words text-xs font-medium tabular-nums text-foreground">
                   {summary.status.startedAt
-                    ? formatStudentDateTime(summary.status.startedAt, locale)
+                    ? formatStudentDateTime(
+                        summary.status.startedAt,
+                        locale,
+                        timeZone,
+                      )
                     : '-'}
                 </dd>
               </div>
@@ -1209,7 +1219,11 @@ export function ResultDetailView({
                 </dt>
                 <dd className="break-words text-xs font-medium tabular-nums text-foreground">
                   {summary.status.endedAt
-                    ? formatStudentDateTime(summary.status.endedAt, locale)
+                    ? formatStudentDateTime(
+                        summary.status.endedAt,
+                        locale,
+                        timeZone,
+                      )
                     : '-'}
                 </dd>
               </div>

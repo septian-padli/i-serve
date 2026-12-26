@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import type {
   ConfigManagement,
   Material,
@@ -41,11 +41,16 @@ import {
   type TabItem,
 } from '@/components/patterns';
 import { RichTextEditor } from '@/components/patterns/rich-text-editor';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { headingVariants } from '@/components/ui/typography';
+import { cn } from '@/lib/ui/cn';
 import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
 import { ScenarioActivityTab } from './scenario-activity-tab';
@@ -191,6 +196,8 @@ export function ScenarioDetail({
   const [busy, setBusy] = React.useState(false);
   const [activityDirty, setActivityDirty] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState('overview');
+  const [availabilityOpen, setAvailabilityOpen] = React.useState(false);
+  const availabilityContentId = React.useId();
   const [pendingTab, setPendingTab] = React.useState<string | null>(null);
   const [statusConfirm, setStatusConfirm] = React.useState<
     'published' | 'unpublish' | 'discard' | 'delete' | null
@@ -789,53 +796,117 @@ export function ScenarioDetail({
     }
     return content;
   };
+  const availabilityGrid = (
+    <div className="grid divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
+      {ACTIVITY_ORDER.map((activityType) => {
+        const cfg = configsByType[activityType].config;
+        const actReadiness = readiness.activities.find(
+          (a) => a.activityType === activityType,
+        );
+        const isAvailable = Boolean(cfg?.enabled && cfg?.published);
+        const isPublishedCfg = Boolean(cfg?.published);
+
+        return (
+          <div
+            key={activityType}
+            className="py-4 first:pt-0 last:pb-0 md:px-5 md:py-0 md:first:pl-0 md:last:pr-0"
+          >
+            <Switch
+              id={`avail-${activityType}`}
+              label={copy.scenarioDetail.activityLabels[activityType]}
+              description={
+                isAvailable
+                  ? copy.scenarioDetail.availabilityEnabled
+                  : isPublishedCfg
+                    ? copy.scenarioDetail.availabilityDisabled
+                    : (actReadiness?.issues[0]?.message ??
+                      (locale === 'id'
+                        ? 'Terbitkan konfigurasi terlebih dahulu sebelum mengaktifkan.'
+                        : 'Publish configuration before enabling.'))
+              }
+              checked={isAvailable}
+              disabled={busy || activityDirty || !isPublishedCfg}
+              onCheckedChange={(checked) =>
+                void handleToggleAvailability(activityType, checked)
+              }
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
+  const collapsibleAvailability = (
+    <Card
+      role="group"
+      aria-label={copy.scenarioDetail.availabilityTitle}
+      className="overflow-clip"
+    >
+      <CardHeader className="p-3.5 sm:px-6 sm:py-4">
+        <h2>
+          <button
+            type="button"
+            aria-expanded={availabilityOpen}
+            aria-controls={availabilityContentId}
+            onClick={() => setAvailabilityOpen((prev) => !prev)}
+            className="group -mx-1.5 -my-1 flex min-h-11 w-[calc(100%+0.75rem)] cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-control-soft)] px-1.5 py-1 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <span
+              className={cn(
+                headingVariants({ role: 'section' }),
+                'min-w-0 flex-1 text-balance',
+              )}
+            >
+              {copy.scenarioDetail.availabilityTitle}
+            </span>
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                'size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:text-foreground',
+                availabilityOpen && 'rotate-180',
+              )}
+            />
+          </button>
+        </h2>
+      </CardHeader>
+
+      <CardContent
+        id={availabilityContentId}
+        className={cn(
+          !availabilityOpen && 'hidden',
+          availabilityOpen && 'space-y-4 border-t border-border/60 pt-4',
+        )}
+      >
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+          {copy.scenarioDetail.availabilityDescription}
+        </p>
+        {availabilityGrid}
+      </CardContent>
+    </Card>
+  );
+  const inactiveNotice = (activityType: keyof typeof configsByType) => {
+    const config = configsByType[activityType].config;
+    if (!config?.published || config.enabled) return null;
+    return (
+      <Alert variant="warning" title={copy.common.publishedInactive}>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {copy.common.publishedInactiveNote}
+        </p>
+      </Alert>
+    );
+  };
+
   const tabItems: TabItem[] = [
     {
       id: 'overview',
       label: copy.scenarioDetail.tabs.overview,
+      tone: 'secondary',
       content: (
         <div className="space-y-6">
           <SectionCard
             title={copy.scenarioDetail.availabilityTitle}
             description={copy.scenarioDetail.availabilityDescription}
           >
-            <div className="grid divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
-              {ACTIVITY_ORDER.map((activityType) => {
-                const cfg = configsByType[activityType].config;
-                const actReadiness = readiness.activities.find(
-                  (a) => a.activityType === activityType,
-                );
-                const isAvailable = Boolean(cfg?.enabled && cfg?.published);
-                const isPublishedCfg = Boolean(cfg?.published);
-
-                return (
-                  <div
-                    key={activityType}
-                    className="py-4 first:pt-0 last:pb-0 md:px-5 md:py-0 md:first:pl-0 md:last:pr-0"
-                  >
-                    <Switch
-                      id={`avail-${activityType}`}
-                      label={copy.scenarioDetail.activityLabels[activityType]}
-                      description={
-                        isAvailable
-                          ? copy.scenarioDetail.availabilityEnabled
-                          : isPublishedCfg
-                            ? copy.scenarioDetail.availabilityDisabled
-                            : (actReadiness?.issues[0]?.message ??
-                              (locale === 'id'
-                                ? 'Terbitkan konfigurasi terlebih dahulu sebelum mengaktifkan.'
-                                : 'Publish configuration before enabling.'))
-                      }
-                      checked={isAvailable}
-                      disabled={busy || activityDirty || !isPublishedCfg}
-                      onCheckedChange={(checked) =>
-                        void handleToggleAvailability(activityType, checked)
-                      }
-                    />
-                  </div>
-                );
-              })}
-            </div>
+            {availabilityGrid}
           </SectionCard>
 
           <form onSubmit={handleSaveOverview} className="space-y-6">
@@ -999,87 +1070,113 @@ export function ScenarioDetail({
     {
       id: 'conversation',
       label: copy.scenarioDetail.tabs.conversation,
-      content: guardTabContent(
-        'conversation',
-        <ScenarioConversationTab
-          key={`conv-${configsByType.conversation.etag ?? 'none'}`}
-          unitSlug={unitSlug}
-          scenarioSlug={scenarioSlug}
-          configManagement={configsByType.conversation.config}
-          configEtag={configsByType.conversation.etag}
-          locale={locale}
-          onRefresh={refreshAfterMutation}
-          onSuccess={(msg) => toast.success(msg)}
-          onError={(msg) => toast.error(msg)}
-        />,
+      tone: 'lavender',
+      content: (
+        <div className="space-y-6">
+          {collapsibleAvailability}
+          {inactiveNotice('conversation')}
+          {guardTabContent(
+            'conversation',
+            <ScenarioConversationTab
+              key={`conv-${configsByType.conversation.etag ?? 'none'}`}
+              unitSlug={unitSlug}
+              scenarioSlug={scenarioSlug}
+              configManagement={configsByType.conversation.config}
+              configEtag={configsByType.conversation.etag}
+              locale={locale}
+              onRefresh={refreshAfterMutation}
+              onSuccess={(msg) => toast.success(msg)}
+              onError={(msg) => toast.error(msg)}
+            />,
+          )}
+        </div>
       ),
     },
     {
       id: 'activity',
       label: copy.scenarioDetail.tabs.activity,
-      badge: (
+      tone: 'mint',
+      badge: readiness.activities.find(
+        (activity) => activity.activityType === 'activity',
+      )?.ready ? (
+        <Badge variant="ai-activity" size="sm">
+          {`${eligibleQuestionCount}/5`}
+        </Badge>
+      ) : (
         <StatusBadge
-          status={
-            readiness.activities.find(
-              (activity) => activity.activityType === 'activity',
-            )?.ready
-              ? 'ready'
-              : 'ineligible'
-          }
+          status="ineligible"
           label={`${eligibleQuestionCount}/5`}
           locale={locale}
           showIcon={false}
         />
       ),
-      content: guardTabContent(
-        'activity',
-        <ScenarioActivityTab
-          key="act"
-          unitSlug={unitSlug}
-          scenarioSlug={scenarioSlug}
-          configManagement={configsByType.activity.config}
-          configEtag={configsByType.activity.etag}
-          initialQuestions={questions}
-          activityReadiness={{
-            state: 'ready',
-            readiness:
-              readiness.activities.find(
-                (activity) => activity.activityType === 'activity',
-              ) ?? null,
-          }}
-          locale={locale}
-          onRefresh={refreshAfterMutation}
-          onSuccess={(msg) => toast.success(msg)}
-          onError={(msg) => toast.error(msg)}
-          onDirtyChange={setActivityDirty}
-        />,
+      content: (
+        <div className="space-y-6">
+          {collapsibleAvailability}
+          {inactiveNotice('activity')}
+          {guardTabContent(
+            'activity',
+            <ScenarioActivityTab
+              key="act"
+              unitSlug={unitSlug}
+              scenarioSlug={scenarioSlug}
+              configManagement={configsByType.activity.config}
+              configEtag={configsByType.activity.etag}
+              initialQuestions={questions}
+              activityReadiness={{
+                state: 'ready',
+                readiness:
+                  readiness.activities.find(
+                    (activity) => activity.activityType === 'activity',
+                  ) ?? null,
+              }}
+              locale={locale}
+              onRefresh={refreshAfterMutation}
+              onSuccess={(msg) => toast.success(msg)}
+              onError={(msg) => toast.error(msg)}
+              onDirtyChange={setActivityDirty}
+            />,
+          )}
+        </div>
       ),
     },
     {
       id: 'vocab',
       label: copy.scenarioDetail.tabs.vocab,
-      badge: (
-        <StatusBadge
-          status={eligibleVocabCount >= 1 ? 'ready' : 'draft'}
-          label={String(eligibleVocabCount)}
-          locale={locale}
-          showIcon={false}
-        />
-      ),
-      content: guardTabContent(
-        'vocab',
-        <ScenarioVocabTab
-          key={`vocab-${configsByType.vocab_focus.etag ?? 'none'}`}
-          unitSlug={unitSlug}
-          scenarioSlug={scenarioSlug}
-          configManagement={configsByType.vocab_focus.config}
-          configEtag={configsByType.vocab_focus.etag}
-          initialReferences={vocabReferences}
-          locale={locale}
-          onRefresh={refreshAfterMutation}
-          onSuccess={(msg) => toast.success(msg)}
-          onError={(msg) => toast.error(msg)}
-        />,
+      tone: 'peach',
+      badge:
+        eligibleVocabCount >= 1 ? (
+          <Badge variant="vocab-focus" size="sm">
+            {String(eligibleVocabCount)}
+          </Badge>
+        ) : (
+          <StatusBadge
+            status="draft"
+            label={String(eligibleVocabCount)}
+            locale={locale}
+            showIcon={false}
+          />
+        ),
+      content: (
+        <div className="space-y-6">
+          {collapsibleAvailability}
+          {inactiveNotice('vocab_focus')}
+          {guardTabContent(
+            'vocab',
+            <ScenarioVocabTab
+              key={`vocab-${configsByType.vocab_focus.etag ?? 'none'}`}
+              unitSlug={unitSlug}
+              scenarioSlug={scenarioSlug}
+              configManagement={configsByType.vocab_focus.config}
+              configEtag={configsByType.vocab_focus.etag}
+              initialReferences={vocabReferences}
+              locale={locale}
+              onRefresh={refreshAfterMutation}
+              onSuccess={(msg) => toast.success(msg)}
+              onError={(msg) => toast.error(msg)}
+            />,
+          )}
+        </div>
       ),
     },
   ];

@@ -21,11 +21,12 @@ import {
 import { FormField } from '@/components/ui/form-field';
 import { Input } from '@/components/ui/input';
 import { Heading } from '@/components/ui/typography';
-import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
+import { formatZonedTimestamp } from '@/features/dashboard/dashboard-shared';
 import { getAuthCopy } from './auth-copy';
 import { AuthUnavailablePanel } from './auth-unavailable-panel';
 import { createLecturerInvitationSchema } from './schemas';
 import type { AuthCapabilityAvailability } from './types';
+import { DEFAULT_TIME_ZONE } from '@/lib/time-zone';
 
 /**
  * Google continuation copy. Local to this form on purpose: the invitation copy
@@ -137,7 +138,7 @@ export function LecturerInvitationForm({
 
   const isBusy = Boolean(disabled || isSubmitting);
   const expiryLine = copy.inviteRegistration.expiryLine(
-    formatUtcTimestamp(expiresAt, locale),
+    formatZonedTimestamp(expiresAt, locale, DEFAULT_TIME_ZONE),
   );
 
   React.useEffect(() => {

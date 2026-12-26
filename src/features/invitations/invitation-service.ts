@@ -271,6 +271,7 @@ const PROFILE_SELECTION = {
   status: userProfiles.status,
   preferredLocale: userProfiles.preferredLocale,
   preferredTheme: userProfiles.preferredTheme,
+  preferredTimeZone: userProfiles.preferredTimeZone,
   profileCreatedAt: userProfiles.createdAt,
   profileUpdatedAt: userProfiles.updatedAt,
   name: users.name,

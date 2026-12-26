@@ -404,8 +404,41 @@ export function DataTable<T>({
         ? (selection.getRowCanSelect?.(row.original as unknown as T) ?? true)
         : false,
     globalFilterFn,
-    autoResetPageIndex: Boolean(clientPagination),
+    // TanStack treats every new `rows` array as new data, so its automatic
+    // resets would collapse an open row and leave the page on each keystroke of
+    // an inline editor. The page is reset below, on query changes only.
+    autoResetExpanded: false,
+    autoResetPageIndex: false,
   });
+
+  const queryKey = JSON.stringify([
+    searchValue,
+    toolbar?.filters?.map((filter) => filter.value),
+    clientSorting,
+  ]);
+  const previousQueryKey = React.useRef(queryKey);
+  const lastPageIndex = clientPagination
+    ? Math.max(0, table.getPageCount() - 1)
+    : 0;
+  React.useEffect(() => {
+    if (!clientPagination) return;
+    if (previousQueryKey.current !== queryKey) {
+      previousQueryKey.current = queryKey;
+      table.setPageIndex(0);
+    } else if (
+      rows.length > 0 &&
+      clientPaginationState.pageIndex > lastPageIndex
+    ) {
+      table.setPageIndex(lastPageIndex);
+    }
+  }, [
+    clientPagination,
+    clientPaginationState.pageIndex,
+    lastPageIndex,
+    queryKey,
+    rows.length,
+    table,
+  ]);
 
   const tableRows = table.getRowModel().rows;
   const visibleLeafColumns = table.getVisibleLeafColumns();

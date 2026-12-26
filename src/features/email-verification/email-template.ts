@@ -10,6 +10,7 @@ import {
   renderLanguageSeparator,
   renderSupportingBlock,
 } from '../../infrastructure/email/template';
+import type { TimeZone } from '../../lib/time-zone';
 
 export interface EmailVerificationEmail {
   subject: string;
@@ -29,7 +30,7 @@ const ENGLISH = {
   cta: 'Verify email address',
   expiryTitle: 'This link expires in 24 hours',
   expiryBody: (when: string) =>
-    `The verification link stops working after 24 hours, on ${when} UTC. Request a new link from the sign-in page if it expires.`,
+    `The verification link stops working after 24 hours, on ${when}. Request a new link from the sign-in page if it expires.`,
   unexpectedTitle: 'Did not request this?',
   unexpectedBody:
     'You can ignore this message. Without confirming the link, the account stays unverified and cannot open protected pages. No role or access change happens automatically.',
@@ -47,7 +48,7 @@ const INDONESIAN = {
   cta: 'Verifikasi alamat email',
   expiryTitle: 'Tautan ini berlaku 24 jam',
   expiryBody: (when: string) =>
-    `Tautan verifikasi berhenti berlaku setelah 24 jam, pada ${when} UTC. Minta tautan baru dari halaman masuk jika sudah kedaluwarsa.`,
+    `Tautan verifikasi berhenti berlaku setelah 24 jam, pada ${when}. Minta tautan baru dari halaman masuk jika sudah kedaluwarsa.`,
   unexpectedTitle: 'Tidak merasa meminta ini?',
   unexpectedBody:
     'Anda dapat mengabaikan pesan ini. Tanpa mengonfirmasi tautan, akun tetap belum terverifikasi dan tidak dapat membuka halaman terlindungi. Tidak ada perubahan peran atau akses yang terjadi otomatis.',
@@ -140,8 +141,9 @@ function buildIndonesianHtml(params: {
 export function buildEmailVerificationEmail(params: {
   verifyUrl: string;
   expiresAt: Date;
+  timeZone?: TimeZone;
 }): EmailVerificationEmail {
-  const when = formatEmailTimestamp(params.expiresAt);
+  const when = formatEmailTimestamp(params.expiresAt, params.timeZone);
 
   const html = renderEmailDocument({
     title: SUBJECT,

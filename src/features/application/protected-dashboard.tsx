@@ -26,6 +26,8 @@ import {
 } from '@/lib/query/protected-query-provider';
 import { DocumentLanguage } from './document-language';
 import { localeHref, localeHrefWithQuery, resolveLocale } from './locale';
+import { toTimeZone } from '@/lib/time-zone';
+import { TimeZoneContext } from '@/lib/ui/time-zone-context';
 
 export type AppearanceTheme = Profile['preferredTheme'];
 
@@ -270,29 +272,33 @@ function ProtectedDashboardSession({
   return (
     <ProtectedDashboardViewContext.Provider value={Dashboard}>
       <ProtectedSessionContext.Provider value={session}>
-        <ProtectedQueryProvider>
-          <div data-appearance={appearance} className="contents">
-            {focused ? (
-              <>
-                <DocumentLanguage locale={locale} />
-                {children}
-              </>
-            ) : (
-              <Shell
-                locale={locale}
-                identity={identity}
-                availableRoutes={availableRoutes}
-                localeHrefBuilder={localeHrefBuilder}
-                onSignOut={signOut}
-                signOutLoading={pending}
-              >
-                <DocumentLanguage locale={locale} />
-                {children}
-              </Shell>
-            )}
-            <Toaster />
-          </div>
-        </ProtectedQueryProvider>
+        <TimeZoneContext.Provider
+          value={toTimeZone(currentProfile.preferredTimeZone)}
+        >
+          <ProtectedQueryProvider>
+            <div data-appearance={appearance} className="contents">
+              {focused ? (
+                <>
+                  <DocumentLanguage locale={locale} />
+                  {children}
+                </>
+              ) : (
+                <Shell
+                  locale={locale}
+                  identity={identity}
+                  availableRoutes={availableRoutes}
+                  localeHrefBuilder={localeHrefBuilder}
+                  onSignOut={signOut}
+                  signOutLoading={pending}
+                >
+                  <DocumentLanguage locale={locale} />
+                  {children}
+                </Shell>
+              )}
+              <Toaster />
+            </div>
+          </ProtectedQueryProvider>
+        </TimeZoneContext.Provider>
       </ProtectedSessionContext.Provider>
     </ProtectedDashboardViewContext.Provider>
   );

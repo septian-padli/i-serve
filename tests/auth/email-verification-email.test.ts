@@ -61,7 +61,7 @@ describe('email verification message', () => {
     expect(message.html).toContain('berlaku 24 jam');
     expect(message.text).toContain('This link expires in 24 hours.');
     expect(message.text).toContain('Tautan ini berlaku 24 jam.');
-    expect(message.text).toContain('14-12-2026 09:30 UTC');
+    expect(message.text).toContain('14-12-2026 17:30 WITA');
   });
 
   test('keeps a complete plain-text fallback with the verification link', () => {

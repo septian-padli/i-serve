@@ -1,0 +1,2 @@
+ALTER TABLE "app"."user_profiles" ADD COLUMN "preferred_time_zone" text DEFAULT 'Asia/Makassar' NOT NULL;--> statement-breakpoint
+ALTER TABLE "app"."user_profiles" ADD CONSTRAINT "user_profiles_time_zone_chk" CHECK ("app"."user_profiles"."preferred_time_zone" IN ('Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura'));

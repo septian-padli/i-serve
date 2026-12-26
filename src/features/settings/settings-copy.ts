@@ -19,6 +19,10 @@ export interface WorkspaceSettingsCopy {
   languageHelper: string;
   localeSavedFeedback: string;
   localeSaveError: string;
+  timeZoneLabel: string;
+  timeZoneHelper: string;
+  timeZoneSavedFeedback: string;
+  timeZoneSaveError: string;
   appearanceLabel: string;
   appearanceDescription: string;
   darkModeOption: string;
@@ -190,6 +194,10 @@ const SHARED_SETTINGS_COPY: Record<UiLocale, SharedSettingsCopy> = {
         'Switch menus and controls between English and Indonesian. Exercises stay in English.',
       localeSavedFeedback: 'Language saved to your account.',
       localeSaveError: 'Language was not saved. Try again.',
+      timeZoneLabel: 'Time zone',
+      timeZoneHelper: 'Dates, times and day boundaries follow this zone.',
+      timeZoneSavedFeedback: 'Time zone saved to your account.',
+      timeZoneSaveError: 'Time zone was not saved. Try again.',
       appearanceLabel: 'Appearance',
       appearanceDescription:
         'Switch between dark and light mode. Your preference syncs across devices.',
@@ -345,6 +353,10 @@ const SHARED_SETTINGS_COPY: Record<UiLocale, SharedSettingsCopy> = {
         'Ubah bahasa menu dan kontrol antara Inggris dan Indonesia. Materi latihan tetap berbahasa Inggris.',
       localeSavedFeedback: 'Bahasa tersimpan di akun Anda.',
       localeSaveError: 'Bahasa belum tersimpan. Coba lagi.',
+      timeZoneLabel: 'Zona waktu',
+      timeZoneHelper: 'Tanggal, jam, dan pergantian hari mengikuti zona ini.',
+      timeZoneSavedFeedback: 'Zona waktu tersimpan di akun Anda.',
+      timeZoneSaveError: 'Zona waktu belum tersimpan. Coba lagi.',
       appearanceLabel: 'Tampilan',
       appearanceDescription:
         'Beralih antara mode gelap dan terang. Preferensi Anda tersimpan di semua perangkat.',

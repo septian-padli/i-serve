@@ -1,6 +1,7 @@
 import type { components } from '@/contracts/generated/api-types';
 import type { Profile } from '@/contracts/dto';
 import type { UiIdentity } from '@/lib/ui/types';
+import type { TimeZone } from '@/lib/time-zone';
 
 export type ActivityType = components['schemas']['ActivityType'];
 export type SessionSummary = components['schemas']['SessionSummary'];
@@ -230,7 +231,7 @@ export interface LecturerUnitStat {
 export interface LecturerReportingPeriod {
   from: string | null;
   to: string | null;
-  timezone: 'UTC';
+  timezone: TimeZone;
 }
 
 export type CefrLevel =

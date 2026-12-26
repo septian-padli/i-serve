@@ -5,7 +5,7 @@ import { MailPlus, XCircle } from 'lucide-react';
 import { cn } from '@/lib/ui/cn';
 import type { Invitation } from '@/contracts/dto';
 import { invitationCreateSchema } from '@/contracts/dto';
-import { formatUtcTimestamp } from '@/features/dashboard/dashboard-shared';
+import { formatZonedTimestamp } from '@/features/dashboard/dashboard-shared';
 import { useProtectedSession } from '@/features/application/protected-dashboard';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthorizedQuery } from '@/lib/query/scoped-queries';
@@ -31,6 +31,7 @@ import { cardVariants } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { getLecturerCopy, type LecturerCopy } from './copy';
+import { useTimeZone } from '@/lib/ui/time-zone-context';
 
 const INVITATIONS_DEFAULT_SORT = {
   sort: 'createdAt',
@@ -70,6 +71,7 @@ function InvitationStatusBadge({
 }
 
 export function InvitationManagement() {
+  const timeZone = useTimeZone();
   const { profile, locale } = useProtectedSession();
   const queryClient = useQueryClient();
   const copy = getLecturerCopy(locale);
@@ -223,7 +225,7 @@ export function InvitationManagement() {
       cellClassName: 'whitespace-nowrap',
       cell: (invitation) => (
         <span className="text-xs tabular-nums text-muted-foreground">
-          {formatUtcTimestamp(invitation.createdAt, locale)}
+          {formatZonedTimestamp(invitation.createdAt, locale, timeZone)}
         </span>
       ),
     },
@@ -236,7 +238,7 @@ export function InvitationManagement() {
       cellClassName: 'whitespace-nowrap',
       cell: (invitation) => (
         <span className="text-xs tabular-nums text-muted-foreground">
-          {formatUtcTimestamp(invitation.expiresAt, locale)}
+          {formatZonedTimestamp(invitation.expiresAt, locale, timeZone)}
         </span>
       ),
     },
@@ -278,7 +280,7 @@ export function InvitationManagement() {
             {copy.invitations.columns.createdAt}
           </dt>
           <dd className="text-xs tabular-nums text-foreground">
-            {formatUtcTimestamp(invitation.createdAt, locale)}
+            {formatZonedTimestamp(invitation.createdAt, locale, timeZone)}
           </dd>
         </div>
         <div className="space-y-0.5">
@@ -286,7 +288,7 @@ export function InvitationManagement() {
             {copy.invitations.columns.expiresAt}
           </dt>
           <dd className="text-xs tabular-nums text-foreground">
-            {formatUtcTimestamp(invitation.expiresAt, locale)}
+            {formatZonedTimestamp(invitation.expiresAt, locale, timeZone)}
           </dd>
         </div>
       </dl>

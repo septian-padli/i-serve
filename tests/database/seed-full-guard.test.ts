@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { preflightFullLocalSeed } from '../../scripts/database/preflight-full-seed';
 import { assertFullLocalSeedEnvironment } from '../../scripts/database/seed-full-guard';
 
 const valid = {
@@ -41,5 +42,17 @@ describe('full local seed environment guard', () => {
     [{ ...valid, AI_SPEECH_MODE: 'real' }, 'mock mode'],
   ])('rejects unsafe target configuration', (environment, message) => {
     expect(() => assertFullLocalSeedEnvironment(environment)).toThrow(message);
+  });
+
+  test('preflight rejects missing or blank LOCAL_SEED_ACCOUNT_PASSWORD before destructive reset', async () => {
+    await expect(
+      preflightFullLocalSeed({ checkAccountPassword: true }, valid),
+    ).rejects.toThrow('LOCAL_SEED_ACCOUNT_PASSWORD is required');
+    await expect(
+      preflightFullLocalSeed(
+        { checkAccountPassword: true },
+        { ...valid, LOCAL_SEED_ACCOUNT_PASSWORD: '   ' },
+      ),
+    ).rejects.toThrow('LOCAL_SEED_ACCOUNT_PASSWORD must not be blank');
   });
 });

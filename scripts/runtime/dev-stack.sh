@@ -5,7 +5,7 @@
 set -u
 
 GRACE_SECONDS=${DEV_STACK_GRACE_SECONDS:-10}
-WEB_PORT=${PORT:-3002}
+WEB_PORT=${PORT:-3000}
 REALTIME_PORT_VALUE=${REALTIME_PORT:-3003}
 
 status_dir=$(mktemp -d "${TMPDIR:-/tmp}/iserve-dev-stack.XXXXXX") || {

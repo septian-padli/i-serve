@@ -43,7 +43,7 @@ import {
   DashboardStateView,
   SessionOutcomeDisplay,
   formatAttemptTimestamp,
-  formatUtcTimestamp,
+  formatZonedTimestamp,
   splitSyntheticTitle,
 } from './dashboard-shared';
 import {
@@ -63,6 +63,12 @@ import {
   type LecturerStudentStat,
   type LecturerUnitStat,
 } from './types';
+import {
+  TIME_ZONE_LABELS,
+  zonedDateString,
+  type TimeZone,
+} from '@/lib/time-zone';
+import { useTimeZone } from '@/lib/ui/time-zone-context';
 
 function displayComparisonKey(comparisonKey: string): string {
   const parts = comparisonKey.split(':');
@@ -137,26 +143,17 @@ const ACTIVITY_BAR_FILL: Record<ActivityType, string> = {
   vocab_focus: 'bg-[var(--activity-vocab-ink)]',
 };
 
-function utcDateOffsetString(daysDelta: number): string {
-  const now = new Date();
-  const shifted = new Date(
-    Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCDate() + daysDelta,
-    ),
-  );
-  return shifted.toISOString().slice(0, 10);
-}
-
 function resolvePresetFromDates(
   fromDate: string,
   toDate: string,
+  timeZone: TimeZone,
 ): PeriodPreset {
   if (!fromDate && !toDate) return 'all';
-  const today = utcDateOffsetString(0);
-  if (toDate === today && fromDate === utcDateOffsetString(-6)) return '7d';
-  if (toDate === today && fromDate === utcDateOffsetString(-29)) return '30d';
+  const today = zonedDateString(timeZone);
+  if (toDate === today && fromDate === zonedDateString(timeZone, -6))
+    return '7d';
+  if (toDate === today && fromDate === zonedDateString(timeZone, -29))
+    return '30d';
   return 'custom';
 }
 
@@ -203,7 +200,8 @@ export function LecturerDashboard({
   overallDescription,
   className,
 }: LecturerDashboardProps) {
-  const copy = getLecturerDashboardCopy(locale);
+  const timeZone = useTimeZone();
+  const copy = getLecturerDashboardCopy(locale, TIME_ZONE_LABELS[timeZone]);
   const uiCopy = getUiCopy(locale);
   const actor = profile ?? identity;
   const resolvedIdentity = actor ? toUiIdentity(actor) : null;
@@ -232,9 +230,13 @@ export function LecturerDashboard({
     if (!periodFilter) return 'all' as const;
     return (
       periodFilter.activePreset ??
-      resolvePresetFromDates(periodFilter.fromDate, periodFilter.toDate)
+      resolvePresetFromDates(
+        periodFilter.fromDate,
+        periodFilter.toDate,
+        timeZone,
+      )
     );
-  }, [periodFilter]);
+  }, [periodFilter, timeZone]);
 
   const handlePresetClick = React.useCallback(
     (preset: Exclude<PeriodPreset, 'custom'>) => {
@@ -247,24 +249,30 @@ export function LecturerDashboard({
         periodFilter.onClear();
         return;
       }
-      const today = utcDateOffsetString(0);
-      const from = utcDateOffsetString(preset === '7d' ? -6 : -29);
+      const today = zonedDateString(timeZone);
+      const from = zonedDateString(timeZone, preset === '7d' ? -6 : -29);
       periodFilter.onFromDateChange(from);
       periodFilter.onToDateChange(today);
     },
-    [periodFilter],
+    [periodFilter, timeZone],
   );
 
   const activePeriodText = React.useMemo(() => {
     const period = resolvedData?.reportingPeriod;
     if (!period || (period.from === null && period.to === null)) {
       if (periodFilter && (periodFilter.fromDate || periodFilter.toDate)) {
-        return `${periodFilter.fromDate || '…'} – ${periodFilter.toDate || '…'} UTC`;
+        return `${periodFilter.fromDate || '…'} – ${periodFilter.toDate || '…'} ${TIME_ZONE_LABELS[timeZone]}`;
       }
       return copy.lecturer.allTimePeriodLabel;
     }
-    return `${period.from ? formatUtcTimestamp(period.from, locale) : copy.lecturer.allTimePeriodLabel} – ${period.to ? formatUtcTimestamp(period.to, locale) : copy.lecturer.allTimePeriodLabel}`;
-  }, [copy.lecturer, locale, periodFilter, resolvedData?.reportingPeriod]);
+    return `${period.from ? formatZonedTimestamp(period.from, locale, timeZone) : copy.lecturer.allTimePeriodLabel} – ${period.to ? formatZonedTimestamp(period.to, locale, timeZone) : copy.lecturer.allTimePeriodLabel}`;
+  }, [
+    copy.lecturer,
+    locale,
+    periodFilter,
+    resolvedData?.reportingPeriod,
+    timeZone,
+  ]);
 
   const kpiItems = React.useMemo<StatCardProps[]>(() => {
     if (!resolvedData) return [];
@@ -431,7 +439,7 @@ export function LecturerDashboard({
         sortValue: (row) => row.lastActivityAt,
         cell: (row) => (
           <span className="text-xs text-muted-foreground">
-            {formatUtcTimestamp(row.lastActivityAt, locale)}
+            {formatZonedTimestamp(row.lastActivityAt, locale, timeZone)}
           </span>
         ),
       },
@@ -469,7 +477,7 @@ export function LecturerDashboard({
           ]
         : []),
     ],
-    [canManageUsers, copy.lecturer, locale, onPreviewDetail],
+    [canManageUsers, copy.lecturer, locale, onPreviewDetail, timeZone],
   );
 
   const unitColumns = React.useMemo<DataTableColumn<LecturerUnitStat>[]>(
@@ -578,8 +586,9 @@ export function LecturerDashboard({
       {
         id: 'units',
         label: copy.lecturer.unitsTabLabel,
+        tone: 'peach',
         badge: (
-          <Badge variant="neutral" size="sm">
+          <Badge variant="vocab-focus" size="sm">
             {resolvedData.unitStatistics.length}
           </Badge>
         ),
@@ -620,8 +629,9 @@ export function LecturerDashboard({
       {
         id: 'participants',
         label: copy.lecturer.participantsTabLabel,
+        tone: 'mint',
         badge: (
-          <Badge variant="neutral" size="sm">
+          <Badge variant="ai-activity" size="sm">
             {resolvedData.studentStatistics.length}
           </Badge>
         ),
@@ -843,7 +853,11 @@ export function LecturerDashboard({
               actions={
                 <Badge variant="neutral" size="sm">
                   {copy.lecturer.calculatedAtLabel}:{' '}
-                  {formatUtcTimestamp(resolvedData.calculatedAt, locale)}
+                  {formatZonedTimestamp(
+                    resolvedData.calculatedAt,
+                    locale,
+                    timeZone,
+                  )}
                 </Badge>
               }
             />
@@ -1235,14 +1249,16 @@ export function LecturerDashboard({
                               />
                               <time
                                 dateTime={entry.session.status.createdAt}
-                                title={formatUtcTimestamp(
+                                title={formatZonedTimestamp(
                                   entry.session.status.createdAt,
                                   locale,
+                                  timeZone,
                                 )}
                               >
                                 {formatAttemptTimestamp(
                                   entry.session.status.createdAt,
                                   locale,
+                                  timeZone,
                                 )}
                               </time>
                             </div>

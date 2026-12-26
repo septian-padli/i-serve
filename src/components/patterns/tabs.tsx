@@ -8,6 +8,7 @@ export interface TabItem {
   label: string;
   badge?: React.ReactNode;
   disabled?: boolean;
+  tone?: TabsTone;
   content: React.ReactNode;
 }
 
@@ -92,6 +93,7 @@ export function Tabs({
     defaultValue ?? firstEnabledId,
   );
   const selectedId = value ?? internalValue;
+  const activeTone = items.find((item) => item.id === selectedId)?.tone ?? tone;
   const tablistRef = React.useRef<HTMLDivElement | null>(null);
   const tabRefs = React.useRef<Record<string, HTMLButtonElement | null>>({});
   const [indicator, setIndicator] = React.useState<{
@@ -229,12 +231,13 @@ export function Tabs({
             }}
             className={cn(
               'pointer-events-none absolute top-1 bottom-1 left-0 rounded-full border transition-[transform,width,background-color,border-color,box-shadow] duration-300 ease-out',
-              TAB_INDICATOR_TONE_CLASSES[tone],
+              TAB_INDICATOR_TONE_CLASSES[activeTone],
             )}
           />
         ) : null}
         {items.map((item, index) => {
           const isSelected = item.id === selectedId;
+          const itemTone = item.tone ?? tone;
           const tabId = `${baseId}-tab-${item.id}`;
           const panelId = `${baseId}-panel-${item.id}`;
 
@@ -259,8 +262,8 @@ export function Tabs({
                 'disabled:cursor-not-allowed disabled:opacity-50',
                 isSelected
                   ? indicator
-                    ? TAB_ACTIVE_TEXT_TONE_CLASSES[tone]
-                    : TAB_ACTIVE_FALLBACK_CLASSES[tone]
+                    ? TAB_ACTIVE_TEXT_TONE_CLASSES[itemTone]
+                    : TAB_ACTIVE_FALLBACK_CLASSES[itemTone]
                   : 'border-transparent font-medium text-muted-foreground hover:bg-card/50 hover:text-foreground',
               )}
             >

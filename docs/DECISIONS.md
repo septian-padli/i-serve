@@ -1553,6 +1553,20 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **References:** [live-transcript.ts](../src/realtime/live-transcript.ts), [session-runtime.ts](../src/realtime/session-runtime.ts).
 - **Supersedes / superseded by:** —
 
+### ADR-123 — Per-Account Time Zone for Display and Day Boundaries (`INTERNAL`)
+
+- **Status:** `INTERNAL` — approved by the owner (2026-12-26).
+- **Context:** Screens mixed WIB, labeled UTC and unlabeled UTC, and Lecturer day buckets changed at 07:00 WIB.
+- **Decision:**
+  1. `user_profiles.preferred_time_zone` holds `Asia/Jakarta` (WIB), `Asia/Makassar` (WITA, default) or `Asia/Jayapura` (WIT), editable in Account Settings through `PATCH /api/v1/me`.
+  2. Instants stay UTC in the database, containers and API timestamps. Only presentation and calendar-day boundaries use the zone.
+  3. Lecturer daily trend, period presets and result date filters use the viewing Lecturer's zone, also when viewing Student records. `reportingPeriod.timezone` reports it.
+  4. CSV `created_at` and `assessed_at` carry the exporter's offset. Emails use the recipient's zone; recipients without an account get WITA.
+- **Rationale / alternatives:** A fixed WIB display was rejected because users span zones; browser detection was rejected because email and export need a stored value.
+- **Consequences:** Two Lecturers in different zones can see one session on different days near midnight. Migration `0022_account_time_zone` adds the column. The `0021` snapshot metadata, a copy of `0020`, was repaired so migrations can be generated.
+- **References:** [time-zone.ts](../src/lib/time-zone.ts), [feature notes](feature/account-time-zone/post-execution.md).
+- **Supersedes / superseded by:** Supersedes the UTC calendar-day rule of ADR-075 and the Lecturer dashboard UTC period presets.
+
 ## 4. Future Decision Entry Template
 
 Use the next stable ADR ID; do not reuse or silently rewrite a superseded decision. Record dates and explicit approvals when known. Link the replacing record when a decision changes.

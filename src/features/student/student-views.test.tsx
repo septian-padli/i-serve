@@ -61,6 +61,7 @@ const SYNTHETIC_PROFILE: Profile = {
   status: 'active',
   preferredLocale: 'en',
   preferredTheme: 'dark',
+  preferredTimeZone: 'Asia/Jakarta',
   createdAt: '2026-12-01T00:00:00Z',
   updatedAt: '2026-12-09T00:00:00Z',
 };

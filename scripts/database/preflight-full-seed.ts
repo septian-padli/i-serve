@@ -7,6 +7,10 @@ import {
 } from '@aws-sdk/client-s3';
 import { parsePcmWavBytes } from '../../src/features/activity/audio-validation';
 import { getAssetStorageEnvironment } from '../../src/infrastructure/config/env';
+import {
+  LOCAL_SEED_ACCOUNT_PASSWORD_ENV,
+  resolveSeedAccountPassword,
+} from './qa-accounts';
 import { assertFullLocalSeedEnvironment } from './seed-full-guard';
 import { assertLocalComposeTargets } from './local-compose-guard';
 import { assertPracticeFixtureCompatibility } from './fixtures/practice-sessions';
@@ -57,13 +61,18 @@ export async function preflightFullLocalSeed(
   options: {
     checkPracticeCompatibility?: boolean;
     checkGarageWrite?: boolean;
+    checkAccountPassword?: boolean;
   } = {},
+  env: Record<string, string | undefined> = process.env,
 ): Promise<{
   byteSize: number;
   sha256: string;
   durationMs: number;
 }> {
-  assertFullLocalSeedEnvironment();
+  assertFullLocalSeedEnvironment(env);
+  if (options.checkAccountPassword) {
+    resolveSeedAccountPassword(env, LOCAL_SEED_ACCOUNT_PASSWORD_ENV);
+  }
   assertLocalComposeTargets();
   const audio = await inspectDummyAudio();
 
@@ -122,6 +131,7 @@ if (import.meta.main) {
     const audio = await preflightFullLocalSeed({
       checkPracticeCompatibility: true,
       checkGarageWrite: true,
+      checkAccountPassword: true,
     });
     console.log(
       `Full local seed preflight passed: WAV ${audio.byteSize} bytes, ${audio.durationMs} ms, SHA-256 ${audio.sha256}; local database and Garage targets verified.`,

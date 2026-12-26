@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TIME_ZONES } from '../../lib/time-zone';
 import { dateTime, email, uri } from '../formats';
 import { offsetMetaSchema } from './learning';
 
@@ -26,6 +27,7 @@ export const profileSchema = z.strictObject({
   status: z.enum(['active', 'inactive']),
   preferredLocale: z.enum(['en', 'id']).nullable(),
   preferredTheme: z.enum(['dark', 'light']),
+  preferredTimeZone: z.enum(TIME_ZONES),
   createdAt: dateTime(),
   updatedAt: dateTime(),
 });
@@ -37,12 +39,14 @@ export const profilePatchSchema = z
     name: z.string().min(1).optional(),
     preferredLocale: z.enum(['en', 'id']).nullable().optional(),
     preferredTheme: z.enum(['dark', 'light']).optional(),
+    preferredTimeZone: z.enum(TIME_ZONES).optional(),
   })
   .refine(
     (value) =>
       value.name !== undefined ||
       value.preferredLocale !== undefined ||
-      value.preferredTheme !== undefined,
+      value.preferredTheme !== undefined ||
+      value.preferredTimeZone !== undefined,
     { message: 'At least one profile field must be provided' },
   );
 

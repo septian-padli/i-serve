@@ -45,6 +45,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
+import { loadAudioAssets } from './load-audio-assets';
 import {
   activitySettingsFromConfig,
   isActivitySettingsDirty,
@@ -74,45 +75,6 @@ const DEFAULT_ACTIVITY_CONFIG: ActivityConfig = {
   maxAnswerDurationMs: null,
   maxAnswerSubmissions: null,
 };
-
-async function loadQuestionAssets(questions: Question[]): Promise<{
-  assets: Record<string, Asset>;
-  urls: Record<string, string>;
-}> {
-  const assetIds = [
-    ...new Set(
-      questions
-        .map((question) => question.audioAssetId)
-        .filter((id): id is string => Boolean(id)),
-    ),
-  ];
-  const entries = await Promise.all(
-    assetIds.map(async (id) => {
-      try {
-        const res = await m02Client.getAsset(id);
-        let url: string | null = null;
-        if (res.data.state === 'ready') {
-          try {
-            url = (await m02Client.accessAsset(id)).url;
-          } catch {
-            url = null;
-          }
-        }
-        return { id, asset: res.data, url };
-      } catch {
-        return null;
-      }
-    }),
-  );
-  const assets: Record<string, Asset> = {};
-  const urls: Record<string, string> = {};
-  for (const entry of entries) {
-    if (!entry) continue;
-    assets[entry.id] = entry.asset;
-    if (entry.url) urls[entry.id] = entry.url;
-  }
-  return { assets, urls };
-}
 
 export function ScenarioActivityTab({
   unitSlug,
@@ -238,6 +200,22 @@ export function ScenarioActivityTab({
     return () => window.removeEventListener('beforeunload', handler);
   }, [hasUnsavedChanges]);
 
+  const readyToPublish =
+    Boolean(configManagement?.draft) &&
+    activityReadiness.state === 'ready' &&
+    activityReadiness.readiness?.ready === true;
+  React.useEffect(() => {
+    if (!readyToPublish) return;
+    toast.success(copy.common.readinessReady, {
+      id: 'ready-to-publish-activity',
+      description: copy.common.readinessReadyNote,
+    });
+  }, [
+    readyToPublish,
+    copy.common.readinessReady,
+    copy.common.readinessReadyNote,
+  ]);
+
   const unsavedNotifiedRef = React.useRef(false);
 
   React.useEffect(() => {
@@ -258,7 +236,7 @@ export function ScenarioActivityTab({
 
   React.useEffect(() => {
     let cancelled = false;
-    void loadQuestionAssets(initialQuestions).then((result) => {
+    void loadAudioAssets(initialQuestions).then((result) => {
       if (cancelled) return;
       setAssetMap(result.assets);
       setAudioUrls(result.urls);
@@ -1203,16 +1181,7 @@ export function ScenarioActivityTab({
                 ))}
               </ul>
             </Alert>
-          ) : (
-            <Alert variant="success" title={copy.common.readinessReady}>
-              {activityReadiness.readiness.questionBankMode === 'categorized' &&
-              categoryCompositionReady ? (
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {copy.scenarioDetail.activity.categoryInventoryCompleteNotice}
-                </p>
-              ) : null}
-            </Alert>
-          )}
+          ) : null}
 
           <div className="space-y-3 border-t border-border pt-5">
             <div className="space-y-1">

@@ -2144,6 +2144,8 @@ export interface components {
             preferredLocale: ("en" | "id") | null;
             /** @enum {string} */
             preferredTheme: "dark" | "light";
+            /** @enum {string} */
+            preferredTimeZone: "Asia/Jakarta" | "Asia/Makassar" | "Asia/Jayapura";
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -2155,6 +2157,8 @@ export interface components {
             preferredLocale?: ("en" | "id") | null;
             /** @enum {string} */
             preferredTheme?: "dark" | "light";
+            /** @enum {string} */
+            preferredTimeZone?: "Asia/Jakarta" | "Asia/Makassar" | "Asia/Jayapura";
         };
         /** AccountStatusPatch */
         AccountStatusPatch: {
@@ -3234,8 +3238,8 @@ export interface components {
             reportingPeriod: {
                 from: string | null;
                 to: string | null;
-                /** @constant */
-                timezone: "UTC";
+                /** @enum {string} */
+                timezone: "Asia/Jakarta" | "Asia/Makassar" | "Asia/Jayapura";
             };
             summary: {
                 /** Format: date-time */
