@@ -133,6 +133,7 @@ export async function seedFullLocalDatabase(
     (await preflightFullLocalSeed({
       checkPracticeCompatibility: true,
       checkGarageWrite: true,
+      checkAccountPassword: options.accountPassword === undefined,
     }));
   const storage = options.storage ?? getAssetStorage();
   const anchorAt = await resolveSeedDatasetAnchor(db);
