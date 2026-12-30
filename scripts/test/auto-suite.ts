@@ -324,6 +324,7 @@ const DB_EXCLUSIVE_FILES = [
   'tests/results/dashboard-aggregates-api.test.ts',
   'tests/results/export-security.test.ts',
   'tests/results/export-concurrency.test.ts',
+  'tests/results/lecturer-xlsx-export.test.ts',
   'tests/results/lecturer-monitoring-filters-r41.test.ts',
   'tests/results/lecturer-monitoring-r41.test.ts',
   'tests/results/lecturer-monitoring-reconciliation.test.ts',

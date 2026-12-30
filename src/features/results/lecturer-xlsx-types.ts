@@ -31,9 +31,7 @@ export const LECTURER_XLSX_DETAIL_SUMMARY_SHEET_NAME = '01 Session Summary';
 export type LecturerXlsxScope = 'bulk' | 'detail';
 export type LecturerXlsxActivityType = ActivityType;
 export type LecturerXlsxTimeZone =
-  | 'Asia/Jakarta'
-  | 'Asia/Makassar'
-  | 'Asia/Jayapura';
+  'Asia/Jakarta' | 'Asia/Makassar' | 'Asia/Jayapura';
 export type LecturerXlsxEndReason =
   | 'manual_finish'
   | 'objectives_met'
@@ -46,16 +44,10 @@ export type LecturerXlsxEndReason =
 export type LecturerXlsxInteractionStatus = InteractionStatus;
 export type LecturerXlsxAssessmentStatus = AssessmentStatus;
 export type LecturerXlsxFeedbackStatus =
-  | 'pending'
-  | 'processing'
-  | 'completed'
-  | 'failed'
-  | 'not_applicable';
+  'pending' | 'processing' | 'completed' | 'failed' | 'not_applicable';
 export type LecturerXlsxCefrLevel = CefrLevel;
 export type LecturerXlsxEvidenceStatus = 'rated' | 'ne' | 'not_applicable';
-export type LecturerXlsxResponseType =
-  | 'catch_the_point'
-  | 'language_boost';
+export type LecturerXlsxResponseType = 'catch_the_point' | 'language_boost';
 export type LecturerXlsxResponseItemType =
   | 'true_false'
   | 'short_answer'
@@ -66,20 +58,11 @@ export type LecturerXlsxResponseItemType =
   | 'sentence';
 export type LecturerXlsxComprehensionResult = 'correct' | 'incorrect';
 export type LecturerXlsxVocabItemStatus =
-  | 'pending'
-  | 'in_progress'
-  | 'passed'
-  | 'exhausted'
-  | 'failed'
-  | 'skipped';
+  'pending' | 'in_progress' | 'passed' | 'exhausted' | 'failed' | 'skipped';
 export type LecturerXlsxSpeechSourceType =
-  | 'conversation'
-  | 'activity_answer'
-  | 'vocab_attempt';
+  'conversation' | 'activity_answer' | 'vocab_attempt';
 export type LecturerXlsxSpeechStatus =
-  | 'valid'
-  | 'insufficient'
-  | 'technical_failed';
+  'valid' | 'insufficient' | 'technical_failed';
 
 export interface LecturerXlsxRelease {
   /** Explicit server-side release permission for student names. */

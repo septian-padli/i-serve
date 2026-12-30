@@ -375,7 +375,7 @@ export function parseResultFilters(
   };
 }
 
-function buildFilterConditions(filters: ParsedResultFilters) {
+export function buildFilterConditions(filters: ParsedResultFilters) {
   const conditions = [];
   if (filters.unitSlug) {
     conditions.push(eq(learningUnits.slug, filters.unitSlug));
