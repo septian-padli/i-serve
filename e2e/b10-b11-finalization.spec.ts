@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
+import { E2E_XLSX_EXPORT_OPT_IN_ENV } from '../scripts/test/e2e-fixtures';
 import {
   LECTURER_EMAIL,
   LECTURER_PASSWORD,
@@ -31,7 +32,7 @@ test('export UI exposes the Excel download menu and reports the disabled policy 
   });
   await expect(downloadItem).toBeVisible();
 
-  if (process.env.ENABLE_LECTURER_XLSX_QA_EXPORT === 'true') {
+  if (process.env[E2E_XLSX_EXPORT_OPT_IN_ENV] === '1') {
     const downloadPromise = page.waitForEvent('download');
     await downloadItem.click();
     const download = await downloadPromise;
@@ -46,7 +47,7 @@ test('export UI exposes the Excel download menu and reports the disabled policy 
     await downloadItem.click();
     await expect(
       page.getByText(
-        'Excel export is not enabled. Ask an administrator to enable the QA export policy.',
+        'Excel export is not enabled. Ask an administrator to enable it on the server.',
         { exact: true },
       ),
     ).toBeVisible();

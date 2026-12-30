@@ -2,8 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 import { assertManagedPlaywrightEnvironment } from './scripts/test/e2e-managed';
 import {
   E2E_FIXTURE_PROFILE_ENV,
-  E2E_XLSX_QA_EXPORT_OPT_IN_ENV,
-  E2E_XLSX_QA_EXPORT_PROFILE_ID_ENV,
+  E2E_XLSX_EXPORT_OPT_IN_ENV,
   parseFixtureProfile,
 } from './scripts/test/e2e-fixtures';
 
@@ -22,13 +21,7 @@ const fixtureProfile =
     : 'full';
 const realtimeNeeded =
   fixtureProfile === 'full' || fixtureProfile.includes('realtime');
-const xlsxQaOptIn = process.env[E2E_XLSX_QA_EXPORT_OPT_IN_ENV] === '1';
-const xlsxQaProfileId = process.env[E2E_XLSX_QA_EXPORT_PROFILE_ID_ENV] ?? '';
-if (xlsxQaOptIn && xlsxQaProfileId === '') {
-  throw new Error(
-    'XLSX QA export opt-in requires the managed E2E harness to resolve the Lecturer profile UUID',
-  );
-}
+const xlsxExportOptIn = process.env[E2E_XLSX_EXPORT_OPT_IN_ENV] === '1';
 const serverEnv = {
   ...(process.env as Record<string, string>),
   NODE_ENV: 'production',
@@ -64,8 +57,7 @@ const serverEnv = {
   // ambient per-capability overrides cannot change the matrix.
   AI_PROVIDER_MODE: 'mock',
   AI_LIVE_MODE: 'mock',
-  ENABLE_LECTURER_XLSX_QA_EXPORT: xlsxQaOptIn ? 'true' : 'false',
-  LECTURER_XLSX_QA_EXPORT_PROFILE_IDS: xlsxQaOptIn ? xlsxQaProfileId : '',
+  ENABLE_LECTURER_XLSX_EXPORT: xlsxExportOptIn ? 'true' : 'false',
   LECTURER_XLSX_RELEASE_STUDENT_NAME: 'false',
   LECTURER_XLSX_RELEASE_QUESTION_TEXT: 'false',
   AI_EVALUATOR_MODE: 'mock',

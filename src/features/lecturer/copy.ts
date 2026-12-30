@@ -1257,7 +1257,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         forbidden:
           'Excel export is unavailable for this account. Ask an administrator to check your access.',
         policy_unavailable:
-          'Excel export is not enabled. Ask an administrator to enable the QA export policy.',
+          'Excel export is not enabled. Ask an administrator to enable it on the server.',
         not_found: 'This session is not available for export.',
         payload_too_large:
           'Too many sessions to export (limit {limit}). Narrow the date, unit, activity, or other filters and try again.',
@@ -2085,7 +2085,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         forbidden:
           'Ekspor Excel tidak tersedia untuk akun ini. Minta administrator memeriksa akses Anda.',
         policy_unavailable:
-          'Ekspor Excel belum diaktifkan. Minta administrator mengaktifkan kebijakan ekspor QA.',
+          'Ekspor Excel belum diaktifkan. Minta administrator mengaktifkannya di server.',
         not_found: 'Sesi ini tidak tersedia untuk diekspor.',
         payload_too_large:
           'Terlalu banyak sesi untuk diekspor (batas {limit}). Persempit tanggal, unit, aktivitas, atau filter lain lalu coba lagi.',

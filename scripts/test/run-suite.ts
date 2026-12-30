@@ -31,8 +31,7 @@ import { TEST_ENV_SCHEMA_VERSION, TestEnvError } from '../test-env/types';
 import { artifactGuardPath, assertFreshBuild } from './build-freshness';
 import {
   E2E_FIXTURE_PROFILE_ENV,
-  E2E_XLSX_QA_EXPORT_OPT_IN_ENV,
-  E2E_XLSX_QA_EXPORT_PROFILE_ID_ENV,
+  E2E_XLSX_EXPORT_OPT_IN_ENV,
   assertManagedE2eWorkerArguments,
   resolveManagedFixtureProfile,
 } from './e2e-fixtures';
@@ -155,7 +154,6 @@ interface ManagedDatabaseTimings {
   bootstrapMs: number;
   seedMs: number;
   totalMs: number;
-  lecturerProfileId: string;
 }
 
 async function prepareManagedE2eDatabase(
@@ -210,7 +208,6 @@ async function prepareManagedE2eDatabase(
       bootstrapMs,
       seedMs: Date.now() - seedStarted,
       totalMs: Date.now() - started,
-      lecturerProfileId: String(rows[0]!.id),
     };
   } finally {
     await sql.close({ timeout: 1 });
@@ -594,20 +591,12 @@ async function runIntegratedSuite(
         ephemeralUrl,
         managedCredentials,
       );
-      // Only the managed E2E harness may enable the QA XLSX policy, and only
-      // for the bootstrapped Lecturer profile resolved from this run's DB.
-      delete env.ENABLE_LECTURER_XLSX_QA_EXPORT;
-      delete env.LECTURER_XLSX_QA_EXPORT_PROFILE_IDS;
-      delete env[E2E_XLSX_QA_EXPORT_PROFILE_ID_ENV];
-      const optIn = env[E2E_XLSX_QA_EXPORT_OPT_IN_ENV];
+      // The E2E server derives the XLSX export flag from the opt-in only; drop
+      // any ambient value from the developer's shell or .env.
+      delete env.ENABLE_LECTURER_XLSX_EXPORT;
+      const optIn = env[E2E_XLSX_EXPORT_OPT_IN_ENV];
       if (optIn !== undefined && optIn !== '1') {
-        throw new Error(
-          `${E2E_XLSX_QA_EXPORT_OPT_IN_ENV} must be "1" when set`,
-        );
-      }
-      if (optIn === '1') {
-        env[E2E_XLSX_QA_EXPORT_PROFILE_ID_ENV] =
-          databaseTimings.lecturerProfileId;
+        throw new Error(`${E2E_XLSX_EXPORT_OPT_IN_ENV} must be "1" when set`);
       }
     }
     if (mode === 'e2e') {

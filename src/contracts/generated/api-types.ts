@@ -1796,8 +1796,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Export authorized synthetic QA cohort as XLSX
-         * @description On-demand six-sheet XLSX workbook (01 Overview, 02 Student Summary, 03 Sessions, 04 Dimensions, 05 Responses, 06 Speech Metrics) for the explicit QA-only synthetic cohort. Requires lecturer role, ENABLE_LECTURER_XLSX_QA_EXPORT=true, profile-ID allowlist membership and independent release flags for student names and question text; viewing alone never grants export. Restricted to practice_sessions.synthetic = true, excludes withdrawn consent before aggregation, applies monitoring filters and ignores pagination/sort, and rejects more than 1500 eligible sessions with 413 PAYLOAD_TOO_LARGE (localized) and no partial data. Bulk data is generated in one consistent snapshot then rendered outside the transaction. No raw IDs, emails, transcripts, audio or provider payloads; per-export opaque references only. Real-participant export remains blocked.
+         * Export all eligible sessions as XLSX
+         * @description On-demand six-sheet XLSX workbook (01 Overview, 02 Student Summary, 03 Sessions, 04 Dimensions, 05 Responses, 06 Speech Metrics). Available to every account with the lecturer role while ENABLE_LECTURER_XLSX_EXPORT=true; independent release flags control student names and question text. Includes seeded and real sessions, excludes participants whose latest consent decision is withdrawn before aggregation, applies monitoring filters and ignores pagination/sort, and rejects more than 1500 eligible sessions with 413 PAYLOAD_TOO_LARGE (localized) and no partial data. Bulk data is generated in one consistent snapshot then rendered outside the transaction. No raw IDs, emails, transcripts, audio or provider payloads; per-export opaque references only.
          */
         get: operations["exportResultsXlsx"];
         put?: never;
@@ -1816,8 +1816,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Export one authorized synthetic QA session as XLSX
-         * @description On-demand detail XLSX workbook for one authorized synthetic QA session: vertical 01 Session Summary then consecutive reused builders by activity (conversation 02 Dimensions / 03 Speech Metrics; activity 02 Dimensions / 03 Responses / 04 Speech Metrics; vocab_focus 02 Responses / 03 Speech Metrics). Requires independent lecturer role, QA policy, profile-ID allowlist and release-permission checks. Non-synthetic, withdrawn or absent sessions return 404; real-participant export remains blocked. Uses per-export opaque references only; no raw IDs, emails, transcripts, audio or provider payloads.
+         * Export one session as XLSX
+         * @description On-demand detail XLSX workbook for one session: vertical 01 Session Summary then consecutive reused builders by activity (conversation 02 Dimensions / 03 Speech Metrics; activity 02 Dimensions / 03 Responses / 04 Speech Metrics; vocab_focus 02 Responses / 03 Speech Metrics). Requires the lecturer role, ENABLE_LECTURER_XLSX_EXPORT=true and applies the release flags. Seeded and real sessions are served; sessions of participants who withdrew consent, and absent sessions, return 404. Uses per-export opaque references only; no raw IDs, emails, transcripts, audio or provider payloads.
          */
         get: operations["exportResultSessionXlsx"];
         put?: never;
@@ -8830,7 +8830,7 @@ export interface operations {
             400: components["responses"]["Problem"];
             /** @description Authentication missing or invalid */
             401: components["responses"]["Problem"];
-            /** @description Forbidden / inactive / explicit QA export permission missing */
+            /** @description Forbidden (not a lecturer) or inactive account */
             403: components["responses"]["Problem"];
             /** @description Resource absent or hidden from caller */
             404: components["responses"]["Problem"];
@@ -8842,7 +8842,7 @@ export interface operations {
             429: components["responses"]["Problem"];
             /** @description Internal error */
             500: components["responses"]["Problem"];
-            /** @description Dependency unavailable / QA export policy configuration required */
+            /** @description Dependency unavailable / XLSX export not enabled */
             503: components["responses"]["Problem"];
         };
     };
@@ -8875,9 +8875,9 @@ export interface operations {
             400: components["responses"]["Problem"];
             /** @description Authentication missing or invalid */
             401: components["responses"]["Problem"];
-            /** @description Forbidden / inactive / explicit QA export permission missing */
+            /** @description Forbidden (not a lecturer) or inactive account */
             403: components["responses"]["Problem"];
-            /** @description Session absent, non-synthetic or withdrawn */
+            /** @description Session absent or consent withdrawn */
             404: components["responses"]["Problem"];
             /** @description Schema or semantic validation failure */
             422: components["responses"]["Problem"];
@@ -8885,7 +8885,7 @@ export interface operations {
             429: components["responses"]["Problem"];
             /** @description Internal error */
             500: components["responses"]["Problem"];
-            /** @description Dependency unavailable / QA export policy configuration required */
+            /** @description Dependency unavailable / XLSX export not enabled */
             503: components["responses"]["Problem"];
         };
     };

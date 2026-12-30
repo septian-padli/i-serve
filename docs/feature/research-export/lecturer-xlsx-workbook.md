@@ -177,16 +177,15 @@ encoding, and orphan dimension exclusion.
 Samples and manifest live in `$RUN/B/samples/`; they were generated from the
 committed synthetic fixtures through the renderer. To regenerate equivalent
 files through the integrated endpoints once A's routes are available, run the
-app with the QA export flags and an authorized synthetic session cookie:
+app with the export flags and a Lecturer session cookie:
 
 ```sh
-ENABLE_LECTURER_XLSX_QA_EXPORT=true \
-LECTURER_XLSX_QA_EXPORT_PROFILE_IDS="<authorized lecturer profile uuid>" \
+ENABLE_LECTURER_XLSX_EXPORT=true \
 LECTURER_XLSX_RELEASE_STUDENT_NAME=true \
 LECTURER_XLSX_RELEASE_QUESTION_TEXT=true \
 bun run dev
 
-# Bulk (all eligible synthetic sessions; filters optional)
+# Bulk (all eligible sessions; filters optional)
 curl -sS -b "$LECTURER_COOKIE" \
   "http://localhost:3000/api/v1/results/export/xlsx" -o bulk-multi-activity.xlsx
 
@@ -196,9 +195,10 @@ curl -sS -b "$LECTURER_COOKIE" \
 ```
 
 A `200` response is the XLSX bytes; `413 PAYLOAD_TOO_LARGE` means more than
-1500 eligible sessions (no partial workbook). Missing/invalid QA configuration
+1500 eligible sessions (no partial workbook). A disabled export
 returns `503 EXPORT_POLICY_REQUIRED`; unauthorized callers get `403`/`401`.
-These are backend/QA endpoints, not the existing CSV export, which is
+Since `ADR-127` (2026-12-31) every Lecturer account exports seeded and real
+sessions. These are not the existing CSV export, which is
 unchanged and remains synthetic-only.
 
 ## Evidence and remaining gates

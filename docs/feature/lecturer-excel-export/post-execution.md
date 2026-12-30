@@ -64,3 +64,16 @@
   applications is not automated; only a local Quick Look preview was checked.
 - Production deployment and real live-provider verification remain outside this
   synthetic-only delivery.
+
+## Follow-up (2026-12-31, `ADR-127`)
+
+The statements above about the QA allowlist, synthetic-only provenance and the
+blocked real-participant export are superseded. Every Lecturer account now
+exports seeded and real sessions while `ENABLE_LECTURER_XLSX_EXPORT=true`;
+consent withdrawal exclusion, release flags and the 1500 cap are unchanged.
+`O-07`/`O-08` approval is still not recorded.
+
+Evidence: XLSX unit/integration files 65 pass; XLSX browser specs 6 pass with
+the export disabled and 6 pass enabled; live export from a disposable database
+copy with every session marked `synthetic = false` returned all 300 sessions to
+two different Lecturer accounts.
