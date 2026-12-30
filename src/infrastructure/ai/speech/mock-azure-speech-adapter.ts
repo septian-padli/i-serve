@@ -145,6 +145,12 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
       overrideScore !== undefined ? String(overrideScore) : '84';
     const accuracyScore =
       overrideScore !== undefined ? String(overrideScore) : '86.5';
+    const fluencyScore =
+      overrideScore !== undefined ? String(overrideScore) : '81';
+    const completenessScore =
+      overrideScore !== undefined ? String(overrideScore) : '92';
+    const prosodyScore =
+      overrideScore !== undefined ? String(overrideScore) : '79.5';
     const wordAccuracy =
       overrideScore !== undefined ? String(overrideScore) : '90';
     const phonemeAccuracy =
@@ -163,9 +169,9 @@ export class MockAzureSpeechAdapter implements SpeechAssessmentAdapter {
         assessmentMode,
         metrics: {
           accuracyScore,
-          fluencyScore: '81',
-          completenessScore: '92',
-          prosodyScore: '79.5',
+          fluencyScore,
+          completenessScore,
+          prosodyScore,
           pronunciationScore,
           words: [
             {

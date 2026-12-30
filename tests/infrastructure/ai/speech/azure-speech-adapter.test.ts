@@ -548,7 +548,10 @@ describe('AzureSpeechAdapter', () => {
         locale: 'en-US',
       },
       {
-        fetchImpl: (async (_url: string | URL | Request, init?: RequestInit) => {
+        fetchImpl: (async (
+          _url: string | URL | Request,
+          init?: RequestInit,
+        ) => {
           const encoded = new Headers(init?.headers).get(
             'Pronunciation-Assessment',
           );
@@ -587,7 +590,10 @@ describe('AzureSpeechAdapter', () => {
     );
 
     const single = await adapter.assessSegment(
-      baseInput({ assessmentMode: 'scripted', referenceText: 'Dissatisfaction' }),
+      baseInput({
+        assessmentMode: 'scripted',
+        referenceText: 'Dissatisfaction',
+      }),
     );
     await adapter.assessSegment(
       baseInput({ assessmentMode: 'scripted', referenceText: 'check in' }),

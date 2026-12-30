@@ -71,7 +71,7 @@ describe('assembleConversationPrompt', () => {
     );
     expect(prompt).toContain('Virtual Guest');
     expect(prompt).toContain('Strict Role & Topic Boundary (non-negotiable):');
-    expect(prompt).toContain('Never take over the learner\'s role');
+    expect(prompt).toContain("Never take over the learner's role");
     expect(prompt).toContain('end_conversation');
     expect(prompt).toContain('Balance evaluation fairness');
     expect(prompt).toContain('Scenario: Menu Talk and Order Taking');

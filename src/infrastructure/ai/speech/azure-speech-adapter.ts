@@ -206,7 +206,13 @@ function extractPcmFromWav(wav: Uint8Array): {
 function splitUnscriptedPcmChunks(
   input: SpeechSegmentInput,
   maxChunkMs: number,
-): Array<{ pcmBytes: Uint8Array; sampleRateHz: number; channels: number; startMs: number; endMs: number }> | null {
+): Array<{
+  pcmBytes: Uint8Array;
+  sampleRateHz: number;
+  channels: number;
+  startMs: number;
+  endMs: number;
+}> | null {
   const isWav = isRiffWave(input.pcmBytes);
   let pcm: Uint8Array;
   let sampleRateHz = input.sampleRateHz;
@@ -232,7 +238,10 @@ function splitUnscriptedPcmChunks(
   if (totalDurationMs <= maxChunkMs) return null;
 
   const rawChunkBytes = Math.floor((bytesPerSecond * maxChunkMs) / 1000);
-  const chunkBytes = Math.max(blockAlign, rawChunkBytes - (rawChunkBytes % blockAlign));
+  const chunkBytes = Math.max(
+    blockAlign,
+    rawChunkBytes - (rawChunkBytes % blockAlign),
+  );
   const chunks: Array<{
     pcmBytes: Uint8Array;
     sampleRateHz: number;
@@ -614,10 +623,8 @@ export class AzureSpeechAdapter implements SpeechAssessmentAdapter {
           0,
         );
         const lastRequestId =
-          [...chunkResults]
-            .reverse()
-            .find((r) => r.providerRequestId !== null)?.providerRequestId ??
-          null;
+          [...chunkResults].reverse().find((r) => r.providerRequestId !== null)
+            ?.providerRequestId ?? null;
         const totalLatencyMs = chunkResults.reduce(
           (sum, r) =>
             sum +

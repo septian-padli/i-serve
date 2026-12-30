@@ -481,7 +481,10 @@ export function computeVocabItemScore(input: {
   const errorCount = mispronouncedWords.length + omittedWords.length;
 
   if (lexicalMismatch && lexicalSimilarity !== null) {
-    finalScore = Math.min(finalScore * lexicalSimilarity, wordCount === 1 ? 55 : 65);
+    finalScore = Math.min(
+      finalScore * lexicalSimilarity,
+      wordCount === 1 ? 55 : 65,
+    );
   }
 
   if (errorCount > 0) {
@@ -501,7 +504,9 @@ export function computeVocabItemScore(input: {
   }
 
   const clampedBase = Number(Math.max(0, Math.min(100, baseScore)).toFixed(2));
-  const clampedFinal = Number(Math.max(0, Math.min(100, finalScore)).toFixed(2));
+  const clampedFinal = Number(
+    Math.max(0, Math.min(100, finalScore)).toFixed(2),
+  );
 
   return {
     score: clampedFinal,
