@@ -12,6 +12,11 @@ on:
         options:
           - staging
           - production
+      full_suite:
+        description: 'Run the full test suite even on staging'
+        required: false
+        type: boolean
+        default: false
 
 # Serialize per target environment, not per ref: a staging push and a staging
 # dispatch share one group, as do main/production. Cancel-in-progress stays off
@@ -66,6 +71,9 @@ jobs:
   quality:
     needs: [validate-target]
     uses: ./.github/workflows/quality.yml
+    with:
+      mode: ${{ ((github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'production') || github.ref_name == 'main') && 'full' || 'rule-based' }}
+      force_full: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.full_suite == true }}
 
   build-and-push:
     needs: [validate-target, quality]
@@ -221,35 +229,22 @@ jobs:
           VPS_USER: ${{ secrets.VPS_USER }}
         run: |
           set -euo pipefail
-          scp \
-            -P "$VPS_PORT" \
-            -i ~/.ssh/id_deploy \
-            -o BatchMode=yes \
-            -o ConnectTimeout=15 \
-            -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile=~/.ssh/known_hosts \
-            "$COMPOSE_SRC" \
-            "${VPS_USER}@${VPS_HOST}:${DEPLOY_DIR}/compose.yaml"
-          scp \
-            -P "$VPS_PORT" \
-            -i ~/.ssh/id_deploy \
-            -o BatchMode=yes \
-            -o ConnectTimeout=15 \
-            -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile=~/.ssh/known_hosts \
-            deploy/scripts/deploy.sh \
-            "${VPS_USER}@${VPS_HOST}:${DEPLOY_DIR}/deploy.sh"
+          STAGE_DIR="$(mktemp -d)"
+          trap 'rm -rf "$STAGE_DIR"' EXIT
+          cp "$COMPOSE_SRC" "$STAGE_DIR/compose.yaml"
+          cp deploy/scripts/deploy.sh "$STAGE_DIR/deploy.sh"
           for extra in ${EXTRA_DEPLOY_FILES:-}; do
-            scp \
-              -P "$VPS_PORT" \
-              -i ~/.ssh/id_deploy \
-              -o BatchMode=yes \
-              -o ConnectTimeout=15 \
-              -o StrictHostKeyChecking=yes \
-              -o UserKnownHostsFile=~/.ssh/known_hosts \
-              "$extra" \
-              "${VPS_USER}@${VPS_HOST}:${DEPLOY_DIR}/$(basename "$extra")"
+            cp "$extra" "$STAGE_DIR/$(basename "$extra")"
           done
+          scp \
+            -P "$VPS_PORT" \
+            -i ~/.ssh/id_deploy \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            "$STAGE_DIR"/* \
+            "${VPS_USER}@${VPS_HOST}:${DEPLOY_DIR}/"
 
       - name: Pull image, migrate database, and restart app on VPS
         shell: bash
@@ -358,35 +353,22 @@ jobs:
           VPS_USER: ${{ secrets.VPS_USER }}
         run: |
           set -euo pipefail
-          scp \
-            -P "$VPS_PORT" \
-            -i ~/.ssh/id_deploy \
-            -o BatchMode=yes \
-            -o ConnectTimeout=15 \
-            -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile=~/.ssh/known_hosts \
-            "$COMPOSE_SRC" \
-            "${VPS_USER}@${VPS_HOST}:${DEPLOY_DIR}/compose.yaml"
-          scp \
-            -P "$VPS_PORT" \
-            -i ~/.ssh/id_deploy \
-            -o BatchMode=yes \
-            -o ConnectTimeout=15 \
-            -o StrictHostKeyChecking=yes \
-            -o UserKnownHostsFile=~/.ssh/known_hosts \
-            deploy/scripts/deploy.sh \
-            "${VPS_USER}@${VPS_HOST}:${DEPLOY_DIR}/deploy.sh"
+          STAGE_DIR="$(mktemp -d)"
+          trap 'rm -rf "$STAGE_DIR"' EXIT
+          cp "$COMPOSE_SRC" "$STAGE_DIR/compose.yaml"
+          cp deploy/scripts/deploy.sh "$STAGE_DIR/deploy.sh"
           for extra in ${EXTRA_DEPLOY_FILES:-}; do
-            scp \
-              -P "$VPS_PORT" \
-              -i ~/.ssh/id_deploy \
-              -o BatchMode=yes \
-              -o ConnectTimeout=15 \
-              -o StrictHostKeyChecking=yes \
-              -o UserKnownHostsFile=~/.ssh/known_hosts \
-              "$extra" \
-              "${VPS_USER}@${VPS_HOST}:${DEPLOY_DIR}/$(basename "$extra")"
+            cp "$extra" "$STAGE_DIR/$(basename "$extra")"
           done
+          scp \
+            -P "$VPS_PORT" \
+            -i ~/.ssh/id_deploy \
+            -o BatchMode=yes \
+            -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            "$STAGE_DIR"/* \
+            "${VPS_USER}@${VPS_HOST}:${DEPLOY_DIR}/"
 
       - name: Pull image, migrate database, and restart app on VPS
         shell: bash
