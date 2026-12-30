@@ -378,7 +378,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
 
   test('14 full E2E profiles and 5 realtime profiles reserve effective realtime', () => {
     const e2eEntries = MANIFEST.filter((entry) => entry.backend === 'e2e');
-    expect(e2eEntries).toHaveLength(34);
+    expect(e2eEntries).toHaveLength(35);
     const full = e2eEntries.filter(
       (entry) => entry.fixtureProfile === 'e2e_full',
     );

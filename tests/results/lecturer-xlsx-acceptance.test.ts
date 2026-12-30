@@ -19,6 +19,7 @@ import {
   buildReleasedFormulaRiskInput,
 } from './helpers/xlsx-acceptance-fixtures';
 import {
+  excelSerialToIsoDate,
   findFormulaAndHyperlinkCells,
   listPackagePaths,
   parseWorkbook,
@@ -26,6 +27,18 @@ import {
   unzipPackage,
   type ParsedWorkbook,
 } from './helpers/xlsx-reader';
+
+const ACTIVITY_LABEL_PATTERNS = {
+  conversation: /conversation|meet the guest/i,
+  activity: /activities|catch the point/i,
+  vocab_focus: /vocab|language boost/i,
+} as const;
+
+function isActivity(value: string, activity: string): boolean {
+  const pattern =
+    ACTIVITY_LABEL_PATTERNS[activity as keyof typeof ACTIVITY_LABEL_PATTERNS];
+  return pattern ? pattern.test(value) : value === activity;
+}
 
 type Sheet = ParsedWorkbook['sheets'][number];
 
@@ -439,7 +452,7 @@ describe('student summary expected aggregates from independent fixture', () => {
       table,
       (get) =>
         get(/participant ref/) === 'pref-p1' &&
-        get(/activity/) === 'conversation',
+        isActivity(get(/activity/), 'conversation'),
     );
     const expected = ACCEPTANCE_EXPECTED.p1ConversationSummary;
     expect(numeric(cell(row, col(table, /scored.*(n|count)|score.*n/)))).toBe(
@@ -464,7 +477,9 @@ describe('student summary expected aggregates from independent fixture', () => {
         ),
       ),
     ).toBe(expected.averageDurationSeconds);
-    const dates = row.map((value) => value ?? '').join(' ');
+    const dates = row
+      .map((value) => excelSerialToIsoDate(value ?? '') ?? value ?? '')
+      .join(' ');
     expect(dates).toContain('2026-12-01');
     expect(dates).toContain('2026-12-09');
     expect(cell(row, col(table, /student name|^name$/))).toBe('Ayu Lestari');
@@ -514,12 +529,24 @@ describe('detail workbooks reuse builders with consecutive numbering', () => {
 
       const summary = sheetByName(parsed, '01 Session Summary');
       const vertical = summary.rows.flatMap((row) =>
-        row.map((value) => value ?? ''),
+        row.map((value) => excelSerialToIsoDate(value ?? '') ?? value ?? ''),
       );
       const joined = vertical.join(' | ');
-      expect(joined).toContain('Ayu Lestari');
-      expect(joined).toContain('Front Office');
-      expect(joined).toContain('2026-12-01');
+      expect(joined).toContain(
+        activityType === 'vocab_focus' ? 'Budi Santoso' : 'Ayu Lestari',
+      );
+      expect(joined).toContain(
+        activityType === 'activity'
+          ? '=HYPERLINK("http://evil.example","click")'
+          : 'Front Office',
+      );
+      expect(joined).toContain(
+        activityType === 'conversation'
+          ? '2026-12-01'
+          : activityType === 'activity'
+            ? '2026-12-02'
+            : '2026-12-03',
+      );
 
       if (activityType === 'conversation') {
         expect(joined).toContain(

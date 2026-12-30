@@ -254,3 +254,15 @@ export function readChartParts(pkg: XlsxPackage): Array<{
 export function listPackagePaths(pkg: XlsxPackage): string[] {
   return [...pkg.files.keys()].sort();
 }
+
+/**
+ * Converts an Excel 1900-system date serial to an ISO calendar date.
+ * Useful when a sheet stores styled date numbers instead of ISO strings.
+ */
+export function excelSerialToIsoDate(value: string): string | null {
+  const serial = Number(value);
+  if (!Number.isFinite(serial) || serial < 1 || serial > 2958465) return null;
+  const days = Math.floor(serial);
+  const date = new Date(Date.UTC(1899, 11, 30) + days * 86_400_000);
+  return date.toISOString().slice(0, 10);
+}
