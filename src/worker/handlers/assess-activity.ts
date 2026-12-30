@@ -13,6 +13,7 @@ import {
   type RubricCriterionSpec,
 } from '../../features/conversation/scoring';
 import {
+  WITHHELD_REASONS,
   evaluateMixedAnswerAssessment,
   type ComprehensionSlotInput,
   type MixedAnswerResult,
@@ -1005,6 +1006,11 @@ export async function processAssessActivityJob(
         slot.answerType === 'boolean' && slot.answerStatus === 'accepted',
     );
 
+    let mixedComprehension:
+      MixedAnswerResult['scoreDetails']['comprehension'] | null = null;
+    let mixedPolicyId: string | null = null;
+    let precomputedSpeechEvidence: NormalizedSpeechEvidence[] | null = null;
+
     if (hasBooleanAnswer) {
       // Mixed answers are processed independently: Boolean slots carry
       // comprehension evidence only, never speech evidence.
@@ -1020,9 +1026,6 @@ export async function processAssessActivityJob(
           booleanValue: slot.booleanValue,
         }),
       );
-      // Collect speaking evidence for accepted audio slots before the policy
-      // evaluation so the speaking/comprehension separation reflects real
-      // evidence. Boolean slots are never passed to the speech adapter.
       if (spokenSlots.length > 0) {
         const evidence = await deps.evidenceStore.loadSessionEvidence(
           claimed.sessionId,
@@ -1036,7 +1039,11 @@ export async function processAssessActivityJob(
           evidence.expiresAt.getTime() <= nowMs ||
           evidence.segments.length < spokenSlots.length;
         if (!evidenceMissingOrExpired && evidence) {
-          await assessActivityAnswers(deps, claimed, evidence);
+          precomputedSpeechEvidence = await assessActivityAnswers(
+            deps,
+            claimed,
+            evidence,
+          );
           throwIfAborted(deps.signal);
         }
       }
@@ -1045,65 +1052,96 @@ export async function processAssessActivityJob(
         interactionStatus: claimed.interactionStatus,
         endReason: claimed.endReason,
         slots: slotInputs,
-        speechEvidenceCount: claimed.speechEvidenceCount,
+        speechEvidenceCount:
+          precomputedSpeechEvidence !== null
+            ? precomputedSpeechEvidence.length
+            : claimed.speechEvidenceCount,
       });
       throwIfAborted(deps.signal);
-      const marked = await markActivityAssessmentWithheld(
-        deps.db,
-        claimed,
-        finalResult,
-      );
-      if (!marked) {
-        return { outcome: 'already_terminal', status: null };
-      }
-      // Withheld is terminal: purge temporary evidence and refresh
-      // statistics just like other terminal outcomes.
-      shouldPurgeEvidence = true;
-      await enqueueStatistics();
-      logger.info(
-        { reason: finalResult.reason },
-        'Mixed-answer activity assessment withheld',
-      );
-      return { outcome: 'withheld', resultId: claimed.resultId };
-    }
 
-    const evidence = await deps.evidenceStore.loadSessionEvidence(
-      claimed.sessionId,
-    );
-    throwIfAborted(deps.signal);
-    const nowMs = Date.now();
-    const evidenceMissingOrExpired =
-      claimed.hasDeletingRef ||
-      claimed.allRefsExpired ||
-      evidence === null ||
-      evidence.expiresAt.getTime() <= nowMs ||
-      evidence.segments.length < 5;
+      const minValidSpoken = Math.max(1, Math.ceil(spokenSlots.length * 0.75));
+      const validSpeechCount = (precomputedSpeechEvidence ?? []).filter(
+        (ev) => ev.status === 'valid',
+      ).length;
+      const canRunProvisionalEvaluator =
+        finalResult.reason === WITHHELD_REASONS.finalFormulaUnapproved &&
+        spokenSlots.length > 0 &&
+        precomputedSpeechEvidence !== null &&
+        validSpeechCount >= minValidSpoken;
 
-    if (evidenceMissingOrExpired || !evidence) {
-      throwIfAborted(deps.signal);
-      const marked = await markActivityAssessmentFailed(
-        deps.db,
-        claimed,
-        'EVIDENCE_EXPIRED',
-      );
-      if (!marked) {
-        logger.warn(
-          { reason: 'STALE_CLAIM', failureCode: 'EVIDENCE_EXPIRED' },
-          'Stale worker did not own the assessment outcome',
+      if (!canRunProvisionalEvaluator) {
+        const marked = await markActivityAssessmentWithheld(
+          deps.db,
+          claimed,
+          finalResult,
         );
-        return { outcome: 'already_terminal', status: null };
+        if (!marked) {
+          return { outcome: 'already_terminal', status: null };
+        }
+        // Withheld is terminal: purge temporary evidence and refresh
+        // statistics just like other terminal outcomes.
+        shouldPurgeEvidence = true;
+        await enqueueStatistics();
+        logger.info(
+          { reason: finalResult.reason, validSpeechCount, minValidSpoken },
+          'Mixed-answer activity assessment withheld',
+        );
+        return { outcome: 'withheld', resultId: claimed.resultId };
       }
-      shouldPurgeEvidence = true;
-      logger.warn({ reason: 'EVIDENCE_EXPIRED' }, 'Activity assessment failed');
-      return {
-        outcome: 'failed',
-        resultId: claimed.resultId,
-        failureCode: 'EVIDENCE_EXPIRED',
-      };
+
+      mixedComprehension = finalResult.scoreDetails.comprehension;
+      mixedPolicyId = finalResult.scoreDetails.policyId;
+      logger.info(
+        { validSpeechCount, spokenSlotCount: spokenSlots.length },
+        'Proceeding with provisional CEFR evaluation on mixed-modality Catch the Point session',
+      );
     }
 
-    const speechEvidence = await assessActivityAnswers(deps, claimed, evidence);
-    throwIfAborted(deps.signal);
+    let speechEvidence: NormalizedSpeechEvidence[];
+    if (precomputedSpeechEvidence !== null) {
+      speechEvidence = precomputedSpeechEvidence;
+    } else {
+      const evidence = await deps.evidenceStore.loadSessionEvidence(
+        claimed.sessionId,
+      );
+      throwIfAborted(deps.signal);
+      const nowMs = Date.now();
+      const evidenceMissingOrExpired =
+        claimed.hasDeletingRef ||
+        claimed.allRefsExpired ||
+        evidence === null ||
+        evidence.expiresAt.getTime() <= nowMs ||
+        evidence.segments.length < 5;
+
+      if (evidenceMissingOrExpired || !evidence) {
+        throwIfAborted(deps.signal);
+        const marked = await markActivityAssessmentFailed(
+          deps.db,
+          claimed,
+          'EVIDENCE_EXPIRED',
+        );
+        if (!marked) {
+          logger.warn(
+            { reason: 'STALE_CLAIM', failureCode: 'EVIDENCE_EXPIRED' },
+            'Stale worker did not own the assessment outcome',
+          );
+          return { outcome: 'already_terminal', status: null };
+        }
+        shouldPurgeEvidence = true;
+        logger.warn(
+          { reason: 'EVIDENCE_EXPIRED' },
+          'Activity assessment failed',
+        );
+        return {
+          outcome: 'failed',
+          resultId: claimed.resultId,
+          failureCode: 'EVIDENCE_EXPIRED',
+        };
+      }
+
+      speechEvidence = await assessActivityAnswers(deps, claimed, evidence);
+      throwIfAborted(deps.signal);
+    }
     const evaluation = await runBoundedActivityEvaluation(
       deps,
       claimed,
@@ -1208,6 +1246,13 @@ export async function processAssessActivityJob(
           scoreDetails: {
             formulaKey: 'cefr-weighted-v1',
             exactRational: scoreOutcome.exactRational,
+            ...(mixedComprehension !== null
+              ? {
+                  kind: 'activity_mixed_answer_provisional',
+                  policyId: mixedPolicyId,
+                  comprehension: mixedComprehension,
+                }
+              : {}),
           },
           failureCode: null,
         })

@@ -476,7 +476,7 @@ test.describe.serial('B04 Catch the Point browser verification', () => {
       };
     };
     expect(completedDetail.summary.status.interactionStatus).toBe('finished');
-    expect(['pending', 'withheld', null]).toContain(
+    expect(['pending', 'completed', 'withheld', null]).toContain(
       completedDetail.summary.status.assessmentStatus,
     );
 

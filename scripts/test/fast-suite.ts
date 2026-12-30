@@ -145,6 +145,7 @@ export const FAST_TEST_FILES = [
   'tests/validation/uat/journeys.test.ts',
   'tests/validation/uat/render.test.ts',
   'tests/validation/uat/validate-package.test.ts',
+  'tests/activity/activity-inactivity.test.ts',
   'tests/verification/artifact-boundary.test.ts',
   'tests/verification/docker-image-packaging.test.ts',
   'tests/verification/select-tests.test.ts',
