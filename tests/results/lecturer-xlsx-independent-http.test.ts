@@ -223,7 +223,12 @@ async function insertCompletedAssessment(
 }
 
 function bulkRequest(query = '', cookie = qaLecturerCookie): Request {
-  return new Request(`${BASE_URL}/api/v1/results/export/xlsx${query}`, {
+  const ownSearch = `search=${encodeURIComponent(sequence)}`;
+  const scoped =
+    query.includes('search=') || query.includes('unitSlug=')
+      ? query
+      : `${query ? `${query}${query.includes('?') ? '&' : '?'}` : '?'}${ownSearch}`;
+  return new Request(`${BASE_URL}/api/v1/results/export/xlsx${scoped}`, {
     headers: cookie ? { cookie } : {},
   });
 }
@@ -639,7 +644,7 @@ beforeAll(async () => {
     await tx`INSERT INTO app.conversation_sessions (session_id) VALUES (${formulaSession.id})`;
   });
   await sql`
-    UPDATE app.users SET name = '=1+1' WHERE id = ${student.authUserId}
+    UPDATE app.users SET name = ${`=1+1 ${sequence}`} WHERE id = ${student.authUserId}
   `;
 }, 60_000);
 
