@@ -720,6 +720,12 @@ export function ResultDetailView({
                       {copy.resultDetail.zeroScoreNote}
                     </p>
                   ) : null}
+                  {assessmentStatus === 'completed' &&
+                  hasComprehensionResults ? (
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {copy.resultDetail.comprehensionSeparateNote}
+                    </p>
+                  ) : null}
                 </div>
               ) : (
                 <div className="space-y-3">

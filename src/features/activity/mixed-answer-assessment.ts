@@ -1,10 +1,10 @@
 /**
  * P04 mixed-answer assessment boundary.
  *
- * Boolean answers carry comprehension evidence only; audio answers carry
- * speaking evidence only. The researcher has not supplied a final aggregate
- * formula, so mixed-answer sessions report per-question results and always
- * withhold a final score.
+ * Boolean answers carry comprehension evidence only and are kept separate from
+ * the CEFR speaking rubric; audio answers carry speaking evidence only.
+ * `evaluateMixedAnswerAssessment` computes comprehension/submission details and
+ * provides the withheld fallback when no speaking slots are available.
  */
 
 export const MIXED_ANSWER_POLICY_ID = 'per-question-comprehension-v1';
@@ -129,7 +129,7 @@ export interface ComprehensionAssessment {
 
 export interface SpeakingAssessment {
   kind: 'speaking';
-  status: 'not_scored' | 'evidence_unavailable';
+  status: 'scored' | 'not_scored' | 'evidence_unavailable';
   audioSlotCount: number;
   assessedAudioSlotCount: number;
   policyId: typeof MIXED_ANSWER_POLICY_ID;
@@ -330,5 +330,43 @@ export function evaluateMixedAnswerAssessment(
     kind: 'withheld',
     reason,
     scoreDetails: { ...base, withheldReason: reason },
+  };
+}
+
+export interface MixedAnswerCefrScoreDetails {
+  formulaKey: 'cefr-weighted-v1';
+  exactRational: unknown;
+  kind: 'activity_mixed_answer_provisional';
+  policyId: typeof MIXED_ANSWER_POLICY_ID;
+  policyVersion: number;
+  completion: MixedAnswerScoreDetails['completion'];
+  submission: MixedAnswerScoreDetails['submission'];
+  comprehension: ComprehensionAssessment;
+  speaking: SpeakingAssessment;
+}
+
+/**
+ * Combines CEFR speaking score metadata with separate True/False comprehension
+ * evidence so `comprehensionResult` remains projected without affecting the
+ * speaking score.
+ */
+export function buildMixedAnswerCefrScoreDetails(
+  baseDetails: MixedAnswerScoreDetails,
+  speakingStatus: 'scored' | 'not_scored',
+  exactRational: unknown,
+): MixedAnswerCefrScoreDetails {
+  return {
+    formulaKey: 'cefr-weighted-v1',
+    exactRational,
+    kind: 'activity_mixed_answer_provisional',
+    policyId: baseDetails.policyId,
+    policyVersion: baseDetails.policyVersion,
+    completion: baseDetails.completion,
+    submission: baseDetails.submission,
+    comprehension: baseDetails.comprehension,
+    speaking: {
+      ...baseDetails.speaking,
+      status: speakingStatus,
+    },
   };
 }

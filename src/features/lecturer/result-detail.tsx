@@ -450,6 +450,12 @@ export function ResultDetail({
                         : copy.resultDetail.scoreClearedNote}
                     </p>
                   )
+                ) : result.activityQuestions.some(
+                    (item) => item.comprehensionResult !== null,
+                  ) ? (
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {copy.resultDetail.comprehensionSeparateNote}
+                  </p>
                 ) : null}
               </div>
 

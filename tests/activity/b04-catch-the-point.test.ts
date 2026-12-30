@@ -801,6 +801,9 @@ describe('B04 Catch the Point categorized flow', () => {
           { sessionId: session.id },
         );
         expect(outcome.outcome).toBe('completed');
+        if (outcome.outcome === 'completed') {
+          expect(outcome.cefrLevel.length).toBeGreaterThan(0);
+        }
         expect(speechAdapter.recordedCalls).toHaveLength(4);
         const [result] = (await sql`
         SELECT status, final_score, feedback_status, score_details
@@ -815,13 +818,21 @@ describe('B04 Catch the Point categorized flow', () => {
         expect(result.status).toBe('completed');
         expect(result.final_score).not.toBeNull();
         expect(result.score_details).toMatchObject({
+          formulaKey: 'cefr-weighted-v1',
           kind: 'activity_mixed_answer_provisional',
         });
+        expect(result.score_details.withheldReason).toBeUndefined();
         expect(result.score_details.comprehension).toMatchObject({
           kind: 'comprehension',
           status: 'scored',
           answered: 1,
           correct: 1,
+        });
+        expect(result.score_details.speaking).toMatchObject({
+          kind: 'speaking',
+          status: 'scored',
+          audioSlotCount: 4,
+          assessedAudioSlotCount: 4,
         });
         const student = await getOwnResult(dbClient.db, {
           studentId: student1ProfileId,
@@ -835,6 +846,8 @@ describe('B04 Catch the Point categorized flow', () => {
         for (const detail of [student.result, lecturer.detail.result]) {
           const parsed = resultDetailSchema.parse(detail);
           expect(parsed.assessment?.finalScore).not.toBeNull();
+          expect(parsed.assessment?.cefrLevel).not.toBeNull();
+          expect(parsed.assessment?.dimensions).toHaveLength(6);
           expect(
             parsed.activityQuestions?.map((q) => q.comprehensionResult),
           ).toEqual(['correct', null, null, null, null]);
