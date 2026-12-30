@@ -31,6 +31,7 @@ import { TEST_ENV_SCHEMA_VERSION, TestEnvError } from '../test-env/types';
 import { artifactGuardPath, assertFreshBuild } from './build-freshness';
 import {
   E2E_FIXTURE_PROFILE_ENV,
+  E2E_XLSX_EXPORT_OPT_IN_ENV,
   assertManagedE2eWorkerArguments,
   resolveManagedFixtureProfile,
 } from './e2e-fixtures';
@@ -202,16 +203,15 @@ async function prepareManagedE2eDatabase(
         'managed E2E Lecturer profile was not found after bootstrap',
       );
     }
+    return {
+      migrationsMs,
+      bootstrapMs,
+      seedMs: Date.now() - seedStarted,
+      totalMs: Date.now() - started,
+    };
   } finally {
     await sql.close({ timeout: 1 });
   }
-  const seedMs = Date.now() - seedStarted;
-  return {
-    migrationsMs,
-    bootstrapMs,
-    seedMs,
-    totalMs: Date.now() - started,
-  };
 }
 
 /**
@@ -591,6 +591,13 @@ async function runIntegratedSuite(
         ephemeralUrl,
         managedCredentials,
       );
+      // The E2E server derives the XLSX export flag from the opt-in only; drop
+      // any ambient value from the developer's shell or .env.
+      delete env.ENABLE_LECTURER_XLSX_EXPORT;
+      const optIn = env[E2E_XLSX_EXPORT_OPT_IN_ENV];
+      if (optIn !== undefined && optIn !== '1') {
+        throw new Error(`${E2E_XLSX_EXPORT_OPT_IN_ENV} must be "1" when set`);
+      }
     }
     if (mode === 'e2e') {
       console.log(

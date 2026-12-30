@@ -408,12 +408,16 @@ FR-606:
   operations:
   - listResults
   - exportResults
+  - exportResultsXlsx
+  - exportResultSessionXlsx
   - getLecturerDashboard
   other_contracts: []
   status: mapped; implementation/academic acceptance not verified
 FR-607:
   operations:
   - exportResults
+  - exportResultsXlsx
+  - exportResultSessionXlsx
   other_contracts: []
   status: mapped; implementation/academic acceptance not verified
 FR-608:
@@ -508,6 +512,8 @@ BR-005:
 BR-006:
   operations:
   - exportResults
+  - exportResultsXlsx
+  - exportResultSessionXlsx
   - getOwnResult
   other_contracts:
   - 'README and realtime protocol: temporary only, cleanup/retention gates'

@@ -49,6 +49,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { getLecturerCopy } from './copy';
+import { LecturerXlsxExportMenu } from './xlsx-export-menu';
 import { useTimeZone } from '@/lib/ui/time-zone-context';
 
 type VocabStatus =
@@ -331,6 +332,13 @@ export function ResultDetail({
           { label: status.sessionSlug },
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
+        actions={
+          <LecturerXlsxExportMenu
+            request={{ scope: 'detail', sessionSlug: status.sessionSlug }}
+            triggerLabel={copy.xlsxExport.downloadReportLabel}
+            copy={copy.xlsxExport}
+          />
+        }
       />
 
       {refreshError ? (

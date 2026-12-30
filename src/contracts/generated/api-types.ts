@@ -1788,6 +1788,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/results/export/xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export all eligible sessions as XLSX
+         * @description On-demand six-sheet XLSX workbook (01 Overview, 02 Student Summary, 03 Sessions, 04 Dimensions, 05 Responses, 06 Speech Metrics). Available to every account with the lecturer role while ENABLE_LECTURER_XLSX_EXPORT=true; independent release flags control student names and question text. Includes seeded and real sessions, excludes participants whose latest consent decision is withdrawn before aggregation, applies monitoring filters and ignores pagination/sort, and rejects more than 1500 eligible sessions with 413 PAYLOAD_TOO_LARGE (localized) and no partial data. Bulk data is generated in one consistent snapshot then rendered outside the transaction. No raw IDs, emails, transcripts, audio or provider payloads; per-export opaque references only.
+         */
+        get: operations["exportResultsXlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/results/{sessionSlug}/export/xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export one session as XLSX
+         * @description On-demand detail XLSX workbook for one session: vertical 01 Session Summary then consecutive reused builders by activity (conversation 02 Dimensions / 03 Speech Metrics; activity 02 Dimensions / 03 Responses / 04 Speech Metrics; vocab_focus 02 Responses / 03 Speech Metrics). Requires the lecturer role, ENABLE_LECTURER_XLSX_EXPORT=true and applies the release flags. Seeded and real sessions are served; sessions of participants who withdrew consent, and absent sessions, return 404. Uses per-export opaque references only; no raw IDs, emails, transcripts, audio or provider payloads.
+         */
+        get: operations["exportResultSessionXlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/statistics": {
         parameters: {
             query?: never;
@@ -8746,6 +8786,106 @@ export interface operations {
             /** @description Internal error */
             500: components["responses"]["Problem"];
             /** @description Dependency unavailable / implementation gate */
+            503: components["responses"]["Problem"];
+        };
+    };
+    exportResultsXlsx: {
+        parameters: {
+            query?: {
+                unitSlug?: string;
+                /** @description Requires unitSlug to disambiguate. */
+                scenarioSlug?: string;
+                activityType?: "conversation" | "activity" | "vocab_focus";
+                /** @description Inclusive createdAt UTC. */
+                from?: string;
+                /** @description Exclusive createdAt UTC. */
+                to?: string;
+                interactionStatus?: "created" | "active" | "interrupted" | "finished" | "failed" | "cancelled";
+                assessmentStatus?: "pending" | "processing" | "completed" | "withheld" | "failed" | "not_applicable";
+                studentSlug?: components["schemas"]["UserSlug"];
+                /** @description Name/title/session search; never logged or echoed raw. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful XLSX workbook */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    "X-Content-Type-Options"?: "nosniff";
+                    "Content-Disposition"?: string;
+                    "Content-Type"?: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Malformed request */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden (not a lecturer) or inactive account */
+            403: components["responses"]["Problem"];
+            /** @description Resource absent or hidden from caller */
+            404: components["responses"]["Problem"];
+            /** @description More than 1500 eligible sessions; localized message; no partial workbook */
+            413: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable / XLSX export not enabled */
+            503: components["responses"]["Problem"];
+        };
+    };
+    exportResultSessionXlsx: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionSlug: components["schemas"]["SessionSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful detail XLSX workbook */
+            200: {
+                headers: {
+                    "X-Request-Id"?: string;
+                    "Cache-Control"?: "no-store";
+                    "X-Content-Type-Options"?: "nosniff";
+                    "Content-Disposition"?: string;
+                    "Content-Type"?: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            /** @description Malformed sessionSlug path parameter */
+            400: components["responses"]["Problem"];
+            /** @description Authentication missing or invalid */
+            401: components["responses"]["Problem"];
+            /** @description Forbidden (not a lecturer) or inactive account */
+            403: components["responses"]["Problem"];
+            /** @description Session absent or consent withdrawn */
+            404: components["responses"]["Problem"];
+            /** @description Schema or semantic validation failure */
+            422: components["responses"]["Problem"];
+            /** @description Rate limited */
+            429: components["responses"]["Problem"];
+            /** @description Internal error */
+            500: components["responses"]["Problem"];
+            /** @description Dependency unavailable / XLSX export not enabled */
             503: components["responses"]["Problem"];
         };
     };
