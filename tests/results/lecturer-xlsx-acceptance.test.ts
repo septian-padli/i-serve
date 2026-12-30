@@ -484,6 +484,61 @@ describe('student summary expected aggregates from independent fixture', () => {
     expect(dates).toContain('2026-12-09');
     expect(cell(row, col(table, /student name|^name$/))).toBe('Ayu Lestari');
   });
+
+  test('mixed rubric/formula contexts blank score stats and mark Mixed (not pooled)', () => {
+    const base = buildBulkAcceptanceInput({ releaseStudentName: true });
+    const mixed = {
+      ...base,
+      dataset: {
+        ...base.dataset,
+        sessions: base.dataset.sessions.map((session) =>
+          session.sessionRef === 'sref-conv-3'
+            ? {
+                ...session,
+                rubricVersion: 3,
+                formulaKey: 'conv-weighted-v2',
+              }
+            : session,
+        ),
+      },
+    };
+    const rendered = render(mixed);
+    const table = tableOf(sheetByName(rendered.parsed, '02 Student Summary'), [
+      'participant ref',
+      'activity',
+    ]);
+    const row = findRow(
+      table,
+      (get) =>
+        get(/participant ref/) === 'pref-p1' &&
+        isActivity(get(/activity/), 'conversation'),
+    );
+    expect(numeric(cell(row, col(table, /^sessions$/)))).toBe(2);
+    expect(numeric(cell(row, col(table, /scored.*(n|count)|score.*n/)))).toBe(
+      2,
+    );
+    expect(cell(row, col(table, /score scale/))).toBe('Mixed (not pooled)');
+    for (const pattern of [
+      /\bmean\b/,
+      /median/,
+      /\bmin\b/,
+      /\bmax\b/,
+      /(sample )?sd|standard deviation/,
+    ]) {
+      expect(cell(row, col(table, pattern))).toBe('');
+    }
+    expect(
+      numeric(cell(row, col(table, /total.*duration|duration.*total/))),
+    ).toBe(500);
+    expect(
+      numeric(
+        cell(
+          row,
+          col(table, /(average|avg|mean).*duration|duration.*(average|avg)/),
+        ),
+      ),
+    ).toBe(250);
+  });
 });
 
 describe('formula-like text is never rendered as a spreadsheet formula', () => {
