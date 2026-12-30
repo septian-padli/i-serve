@@ -156,4 +156,18 @@ describe('LecturerXlsxExportMenu', () => {
       expect(idMessage).not.toContain('{limit}');
     }
   });
+  test('uses scope-neutral validation copy for bulk and detail requests', () => {
+    const en = getLecturerCopy('en').xlsxExport;
+    const id = getLecturerCopy('id').xlsxExport;
+    const enMessage = lecturerXlsxFailureMessage('validation', en);
+    const idMessage = lecturerXlsxFailureMessage('validation', id);
+    expect(enMessage).toContain('export request');
+    expect(enMessage).toContain('session');
+    expect(enMessage).toContain('filters');
+    expect(enMessage).not.toContain('The current filters are invalid');
+    expect(idMessage).toContain('Permintaan ekspor');
+    expect(idMessage).toContain('sesi');
+    expect(idMessage).toContain('filter');
+    expect(idMessage).not.toContain('Filter saat ini tidak valid');
+  });
 });
