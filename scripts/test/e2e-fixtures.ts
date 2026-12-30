@@ -15,6 +15,7 @@ export const E2E_SPEC_FIXTURE_REQUIREMENTS: Record<
   'e2e/route-matrix.spec.ts': ['browser'],
   'e2e/remediation.spec.ts': ['browser', 'dashboard'],
   'e2e/lecturer-journeys.spec.ts': ['browser'],
+  'e2e/lecturer-xlsx-export.spec.ts': ['browser'],
   'e2e/aa-dashboard-results.spec.ts': ['browser', 'dashboard'],
   'e2e/b10-b11-finalization.spec.ts': ['dashboard'],
   'e2e/r01-access-api.spec.ts': ['dashboard'],
