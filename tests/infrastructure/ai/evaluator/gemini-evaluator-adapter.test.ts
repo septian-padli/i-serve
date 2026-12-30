@@ -109,6 +109,18 @@ describe('buildGeminiEvaluatorEndpoint', () => {
 });
 
 describe('buildEvaluatorRequestBody', () => {
+  test('includes iSERVE CEFR band anchors and dimension independence rules', () => {
+    const body = buildEvaluatorRequestBody(makeInput()) as {
+      systemInstruction: { parts: Array<{ text: string }> };
+    };
+    const instruction = body.systemInstruction.parts[0]?.text ?? '';
+    expect(instruction).toContain('1 (A1)');
+    expect(instruction).toContain('6 (C2)');
+    expect(instruction).toContain('Rate each dimension independently');
+    expect(instruction).toContain('Never linearly map Azure 0-100 scores');
+    expect(instruction).toContain('non-native accent');
+  });
+
   test('sets deterministic temperature, JSON responseSchema, and prompt-injection guardrail', () => {
     const body = buildEvaluatorRequestBody(makeInput()) as {
       systemInstruction: { parts: Array<{ text: string }> };

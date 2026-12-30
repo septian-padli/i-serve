@@ -19,10 +19,42 @@ export interface SimulationEventReport {
   outcomeKey: string;
 }
 
+export type EndConversationReason =
+  'objectives_completed' | 'natural_resolution' | 'topic_exhausted';
+
+export interface EndConversationSignal {
+  reason: EndConversationReason;
+  summary?: string;
+}
+
 /** Gemini Live function name used for candidate objective progress reporting. */
 export const OBJECTIVE_SIGNAL_TOOL_NAME = 'report_objective_status';
 /** Gemini Live function name used to record a candidate sealed simulation event. */
 export const SIMULATION_EVENT_TOOL_NAME = 'record_simulation_event';
+/** Gemini Live function name used to propose a graceful natural session close. */
+export const END_CONVERSATION_TOOL_NAME = 'end_conversation';
+
+export const END_CONVERSATION_TOOL_DECLARATION = {
+  name: END_CONVERSATION_TOOL_NAME,
+  description:
+    'Request a graceful end to the role-play conversation after you have delivered a polite in-character closing remark. Silent bookkeeping only: never mention this tool to the learner. Call only when all scenario objectives are satisfied, when the hospitality interaction has naturally reached resolution/farewell, or when the topic is exhausted after several turns. The server validates the request before ending the session.',
+  parameters: {
+    type: 'OBJECT',
+    properties: {
+      reason: {
+        type: 'STRING',
+        enum: ['objectives_completed', 'natural_resolution', 'topic_exhausted'],
+        description: 'Why the conversation is ready to end.',
+      },
+      summary: {
+        type: 'STRING',
+        description:
+          'Optional brief neutral note on how the interaction concluded.',
+      },
+    },
+    required: ['reason'],
+  },
+} as const;
 
 export const SIMULATION_EVENT_TOOL_DECLARATION = {
   name: SIMULATION_EVENT_TOOL_NAME,
@@ -102,6 +134,23 @@ const simulationEventArgsSchema = z.strictObject({
   eventKey: z.string().min(1),
   outcomeKey: z.string().min(1),
 });
+
+const endConversationArgsSchema = z.strictObject({
+  reason: z.enum([
+    'objectives_completed',
+    'natural_resolution',
+    'topic_exhausted',
+  ]),
+  summary: z.string().max(400).optional(),
+});
+
+/** Parses strict provider arguments for a natural conversation close request. */
+export function parseEndConversationArgs(
+  args: unknown,
+): EndConversationSignal | null {
+  const parsed = endConversationArgsSchema.safeParse(args);
+  return parsed.success ? parsed.data : null;
+}
 
 /** Parses strict provider arguments for a candidate simulation event outcome. */
 export function parseSimulationEventArgs(

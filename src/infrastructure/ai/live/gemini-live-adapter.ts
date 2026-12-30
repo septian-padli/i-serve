@@ -1,9 +1,12 @@
 import WebSocket, { type RawData } from 'ws';
 import {
+  END_CONVERSATION_TOOL_DECLARATION,
+  END_CONVERSATION_TOOL_NAME,
   OBJECTIVE_SIGNAL_TOOL_DECLARATION,
   OBJECTIVE_SIGNAL_TOOL_NAME,
   SIMULATION_EVENT_TOOL_DECLARATION,
   SIMULATION_EVENT_TOOL_NAME,
+  parseEndConversationArgs,
   parseObjectiveSignalArgs,
   parseSimulationEventArgs,
 } from './objective-tool';
@@ -76,6 +79,7 @@ export function buildGeminiLiveSetupMessage(
           functionDeclarations: [
             OBJECTIVE_SIGNAL_TOOL_DECLARATION,
             SIMULATION_EVENT_TOOL_DECLARATION,
+            END_CONVERSATION_TOOL_DECLARATION,
           ],
         },
       ],
@@ -358,6 +362,14 @@ export class GeminiLiveAdapter implements LiveAdapter {
                   callbacks.onSimulationEvent?.(event, meta),
                 );
               }
+            } else if (call.name === END_CONVERSATION_TOOL_NAME) {
+              const endSignal = parseEndConversationArgs(call.args);
+              if (endSignal) {
+                accepted = true;
+                invokeCallback(() =>
+                  callbacks.onEndConversation?.(endSignal, meta),
+                );
+              }
             }
             if (accepted) {
               response = {
@@ -368,7 +380,8 @@ export class GeminiLiveAdapter implements LiveAdapter {
             } else {
               const knownTool =
                 call.name === OBJECTIVE_SIGNAL_TOOL_NAME ||
-                call.name === SIMULATION_EVENT_TOOL_NAME;
+                call.name === SIMULATION_EVENT_TOOL_NAME ||
+                call.name === END_CONVERSATION_TOOL_NAME;
               response = {
                 ...(callId ? { id: callId } : {}),
                 name: call.name,
