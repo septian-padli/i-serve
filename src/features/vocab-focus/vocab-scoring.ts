@@ -6,6 +6,7 @@ import type {
 import type { DomainFailure } from '../conversation/policy-gate';
 
 export const VOCAB_POLICY_VERSION = 1 as const;
+export const DEFAULT_VOCAB_MIN_PASSING_SCORE = 75;
 
 export const VOCAB_AGGREGATION_MODES = [
   'best',
@@ -393,13 +394,13 @@ function computeWeightedBaseScore(
  * with AI_EVALUATION.md / ADR-043; official researcher calibration remains
  * open under O-06).
  *
- * - 1 word: 0.80 * accuracy + 0.20 * completeness
- * - 2 words: 0.65 * accuracy + 0.35 * completeness
- * - >= 3 words: 0.45 * accuracy + 0.25 * completeness + 0.15 * fluency + 0.15 * prosody
+ * - 1 word: 0.90 * accuracy + 0.10 * completeness (clamped <= accuracy when completeness > accuracy)
+ * - 2 words: 0.75 * accuracy + 0.25 * completeness (clamped <= accuracy + 3 when completeness > accuracy)
+ * - >= 3 words: 0.55 * accuracy + 0.20 * completeness + 0.15 * fluency + 0.10 * prosody
  *
  * Hard guards prevent clearly mispronounced or lexically mismatched words
  * (e.g. "Disfashion" for "Dissatisfaction") from passing on an inflated raw
- * Azure PronScore.
+ * Azure PronScore or trivial completeness=100.
  */
 export function computeVocabItemScore(input: {
   referenceText: string;
@@ -420,20 +421,36 @@ export function computeVocabItemScore(input: {
   let baseScore: number | null;
   if (wordCount === 1) {
     baseScore = computeWeightedBaseScore([
-      { value: accuracy, weight: 0.8 },
-      { value: completeness, weight: 0.2 },
+      { value: accuracy, weight: 0.9 },
+      { value: completeness, weight: 0.1 },
     ]);
+    if (
+      baseScore !== null &&
+      accuracy !== null &&
+      completeness !== null &&
+      completeness > accuracy
+    ) {
+      baseScore = Math.min(baseScore, accuracy);
+    }
   } else if (wordCount === 2) {
     baseScore = computeWeightedBaseScore([
-      { value: accuracy, weight: 0.65 },
-      { value: completeness, weight: 0.35 },
+      { value: accuracy, weight: 0.75 },
+      { value: completeness, weight: 0.25 },
     ]);
+    if (
+      baseScore !== null &&
+      accuracy !== null &&
+      completeness !== null &&
+      completeness > accuracy
+    ) {
+      baseScore = Math.min(baseScore, accuracy + 3);
+    }
   } else {
     baseScore = computeWeightedBaseScore([
-      { value: accuracy, weight: 0.45 },
-      { value: completeness, weight: 0.25 },
+      { value: accuracy, weight: 0.55 },
+      { value: completeness, weight: 0.2 },
       { value: fluency, weight: 0.15 },
-      { value: prosody, weight: 0.15 },
+      { value: prosody, weight: 0.1 },
     ]);
   }
 
@@ -448,6 +465,7 @@ export function computeVocabItemScore(input: {
   const omittedWords: string[] = [];
   let totalPhonemes = 0;
   let weakPhonemes = 0;
+  let minPhonemeScore: number | null = null;
 
   for (const word of input.metrics.words ?? []) {
     const errorType = word.errorType?.trim().toLowerCase() ?? '';
@@ -460,7 +478,10 @@ export function computeVocabItemScore(input: {
       const pScore = parseMetricNumber(phoneme.accuracyScore);
       if (pScore === null) continue;
       totalPhonemes += 1;
-      if (pScore < 50) weakPhonemes += 1;
+      if (pScore < 60) weakPhonemes += 1;
+      if (minPhonemeScore === null || pScore < minPhonemeScore) {
+        minPhonemeScore = pScore;
+      }
     }
   }
 
@@ -471,7 +492,7 @@ export function computeVocabItemScore(input: {
       : null;
   const lexicalMismatch =
     lexicalSimilarity !== null &&
-    (wordCount === 1 ? lexicalSimilarity < 0.78 : lexicalSimilarity < 0.7);
+    (wordCount === 1 ? lexicalSimilarity < 0.85 : lexicalSimilarity < 0.75);
   const weakPhonemeRatio =
     totalPhonemes > 0
       ? Number((weakPhonemes / totalPhonemes).toFixed(4))
@@ -483,24 +504,28 @@ export function computeVocabItemScore(input: {
   if (lexicalMismatch && lexicalSimilarity !== null) {
     finalScore = Math.min(
       finalScore * lexicalSimilarity,
-      wordCount === 1 ? 55 : 65,
+      wordCount === 1 ? 50 : 60,
     );
   }
 
   if (errorCount > 0) {
     if (wordCount === 1) {
-      finalScore = Math.min(finalScore, 59);
+      finalScore = Math.min(finalScore, 55);
     } else {
       const affectedRatio = Math.min(1, errorCount / wordCount);
       finalScore = finalScore * (1 - 0.5 * affectedRatio);
       if (omittedWords.length > 0 && affectedRatio >= 0.5) {
-        finalScore = Math.min(finalScore, 59);
+        finalScore = Math.min(finalScore, 55);
       }
     }
   }
 
-  if (weakPhonemeRatio !== null && weakPhonemeRatio >= 0.25) {
-    finalScore = Math.min(finalScore, wordCount === 1 ? 59 : 69);
+  if (wordCount === 1 && minPhonemeScore !== null && minPhonemeScore < 35) {
+    finalScore = Math.min(finalScore, 65);
+  }
+
+  if (weakPhonemeRatio !== null && weakPhonemeRatio >= 0.2) {
+    finalScore = Math.min(finalScore, wordCount === 1 ? 65 : 70);
   }
 
   const clampedBase = Number(Math.max(0, Math.min(100, baseScore)).toFixed(2));

@@ -113,13 +113,104 @@ describe('computeVocabItemScore & decideVocabAssessment', () => {
     });
     expect(decision.kind).toBe('assessed');
     if (decision.kind !== 'assessed') return;
-    // 0.80 * 84 + 0.20 * 100 = 87.2
-    expect(decision.score).toBe(87.2);
+    // Clamped to accuracy (84) so completeness=100 cannot inflate single-word score.
+    expect(decision.score).toBe(84);
     expect(decision.diagnostics?.lexicalMismatch).toBe(false);
     expect(decision.diagnostics?.mispronouncedWords).toEqual([]);
   });
 
-  test('uses 2-word weights (0.65 accuracy + 0.35 completeness)', () => {
+  test('prevents completeness=100 from inflating mediocre single-word accuracy', () => {
+    const result = computeVocabItemScore({
+      referenceText: 'Dissatisfaction',
+      metrics: {
+        accuracyScore: '72',
+        fluencyScore: null,
+        completenessScore: '100',
+        prosodyScore: null,
+        pronunciationScore: '78',
+        recognizedText: 'dissatisfaction',
+        words: [],
+      },
+    });
+    expect(result?.score).toBe(72);
+  });
+
+  test('caps single-word score <= 65 on critical phoneme (<35) or >=20% weak phonemes (<60)', () => {
+    const critical = computeVocabItemScore({
+      referenceText: 'Dissatisfaction',
+      metrics: {
+        accuracyScore: '82',
+        fluencyScore: null,
+        completenessScore: '100',
+        prosodyScore: null,
+        pronunciationScore: '82',
+        recognizedText: 'dissatisfaction',
+        words: [
+          {
+            word: 'Dissatisfaction',
+            accuracyScore: '82',
+            errorType: 'None',
+            phonemes: [
+              { phoneme: 'd', accuracyScore: '90' },
+              { phoneme: 'ih', accuracyScore: '85' },
+              { phoneme: 's', accuracyScore: '88' },
+              { phoneme: 'ae', accuracyScore: '86' },
+              { phoneme: 't', accuracyScore: '84' },
+              { phoneme: 'ih', accuracyScore: '30' },
+            ],
+          },
+        ],
+      },
+    });
+    expect(critical?.score).toBeLessThanOrEqual(65);
+
+    const weakRatio = computeVocabItemScore({
+      referenceText: 'Dissatisfaction',
+      metrics: {
+        accuracyScore: '82',
+        fluencyScore: null,
+        completenessScore: '100',
+        prosodyScore: null,
+        pronunciationScore: '82',
+        recognizedText: 'dissatisfaction',
+        words: [
+          {
+            word: 'Dissatisfaction',
+            accuracyScore: '82',
+            errorType: 'None',
+            phonemes: [
+              { phoneme: 'd', accuracyScore: '85' },
+              { phoneme: 'ih', accuracyScore: '80' },
+              { phoneme: 's', accuracyScore: '85' },
+              { phoneme: 'ae', accuracyScore: '55' },
+              { phoneme: 't', accuracyScore: '82' },
+            ],
+          },
+        ],
+      },
+    });
+    expect(weakRatio?.score).toBeLessThanOrEqual(65);
+  });
+
+  test('caps single-word lexical similarity below 0.85 at <= 50', () => {
+    // 13/16 = 0.8125 similarity
+    const result = computeVocabItemScore({
+      referenceText: 'dissatisfactions',
+      metrics: {
+        accuracyScore: '88',
+        fluencyScore: null,
+        completenessScore: '100',
+        prosodyScore: null,
+        pronunciationScore: '88',
+        recognizedText: 'dissatisfaxxxons',
+        words: [],
+      },
+    });
+    expect(result?.score).toBeLessThanOrEqual(50);
+    expect(result?.diagnostics.lexicalMismatch).toBe(true);
+  });
+
+  test('uses tightened 2-word weights (0.75 accuracy + 0.25 completeness, clamped <= accuracy + 3)', () => {
     const result = computeVocabItemScore({
       referenceText: 'check in',
       metrics: {
@@ -132,12 +223,12 @@ describe('computeVocabItemScore & decideVocabAssessment', () => {
         words: [],
       },
     });
-    // 0.65 * 80 + 0.35 * 100 = 87
-    expect(result?.score).toBe(87);
+    // 0.75 * 80 + 0.25 * 100 = 85, clamped to 80 + 3 = 83
+    expect(result?.score).toBe(83);
     expect(result?.diagnostics.wordCount).toBe(2);
   });
 
-  test('uses >=3-word weights and re-normalizes cleanly when prosody is null', () => {
+  test('uses tightened >=3-word weights and re-normalizes cleanly when prosody is null', () => {
     const withProsody = computeVocabItemScore({
       referenceText: 'I apologize for the delay',
       metrics: {
@@ -150,7 +241,7 @@ describe('computeVocabItemScore & decideVocabAssessment', () => {
         words: [],
       },
     });
-    // 0.45*80 + 0.25*100 + 0.15*80 + 0.15*60 = 36 + 25 + 12 + 9 = 82
+    // 0.55*80 + 0.20*100 + 0.15*80 + 0.10*60 = 44 + 20 + 12 + 6 = 82
     expect(withProsody?.score).toBe(82);
 
     const withoutProsody = computeVocabItemScore({
@@ -165,8 +256,8 @@ describe('computeVocabItemScore & decideVocabAssessment', () => {
         words: [],
       },
     });
-    // (0.45*80 + 0.25*100 + 0.15*80) / 0.85 = 73 / 0.85 = 85.88
-    expect(withoutProsody?.score).toBe(85.88);
+    // (0.55*80 + 0.20*100 + 0.15*80) / 0.90 = 76 / 0.90 = 84.44
+    expect(withoutProsody?.score).toBe(84.44);
   });
 
   test('fails omitted single-word utterance', () => {
@@ -188,7 +279,30 @@ describe('computeVocabItemScore & decideVocabAssessment', () => {
         ],
       },
     });
-    expect(result?.score).toBeLessThanOrEqual(59);
+    expect(result?.score).toBeLessThanOrEqual(55);
     expect(result?.diagnostics.omittedWords).toEqual(['Empathy']);
+  });
+
+  test('preserves exact mock scores when all metrics match', () => {
+    for (const score of [65, 75, 82, 90]) {
+      const result = computeVocabItemScore({
+        referenceText: 'Dissatisfaction',
+        metrics: {
+          accuracyScore: String(score),
+          fluencyScore: String(score),
+          completenessScore: String(score),
+          prosodyScore: String(score),
+          pronunciationScore: String(score),
+          words: [
+            {
+              word: 'Dissatisfaction',
+              accuracyScore: String(score),
+              phonemes: [{ phoneme: 'd', accuracyScore: String(score) }],
+            },
+          ],
+        },
+      });
+      expect(result?.score).toBe(score);
+    }
   });
 });

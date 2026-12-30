@@ -64,7 +64,57 @@ import type { TemporaryEvidenceStore } from '../../infrastructure/evidence/types
 type AppDb = DatabaseClient['db'];
 
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
-const EVIDENCE_TTL_MS = 15 * 60 * 1000;
+export const DEFAULT_ACTIVITY_INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
+const EVIDENCE_TTL_MS = 35 * 60 * 1000;
+
+const RESUMABLE_STATUS_SET = new Set(['created', 'active', 'interrupted']);
+
+export function resolveActivityInactivityTimeoutMs(): number {
+  const raw = process.env.ACTIVITY_INACTIVITY_TIMEOUT_MS;
+  if (!raw) return DEFAULT_ACTIVITY_INACTIVITY_TIMEOUT_MS;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return DEFAULT_ACTIVITY_INACTIVITY_TIMEOUT_MS;
+  }
+  return Math.trunc(parsed);
+}
+
+/**
+ * Checks whether a Catch the Point session has exceeded the inactivity limit,
+ * preventing stale sessions from staying open for hours/days.
+ */
+export function isActivitySessionInactive(
+  lastActivityAt: Date | null,
+  startedAt: Date | null,
+  createdAt: Date,
+  nowMs: number = Date.now(),
+  timeoutMs: number = resolveActivityInactivityTimeoutMs(),
+): boolean {
+  const reference = lastActivityAt ?? startedAt ?? createdAt;
+  return nowMs - reference.getTime() > timeoutMs;
+}
+
+async function expireInactiveActivitySession(
+  db: AppDb,
+  params: { sessionId: string; currentRevision: number; now: Date },
+): Promise<boolean> {
+  const updated = await db
+    .update(practiceSessions)
+    .set({
+      interactionStatus: 'finished',
+      endReason: 'inactivity',
+      endedAt: params.now,
+      stateRevision: params.currentRevision + 1,
+    })
+    .where(
+      and(
+        eq(practiceSessions.id, params.sessionId),
+        sql`${practiceSessions.interactionStatus} IN ('created', 'active', 'interrupted')`,
+      ),
+    )
+    .returning({ id: practiceSessions.id });
+  return updated.length > 0;
+}
 
 export type CreateActivitySessionResult =
   | { ok: true; session: ActivitySession; etag: string }
@@ -136,6 +186,7 @@ export async function loadActivitySessionDetail(
       stateRevision: practiceSessions.stateRevision,
       startedAt: practiceSessions.startedAt,
       endedAt: practiceSessions.endedAt,
+      lastActivityAt: practiceSessions.lastActivityAt,
       createdAt: practiceSessions.createdAt,
       updatedAt: practiceSessions.updatedAt,
       unitSlug: learningUnits.slug,
@@ -228,6 +279,24 @@ export async function loadActivitySessionDetail(
         detail: 'Session lacks a pinned rubric version',
       },
     };
+  }
+
+  if (
+    RESUMABLE_STATUS_SET.has(row.interactionStatus) &&
+    isActivitySessionInactive(row.lastActivityAt, row.startedAt, row.createdAt)
+  ) {
+    const expiredAt = new Date();
+    const expired = await expireInactiveActivitySession(db, {
+      sessionId: row.id,
+      currentRevision: row.stateRevision,
+      now: expiredAt,
+    });
+    if (expired) {
+      row.interactionStatus = 'finished';
+      row.endReason = 'inactivity';
+      row.endedAt = expiredAt;
+      row.stateRevision += 1;
+    }
   }
 
   const slots = await db
@@ -842,8 +911,13 @@ export async function authorizeQuestionAudioPlayback(
         interaction_status: string;
         state_revision: number | string;
         activity_configuration_version_id: string;
+        last_activity_at: Date | null;
+        started_at: Date | null;
+        created_at: Date;
       }>(sql`
-        SELECT id, activity_type, interaction_status, state_revision, activity_configuration_version_id
+        SELECT id, activity_type, interaction_status, state_revision,
+               activity_configuration_version_id, last_activity_at,
+               started_at, created_at
           FROM app.practice_sessions
          WHERE slug = ${params.sessionSlug}
            AND student_id = ${params.studentId}
@@ -893,6 +967,32 @@ export async function authorizeQuestionAudioPlayback(
             status: 409,
             code: 'INVALID_TRANSITION',
             detail: 'Cannot play audio for a terminal session',
+          },
+        };
+      }
+      if (
+        isActivitySessionInactive(
+          current.last_activity_at,
+          current.started_at,
+          current.created_at,
+        )
+      ) {
+        await tx
+          .update(practiceSessions)
+          .set({
+            interactionStatus: 'finished',
+            endReason: 'inactivity',
+            endedAt: new Date(),
+            stateRevision: currentRevision + 1,
+          })
+          .where(eq(practiceSessions.id, current.id));
+        return {
+          ok: false,
+          failure: {
+            status: 409,
+            code: 'INVALID_TRANSITION',
+            detail:
+              'Catch the Point session expired due to inactivity; please start a new session',
           },
         };
       }
@@ -1134,8 +1234,13 @@ export async function submitActivityAnswer(
         interaction_status: string;
         state_revision: number | string;
         activity_configuration_version_id: string;
+        last_activity_at: Date | null;
+        started_at: Date | null;
+        created_at: Date;
       }>(sql`
-        SELECT id, activity_type, interaction_status, state_revision, activity_configuration_version_id
+        SELECT id, activity_type, interaction_status, state_revision,
+               activity_configuration_version_id, last_activity_at,
+               started_at, created_at
           FROM app.practice_sessions
          WHERE slug = ${params.sessionSlug}
            AND student_id = ${params.studentId}
@@ -1373,6 +1478,32 @@ export async function submitActivityAnswer(
             status: 409,
             code: 'INVALID_TRANSITION',
             detail: 'Cannot submit answers to a terminal session',
+          },
+        };
+      }
+      if (
+        isActivitySessionInactive(
+          current.last_activity_at,
+          current.started_at,
+          current.created_at,
+        )
+      ) {
+        await tx
+          .update(practiceSessions)
+          .set({
+            interactionStatus: 'finished',
+            endReason: 'inactivity',
+            endedAt: new Date(),
+            stateRevision: currentRevision + 1,
+          })
+          .where(eq(practiceSessions.id, current.id));
+        return {
+          ok: false,
+          failure: {
+            status: 409,
+            code: 'INVALID_TRANSITION',
+            detail:
+              'Catch the Point session expired due to inactivity; please start a new session',
           },
         };
       }
@@ -1683,13 +1814,14 @@ export async function finishActivitySession(
         end_reason: string | null;
         state_revision: number | string;
         ai_configuration_version_id: string;
+        last_activity_at: Date | null;
         started_at: Date | null;
         ended_at: Date | null;
         created_at: Date;
         updated_at: Date;
       }>(sql`
         SELECT id, slug, activity_type, interaction_status, end_reason,
-               state_revision, ai_configuration_version_id,
+               state_revision, ai_configuration_version_id, last_activity_at,
                started_at, ended_at, created_at, updated_at
           FROM app.practice_sessions
          WHERE slug = ${params.sessionSlug}
@@ -1774,6 +1906,33 @@ export async function finishActivitySession(
             status: 409,
             code: 'INVALID_TRANSITION',
             detail: 'Cannot finish a cancelled or failed session',
+          },
+        };
+      }
+      if (
+        RESUMABLE_STATUS_SET.has(current.interaction_status) &&
+        isActivitySessionInactive(
+          current.last_activity_at,
+          current.started_at,
+          current.created_at,
+        )
+      ) {
+        await tx
+          .update(practiceSessions)
+          .set({
+            interactionStatus: 'finished',
+            endReason: 'inactivity',
+            endedAt: new Date(),
+            stateRevision: currentRevision + 1,
+          })
+          .where(eq(practiceSessions.id, current.id));
+        return {
+          kind: 'failure',
+          failure: {
+            status: 409,
+            code: 'INVALID_TRANSITION',
+            detail:
+              'Catch the Point session expired due to inactivity; please start a new session',
           },
         };
       }

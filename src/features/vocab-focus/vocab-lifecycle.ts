@@ -53,6 +53,7 @@ import {
 import { isReusableAudioForItem } from '../learning-content/audio-reuse-validation';
 import { selectVocabReferences } from './vocab-selection';
 import {
+  DEFAULT_VOCAB_MIN_PASSING_SCORE,
   classifyVocabItemOutcome,
   decideVocabAssessment,
   formatVocabDecimal,
@@ -1680,13 +1681,19 @@ export async function submitVocabAttempt(
             const numericScore = decision.score;
             const nextAcademicNo = priorAcademicCount + 1;
             const formattedScore = formatVocabDecimal(numericScore);
-            const meetsThreshold = numericScore >= minimumScore;
+            // Enforce at least 75 on live speech assessments so legacy lower DB
+            // thresholds cannot make mispronounced words easy to pass.
+            const effectiveMinimumScore =
+              speechResult.providerKind === 'live'
+                ? Math.max(minimumScore, DEFAULT_VOCAB_MIN_PASSING_SCORE)
+                : minimumScore;
+            const meetsThreshold = numericScore >= effectiveMinimumScore;
             const feedback =
               feedbackPrefix +
               buildRuleBasedVocabFeedback({
                 referenceText: slot.referenceText,
                 itemScore: formattedScore,
-                minimumScore,
+                minimumScore: effectiveMinimumScore,
                 meetsThreshold,
                 accuracyScore: evidence.metrics?.accuracyScore ?? null,
                 fluencyScore: evidence.metrics?.fluencyScore ?? null,
@@ -1710,7 +1717,7 @@ export async function submitVocabAttempt(
             finalRow = updatedAttempt;
             const outcome = classifyVocabItemOutcome({
               score: numericScore,
-              minimumScore,
+              minimumScore: effectiveMinimumScore,
               retryThreshold,
               nextAcademicNo,
               maxAcademicAttempts,

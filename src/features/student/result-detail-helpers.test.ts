@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { Assessment, SpeechEvidenceView } from '@/contracts/dto';
 import {
   analyzeRubricHighlights,
+  describeWithheldReason,
   formatResultScore,
   formatSessionDuration,
   resolveRubricScaleMax,
@@ -193,5 +194,103 @@ describe('result detail helpers', () => {
       pronunciation: 90,
       prosody: 82,
     });
+  });
+
+  test('describeWithheldReason explains mixed-modality, inactivity, NE dimensions, no speech, vocab, and fallback in ID and EN', () => {
+    const mixedId = describeWithheldReason(
+      {
+        activityType: 'activity',
+        endReason: 'all_answers',
+        hasComprehensionResults: true,
+        dimensions: [],
+        speechMetrics: [],
+      },
+      'id',
+    );
+    expect(mixedId.summary).toContain('Benar/Salah');
+    expect(mixedId.detail).toContain('formula gabungan');
+
+    const mixedEn = describeWithheldReason(
+      {
+        activityType: 'activity',
+        endReason: 'all_answers',
+        hasComprehensionResults: true,
+        dimensions: [],
+        speechMetrics: [],
+      },
+      'en',
+    );
+    expect(mixedEn.summary).toContain('True/False');
+
+    const inactive = describeWithheldReason(
+      {
+        activityType: 'activity',
+        endReason: 'inactivity',
+        hasComprehensionResults: false,
+        dimensions: [],
+        speechMetrics: [],
+      },
+      'id',
+    );
+    expect(inactive.title).toContain('tidak aktif');
+
+    const neDim = describeWithheldReason(
+      {
+        activityType: 'conversation',
+        endReason: 'manual_finish',
+        hasComprehensionResults: false,
+        dimensions: [
+          {
+            criterionKey: 'pronunciation',
+            label: 'Pronunciation and Intelligibility',
+            evidenceStatus: 'ne',
+            rating: null,
+            weightedScore: null,
+            feedback: null,
+          },
+        ],
+        speechMetrics: [],
+      },
+      'en',
+    );
+    expect(neDim.summary).toContain('Pronunciation and Intelligibility');
+
+    const noSpeech = describeWithheldReason(
+      {
+        activityType: 'conversation',
+        endReason: 'manual_finish',
+        hasComprehensionResults: false,
+        dimensions: [],
+        speechMetrics: [],
+      },
+      'id',
+    );
+    expect(noSpeech.title).toContain('rekaman ucapan');
+
+    const noVocab = describeWithheldReason(
+      {
+        activityType: 'vocab_focus',
+        endReason: 'vocab_policy',
+        hasComprehensionResults: false,
+        dimensions: [],
+        speechMetrics: [],
+        vocabItems: [{ status: 'pending' }],
+      },
+      'en',
+    );
+    expect(noVocab.title).toContain('No scored vocabulary items');
+
+    const fallback = describeWithheldReason(
+      {
+        activityType: 'vocab_focus',
+        endReason: 'vocab_policy',
+        hasComprehensionResults: false,
+        dimensions: [],
+        speechMetrics: [],
+        vocabItems: [{ status: 'passed' }],
+      },
+      'id',
+    );
+    expect(fallback.title).toContain('Bukti penilaian belum mencukupi');
   });
 });

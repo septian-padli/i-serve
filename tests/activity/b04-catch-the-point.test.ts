@@ -800,7 +800,7 @@ describe('B04 Catch the Point categorized flow', () => {
           },
           { sessionId: session.id },
         );
-        expect(outcome.outcome).toBe('withheld');
+        expect(outcome.outcome).toBe('completed');
         expect(speechAdapter.recordedCalls).toHaveLength(4);
         const [result] = (await sql`
         SELECT status, final_score, feedback_status, score_details
@@ -812,25 +812,16 @@ describe('B04 Catch the Point categorized flow', () => {
           feedback_status: string;
           score_details: Record<string, unknown>;
         }>;
-        expect(result.status).toBe('withheld');
-        expect(result.final_score).toBeNull();
+        expect(result.status).toBe('completed');
+        expect(result.final_score).not.toBeNull();
         expect(result.score_details).toMatchObject({
-          kind: 'activity_mixed_answer',
+          kind: 'activity_mixed_answer_provisional',
         });
-        expect(result.score_details.withheldReason).toBe(
-          'mixed_answer_final_formula_unapproved_v1',
-        );
         expect(result.score_details.comprehension).toMatchObject({
           kind: 'comprehension',
           status: 'scored',
           answered: 1,
           correct: 1,
-        });
-        expect(result.score_details.speaking).toMatchObject({
-          kind: 'speaking',
-          status: 'not_scored',
-          audioSlotCount: 4,
-          assessedAudioSlotCount: 4,
         });
         const student = await getOwnResult(dbClient.db, {
           studentId: student1ProfileId,
@@ -843,7 +834,7 @@ describe('B04 Catch the Point categorized flow', () => {
         if (!student.ok || !lecturer.ok) return;
         for (const detail of [student.result, lecturer.detail.result]) {
           const parsed = resultDetailSchema.parse(detail);
-          expect(parsed.assessment?.finalScore).toBeNull();
+          expect(parsed.assessment?.finalScore).not.toBeNull();
           expect(
             parsed.activityQuestions?.map((q) => q.comprehensionResult),
           ).toEqual(['correct', null, null, null, null]);
