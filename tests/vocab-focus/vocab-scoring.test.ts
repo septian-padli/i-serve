@@ -39,9 +39,9 @@ describe('computeLexicalSimilarity', () => {
   });
 
   test('ignores case and punctuation for identical text', () => {
-    expect(computeLexicalSimilarity('Dissatisfaction!', 'dissatisfaction')).toBe(
-      1,
-    );
+    expect(
+      computeLexicalSimilarity('Dissatisfaction!', 'dissatisfaction'),
+    ).toBe(1);
   });
 });
 
@@ -178,7 +178,14 @@ describe('computeVocabItemScore & decideVocabAssessment', () => {
         completenessScore: '100',
         prosodyScore: null,
         pronunciationScore: '90',
-        words: [{ word: 'Empathy', accuracyScore: '0', errorType: 'Omission', phonemes: [] }],
+        words: [
+          {
+            word: 'Empathy',
+            accuracyScore: '0',
+            errorType: 'Omission',
+            phonemes: [],
+          },
+        ],
       },
     });
     expect(result?.score).toBeLessThanOrEqual(59);

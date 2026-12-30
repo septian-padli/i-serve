@@ -431,7 +431,9 @@ async function assessSpeechSegments(
                   existingValid.metricsDetails as {
                     words: NormalizedSpeechEvidence['metrics'] extends null
                       ? never
-                      : NonNullable<NormalizedSpeechEvidence['metrics']>['words'];
+                      : NonNullable<
+                          NormalizedSpeechEvidence['metrics']
+                        >['words'];
                   }
                 ).words ?? [])
               : [],

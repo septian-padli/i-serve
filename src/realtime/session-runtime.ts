@@ -501,7 +501,10 @@ export class ConversationSessionRuntime {
             return this.enqueueLiveObjectiveSignal(signal, arrivalTurn, meta);
           },
           onEndConversation: (signal) => {
-            this.handleLiveEndConversation(signal, this.completedGuestTurnCount);
+            this.handleLiveEndConversation(
+              signal,
+              this.completedGuestTurnCount,
+            );
           },
           onResumptionUpdate: (update) => {
             if (update.resumable && update.newHandle && this.context) {
@@ -1200,7 +1203,10 @@ export class ConversationSessionRuntime {
       this.objectivesComplete() || this.observedLearnerTurns >= 2;
     if (!canCloseNaturally) {
       this.logger.info(
-        { reason: signal.reason, observedLearnerTurns: this.observedLearnerTurns },
+        {
+          reason: signal.reason,
+          observedLearnerTurns: this.observedLearnerTurns,
+        },
         'Rejected premature end_conversation tool signal',
       );
       return;
