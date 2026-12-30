@@ -233,7 +233,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
     );
     const csvFiles = rows.map((row) => row.file_path ?? '');
     expect(new Set(csvFiles).size).toBe(228);
-    expect(MANIFEST).toHaveLength(298);
+    expect(MANIFEST).toHaveLength(314);
     const lifecycleDrift: Record<string, true> = {
       'tests/test-env/locking-concurrency.test.ts': true,
       'tests/test-env/runner-shutdown.test.ts': true,
@@ -355,6 +355,22 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
         'tests/verification/backup-restore-drill.test.ts',
         'tests/verification/deploy-scripts.test.ts',
         'tests/vocab-focus/p05-hardening.test.ts',
+        'e2e/lecturer-publish-notices.spec.ts',
+        'e2e/lecturer-table-editing.spec.ts',
+        'e2e/lecturer-xlsx-export.spec.ts',
+        'src/features/conversation/reconnect.test.ts',
+        'src/features/lecturer/result-monitoring.test.tsx',
+        'src/features/lecturer/xlsx-export-menu.test.tsx',
+        'src/features/results/lecturer-xlsx-download.test.ts',
+        'src/lib/time-zone.test.ts',
+        'tests/activity/activity-inactivity.test.ts',
+        'tests/results/lecturer-xlsx-acceptance.test.ts',
+        'tests/results/lecturer-xlsx-export.test.ts',
+        'tests/results/lecturer-xlsx-independent-http.test.ts',
+        'tests/results/lecturer-xlsx-policy.test.ts',
+        'tests/results/lecturer-xlsx-workbook.test.ts',
+        'tests/verification/select-tests.test.ts',
+        'tests/vocab-focus/vocab-scoring.test.ts',
         'tests/vocab-focus/p05-policy.test.ts',
       ].sort(),
     );
@@ -365,7 +381,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
 
   test('current repository inventory reconciles without drift or marker contradictions', () => {
     const reconciliation = reconcileManifest();
-    expect(reconciliation.discovered).toHaveLength(298);
+    expect(reconciliation.discovered).toHaveLength(314);
     expect(reconciliation.unknown).toEqual([]);
     expect(reconciliation.stale).toEqual([]);
     expect(reconciliation.duplicateFiles).toEqual([]);
@@ -378,7 +394,7 @@ describe('scheduler manifest validation and CSV reconciliation', () => {
 
   test('14 full E2E profiles and 5 realtime profiles reserve effective realtime', () => {
     const e2eEntries = MANIFEST.filter((entry) => entry.backend === 'e2e');
-    expect(e2eEntries).toHaveLength(35);
+    expect(e2eEntries).toHaveLength(37);
     const full = e2eEntries.filter(
       (entry) => entry.fixtureProfile === 'e2e_full',
     );

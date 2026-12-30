@@ -69,6 +69,7 @@ export const FAST_TEST_FILES = [
   'src/lib/query/assessment-polling.test.ts',
   'src/lib/query/keys.test.ts',
   'src/lib/query/query-client.test.ts',
+  'src/lib/time-zone.test.ts',
   'src/lib/ui/navigation.test.ts',
   'tests/auth/email-unavailable-copy.test.ts',
   'tests/auth/google-oauth-policy.test.ts',

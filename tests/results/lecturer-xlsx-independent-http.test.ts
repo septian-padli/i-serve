@@ -708,8 +708,28 @@ describe('authorization and QA policy on real endpoints', () => {
     const real = await callDetail(sessions.real.slug);
     expect(real.status).toBe(404);
   });
-});
 
+  test('inactive allowlisted lecturer is denied on both XLSX routes', async () => {
+    setQaEnv();
+    await sql`UPDATE app.user_profiles SET status = 'inactive' WHERE id = ${qaLecturerId}`;
+    try {
+      const bulk = await bulkRoute.GET(bulkRequest());
+      expect(bulk.status).toBe(403);
+      expect(bulk.headers.get('cache-control')).toBe('no-store');
+      expect(problemSchema.parse(await bulk.json()).code).toBe(
+        'ACCOUNT_INACTIVE',
+      );
+      const detail = await callDetail(sessions.conversation.slug);
+      expect(detail.status).toBe(403);
+      expect(detail.headers.get('cache-control')).toBe('no-store');
+      expect(problemSchema.parse(await detail.json()).code).toBe(
+        'ACCOUNT_INACTIVE',
+      );
+    } finally {
+      await sql`UPDATE app.user_profiles SET status = 'active' WHERE id = ${qaLecturerId}`;
+    }
+  });
+});
 describe('bulk workbook through the real integrated route', () => {
   test('returns a valid six-sheet XLSX with headers, opaque consistent refs and eligible cohort only', async () => {
     setQaEnv();
