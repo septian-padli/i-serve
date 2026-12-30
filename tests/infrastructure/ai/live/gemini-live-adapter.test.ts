@@ -120,7 +120,11 @@ describe('buildGeminiLiveSetupMessage', () => {
     expect(setup.setup.sessionResumption.handle).toBe('handle-abc');
     expect(
       setup.setup.tools[0]?.functionDeclarations.map((item) => item.name),
-    ).toEqual(['report_objective_status', 'record_simulation_event']);
+    ).toEqual([
+      'report_objective_status',
+      'record_simulation_event',
+      'end_conversation',
+    ]);
   });
 });
 

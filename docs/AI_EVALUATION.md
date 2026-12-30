@@ -83,7 +83,36 @@ Before lifting the `synthetic`-only guard (`policy-gate.ts`) or enabling real pi
 
 ---
 
-## 6. Open Evaluation Dependencies Checklist
+## 6. Provisional Technical Working Defaults (`ADR-124`)
+
+Until the researcher approves final numeric rules (`O-03`, `O-06`), the repository uses the following **PROVISIONAL WORKING DEFAULTS** to address client UAT findings from `dev.i-serve.web.id`:
+
+### 6.1 Language Boost Length-Adaptive Formula & Mispronunciation Guards (`PROVISIONAL`, pending `O-06`)
+
+Implemented in [vocab-scoring.ts](../src/features/vocab-focus/vocab-scoring.ts) (`computeVocabItemScore`) using enriched Azure evidence (`errorType`, `recognizedText`, phoneme accuracy) from [azure-speech-adapter.ts](../src/infrastructure/ai/speech/azure-speech-adapter.ts):
+
+| Utterance Length | Base Weighted Formula (re-normalized over non-null metrics) | Azure Prosody Header |
+| ---------------- | ----------------------------------------------------------- | -------------------- |
+| **1 word**       | `0.80 * accuracy + 0.20 * completeness`                     | Disabled (`false`)   |
+| **2 words**      | `0.65 * accuracy + 0.35 * completeness`                     | Disabled (`false`)   |
+| **`>= 3` words** | `0.45 * accuracy + 0.25 * completeness + 0.15 * fluency + 0.15 * prosody` | Enabled (`true`) |
+
+Hard guards prevent false passes on inflated raw Azure `PronScore`:
+- **Lexical mismatch** (Levenshtein similarity between normalized `recognizedText` and `referenceText`): `< 0.78` for single words (`<= 55` cap, scaled by similarity) or `< 0.70` for multi-word items (`<= 65` cap). Example: `"Disfashion"` vs `"Dissatisfaction"` scores `0.67` similarity and fails below threshold.
+- **Word `ErrorType` (`Mispronunciation` / `Omission`)**: capped at `<= 59` for single words; proportional penalty `1 - 0.5 * (errorCount / wordCount)` for multi-word items (with `<= 59` cap when omitted ratio `>= 0.5`).
+- **Weak phoneme ratio** (`>= 25%` of phonemes with `accuracyScore < 50`): capped at `<= 59` for single words or `<= 69` for multi-word items.
+
+### 6.2 Gemini CEFR 6-Dimension Evaluator Prompt Anchors (`PROVISIONAL`, pending `O-03`)
+
+Implemented in [gemini-evaluator-adapter.ts](../src/infrastructure/ai/evaluator/gemini-evaluator-adapter.ts) (`SYSTEM_INSTRUCTION`):
+- Embeds concise `1 (A1)` through `6 (C2)` descriptors aligned with [cefr-speaking-rubric.md](academic/cefr-speaking-rubric.md).
+- Enforces **dimension independence** (a pragmatic/role mistake in _Interactional and Pragmatic Competence_ must not automatically collapse unrelated linguistic dimensions such as _Grammar_, _Vocabulary_, _Pronunciation_, or _Fluency_).
+- Forbids linear mapping of Azure `0–100` scores to `1–6` and explicitly protects intelligible non-native accents from unfair penalization.
+- Preserves all strict invariants (`NE` withholding when evidence is insufficient, concrete `supportingReferences`, untrusted speech fencing, and exact ID echoes).
+
+---
+
+## 7. Open Evaluation Dependencies Checklist
 
 | ID              | Dependency                                                                                                                        | Owner             | Status    |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------- | --------- |

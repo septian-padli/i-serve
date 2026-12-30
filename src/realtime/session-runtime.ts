@@ -26,6 +26,7 @@ import {
   type ConversationEndReason,
 } from '../features/conversation/session-lifecycle';
 import type {
+  EndConversationSignal,
   ObjectiveSignal,
   SimulationEventReport,
 } from '../infrastructure/ai/live/objective-tool';
@@ -144,6 +145,8 @@ export class ConversationSessionRuntime {
     durationMs: number;
   } | null = null;
   private objectiveCompletionPending = false;
+  private naturalClosingPending = false;
+  private observedLearnerTurns = 0;
   private objectiveCompletionSignalTurn = 0;
   private objectiveCompletionFinishing = false;
   private objectiveSignalsInFlight = 0;
@@ -496,6 +499,9 @@ export class ConversationSessionRuntime {
           onObjectiveSignal: (signal, meta) => {
             const arrivalTurn = this.completedGuestTurnCount;
             return this.enqueueLiveObjectiveSignal(signal, arrivalTurn, meta);
+          },
+          onEndConversation: (signal) => {
+            this.handleLiveEndConversation(signal, this.completedGuestTurnCount);
           },
           onResumptionUpdate: (update) => {
             if (update.resumable && update.newHandle && this.context) {
@@ -932,6 +938,7 @@ export class ConversationSessionRuntime {
     // the utterance; otherwise the segment closes when the guest turn starts.
     if (final || this.guestTurnActive) this.closeStudentAudioSegment();
     if (opened && this.context) {
+      this.observedLearnerTurns += 1;
       void updateConversationRuntime(this.options.db, {
         sessionId: this.context.sessionId,
         studentTurnDelta: 1,
@@ -1182,8 +1189,45 @@ export class ConversationSessionRuntime {
       this.objectiveDeadlineTimer = null;
     }
   }
+  private handleLiveEndConversation(
+    signal: EndConversationSignal,
+    arrivalTurn: number,
+  ): void {
+    if (!this.isActiveRuntime() || this.objectiveCompletionPending) return;
+    // Server-side anti-premature guard: require either completed objectives or
+    // at least two observed learner turns before honoring a natural close.
+    const canCloseNaturally =
+      this.objectivesComplete() || this.observedLearnerTurns >= 2;
+    if (!canCloseNaturally) {
+      this.logger.info(
+        { reason: signal.reason, observedLearnerTurns: this.observedLearnerTurns },
+        'Rejected premature end_conversation tool signal',
+      );
+      return;
+    }
+    this.naturalClosingPending = true;
+    this.objectiveCompletionPending = true;
+    this.objectiveCompletionSignalTurn = arrivalTurn;
+    const deadlineMs =
+      this.options.objectiveCompletionDeadlineMs ??
+      DEFAULT_OBJECTIVE_COMPLETION_DEADLINE_MS;
+    this.objectiveDeadlineTimer = setTimeout(
+      () => {
+        this.objectiveDeadlineTimer = null;
+        if (this.objectiveSignalsInFlight > 0) {
+          this.objectiveDeadlineExpired = true;
+          return;
+        }
+        void this.forceObjectiveCompletion();
+      },
+      Math.max(1, deadlineMs),
+    );
+    this.maybeCompleteObjectives();
+  }
+
   private cancelObjectiveCompletion(): void {
     this.objectiveCompletionPending = false;
+    this.naturalClosingPending = false;
     this.objectiveDeadlineExpired = false;
     this.clearObjectiveDeadlineTimer();
     this.resolvePlaybackWait();
@@ -1193,7 +1237,7 @@ export class ConversationSessionRuntime {
       this.objectiveSignalsInFlight > 0 ||
       !this.objectiveCompletionPending ||
       !this.isActiveRuntime() ||
-      !this.objectivesComplete()
+      (!this.objectivesComplete() && !this.naturalClosingPending)
     ) {
       return;
     }
@@ -1210,7 +1254,7 @@ export class ConversationSessionRuntime {
     if (
       !this.objectiveCompletionPending ||
       !this.isActiveRuntime() ||
-      !this.objectivesComplete()
+      (!this.objectivesComplete() && !this.naturalClosingPending)
     ) {
       return;
     }
@@ -1276,7 +1320,7 @@ export class ConversationSessionRuntime {
       if (!this.objectiveCompletionPending) return;
       if (this.objectiveSignalsInFlight > 0) return;
       if (this.guestTurnActive) return;
-      if (!this.objectivesComplete()) {
+      if (!this.objectivesComplete() && !this.naturalClosingPending) {
         this.cancelObjectiveCompletion();
         return;
       }

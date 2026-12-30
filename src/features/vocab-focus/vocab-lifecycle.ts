@@ -57,6 +57,7 @@ import {
   decideVocabAssessment,
   formatVocabDecimal,
   validateVocabAssessmentPolicy,
+  type VocabPronunciationDiagnostics,
 } from './vocab-scoring';
 import { type DomainFailure } from '../conversation/policy-gate';
 import {
@@ -111,6 +112,14 @@ export function extractWordsFromMetricsDetails(
   return parsed.success ? parsed.data : [];
 }
 
+function extractRecognizedTextFromMetricsDetails(
+  metricsDetails: unknown,
+): string | null {
+  if (!metricsDetails || typeof metricsDetails !== 'object') return null;
+  const raw = (metricsDetails as { recognizedText?: unknown }).recognizedText;
+  return typeof raw === 'string' && raw.trim().length > 0 ? raw.trim() : null;
+}
+
 function buildRuleBasedVocabFeedback(params: {
   referenceText: string;
   itemScore: string;
@@ -119,6 +128,7 @@ function buildRuleBasedVocabFeedback(params: {
   accuracyScore: string | null;
   fluencyScore: string | null;
   completenessScore: string | null;
+  diagnostics?: VocabPronunciationDiagnostics;
 }): string {
   const parts: string[] = [
     params.meetsThreshold
@@ -138,6 +148,32 @@ function buildRuleBasedVocabFeedback(params: {
   if (metricNotes.length > 0) {
     parts.push(`Measured ${metricNotes.join(', ')}.`);
   }
+  if (params.diagnostics) {
+    if (
+      params.diagnostics.lexicalMismatch &&
+      params.diagnostics.recognizedText
+    ) {
+      parts.push(
+        `Heard "${params.diagnostics.recognizedText}" instead of "${params.referenceText}".`,
+      );
+    }
+    if (params.diagnostics.mispronouncedWords.length > 0) {
+      parts.push(
+        `Mispronounced: ${params.diagnostics.mispronouncedWords.join(', ')}.`,
+      );
+    }
+    if (params.diagnostics.omittedWords.length > 0) {
+      parts.push(`Omitted: ${params.diagnostics.omittedWords.join(', ')}.`);
+    }
+    if (
+      params.diagnostics.weakPhonemeRatio !== null &&
+      params.diagnostics.weakPhonemeRatio >= 0.25
+    ) {
+      parts.push(
+        `Several phonemes scored below 50 (${Math.round(params.diagnostics.weakPhonemeRatio * 100)}%).`,
+      );
+    }
+  }
   return parts.join(' ');
 }
 
@@ -148,6 +184,9 @@ function toVocabAttemptDto(
   stateRevision: number,
 ): VocabAttempt {
   const isPending = row.status === 'pending' || row.status === 'processing';
+  const recognizedText = extractRecognizedTextFromMetricsDetails(
+    speechRow?.metricsDetails,
+  );
   const metrics =
     speechRow && speechRow.status !== 'technical_failed'
       ? speechMetricsSchema.parse({
@@ -156,6 +195,7 @@ function toVocabAttemptDto(
           completenessScore: speechRow.completenessScore,
           prosodyScore: speechRow.prosodyScore,
           pronunciationScore: speechRow.pronunciationScore,
+          ...(recognizedText !== null ? { recognizedText } : {}),
           words: extractWordsFromMetricsDetails(speechRow.metricsDetails),
         })
       : null;
@@ -1515,7 +1555,9 @@ export async function submitVocabAttempt(
         });
 
         const evidence = speechResult.evidence;
-        const decision = decideVocabAssessment(evidence);
+        const decision = decideVocabAssessment(evidence, {
+          referenceText: slot.referenceText,
+        });
         const feedbackPrefix =
           speechResult.providerKind === 'mock'
             ? 'Synthetic development assessment. '
@@ -1562,7 +1604,12 @@ export async function submitVocabAttempt(
             metricsDetails:
               evidence.status === 'technical_failed'
                 ? null
-                : { words: evidence.metrics?.words ?? [] },
+                : {
+                    words: evidence.metrics?.words ?? [],
+                    ...(evidence.metrics?.recognizedText
+                      ? { recognizedText: evidence.metrics.recognizedText }
+                      : {}),
+                  },
             failureCode:
               evidence.status === 'valid'
                 ? null
@@ -1644,6 +1691,7 @@ export async function submitVocabAttempt(
                 accuracyScore: evidence.metrics?.accuracyScore ?? null,
                 fluencyScore: evidence.metrics?.fluencyScore ?? null,
                 completenessScore: evidence.metrics?.completenessScore ?? null,
+                diagnostics: decision.diagnostics,
               });
 
             const [updatedAttempt] = await tx

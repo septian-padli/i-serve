@@ -65,10 +65,15 @@ function assemble(overrides: Partial<ConversationConfig> = {}): string {
 describe('assembleConversationPrompt', () => {
   test('stamps the prompt template version and assigns the Virtual Guest role', () => {
     const prompt = assemble();
+    expect(LIVE_PROMPT_TEMPLATE_VERSION).toBe('conversation-live-v3');
     expect(prompt).toContain(
       `Prompt-Template-Version: ${LIVE_PROMPT_TEMPLATE_VERSION}`,
     );
     expect(prompt).toContain('Virtual Guest');
+    expect(prompt).toContain('Strict Role & Topic Boundary (non-negotiable):');
+    expect(prompt).toContain('Never take over the learner\'s role');
+    expect(prompt).toContain('end_conversation');
+    expect(prompt).toContain('Balance evaluation fairness');
     expect(prompt).toContain('Scenario: Menu Talk and Order Taking');
     expect(prompt).toContain('Learner Role: Waiter');
     expect(prompt).toContain('Initiator: student');

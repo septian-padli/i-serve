@@ -114,9 +114,53 @@ async function decodeRecordedAudio(bytes: ArrayBuffer): Promise<AudioBuffer> {
   }
 }
 
+const TARGET_WAV_SAMPLE_RATE = 16_000;
+
+function resampleMonoLinear(
+  source: Float32Array,
+  sourceRate: number,
+  targetRate: number,
+): Float32Array {
+  if (source.length === 0 || sourceRate <= 0 || sourceRate === targetRate) {
+    return source;
+  }
+  const ratio = sourceRate / targetRate;
+  const outputLength = Math.max(1, Math.round(source.length / ratio));
+  const output = new Float32Array(outputLength);
+  for (let i = 0; i < outputLength; i += 1) {
+    const srcIndex = i * ratio;
+    const left = Math.floor(srcIndex);
+    const right = Math.min(source.length - 1, left + 1);
+    const frac = srcIndex - left;
+    output[i] = source[left] * (1 - frac) + source[right] * frac;
+  }
+  return output;
+}
+
 function encodeMonoPcmWav(buffer: AudioBuffer): Blob {
-  const frames = buffer.length;
-  const sampleRate = buffer.sampleRate;
+  const sourceFrames = buffer.length;
+  const channelData: Float32Array[] = [];
+  for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+    channelData.push(buffer.getChannelData(channel));
+  }
+  const monoSource = new Float32Array(sourceFrames);
+  const channelCount = Math.max(1, channelData.length);
+  for (let frame = 0; frame < sourceFrames; frame += 1) {
+    let sum = 0;
+    for (const channel of channelData) sum += channel[frame] ?? 0;
+    monoSource[frame] = sum / channelCount;
+  }
+
+  const sampleRate =
+    buffer.sampleRate > TARGET_WAV_SAMPLE_RATE
+      ? TARGET_WAV_SAMPLE_RATE
+      : buffer.sampleRate;
+  const samples =
+    sampleRate === buffer.sampleRate
+      ? monoSource
+      : resampleMonoLinear(monoSource, buffer.sampleRate, sampleRate);
+
+  const frames = samples.length;
   const dataSize = frames * 2;
   const out = new ArrayBuffer(44 + dataSize);
   const view = new DataView(out);
@@ -139,15 +183,8 @@ function encodeMonoPcmWav(buffer: AudioBuffer): Blob {
   writeStr(36, 'data');
   view.setUint32(40, dataSize, true);
 
-  const channelData: Float32Array[] = [];
-  for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
-    channelData.push(buffer.getChannelData(channel));
-  }
   for (let frame = 0; frame < frames; frame += 1) {
-    let sum = 0;
-    for (const channel of channelData) sum += channel[frame] ?? 0;
-    const mono = sum / channelData.length;
-    const clamped = Math.max(-1, Math.min(1, mono));
+    const clamped = Math.max(-1, Math.min(1, samples[frame] ?? 0));
     view.setInt16(
       44 + frame * 2,
       clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff,

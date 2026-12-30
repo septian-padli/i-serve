@@ -24,6 +24,7 @@ export const WORD_METRIC_SOURCE_ID = 'urn:iserve:contract:1:WordMetric';
 export const wordMetricSchema = z.strictObject({
   word: z.string().min(1),
   accuracyScore: decimalStringSchema.nullable(),
+  errorType: z.string().min(1).nullable().optional(),
   phonemes: z.array(phonemeMetricSchema),
 });
 
@@ -36,6 +37,7 @@ export const speechMetricsSchema = z.strictObject({
   completenessScore: decimalStringSchema.nullable(),
   prosodyScore: decimalStringSchema.nullable(),
   pronunciationScore: decimalStringSchema.nullable(),
+  recognizedText: z.string().min(1).nullable().optional(),
   words: z.array(wordMetricSchema),
 });
 

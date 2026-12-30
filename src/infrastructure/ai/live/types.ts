@@ -1,6 +1,12 @@
 import type { AudioFormat } from '../../../contracts/dto';
-import type { ObjectiveSignal, SimulationEventReport } from './objective-tool';
+import type {
+  EndConversationSignal,
+  ObjectiveSignal,
+  SimulationEventReport,
+} from './objective-tool';
 export type {
+  EndConversationReason,
+  EndConversationSignal,
   ObjectiveEvidenceRef,
   ObjectiveSignal,
   ObjectiveSignalStatus,
@@ -35,6 +41,10 @@ export interface LiveSessionCallbacks {
   ) => void | Promise<void>;
   onObjectiveSignal: (
     signal: ObjectiveSignal,
+    meta?: ProviderMessageMeta,
+  ) => void | Promise<void>;
+  onEndConversation?: (
+    signal: EndConversationSignal,
     meta?: ProviderMessageMeta,
   ) => void | Promise<void>;
   onResumptionUpdate: (update: {

@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import type { NormalizedSpeechEvidence } from '../../contracts/dto';
+import type {
+  NormalizedSpeechEvidence,
+  SpeechMetrics,
+} from '../../contracts/dto';
 import type { DomainFailure } from '../conversation/policy-gate';
 
 export const VOCAB_POLICY_VERSION = 1 as const;
@@ -295,35 +298,237 @@ export function classifyVocabItemOutcome(input: {
   return 'in_progress';
 }
 
+export interface VocabPronunciationDiagnostics {
+  wordCount: number;
+  baseScore: number;
+  finalScore: number;
+  mispronouncedWords: string[];
+  omittedWords: string[];
+  lexicalMismatch: boolean;
+  lexicalSimilarity: number | null;
+  recognizedText: string | null;
+  weakPhonemeRatio: number | null;
+}
+
 export type VocabAssessmentDecision =
   | {
       kind: 'technical_failed';
       failureCode: string;
       academicAttemptNo: null;
       score: null;
+      diagnostics?: undefined;
     }
   | {
       kind: 'insufficient';
       failureCode: string;
       academicAttemptNo: null;
       score: null;
+      diagnostics?: undefined;
     }
   | {
       kind: 'assessed';
       failureCode: null;
       score: number;
+      diagnostics?: VocabPronunciationDiagnostics;
     };
 
+function normalizeLexicalText(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s']/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function levenshteinDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  let curr = new Array<number>(b.length + 1);
+  for (let i = 1; i <= a.length; i += 1) {
+    curr[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    [prev, curr] = [curr, prev];
+  }
+  return prev[b.length];
+}
+
+export function computeLexicalSimilarity(a: string, b: string): number {
+  const normA = normalizeLexicalText(a);
+  const normB = normalizeLexicalText(b);
+  if (normA.length === 0 && normB.length === 0) return 1;
+  const maxLen = Math.max(normA.length, normB.length);
+  if (maxLen === 0) return 1;
+  return Number(
+    Math.max(0, 1 - levenshteinDistance(normA, normB) / maxLen).toFixed(4),
+  );
+}
+
+function parseMetricNumber(raw: string | null | undefined): number | null {
+  if (raw === null || raw === undefined) return null;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
+}
+
+function computeWeightedBaseScore(
+  terms: Array<{ value: number | null; weight: number }>,
+): number | null {
+  let weightedSum = 0;
+  let availableWeight = 0;
+  for (const term of terms) {
+    if (term.value === null) continue;
+    weightedSum += term.value * term.weight;
+    availableWeight += term.weight;
+  }
+  if (availableWeight <= 0) return null;
+  return weightedSum / availableWeight;
+}
+
 /**
- * Minimal B05 speech-to-item boundary. It only normalizes raw provider evidence, preserves technical
- * and insufficient responses as non-academic outcomes, and requires the
- * pronunciation metric instead of silently substituting an arbitrary metric.
- * Threshold comparison and translation to item progression live in the
- * lifecycle.
+ * Provisional length-adaptive Language Boost pronunciation scoring (aligned
+ * with AI_EVALUATION.md / ADR-043; official researcher calibration remains
+ * open under O-06).
+ *
+ * - 1 word: 0.80 * accuracy + 0.20 * completeness
+ * - 2 words: 0.65 * accuracy + 0.35 * completeness
+ * - >= 3 words: 0.45 * accuracy + 0.25 * completeness + 0.15 * fluency + 0.15 * prosody
+ *
+ * Hard guards prevent clearly mispronounced or lexically mismatched words
+ * (e.g. "Disfashion" for "Dissatisfaction") from passing on an inflated raw
+ * Azure PronScore.
+ */
+export function computeVocabItemScore(input: {
+  referenceText: string;
+  metrics: SpeechMetrics;
+}): { score: number; diagnostics: VocabPronunciationDiagnostics } | null {
+  const normalizedRef = normalizeLexicalText(input.referenceText);
+  const wordCount = Math.max(
+    1,
+    normalizedRef.length > 0 ? normalizedRef.split(' ').length : 1,
+  );
+
+  const accuracy = parseMetricNumber(input.metrics.accuracyScore);
+  const completeness = parseMetricNumber(input.metrics.completenessScore);
+  const fluency = parseMetricNumber(input.metrics.fluencyScore);
+  const prosody = parseMetricNumber(input.metrics.prosodyScore);
+  const fallbackPron = parseMetricNumber(input.metrics.pronunciationScore);
+
+  let baseScore: number | null;
+  if (wordCount === 1) {
+    baseScore = computeWeightedBaseScore([
+      { value: accuracy, weight: 0.8 },
+      { value: completeness, weight: 0.2 },
+    ]);
+  } else if (wordCount === 2) {
+    baseScore = computeWeightedBaseScore([
+      { value: accuracy, weight: 0.65 },
+      { value: completeness, weight: 0.35 },
+    ]);
+  } else {
+    baseScore = computeWeightedBaseScore([
+      { value: accuracy, weight: 0.45 },
+      { value: completeness, weight: 0.25 },
+      { value: fluency, weight: 0.15 },
+      { value: prosody, weight: 0.15 },
+    ]);
+  }
+
+  if (baseScore === null) {
+    baseScore = fallbackPron;
+  }
+  if (baseScore === null) {
+    return null;
+  }
+
+  const mispronouncedWords: string[] = [];
+  const omittedWords: string[] = [];
+  let totalPhonemes = 0;
+  let weakPhonemes = 0;
+
+  for (const word of input.metrics.words ?? []) {
+    const errorType = word.errorType?.trim().toLowerCase() ?? '';
+    if (errorType === 'mispronunciation') {
+      mispronouncedWords.push(word.word);
+    } else if (errorType === 'omission') {
+      omittedWords.push(word.word);
+    }
+    for (const phoneme of word.phonemes ?? []) {
+      const pScore = parseMetricNumber(phoneme.accuracyScore);
+      if (pScore === null) continue;
+      totalPhonemes += 1;
+      if (pScore < 50) weakPhonemes += 1;
+    }
+  }
+
+  const recognizedText = input.metrics.recognizedText?.trim() || null;
+  const lexicalSimilarity =
+    recognizedText !== null
+      ? computeLexicalSimilarity(recognizedText, input.referenceText)
+      : null;
+  const lexicalMismatch =
+    lexicalSimilarity !== null &&
+    (wordCount === 1 ? lexicalSimilarity < 0.78 : lexicalSimilarity < 0.7);
+  const weakPhonemeRatio =
+    totalPhonemes > 0
+      ? Number((weakPhonemes / totalPhonemes).toFixed(4))
+      : null;
+
+  let finalScore = baseScore;
+  const errorCount = mispronouncedWords.length + omittedWords.length;
+
+  if (lexicalMismatch && lexicalSimilarity !== null) {
+    finalScore = Math.min(finalScore * lexicalSimilarity, wordCount === 1 ? 55 : 65);
+  }
+
+  if (errorCount > 0) {
+    if (wordCount === 1) {
+      finalScore = Math.min(finalScore, 59);
+    } else {
+      const affectedRatio = Math.min(1, errorCount / wordCount);
+      finalScore = finalScore * (1 - 0.5 * affectedRatio);
+      if (omittedWords.length > 0 && affectedRatio >= 0.5) {
+        finalScore = Math.min(finalScore, 59);
+      }
+    }
+  }
+
+  if (weakPhonemeRatio !== null && weakPhonemeRatio >= 0.25) {
+    finalScore = Math.min(finalScore, wordCount === 1 ? 59 : 69);
+  }
+
+  const clampedBase = Number(Math.max(0, Math.min(100, baseScore)).toFixed(2));
+  const clampedFinal = Number(Math.max(0, Math.min(100, finalScore)).toFixed(2));
+
+  return {
+    score: clampedFinal,
+    diagnostics: {
+      wordCount,
+      baseScore: clampedBase,
+      finalScore: clampedFinal,
+      mispronouncedWords,
+      omittedWords,
+      lexicalMismatch,
+      lexicalSimilarity,
+      recognizedText,
+      weakPhonemeRatio,
+    },
+  };
+}
+
+/**
+ * Minimal B05 speech-to-item boundary. It normalizes raw provider evidence,
+ * preserves technical and insufficient responses as non-academic outcomes,
+ * and applies length-adaptive scoring plus mispronunciation guards when a
+ * reference text is supplied.
  */
 
 export function decideVocabAssessment(
   evidence: NormalizedSpeechEvidence,
+  options?: { referenceText?: string },
 ): VocabAssessmentDecision {
   if (evidence.status === 'technical_failed') {
     return {
@@ -341,6 +546,28 @@ export function decideVocabAssessment(
       score: null,
     };
   }
+
+  if (options?.referenceText && evidence.metrics) {
+    const computed = computeVocabItemScore({
+      referenceText: options.referenceText,
+      metrics: evidence.metrics,
+    });
+    if (!computed) {
+      return {
+        kind: 'insufficient',
+        failureCode: 'PRONUNCIATION_METRIC_UNAVAILABLE',
+        academicAttemptNo: null,
+        score: null,
+      };
+    }
+    return {
+      kind: 'assessed',
+      failureCode: null,
+      score: computed.score,
+      diagnostics: computed.diagnostics,
+    };
+  }
+
   const raw = evidence.metrics?.pronunciationScore ?? null;
   if (raw === null) {
     return {
