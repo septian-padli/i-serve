@@ -12,6 +12,17 @@ on:
     paths-ignore:
       - '**/*.md'
   workflow_call:
+    inputs:
+      mode:
+        description: 'Test selection mode: rule-based or full'
+        required: false
+        type: string
+        default: 'rule-based'
+      force_full:
+        description: 'Force running the full suite even in rule-based mode'
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: quality-${{ github.workflow }}-${{ github.ref }}
@@ -42,10 +53,105 @@ env:
   AI_SPEECH_MODE: mock
   AI_TTS_MODE: mock
   GEMINI_API_KEY: ''
+
 jobs:
-  foundation:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.select.outputs.mode }}
+      reason: ${{ steps.select.outputs.reason }}
+      run_unit_db: ${{ steps.select.outputs.run_unit_db }}
+      unit_suites: ${{ steps.select.outputs.unit_suites }}
+      run_build: ${{ steps.select.outputs.run_build }}
+      run_e2e: ${{ steps.select.outputs.run_e2e }}
+      e2e_specs: ${{ steps.select.outputs.e2e_specs }}
+      e2e_shard_total: ${{ steps.select.outputs.e2e_shard_total }}
+      e2e_shards: ${{ steps.select.outputs.e2e_shards }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Select test suites for changed files
+        id: select
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF_NAME: ${{ github.base_ref }}
+          REF_NAME: ${{ github.ref_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_FORCE_FULL: ${{ inputs.force_full }}
+        run: |
+          set -euo pipefail
+          MODE="${INPUT_MODE:-rule-based}"
+          if [[ "$REF_NAME" == "main" || "$BASE_REF_NAME" == "main" ]]; then
+            MODE="full"
+          fi
+
+          ARGS=(--mode "$MODE" --github-output "$GITHUB_OUTPUT")
+          if [[ "$INPUT_FORCE_FULL" == "true" ]]; then
+            ARGS+=(--force-full)
+          fi
+
+          if [[ "$MODE" != "full" && "$INPUT_FORCE_FULL" != "true" ]]; then
+            if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
+              ARGS+=(--base "$PR_BASE_SHA")
+            elif [[ "$EVENT_NAME" == "push" && -n "$PUSH_BEFORE_SHA" ]]; then
+              ARGS+=(--base "$PUSH_BEFORE_SHA")
+            fi
+          fi
+
+          PLAN_JSON="$(bun scripts/ci/select-tests.ts "${ARGS[@]}")"
+          echo "$PLAN_JSON"
+          {
+            echo "### Test Selection Plan"
+            echo '```json'
+            echo "$PLAN_JSON"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  static-checks:
+    needs: [plan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install dependencies from lockfile
+        run: bun install --frozen-lockfile
+
+      - name: Format check
+        run: bun run format:check
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Contract verification
+        run: bun run contracts:verify
+
+  unit-db-tests:
+    needs: [plan]
+    if: ${{ needs.plan.outputs.run_unit_db == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     # A syntactically complete but unreachable relay keeps sign-up attemptable
     # in feature suites without delivering mail. All CI addresses are synthetic
@@ -93,7 +199,7 @@ jobs:
             import { SQL } from "bun";
             const sql = new SQL(process.env.DATABASE_URL);
             try {
-              for (const name of ["iserve_test", "iserve_auth_test", "iserve_qa_test", "iserve_e2e_test"]) {
+              for (const name of ["iserve_test", "iserve_auth_test", "iserve_qa_test"]) {
                 try {
                   await sql.unsafe(`CREATE DATABASE ${name}`);
                 } catch (error) {
@@ -109,100 +215,156 @@ jobs:
         run: |
           DATABASE_URL="$TEST_DATABASE_URL" bun scripts/database/migrate.ts
           DATABASE_URL="$QA_DATABASE_URL" bun scripts/database/migrate.ts
-          DATABASE_URL="$E2E_DATABASE_URL" bun scripts/database/migrate.ts
 
       - name: Test environment preflight
         run: bun run test:preflight -- unit
 
-      - name: Format check
-        run: bun run format:check
-
-      - name: Lint
-        run: bun run lint
-
-      - name: Typecheck
-        run: bun run typecheck
-
-      - name: Contract verification
-        run: bun run contracts:verify
-
-      - name: Database tests
-        run: bun test tests/database
-      - name: Banner persistence and API tests
-        run: bun test tests/banners
-
-      - name: Contract tests
-        run: bun test tests/contracts
-
-      - name: Authentication tests
+      - name: Run selected unit and DB suites
+        shell: bash
         env:
-          TEST_DATABASE_URL: postgresql://iserve:iserve_ci_password_2026@127.0.0.1:5432/iserve_auth_test
-          BETTER_AUTH_URL: http://localhost:3000
-        run: bun test tests/auth
+          SELECTED_SUITES_JSON: ${{ needs.plan.outputs.unit_suites }}
+        run: |
+          set -euo pipefail
+          mapfile -t SUITES < <(bun -e 'for (const s of JSON.parse(process.env.SELECTED_SUITES_JSON || "[]")) console.log(s);')
+          for suite in "${SUITES[@]}"; do
+            echo "::group::Suite: $suite"
+            case "$suite" in
+              database) bun test tests/database ;;
+              banners) bun test tests/banners ;;
+              contracts) bun test tests/contracts ;;
+              auth)
+                TEST_DATABASE_URL="postgresql://iserve:iserve_ci_password_2026@127.0.0.1:5432/iserve_auth_test" \
+                BETTER_AUTH_URL="http://localhost:3000" \
+                bun test tests/auth
+                ;;
+              integration)
+                TEST_DATABASE_URL="$QA_DATABASE_URL" bun test tests/integration
+                ;;
+              src) bun test src ;;
+              conversation)
+                BETTER_AUTH_URL="http://localhost:3000" bun test tests/conversation
+                ;;
+              infrastructure)
+                TEST_DATABASE_URL="$QA_DATABASE_URL" bun test tests/infrastructure
+                ;;
+              realtime)
+                BETTER_AUTH_URL="http://localhost:3000" bun test tests/realtime
+                ;;
+              storage) bun test tests/storage ;;
+              activity)
+                BETTER_AUTH_URL="http://localhost:3000" bun test tests/activity
+                ;;
+              learning-content)
+                BETTER_AUTH_URL="http://localhost:3000" bun test tests/learning-content
+                ;;
+              results)
+                BETTER_AUTH_URL="http://localhost:3000" bun test tests/results
+                ;;
+              vocab-focus)
+                BETTER_AUTH_URL="http://localhost:3000" bun test tests/vocab-focus
+                ;;
+              worker)
+                BETTER_AUTH_URL="http://localhost:3000" \
+                TEST_DATABASE_URL="$QA_DATABASE_URL" \
+                bun test tests/worker
+                ;;
+              health) bun test tests/health ;;
+              garage) bun test tests/garage ;;
+              verification) bun test tests/verification ;;
+              *)
+                echo "Unknown suite key: $suite" >&2
+                exit 1
+                ;;
+            esac
+            echo "::endgroup::"
+          done
 
-      - name: QA integration tests
+  build-check:
+    needs: [plan]
+    if: ${{ needs.plan.outputs.run_build == 'true' && needs.plan.outputs.run_e2e != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install dependencies from lockfile
+        run: bun install --frozen-lockfile
+
+      - name: Production build under Bun
+        run: bun run build
+
+      - name: Verify production artifacts
+        run: bun run test:artifacts
+
+  e2e:
+    needs: [plan]
+    if: ${{ needs.plan.outputs.run_e2e == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJson(needs.plan.outputs.e2e_shards) }}
+
+    env:
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: '1'
+      SMTP_SECURE: 'false'
+      SMTP_USER: iserve-ci
+      SMTP_PASSWORD: iserve-ci
+      EMAIL_FROM_NAME: i-serve CI
+      EMAIL_FROM_ADDRESS: noreply@example.test
+
+    services:
+      postgres:
+        image: postgres:18.3-trixie
         env:
-          TEST_DATABASE_URL: ${{ env.QA_DATABASE_URL }}
-        run: bun test tests/integration
+          POSTGRES_USER: iserve
+          POSTGRES_PASSWORD: iserve_ci_password_2026
+          POSTGRES_DB: iserve_dev
+          POSTGRES_INITDB_ARGS: '--data-checksums'
+        ports:
+          - '127.0.0.1:5432:5432'
+        options: >-
+          --health-cmd "pg_isready -U iserve -d iserve_dev"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
 
-      # Unit and feature suites that previously only ran on developer machines.
-      # They are part of the same quality gate so CI is the single place that
-      # executes them; no local Postgres or build is required to review a PR.
-      - name: Application unit tests
-        run: bun test src
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Conversation tests
-        env:
-          BETTER_AUTH_URL: http://localhost:3000
-        run: bun test tests/conversation
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
 
-      - name: Infrastructure tests
-        env:
-          TEST_DATABASE_URL: ${{ env.QA_DATABASE_URL }}
-        run: bun test tests/infrastructure
+      - name: Install dependencies from lockfile
+        run: bun install --frozen-lockfile
 
-      - name: Realtime tests
-        env:
-          BETTER_AUTH_URL: http://localhost:3000
-        run: bun test tests/realtime
-
-      - name: Storage purge guard tests
-        run: bun test tests/storage
-
-      - name: Activity tests
-        env:
-          BETTER_AUTH_URL: http://localhost:3000
-        run: bun test tests/activity
-
-      - name: Learning content tests
-        env:
-          BETTER_AUTH_URL: http://localhost:3000
-        run: bun test tests/learning-content
-
-      - name: Results tests
-        env:
-          BETTER_AUTH_URL: http://localhost:3000
-        run: bun test tests/results
-
-      - name: Vocab Focus tests
-        env:
-          BETTER_AUTH_URL: http://localhost:3000
-        run: bun test tests/vocab-focus
-
-      - name: Worker tests
-        env:
-          BETTER_AUTH_URL: http://localhost:3000
-          TEST_DATABASE_URL: ${{ env.QA_DATABASE_URL }}
-        run: bun test tests/worker
-
-      - name: Health tests
-        run: bun test tests/health
-
-      - name: Garage lifecycle tests
-        run: bun test tests/garage
-
-      - name: Docker packaging tests
-        run: bun test tests/verification
+      - name: Create and migrate E2E database
+        run: |
+          bun -e '
+            import { SQL } from "bun";
+            const sql = new SQL(process.env.DATABASE_URL);
+            try {
+              try {
+                await sql.unsafe("CREATE DATABASE iserve_e2e_test");
+              } catch (error) {
+                if (!String(error?.message ?? error).includes("already exists")) throw error;
+              }
+            } finally {
+              await sql.close();
+            }
+          '
+          DATABASE_URL="$E2E_DATABASE_URL" bun scripts/database/migrate.ts
 
       - name: Production build under Bun
         run: bun run build
@@ -222,14 +384,30 @@ jobs:
       - name: E2E environment preflight
         run: bun run test:preflight -- e2e
 
-      - name: Browser end-to-end tests
-        run: bun --bun playwright test
+      - name: Browser end-to-end tests (shard ${{ matrix.shard }}/${{ needs.plan.outputs.e2e_shard_total }})
+        shell: bash
+        env:
+          E2E_SPECS: ${{ needs.plan.outputs.e2e_specs }}
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_TOTAL: ${{ needs.plan.outputs.e2e_shard_total }}
+        run: |
+          set -euo pipefail
+          CMD=(bun --bun playwright test)
+          if [[ -n "$E2E_SPECS" ]]; then
+            read -r -a SPECS <<< "$E2E_SPECS"
+            CMD+=("${SPECS[@]}")
+          fi
+          if [[ "$SHARD_TOTAL" -gt 1 ]]; then
+            CMD+=("--shard=${SHARD_INDEX}/${SHARD_TOTAL}")
+          fi
+          echo "Running: ${CMD[*]}"
+          "${CMD[@]}"
 
       - name: Upload Playwright evidence on failure
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: playwright-report
+          name: playwright-report-shard-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
