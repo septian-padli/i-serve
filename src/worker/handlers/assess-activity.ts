@@ -14,6 +14,7 @@ import {
 } from '../../features/conversation/scoring';
 import {
   WITHHELD_REASONS,
+  buildMixedAnswerCefrScoreDetails,
   evaluateMixedAnswerAssessment,
   type ComprehensionSlotInput,
   type MixedAnswerResult,
@@ -806,7 +807,7 @@ async function runBoundedActivityEvaluation(
             scenarioTitle: claimed.scenarioTitle,
             scenarioContext: claimed.scenarioContext,
             studentRole: 'student',
-            meaning: 'Five-question spoken Catch the Point assessment',
+            meaning: `${speakingSlots.length}-question spoken Catch the Point assessment`,
             rules: [],
             objectiveOutcomes: null,
             timeline: syntheticTimeline,
@@ -1006,9 +1007,7 @@ export async function processAssessActivityJob(
         slot.answerType === 'boolean' && slot.answerStatus === 'accepted',
     );
 
-    let mixedComprehension:
-      MixedAnswerResult['scoreDetails']['comprehension'] | null = null;
-    let mixedPolicyId: string | null = null;
+    let mixedBaseScoreDetails: MixedAnswerResult['scoreDetails'] | null = null;
     let precomputedSpeechEvidence: NormalizedSpeechEvidence[] | null = null;
 
     if (hasBooleanAnswer) {
@@ -1089,8 +1088,7 @@ export async function processAssessActivityJob(
         return { outcome: 'withheld', resultId: claimed.resultId };
       }
 
-      mixedComprehension = finalResult.scoreDetails.comprehension;
-      mixedPolicyId = finalResult.scoreDetails.policyId;
+      mixedBaseScoreDetails = finalResult.scoreDetails;
       logger.info(
         { validSpeechCount, spokenSlotCount: spokenSlots.length },
         'Proceeding with provisional CEFR evaluation on mixed-modality Catch the Point session',
@@ -1189,6 +1187,18 @@ export async function processAssessActivityJob(
         ? judgment.feedback
         : null;
 
+    const scoreDetails =
+      mixedBaseScoreDetails !== null
+        ? buildMixedAnswerCefrScoreDetails(
+            mixedBaseScoreDetails,
+            scoreOutcome.status === 'completed' ? 'scored' : 'not_scored',
+            scoreOutcome.exactRational,
+          )
+        : {
+            formulaKey: 'cefr-weighted-v1',
+            exactRational: scoreOutcome.exactRational,
+          };
+
     throwIfAborted(deps.signal);
     const commitOutcome = await deps.db.transaction(async (tx) => {
       throwIfAborted(deps.signal);
@@ -1243,17 +1253,7 @@ export async function processAssessActivityJob(
           assessedAt: now,
           ...terminalAssessmentStatisticsRevision,
           feedbackAt: now,
-          scoreDetails: {
-            formulaKey: 'cefr-weighted-v1',
-            exactRational: scoreOutcome.exactRational,
-            ...(mixedComprehension !== null
-              ? {
-                  kind: 'activity_mixed_answer_provisional',
-                  policyId: mixedPolicyId,
-                  comprehension: mixedComprehension,
-                }
-              : {}),
-          },
+          scoreDetails,
           failureCode: null,
         })
         .where(eq(assessmentResults.id, claimed.resultId));

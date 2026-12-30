@@ -540,6 +540,7 @@ export interface StudentUiCopy {
     submissionAccepted: string;
     comprehensionLabels: Record<'correct' | 'incorrect', string>;
     mixedAnswerNotice: string;
+    comprehensionSeparateNote: string;
     vocabTitle: string;
     vocabStatusLabels: Record<
       'pending' | 'in_progress' | 'passed' | 'exhausted' | 'failed' | 'skipped',
@@ -1309,6 +1310,8 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       comprehensionLabels: { correct: 'Correct', incorrect: 'Incorrect' },
       mixedAnswerNotice:
         'Catch the Point shows results per question. This session has no final score.',
+      comprehensionSeparateNote:
+        'True/False checks conversation comprehension separately and does not affect the CEFR speaking score.',
       vocabTitle: 'Language Boost reference items',
       vocabStatusLabels: {
         pending: 'Pending',
@@ -2104,6 +2107,8 @@ const STUDENT_UI_COPY: Record<UiLocale, StudentUiCopy> = {
       comprehensionLabels: { correct: 'Benar', incorrect: 'Salah' },
       mixedAnswerNotice:
         'Catch the Point menampilkan hasil per soal. Sesi ini tidak memiliki skor akhir.',
+      comprehensionSeparateNote:
+        'Soal Benar/Salah hanya menilai pemahaman percakapan secara terpisah dan tidak memengaruhi skor berbicara CEFR.',
       vocabTitle: 'Daftar referensi Language Boost',
       vocabStatusLabels: {
         pending: 'Menunggu',

@@ -1580,6 +1580,21 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **References:** [AI_ARCHITECTURE.md](AI_ARCHITECTURE.md), [AI_EVALUATION.md](AI_EVALUATION.md), [azure-speech-adapter.ts](../src/infrastructure/ai/speech/azure-speech-adapter.ts), [vocab-scoring.ts](../src/features/vocab-focus/vocab-scoring.ts), [prompt-assembler.ts](../src/features/conversation/prompt-assembler.ts), [session-runtime.ts](../src/realtime/session-runtime.ts), [gemini-evaluator-adapter.ts](../src/infrastructure/ai/evaluator/gemini-evaluator-adapter.ts).
 - **Supersedes / superseded by:** Complements `ADR-043` and `ADR-118`; does not close `O-03` or `O-06`.
 
+### ADR-125 — Separate Catch the Point True/False Comprehension from CEFR Speaking Score (`PROVISIONAL`)
+
+- **Date / owner:** 2026-12-30; project owner requested as the provisional working default for client/researcher review. Official academic policy remains `OPEN` pending researcher confirmation (`O-05`).
+- **Context:** Categorized Catch the Point packages contain 1 True/False comprehension question and 4 spoken questions. Under `ADR-118` clause 5, mixed sessions were withheld with no final score until the researcher supplied a combined formula, leaving students and lecturers with no CEFR speaking result for the 4 recorded spoken answers.
+- **Decision:**
+  1. **Separate comprehension check:** True/False answers are graded deterministically as `correct`/`incorrect` and stored under `scoreDetails.comprehension` (projected as `comprehensionResult` per question). They are never passed to the speech adapter or evaluator and never affect the CEFR speaking score or level.
+  2. **CEFR speaking score on spoken slots:** Mixed sessions that contain at least one accepted spoken slot run Azure Speech assessment and the 6-dimension CEFR evaluator over the accepted spoken slots (e.g., 4 spoken slots in 1 T/F + 4 spoken packages) and commit a normal `completed` assessment result (`finalScore`, `weightedMean`, `cefrLevel`, and 6 dimension rows).
+  3. **Boolean-only fallback:** Sessions with only True/False answers and zero accepted spoken slots remain `withheld` with per-question comprehension results only.
+  4. **Combined metadata:** `scoreDetails` combines `formulaKey: 'cefr-weighted-v1'` / `exactRational` with `kind: 'activity_mixed_answer_provisional'`, `comprehension`, and `speaking` (`status: 'scored'` when completed, `'not_scored'` otherwise) without `withheldReason`.
+  5. **UI disclosure:** Student and Lecturer result detail views display a concise note stating that True/False checks conversation comprehension separately and does not affect the CEFR speaking score.
+- **Rationale / alternatives:** Inventing an arbitrary numeric weight between a single binary True/False item and 4 spoken CEFR responses would distort speaking scores (`0`/`100` jump on one item). Keeping the session `withheld` blocked client review of the actual speaking evaluation. Separating comprehension from CEFR speaking gives clear, interpretable evidence for both skills while awaiting researcher sign-off on `O-05`.
+- **Consequences:** Mixed Catch the Point sessions now produce CEFR speaking scores and enter normal statistics/result projections while retaining per-question `comprehensionResult`. No database migration or API contract change is required. Researcher sign-off on `O-05` (sufficiency of 4 spoken items, independence from T/F correctness, and any future weighting) remains open.
+- **References:** [mixed-answer-assessment.ts](../src/features/activity/mixed-answer-assessment.ts), [assess-activity.ts](../src/worker/handlers/assess-activity.ts), [b04-catch-the-point.test.ts](../tests/activity/b04-catch-the-point.test.ts), [p04-mixed-answer-assessment.test.ts](../tests/activity/p04-mixed-answer-assessment.test.ts).
+- **Supersedes / superseded by:** Provisionally supersedes `ADR-118` clause 5 for mixed sessions that include spoken slots; boolean-only fallback retains per-question withholding. Does not close `O-05`.
+
 ## 4. Future Decision Entry Template
 
 Use the next stable ADR ID; do not reuse or silently rewrite a superseded decision. Record dates and explicit approvals when known. Link the replacing record when a decision changes.

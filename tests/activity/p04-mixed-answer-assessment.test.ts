@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { UNIT_TWO } from '../../scripts/database/fixtures/unit-02-taking-order';
 import { UNIT_FIVE } from '../../scripts/database/fixtures/unit-05-handling-complaint';
 import {
+  buildMixedAnswerCefrScoreDetails,
   evaluateMixedAnswerAssessment,
   MIXED_ANSWER_POLICY_ID,
   parseBooleanReferenceAnswer,
@@ -448,6 +449,37 @@ describe('P04 mixed-answer assessment policy', () => {
       status: 'not_scored',
       audioSlotCount: 0,
       assessedAudioSlotCount: 0,
+    });
+  });
+
+  test('buildMixedAnswerCefrScoreDetails keeps comprehension separate from CEFR speaking metadata', () => {
+    const base = evaluateMixedAnswerAssessment({
+      ...BASE_INPUT,
+      speechEvidenceCount: 4,
+      slots: [
+        slot(1, { referenceAnswer: 'True', booleanValue: true }),
+        slot(2),
+        slot(3),
+        slot(4),
+        slot(5),
+      ],
+    }).scoreDetails;
+
+    const combined = buildMixedAnswerCefrScoreDetails(base, 'scored', {
+      numerator: 4,
+      denominator: 1,
+    });
+
+    expect(combined.formulaKey).toBe('cefr-weighted-v1');
+    expect(combined.exactRational).toEqual({ numerator: 4, denominator: 1 });
+    expect(combined.kind).toBe('activity_mixed_answer_provisional');
+    expect('withheldReason' in combined).toBe(false);
+    expect(combined.comprehension).toEqual(base.comprehension);
+    expect(combined.speaking).toMatchObject({
+      kind: 'speaking',
+      status: 'scored',
+      audioSlotCount: 4,
+      assessedAudioSlotCount: 4,
     });
   });
 });
