@@ -1596,6 +1596,7 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Supersedes / superseded by:** Provisionally supersedes `ADR-118` clause 5 for mixed sessions that include spoken slots; boolean-only fallback retains per-question withholding. Does not close `O-05`.
 
 ### ADR-126 — Lecturer XLSX Export: Server-Side QA Gate and Raw Projections (`INTERNAL`)
+- **Status note (2026-12-31):** The allowlist and synthetic-only clauses are superseded by `ADR-127`.
 - **Date / owner:** 2026-12-30; development team implementing the Lecturer Excel Export run. Research/privacy approval (`O-07`, `O-08`) and real-participant export remain `OPEN`/blocked.
 - **Context:** Lecturers need an on-demand six-sheet workbook for authorized review, while the existing synthetic CSV preview must not widen into participant export. The export must enforce explicit server-side permission, synthetic-only QA provenance, withdrawal, restricted student-name/question-text release, bounded coherent snapshots and privacy-safe downloads without changing CSV behavior or academic calculations.
 - **Decision:**
@@ -1608,6 +1609,19 @@ ADR-018–032 partially supersede the earlier `OPEN` entries for language/runtim
 - **Consequences:** QA export is opt-in per deployment and profile while real-participant export stays blocked. Adding a new endpoint increases contract path/operation counts and adds pure and DB-backed test files to the fast/auto test manifests. The renderer module must be present in integration; the server validates its returned sheet names and bytes.
 - **References:** [results path](contracts/paths/results.yaml), [lecturer-xlsx-policy.ts](../src/features/results/lecturer-xlsx-policy.ts), [lecturer-xlsx-export.ts](../src/features/results/lecturer-xlsx-export.ts), [lecturer-xlsx-http.ts](../src/features/results/lecturer-xlsx-http.ts), [lecturer-xlsx-types.ts](../src/features/results/lecturer-xlsx-types.ts), [feature notes](feature/lecturer-excel-export/implementation-plan.md), [lecturer-xlsx-export.test.ts](../tests/results/lecturer-xlsx-export.test.ts).
 - **Supersedes / superseded by:** Refines `ADR-076`/`ADR-108` for a separate XLSX path; does not change CSV export approval or supersede `O-07`/`O-08`.
+
+### ADR-127 — Lecturer XLSX Export: Every Lecturer, All Sessions (`INTERNAL`)
+- **Date / owner:** 2026-12-31; project owner instruction, implemented by the development team. Researcher/privacy sign-off for `O-07`/`O-08` is **not recorded**.
+- **Context:** `ADR-126` limited the XLSX export to an explicit profile allowlist and `synthetic = true` sessions. Sessions created through the application are stored with `synthetic = false`, so no real attempt could ever be exported. The owner requires every Lecturer account to export both seeded and real data.
+- **Decision:**
+  1. Any active account with the `lecturer` role may use both XLSX endpoints. The profile allowlist is removed. Students receive 403.
+  2. The `synthetic = true` filter is removed from bulk and detail queries.
+  3. The export stays fail-closed behind `ENABLE_LECTURER_XLSX_EXPORT=true` (replaces `ENABLE_LECTURER_XLSX_QA_EXPORT`), which is also the kill switch. The two release flags are unchanged.
+  4. Participants whose latest consent decision is `withdrawn` remain excluded. The 1500-session cap, opaque references and the exclusion of raw IDs, emails, transcripts and audio are unchanged.
+- **Rationale / alternatives:** Keeping the allowlist would require a server configuration change for each new Lecturer. Marking application sessions as synthetic was rejected because it would falsify provenance.
+- **Consequences:** Where enabled, every Lecturer can download the results and feedback of all participants (feedback may quote speech), plus names and question text when released. `O-07`/`O-08` remain `OPEN`; this record does not constitute research or privacy approval. Every deployment must rename the environment variable, otherwise the export stays disabled.
+- **References:** [results path](contracts/paths/results.yaml), [lecturer-xlsx-policy.ts](../src/features/results/lecturer-xlsx-policy.ts).
+- **Supersedes / superseded by:** Supersedes the profile allowlist and synthetic-only clauses of `ADR-126`; its other clauses stand. CSV export (`ADR-076`/`ADR-108`) is unchanged.
 
 ## 4. Future Decision Entry Template
 

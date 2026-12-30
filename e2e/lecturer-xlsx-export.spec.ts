@@ -12,7 +12,7 @@ import {
   expectedLecturerXlsxSheetNames,
 } from '../src/features/results/lecturer-xlsx-types';
 import { parseWorkbook } from '../tests/results/helpers/xlsx-reader';
-import { E2E_XLSX_QA_EXPORT_OPT_IN_ENV } from '../scripts/test/e2e-fixtures';
+import { E2E_XLSX_EXPORT_OPT_IN_ENV } from '../scripts/test/e2e-fixtures';
 import {
   LECTURER_EMAIL,
   LECTURER_PASSWORD,
@@ -21,10 +21,10 @@ import {
 import { signIn } from './support/auth';
 import { readDashboardFixtures } from './support/dashboard-fixtures';
 
-const optIn = process.env[E2E_XLSX_QA_EXPORT_OPT_IN_ENV];
+const optIn = process.env[E2E_XLSX_EXPORT_OPT_IN_ENV];
 if (optIn !== undefined && optIn !== '1') {
   throw new Error(
-    `${E2E_XLSX_QA_EXPORT_OPT_IN_ENV} must be "1" when set, got "${optIn}"`,
+    `${E2E_XLSX_EXPORT_OPT_IN_ENV} must be "1" when set, got "${optIn}"`,
   );
 }
 const POLICY_ENABLED = optIn === '1';
@@ -95,10 +95,10 @@ function expectXlsxAcceptHeaders(
   return new RegExp(`^${prefix}\\d{8}T\\d{6}Z\\.xlsx$`).source;
 }
 
-const ENABLED_MESSAGE_EN =
-  'Excel export is not enabled. Ask an administrator to enable the QA export policy.';
-const ENABLED_MESSAGE_ID =
-  'Ekspor Excel belum diaktifkan. Minta administrator mengaktifkan kebijakan ekspor QA.';
+const DISABLED_MESSAGE_EN =
+  'Excel export is not enabled. Ask an administrator to enable it on the server.';
+const DISABLED_MESSAGE_ID =
+  'Ekspor Excel belum diaktifkan. Minta administrator mengaktifkannya di server.';
 
 test.describe.serial(`Lecturer Excel export UI (${POLICY_MODE} policy)`, () => {
   test.beforeEach(async ({ page }) => {
@@ -120,7 +120,7 @@ test.describe.serial(`Lecturer Excel export UI (${POLICY_MODE} policy)`, () => {
     if (!POLICY_ENABLED) {
       await item.click();
       await expect(
-        page.getByText(ENABLED_MESSAGE_EN, { exact: true }),
+        page.getByText(DISABLED_MESSAGE_EN, { exact: true }),
       ).toBeVisible();
       return;
     }
@@ -174,7 +174,7 @@ test.describe.serial(`Lecturer Excel export UI (${POLICY_MODE} policy)`, () => {
     if (!POLICY_ENABLED) {
       await item.click();
       await expect(
-        page.getByText(ENABLED_MESSAGE_ID, { exact: true }),
+        page.getByText(DISABLED_MESSAGE_ID, { exact: true }),
       ).toBeVisible();
       return;
     }
@@ -225,7 +225,7 @@ test.describe.serial(`Lecturer Excel export UI (${POLICY_MODE} policy)`, () => {
       );
       await enItem.click();
       await expect(
-        page.getByText(ENABLED_MESSAGE_EN, { exact: true }),
+        page.getByText(DISABLED_MESSAGE_EN, { exact: true }),
       ).toBeVisible();
 
       await page.goto(`/admin/results/${sessionSlug}?locale=id`);
@@ -236,7 +236,7 @@ test.describe.serial(`Lecturer Excel export UI (${POLICY_MODE} policy)`, () => {
       );
       await idItem.click();
       await expect(
-        page.getByText(ENABLED_MESSAGE_ID, { exact: true }),
+        page.getByText(DISABLED_MESSAGE_ID, { exact: true }),
       ).toBeVisible();
       return;
     }

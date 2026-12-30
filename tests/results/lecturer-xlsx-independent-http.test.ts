@@ -60,8 +60,8 @@ let bulkRoute: typeof import('../../src/app/api/v1/results/export/xlsx/route');
 let detailRoute: typeof import('../../src/app/api/v1/results/[sessionSlug]/export/xlsx/route');
 let csvRoute: typeof import('../../src/app/api/v1/results/export/route');
 
-let qaLecturerId = '';
-let qaLecturerCookie = '';
+let lecturerId = '';
+let lecturerCookie = '';
 let otherLecturerId = '';
 let otherLecturerCookie = '';
 let localeLecturerId = '';
@@ -222,7 +222,7 @@ async function insertCompletedAssessment(
   return row.id;
 }
 
-function bulkRequest(query = '', cookie = qaLecturerCookie): Request {
+function bulkRequest(query = '', cookie = lecturerCookie): Request {
   const ownSearch = `search=${encodeURIComponent(sequence)}`;
   const scoped =
     query.includes('search=') || query.includes('unitSlug=')
@@ -232,12 +232,12 @@ function bulkRequest(query = '', cookie = qaLecturerCookie): Request {
     headers: cookie ? { cookie } : {},
   });
 }
-function detailRequest(slug: string, cookie = qaLecturerCookie): Request {
+function detailRequest(slug: string, cookie = lecturerCookie): Request {
   return new Request(`${BASE_URL}/api/v1/results/${slug}/export/xlsx`, {
     headers: cookie ? { cookie } : {},
   });
 }
-async function callDetail(slug: string, cookie = qaLecturerCookie) {
+async function callDetail(slug: string, cookie = lecturerCookie) {
   return detailRoute.GET(detailRequest(slug, cookie), {
     params: Promise.resolve({ sessionSlug: slug }),
   });
@@ -265,10 +265,9 @@ const sessions: Record<
   InsertedSession
 > = {} as typeof sessions;
 const savedEnv: Record<string, string | undefined> = {};
-function setQaEnv(overrides: Record<string, string | undefined> = {}) {
+function setExportEnv(overrides: Record<string, string | undefined> = {}) {
   const values: Record<string, string | undefined> = {
-    ENABLE_LECTURER_XLSX_QA_EXPORT: 'true',
-    LECTURER_XLSX_QA_EXPORT_PROFILE_IDS: `${qaLecturerId},${localeLecturerId}`,
+    ENABLE_LECTURER_XLSX_EXPORT: 'true',
     LECTURER_XLSX_RELEASE_STUDENT_NAME: 'true',
     LECTURER_XLSX_RELEASE_QUESTION_TEXT: 'true',
     ...overrides,
@@ -281,8 +280,7 @@ function setQaEnv(overrides: Record<string, string | undefined> = {}) {
 
 beforeAll(async () => {
   for (const key of [
-    'ENABLE_LECTURER_XLSX_QA_EXPORT',
-    'LECTURER_XLSX_QA_EXPORT_PROFILE_IDS',
+    'ENABLE_LECTURER_XLSX_EXPORT',
     'LECTURER_XLSX_RELEASE_STUDENT_NAME',
     'LECTURER_XLSX_RELEASE_QUESTION_TEXT',
     'ENABLE_SYNTHETIC_CSV_EXPORT',
@@ -322,9 +320,9 @@ beforeAll(async () => {
     `xlsx-d-qa.${sequence}@example.test`,
     'QA Export Lecturer',
   );
-  qaLecturerId = qa.profileId;
-  qaLecturerCookie = qa.cookie;
-  await sql`UPDATE app.user_profiles SET role = 'lecturer' WHERE id = ${qaLecturerId}`;
+  lecturerId = qa.profileId;
+  lecturerCookie = qa.cookie;
+  await sql`UPDATE app.user_profiles SET role = 'lecturer' WHERE id = ${lecturerId}`;
 
   const locale = await signUp(
     `xlsx-d-id.${sequence}@example.test`,
@@ -358,7 +356,7 @@ beforeAll(async () => {
   });
   activityFixture = await createPublishedActivityFixture(sql, {
     questionCount: 5,
-    lecturerProfileId: qaLecturerId,
+    lecturerProfileId: lecturerId,
     questionTexts: [
       '[SYNTHETIC] The guest wants a quiet room.',
       '[SYNTHETIC] The guest asks for breakfast at six.',
@@ -381,7 +379,7 @@ beforeAll(async () => {
     itemCount: 2,
     referenceAudioEnabled: false,
     withAudioAssets: false,
-    lecturerProfileId: qaLecturerId,
+    lecturerProfileId: lecturerId,
   });
 
   // Conversation session with original feedback, dimensions and speech rows.
@@ -612,7 +610,7 @@ beforeAll(async () => {
     synthetic: true,
     createdAt: '2026-12-04T04:00:00.000Z',
   });
-  // Real participant session: never exported even with synthetic fixtures.
+  // Session created by real app use (synthetic = false): exported too.
   sessions.real = await insertSession({
     studentId,
     fixture: conversationFixture,
@@ -659,13 +657,12 @@ afterAll(async () => {
   process.env.DATABASE_URL = originalDevUrl;
 }, 30_000);
 
-describe('authorization and QA policy on real endpoints', () => {
-  test('anonymous, student and non-allowlisted lecturer are denied on both endpoints', async () => {
-    setQaEnv();
+describe('authorization and export policy on real endpoints', () => {
+  test('anonymous and student are denied on both endpoints', async () => {
+    setExportEnv();
     for (const [cookie, expectedStatus, expectedCode] of [
       ['', 401, 'UNAUTHENTICATED'],
       [studentCookie, 403, 'PERMISSION_DENIED'],
-      [otherLecturerCookie, 403, 'PERMISSION_DENIED'],
     ] as const) {
       const bulk = await bulkRoute.GET(bulkRequest('', cookie));
       expect(bulk.status).toBe(expectedStatus);
@@ -680,24 +677,29 @@ describe('authorization and QA policy on real endpoints', () => {
     }
   });
 
-  test('missing or malformed QA configuration fails closed with 503', async () => {
-    setQaEnv({ ENABLE_LECTURER_XLSX_QA_EXPORT: undefined });
+  test('any lecturer can export on both endpoints', async () => {
+    setExportEnv();
+    const bulk = await bulkRoute.GET(bulkRequest('', otherLecturerCookie));
+    expect(bulk.status).toBe(200);
+    const detail = await callDetail(
+      sessions.conversation.slug,
+      otherLecturerCookie,
+    );
+    expect(detail.status).toBe(200);
+  });
+
+  test('missing configuration fails closed with 503', async () => {
+    setExportEnv({ ENABLE_LECTURER_XLSX_EXPORT: undefined });
     const disabled = await bulkRoute.GET(bulkRequest());
     expect(disabled.status).toBe(503);
     expect(problemSchema.parse(await disabled.json()).code).toBe(
       'EXPORT_POLICY_REQUIRED',
     );
-    setQaEnv({ LECTURER_XLSX_QA_EXPORT_PROFILE_IDS: 'not-a-uuid,also-bad' });
-    const malformed = await bulkRoute.GET(bulkRequest());
-    expect(malformed.status).toBe(503);
-    expect(problemSchema.parse(await malformed.json()).code).toBe(
-      'EXPORT_POLICY_REQUIRED',
-    );
-    setQaEnv();
+    setExportEnv();
   });
 
-  test('detail hides missing, withdrawn and real participant sessions', async () => {
-    setQaEnv();
+  test('detail hides missing and withdrawn sessions, serves real ones', async () => {
+    setExportEnv();
     const missing = await callDetail('ses-00000000000000000000000000000000');
     expect(missing.status).toBe(404);
     expect(problemSchema.parse(await missing.json()).code).toBe(
@@ -706,12 +708,12 @@ describe('authorization and QA policy on real endpoints', () => {
     const withdrawn = await callDetail(sessions.withdrawn.slug);
     expect(withdrawn.status).toBe(404);
     const real = await callDetail(sessions.real.slug);
-    expect(real.status).toBe(404);
+    expect(real.status).toBe(200);
   });
 
-  test('inactive allowlisted lecturer is denied on both XLSX routes', async () => {
-    setQaEnv();
-    await sql`UPDATE app.user_profiles SET status = 'inactive' WHERE id = ${qaLecturerId}`;
+  test('inactive lecturer is denied on both XLSX routes', async () => {
+    setExportEnv();
+    await sql`UPDATE app.user_profiles SET status = 'inactive' WHERE id = ${lecturerId}`;
     try {
       const bulk = await bulkRoute.GET(bulkRequest());
       expect(bulk.status).toBe(403);
@@ -726,13 +728,13 @@ describe('authorization and QA policy on real endpoints', () => {
         'ACCOUNT_INACTIVE',
       );
     } finally {
-      await sql`UPDATE app.user_profiles SET status = 'active' WHERE id = ${qaLecturerId}`;
+      await sql`UPDATE app.user_profiles SET status = 'active' WHERE id = ${lecturerId}`;
     }
   });
 });
 describe('bulk workbook through the real integrated route', () => {
-  test('returns a valid six-sheet XLSX with headers, opaque consistent refs and eligible cohort only', async () => {
-    setQaEnv();
+  test('returns a valid six-sheet XLSX with headers, opaque consistent refs and eligible cohort', async () => {
+    setExportEnv();
     const response = await bulkRoute.GET(bulkRequest());
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe(LECTURER_XLSX_MIME);
@@ -755,8 +757,8 @@ describe('bulk workbook through the real integrated route', () => {
     const dataRows = sessionSheet.rows
       .slice(1)
       .filter((row) => row.some((cell) => (cell ?? '').trim() !== ''));
-    // 3 curated sessions + 1 formula-text session; real and withdrawn excluded.
-    expect(dataRows.length).toBe(4);
+    // 3 curated sessions + 1 formula-text + 1 real session; withdrawn excluded.
+    expect(dataRows.length).toBe(5);
     const refs = dataRows.map((row) => row[0]!);
     expect(new Set(refs).size).toBe(refs.length);
     expect(refs.every((ref) => ref.length > 0)).toBe(true);
@@ -768,7 +770,7 @@ describe('bulk workbook through the real integrated route', () => {
       .join('\n');
     expect(allText).not.toContain(studentSlug);
     expect(allText).not.toContain(studentId);
-    expect(allText).not.toContain(qaLecturerId);
+    expect(allText).not.toContain(lecturerId);
     expect(allText).not.toContain('@example.test');
     expect(allText).toContain(
       'Clear greeting. "Good morning" delivered naturally.',
@@ -778,7 +780,7 @@ describe('bulk workbook through the real integrated route', () => {
   });
 
   test('release flags control names and question text independently', async () => {
-    setQaEnv({
+    setExportEnv({
       LECTURER_XLSX_RELEASE_STUDENT_NAME: undefined,
       LECTURER_XLSX_RELEASE_QUESTION_TEXT: undefined,
     });
@@ -787,13 +789,13 @@ describe('bulk workbook through the real integrated route', () => {
     expect(sheetText(hidden.parsed, '05 Responses')).not.toContain(
       'quiet room',
     );
-    setQaEnv({ LECTURER_XLSX_RELEASE_QUESTION_TEXT: undefined });
+    setExportEnv({ LECTURER_XLSX_RELEASE_QUESTION_TEXT: undefined });
     const namesOnly = await parseXlsx(await bulkRoute.GET(bulkRequest()));
     expect(sheetText(namesOnly.parsed, '03 Sessions')).toContain('=1+1');
     expect(sheetText(namesOnly.parsed, '05 Responses')).not.toContain(
       'quiet room',
     );
-    setQaEnv({
+    setExportEnv({
       LECTURER_XLSX_RELEASE_STUDENT_NAME: undefined,
     });
     const questionsOnly = await parseXlsx(await bulkRoute.GET(bulkRequest()));
@@ -803,11 +805,11 @@ describe('bulk workbook through the real integrated route', () => {
     expect(sheetText(questionsOnly.parsed, '05 Responses')).toContain(
       'quiet room',
     );
-    setQaEnv();
+    setExportEnv();
   });
 
   test('filters narrow the cohort and invalid ranges fail 422', async () => {
-    setQaEnv();
+    setExportEnv();
     const filtered = await parseXlsx(
       await bulkRoute.GET(
         bulkRequest(
@@ -843,11 +845,11 @@ describe('bulk workbook through the real integrated route', () => {
   });
 
   test('timezone preference changes displayed dates and zone labels', async () => {
-    setQaEnv();
+    setExportEnv();
     await sql`
       UPDATE app.user_profiles
          SET preferred_time_zone = 'Asia/Makassar'
-       WHERE id = ${qaLecturerId}
+       WHERE id = ${lecturerId}
     `;
     try {
       const response = await parseXlsx(await bulkRoute.GET(bulkRequest()));
@@ -860,13 +862,13 @@ describe('bulk workbook through the real integrated route', () => {
       await sql`
         UPDATE app.user_profiles
            SET preferred_time_zone = 'Asia/Jakarta'
-         WHERE id = ${qaLecturerId}
+         WHERE id = ${lecturerId}
       `;
     }
   });
 
   test('exactly 1500 eligible sessions succeeds and 1501 is localized 413', async () => {
-    setQaEnv();
+    setExportEnv();
     const unit = await createPublishedConversationFixture(sql, {
       synthetic: true,
       enabled: true,
@@ -949,7 +951,7 @@ describe('detail workbooks and CSV regression through real routes', () => {
     'vocab_focus',
   ] as const) {
     test(`${activityType} detail is a valid workbook with contract sheets`, async () => {
-      setQaEnv();
+      setExportEnv();
       const slug =
         activityType === 'conversation'
           ? sessions.conversation.slug
@@ -1005,7 +1007,7 @@ describe('detail workbooks and CSV regression through real routes', () => {
     try {
       const response = await csvRoute.GET(
         new Request(`${BASE_URL}/api/v1/results/export`, {
-          headers: { cookie: qaLecturerCookie },
+          headers: { cookie: lecturerCookie },
         }),
       );
       expect(response.status).toBe(200);
@@ -1026,7 +1028,7 @@ describe('detail workbooks and CSV regression through real routes', () => {
     const dir = process.env.XLSX_SAMPLE_DIR;
     if (!dir) return;
     mkdirSync(dir, { recursive: true });
-    setQaEnv();
+    setExportEnv();
     const bulk = await bulkRoute.GET(
       bulkRequest('?to=2026-12-08T00:00:00.000Z'),
     );

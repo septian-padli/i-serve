@@ -53,8 +53,8 @@ let studentName = '';
 let studentSlug = '';
 let withdrawnStudentId = '';
 let withdrawnStudentSlug = '';
-let allowlistedLecturerId = '';
-let allowlistedLecturerCookie = '';
+let primaryLecturerId = '';
+let primaryLecturerCookie = '';
 let localeLecturerId = '';
 let localeLecturerCookie = '';
 let otherLecturerId = '';
@@ -589,10 +589,10 @@ beforeAll(async () => {
     `xlsx-allow.${suffix}@example.test`,
     'Allowlisted Lecturer',
   );
-  allowlistedLecturerId = allow.profileId;
-  allowlistedLecturerCookie = allow.cookie;
+  primaryLecturerId = allow.profileId;
+  primaryLecturerCookie = allow.cookie;
   await sql`
-    UPDATE app.user_profiles SET role = 'lecturer' WHERE id = ${allowlistedLecturerId}
+    UPDATE app.user_profiles SET role = 'lecturer' WHERE id = ${primaryLecturerId}
   `;
   const locale = await signUp(
     `xlsx-locale.${suffix}@example.test`,
@@ -626,7 +626,7 @@ beforeAll(async () => {
   });
   activityFixture = await createPublishedActivityFixture(sql, {
     questionCount: 5,
-    lecturerProfileId: allowlistedLecturerId,
+    lecturerProfileId: primaryLecturerId,
     questionTexts: [
       '[SYNTHETIC] True or false: the guest ordered tea.',
       '[SYNTHETIC] Spoken question two.',
@@ -649,14 +649,14 @@ beforeAll(async () => {
     itemCount: 2,
     referenceAudioEnabled: false,
     withAudioAssets: false,
-    lecturerProfileId: allowlistedLecturerId,
+    lecturerProfileId: primaryLecturerId,
   });
 
   await seedRichConversation();
   await seedRichActivity();
   await seedRichVocab();
 
-  // Real participant session: never eligible for QA XLSX export.
+  // Session created by real app use (synthetic = false): exported too.
   rich.real = await insertPracticeSession({
     studentId,
     fixture: conversationFixture,
@@ -666,7 +666,7 @@ beforeAll(async () => {
     key: 'real',
   });
 
-  // Withdrawn synthetic student: excluded before aggregation/response.
+  // Withdrawn student: excluded before aggregation/response.
   rich.withdrawn = await insertPracticeSession({
     studentId: withdrawnStudentId,
     fixture: conversationFixture,
@@ -693,15 +693,14 @@ function handlerEnv(
   overrides: Record<string, string | undefined> = {},
 ): Record<string, string | undefined> {
   return {
-    ENABLE_LECTURER_XLSX_QA_EXPORT: 'true',
-    LECTURER_XLSX_QA_EXPORT_PROFILE_IDS: `${allowlistedLecturerId},${localeLecturerId}`,
+    ENABLE_LECTURER_XLSX_EXPORT: 'true',
     LECTURER_XLSX_RELEASE_STUDENT_NAME: 'true',
     LECTURER_XLSX_RELEASE_QUESTION_TEXT: 'true',
     ...overrides,
   };
 }
 
-function request(query = '', cookie = allowlistedLecturerCookie): Request {
+function request(query = '', cookie = primaryLecturerCookie): Request {
   return new Request(`${BASE_URL}/api/v1/results/export/xlsx${query}`, {
     headers: { cookie },
   });
@@ -756,7 +755,7 @@ describe('lecturer XLSX raw projection', () => {
 
     const sessionRefs = dataset.sessions.map((s) => s.sessionRef);
     expect(new Set(sessionRefs).size).toBe(dataset.sessions.length);
-    expect(sessionRefs).toHaveLength(3);
+    expect(sessionRefs).toHaveLength(4);
     for (const ref of sessionRefs) {
       expect(ref).toMatch(/^rec_[0-9a-f]{24}$/);
     }
@@ -768,14 +767,16 @@ describe('lecturer XLSX raw projection', () => {
     }
     // Deterministic createdAt DESC ordering.
     expect(dataset.sessions.map((s) => s.activityType)).toEqual([
+      'conversation',
       'vocab_focus',
       'activity',
       'conversation',
     ]);
 
-    const conv = dataset.sessions.find(
-      (s) => s.activityType === 'conversation',
-    )!;
+    // Newest first, so the seeded conversation follows the real one.
+    const conv = dataset.sessions
+      .filter((s) => s.activityType === 'conversation')
+      .at(-1)!;
     expect(conv).toMatchObject({
       assessmentStatus: 'completed',
       finalScore: '0',
@@ -982,7 +983,7 @@ describe('lecturer XLSX raw projection', () => {
     });
   });
 
-  test('withholds restricted names, question text, real rows and withdrawn students', async () => {
+  test('withholds restricted names and question text, excludes withdrawn students', async () => {
     let captured: LecturerXlsxWorkbookInput | null = null;
     const outcome = await generateLecturerXlsxBulkExport({
       db: dbClient.db,
@@ -1007,7 +1008,7 @@ describe('lecturer XLSX raw projection', () => {
       studentFilterApplied: true,
       searchApplied: false,
     });
-    expect(dataset.sessions).toHaveLength(3);
+    expect(dataset.sessions).toHaveLength(4);
     for (const s of dataset.sessions) {
       expect(s.studentName).toBeNull();
     }
@@ -1015,15 +1016,15 @@ describe('lecturer XLSX raw projection', () => {
       expect(r.questionText).toBeNull();
     }
 
-    const realFiltered = await generateLecturerXlsxBulkExport({
+    const released = await generateLecturerXlsxBulkExport({
       db: dbClient.db,
       searchParams: new URLSearchParams(`studentSlug=${studentSlug}`),
       timeZone: 'Asia/Makassar',
       release: releaseBoth,
       renderer: makeRenderer(),
     });
-    expect(realFiltered.ok).toBe(true);
-    if (realFiltered.ok) expect(realFiltered.sessionCount).toBe(3);
+    expect(released.ok).toBe(true);
+    if (released.ok) expect(released.sessionCount).toBe(4);
 
     let withdrawnCaptured: LecturerXlsxWorkbookInput | null = null;
     const withdrawnOutcome = await generateLecturerXlsxBulkExport({
@@ -1058,7 +1059,7 @@ describe('lecturer XLSX raw projection', () => {
     }
   });
 
-  test('detail supports one synthetic session and hides real or withdrawn sessions', async () => {
+  test('detail supports seeded and real sessions and hides withdrawn ones', async () => {
     for (const activityType of [
       'vocab_focus',
       'activity',
@@ -1100,11 +1101,16 @@ describe('lecturer XLSX raw projection', () => {
       expect(captured!.dataset.sessions[0]!.activityType).toBe(activityType);
     }
 
-    for (const slug of [
-      rich.real.slug,
-      rich.withdrawn.slug,
-      newSessionSlug(),
-    ]) {
+    const real = await generateLecturerXlsxDetailExport({
+      db: dbClient.db,
+      sessionSlug: rich.real.slug,
+      timeZone: 'Asia/Makassar',
+      release: releaseBoth,
+      renderer: makeRenderer(),
+    });
+    expect(real.ok).toBe(true);
+
+    for (const slug of [rich.withdrawn.slug, newSessionSlug()]) {
       const outcome = await generateLecturerXlsxDetailExport({
         db: dbClient.db,
         sessionSlug: slug,
@@ -1140,7 +1146,7 @@ describe('lecturer XLSX raw projection', () => {
 });
 
 describe('lecturer XLSX endpoint policy and count boundaries', () => {
-  test('authorizes independently: disabled, non-allowlisted, student and allowed', async () => {
+  test('authorizes independently: disabled, student and any lecturer', async () => {
     const deps = (
       env: Record<string, string | undefined>,
     ): LecturerXlsxHttpDeps => ({
@@ -1150,7 +1156,7 @@ describe('lecturer XLSX endpoint policy and count boundaries', () => {
     });
     const disabled = await httpModule.handleLecturerXlsxBulkRequest(
       request(),
-      deps(handlerEnv({ ENABLE_LECTURER_XLSX_QA_EXPORT: 'false' })),
+      deps(handlerEnv({ ENABLE_LECTURER_XLSX_EXPORT: 'false' })),
     );
     expect(disabled.status).toBe(503);
     expect(problemSchema.parse(await disabled.json()).code).toBe(
@@ -1162,10 +1168,7 @@ describe('lecturer XLSX endpoint policy and count boundaries', () => {
       request('', otherLecturerCookie),
       deps(handlerEnv()),
     );
-    expect(other.status).toBe(403);
-    expect(problemSchema.parse(await other.json()).code).toBe(
-      'PERMISSION_DENIED',
-    );
+    expect(other.status).toBe(200);
 
     const student = await httpModule.handleLecturerXlsxBulkRequest(
       request('', studentCookie),
@@ -1194,7 +1197,7 @@ describe('lecturer XLSX endpoint policy and count boundaries', () => {
     expect(captured!.context.release).toEqual(releaseBoth);
 
     const detail = await httpModule.handleLecturerXlsxDetailRequest(
-      request('', allowlistedLecturerCookie),
+      request('', primaryLecturerCookie),
       rich.activity.slug,
       { renderer: makeRenderer(), db: dbClient.db, env: handlerEnv() },
     );
@@ -1204,19 +1207,19 @@ describe('lecturer XLSX endpoint policy and count boundaries', () => {
       /^attachment; filename="i-serve-session-summary-\d{8}T\d{6}Z\.xlsx"$/,
     );
 
-    const detailDenied = await httpModule.handleLecturerXlsxDetailRequest(
+    const detailOther = await httpModule.handleLecturerXlsxDetailRequest(
       request('', otherLecturerCookie),
-      rich.activity.slug,
-      { renderer: makeRenderer(), db: dbClient.db, env: handlerEnv() },
-    );
-    expect(detailDenied.status).toBe(403);
-
-    const detailReal = await httpModule.handleLecturerXlsxDetailRequest(
-      request('', allowlistedLecturerCookie),
       rich.real.slug,
       { renderer: makeRenderer(), db: dbClient.db, env: handlerEnv() },
     );
-    expect(detailReal.status).toBe(404);
+    expect(detailOther.status).toBe(200);
+
+    const detailStudent = await httpModule.handleLecturerXlsxDetailRequest(
+      request('', studentCookie),
+      rich.real.slug,
+      { renderer: makeRenderer(), db: dbClient.db, env: handlerEnv() },
+    );
+    expect(detailStudent.status).toBe(403);
   });
 
   test('accepts exactly 1500 eligible sessions and rejects 1501 with localized 413', async () => {

@@ -4,13 +4,10 @@ import path from 'node:path';
 export type E2eFixtureCapability = 'browser' | 'dashboard' | 'realtime';
 export const E2E_FIXTURE_PROFILE_ENV = 'ISE_E2E_FIXTURE_PROFILE';
 /**
- * Opt-in test-run switch for the Lecturer XLSX QA export browser mode.
- * The managed E2E harness resolves the bootstrapped Lecturer profile UUID from
- * the ephemeral database and only then enables the server-side QA flags.
+ * Opt-in test-run switch for the Lecturer XLSX export browser mode. The managed
+ * E2E server keeps the export disabled unless this is set to "1".
  */
-export const E2E_XLSX_QA_EXPORT_OPT_IN_ENV = 'ISE_E2E_LECTURER_XLSX_QA_EXPORT';
-export const E2E_XLSX_QA_EXPORT_PROFILE_ID_ENV =
-  'ISE_E2E_LECTURER_XLSX_QA_EXPORT_PROFILE_ID';
+export const E2E_XLSX_EXPORT_OPT_IN_ENV = 'ISE_E2E_LECTURER_XLSX_EXPORT';
 export const E2E_SPEC_FIXTURE_REQUIREMENTS: Record<
   string,
   readonly E2eFixtureCapability[]

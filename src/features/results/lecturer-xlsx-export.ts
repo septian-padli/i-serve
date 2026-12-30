@@ -252,7 +252,7 @@ function isAbortError(error: unknown): boolean {
 /**
  * Excludes any subject whose latest consent ledger row is `withdrawn`. The
  * condition is applied to the authoritative session query before any child
- * join, and runs with the synthetic-only QA scope.
+ * join, and applies to seeded and real sessions alike.
  */
 function notWithdrawnCondition() {
   return sql`NOT EXISTS (
@@ -1217,10 +1217,7 @@ export async function generateLecturerXlsxBulkExport(
               rubricVersions,
               eq(rubricVersions.id, aiConfigurationVersions.rubricVersionId),
             );
-          const conditions = [
-            eq(practiceSessions.synthetic, true),
-            notWithdrawnCondition(),
-          ];
+          const conditions = [notWithdrawnCondition()];
           if (filterWhere) conditions.push(filterWhere);
           headers = (await base
             .where(and(...conditions))
@@ -1353,7 +1350,6 @@ export async function generateLecturerXlsxDetailExport(
             .where(
               and(
                 eq(practiceSessions.slug, params.sessionSlug),
-                eq(practiceSessions.synthetic, true),
                 notWithdrawnCondition(),
               ),
             )

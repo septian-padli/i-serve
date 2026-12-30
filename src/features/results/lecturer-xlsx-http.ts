@@ -118,13 +118,7 @@ async function recheckLecturerAccess(
     };
   }
   const authorized: LecturerXlsxAuthorizationResult =
-    authorizeLecturerXlsxExport(
-      {
-        profileId: result.identity.profileId,
-        role: result.identity.profile.role,
-      },
-      env,
-    );
+    authorizeLecturerXlsxExport({ role: result.identity.profile.role }, env);
   if (!authorized.ok) return authorized;
   return { ok: true, release: authorized.release };
 }
@@ -184,7 +178,7 @@ async function finishOutcome(
         questionText: recheck.release.questionText,
       },
     },
-    'QA XLSX export completed',
+    'XLSX export completed',
   );
   return xlsxResponse(request, outcome.bytes, outcome.filename);
 }
@@ -212,7 +206,7 @@ export async function handleLecturerXlsxBulkRequest(
   }
   const identity = authResult.identity;
   const authorized = authorizeLecturerXlsxExport(
-    { profileId: identity.profileId, role: identity.profile.role },
+    { role: identity.profile.role },
     deps.env,
   );
   if (!authorized.ok) {
@@ -272,7 +266,7 @@ export async function handleLecturerXlsxDetailRequest(
   }
   const identity = authResult.identity;
   const authorized = authorizeLecturerXlsxExport(
-    { profileId: identity.profileId, role: identity.profile.role },
+    { role: identity.profile.role },
     deps.env,
   );
   if (!authorized.ok) {
