@@ -166,6 +166,9 @@ describe('lecturer ResultDetail SSR rendering', () => {
     expect(html).toContain(copy.resultDetail.inspectStudentAction);
     expect(html).toContain('<details');
     expect(html).toContain(copy.resultDetail.versionsTitle);
+    expect(html).toContain(copy.xlsxExport.downloadReportLabel);
+    expect(html).toContain('aria-haspopup="menu"');
+    expect(html).not.toContain('Unduh Excel (.xlsx)');
   });
 
   test('shows friendly rubric provenance and strips fixture title markers without UUID pins in both locales', () => {
