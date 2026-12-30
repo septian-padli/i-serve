@@ -221,3 +221,145 @@ export function summarizeSpeechMetrics(
     prosody: averageScore(withMetrics.map((s) => s.metrics?.prosodyScore)),
   };
 }
+
+export interface WithheldReasonExplanation {
+  title: string;
+  summary: string;
+  detail: string;
+}
+
+/**
+ * Derives a clear, user-facing explanation of why an attempt has assessment
+ * status `withheld` (displayed as `NE`) without changing API contracts.
+ */
+export function describeWithheldReason(
+  input: {
+    activityType: 'conversation' | 'activity' | 'vocab_focus';
+    endReason: string | null;
+    hasComprehensionResults: boolean;
+    dimensions: Assessment['dimensions'];
+    speechMetrics: SpeechEvidenceView[];
+    vocabItems?: Array<{ status: string }>;
+  },
+  locale: UiLocale,
+): WithheldReasonExplanation {
+  const isId = locale === 'id';
+
+  if (input.activityType === 'activity' && input.hasComprehensionResults) {
+    return isId
+      ? {
+          title: 'Skor akhir belum digabungkan (NE)',
+          summary:
+            'Sesi Catch the Point ini menggabungkan soal Benar/Salah dan jawaban suara.',
+          detail:
+            'Hasil per soal dan analisis ucapan tetap ditampilkan di bawah, tetapi skor akhir ditahan karena formula gabungan belum ditetapkan.',
+        }
+      : {
+          title: 'Final score withheld (NE)',
+          summary:
+            'This Catch the Point session combines True/False and spoken responses.',
+          detail:
+            'Per-question results and speech analysis are shown below, while the overall score is withheld until the combined scoring formula is approved.',
+        };
+  }
+
+  if (input.endReason === 'inactivity') {
+    return isId
+      ? {
+          title: 'Sesi berakhir karena tidak aktif (NE)',
+          summary:
+            'Sesi ditutup otomatis karena tidak ada aktivitas terlalu lama.',
+          detail:
+            'Bukti penilaian tidak lengkap sehingga skor akhir tidak dapat dihitung. Silakan mulai sesi latihan baru.',
+        }
+      : {
+          title: 'Session expired due to inactivity (NE)',
+          summary:
+            'This session ended automatically after being inactive for too long.',
+          detail:
+            'Assessment evidence was incomplete, so no overall score could be calculated. Please start a new practice session.',
+        };
+  }
+
+  const neDimensions = input.dimensions.filter(
+    (d) => d.evidenceStatus === 'ne',
+  );
+  if (neDimensions.length > 0) {
+    const labels = neDimensions.map((d) => d.label).join(', ');
+    return isId
+      ? {
+          title: 'Bukti belum cukup pada kriteria tertentu (NE)',
+          summary: `Kriteria berikut belum memiliki bukti yang cukup: ${labels}.`,
+          detail:
+            'Skor akhir ditahan bila ada kriteria wajib berstatus NE. Pastikan suara mikrofon terdengar jelas dan selesaikan percakapan secara utuh.',
+        }
+      : {
+          title: 'Insufficient evidence on specific criteria (NE)',
+          summary: `Not enough observable evidence was found for: ${labels}.`,
+          detail:
+            'The overall score is withheld whenever a required criterion is NE. Ensure clear microphone audio and complete the interaction.',
+        };
+  }
+
+  if (input.activityType !== 'vocab_focus') {
+    const validSpeechCount = input.speechMetrics.filter(
+      (s) => s.status === 'valid',
+    ).length;
+    if (validSpeechCount === 0) {
+      return isId
+        ? {
+            title: 'Tidak ada rekaman ucapan valid (NE)',
+            summary:
+              'Sistem tidak menerima audio ucapan yang cukup jelas untuk dianalisis.',
+            detail:
+              'Kemungkinan mikrofon terlalu pelan, hening, atau percakapan diakhiri terlalu cepat sebelum cukup ucapan terekam.',
+          }
+        : {
+            title: 'No usable speech audio captured (NE)',
+            summary:
+              'The system did not receive clear enough spoken audio to evaluate.',
+            detail:
+              'Your microphone may have been muted/too quiet, or the session ended before enough speech was recorded.',
+          };
+    }
+  }
+
+  if (input.activityType === 'vocab_focus') {
+    const hasScoredVocab = (input.vocabItems ?? []).some(
+      (item) => item.status === 'passed' || item.status === 'exhausted',
+    );
+    if (!hasScoredVocab) {
+      return isId
+        ? {
+            title: 'Belum ada item kosakata yang ternilai (NE)',
+            summary:
+              'Belum ada rekaman pelafalan yang valid untuk dihitung sebagai skor sesi.',
+            detail:
+              'Ulangi sesi dan pastikan setiap kata diucapkan dengan jelas ke mikrofon.',
+          }
+        : {
+            title: 'No scored vocabulary items (NE)',
+            summary:
+              'No valid pronunciation attempts were recorded to compute a session score.',
+            detail:
+              'Retry the session and pronounce each target item clearly into the microphone.',
+          };
+    }
+  }
+
+  return isId
+    ? {
+        title: 'Bukti penilaian belum mencukupi (NE)',
+        summary:
+          'Bukti dari percobaan ini belum mencukupi untuk menghitung skor akhir.',
+        detail:
+          'Ulangi latihan dengan audio yang jelas dan selesaikan seluruh tahap percakapan atau soal.',
+      }
+    : {
+        title: 'Insufficient assessment evidence (NE)',
+        summary:
+          'There was not enough evidence from this attempt to calculate a final score.',
+        detail:
+          'Try again with clear microphone audio and complete all parts of the activity.',
+      };
+}

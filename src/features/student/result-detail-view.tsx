@@ -35,6 +35,7 @@ import {
 } from '@/components/patterns/result-detail-visuals';
 import {
   analyzeRubricHighlights,
+  describeWithheldReason,
   formatResultScore,
   formatSessionDuration,
   resolveRubricScaleMax,
@@ -610,18 +611,34 @@ export function ResultDetailView({
                 </Alert>
               ) : null}
 
-              {isWithheld ? (
-                <Alert
-                  variant="warning"
-                  title={copy.resultDetail.assessmentLabel}
-                >
-                  <p>
-                    {hasComprehensionResults
-                      ? copy.resultDetail.mixedAnswerNotice
-                      : copy.resultDetail.withheldNotice}
-                  </p>
-                </Alert>
-              ) : null}
+              {isWithheld
+                ? (() => {
+                    const withheldInfo = describeWithheldReason(
+                      {
+                        activityType: summary.status.activityType,
+                        endReason: summary.status.endReason,
+                        hasComprehensionResults,
+                        dimensions: rubricDimensions,
+                        speechMetrics: detail.speechMetrics,
+                        vocabItems: detail.vocabItems,
+                      },
+                      locale,
+                    );
+                    return (
+                      <Alert variant="warning" title={withheldInfo.title}>
+                        <p className="font-medium">{withheldInfo.summary}</p>
+                        <p className="mt-1 text-muted-foreground">
+                          {withheldInfo.detail}
+                        </p>
+                        <p className="mt-1.5 text-xs text-muted-foreground">
+                          {hasComprehensionResults
+                            ? copy.resultDetail.mixedAnswerNotice
+                            : copy.resultDetail.withheldNotice}
+                        </p>
+                      </Alert>
+                    );
+                  })()
+                : null}
 
               {isPendingAssessment ? (
                 <Alert variant="info" title={copy.resultDetail.assessmentLabel}>

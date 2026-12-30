@@ -32,6 +32,7 @@ import {
 import {
   formatLocalDateTime,
   analyzeRubricHighlights,
+  describeWithheldReason,
   formatResultScore,
   formatSessionDuration,
   resolveRubricScaleMax,
@@ -413,13 +414,42 @@ export function ResultDetail({
                 </div>
 
                 {finalScore === null ? (
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    {result.activityQuestions.some(
-                      (item) => item.comprehensionResult !== null,
-                    )
-                      ? copy.resultDetail.mixedAnswerNotice
-                      : copy.resultDetail.scoreClearedNote}
-                  </p>
+                  assessment?.status === 'withheld' ? (
+                    (() => {
+                      const withheldInfo = describeWithheldReason(
+                        {
+                          activityType: result.session.status.activityType,
+                          endReason: result.session.status.endReason,
+                          hasComprehensionResults:
+                            result.activityQuestions.some(
+                              (item) => item.comprehensionResult !== null,
+                            ),
+                          dimensions: rubricDimensions,
+                          speechMetrics: result.speechMetrics,
+                          vocabItems: result.vocabItems,
+                        },
+                        locale,
+                      );
+                      return (
+                        <div className="space-y-1 text-xs leading-relaxed">
+                          <p className="font-medium text-foreground">
+                            {withheldInfo.title}: {withheldInfo.summary}
+                          </p>
+                          <p className="text-muted-foreground">
+                            {withheldInfo.detail}
+                          </p>
+                        </div>
+                      );
+                    })()
+                  ) : (
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {result.activityQuestions.some(
+                        (item) => item.comprehensionResult !== null,
+                      )
+                        ? copy.resultDetail.mixedAnswerNotice
+                        : copy.resultDetail.scoreClearedNote}
+                    </p>
+                  )
                 ) : null}
               </div>
 
