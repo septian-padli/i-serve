@@ -182,6 +182,11 @@ function encodeOoxmlText(value: string): string {
   return escapeXmlText(out);
 }
 
+/** Drops the internal `[SYNTHETIC]` display marker, as the lecturer UI does. */
+function stripSyntheticMarker(value: string): string {
+  return value.replace(/^\[SYNTHETIC\]\s*/i, '');
+}
+
 function splitTextChunks(value: string): string[] {
   if (value.length <= MAX_EXCEL_CELL_CHARS) return [value];
   const chunks: string[] = [];
@@ -1475,7 +1480,7 @@ const STUDENT_SUMMARY_COLUMNS: TableColumn[] = [
 const DEFINITION_ROWS: RawValue[][] = [
   [
     'Eligible sessions',
-    'Sessions returned by the bulk projection after authorization, synthetic-only eligibility and filters.',
+    'Sessions returned by the bulk projection after authorization, eligibility and filters.',
     'No denominator.',
   ],
   [
@@ -1593,7 +1598,7 @@ function buildOverviewSheet(input: LecturerXlsxWorkbookInput): BuiltSheet {
       {
         s: STYLE.subtitle,
         t: 's',
-        v: '01 Overview — English bulk workbook · synthetic QA cohort',
+        v: '01 Overview — English bulk workbook',
       },
     ],
   });
@@ -2282,7 +2287,7 @@ function buildDetailSummarySheet(
       {
         s: STYLE.subtitle,
         t: 's',
-        v: '01 Session Summary — single authorized session · synthetic QA cohort',
+        v: '01 Session Summary — single authorized session',
       },
     ],
   });
@@ -2779,7 +2784,7 @@ function rowsToSheetData(rows: SheetRow[]): string {
       .map((cell, colIndex) => {
         const ref = cellReference(colIndex, rowNumber);
         if (cell.t === 's') {
-          return `<c r="${ref}" s="${cell.s}" t="inlineStr"><is><t xml:space="preserve">${encodeOoxmlText(cell.v ?? '')}</t></is></c>`;
+          return `<c r="${ref}" s="${cell.s}" t="inlineStr"><is><t xml:space="preserve">${encodeOoxmlText(stripSyntheticMarker(cell.v ?? ''))}</t></is></c>`;
         }
         if (cell.t === 'n') {
           return `<c r="${ref}" s="${cell.s}"><v>${cell.v ?? ''}</v></c>`;

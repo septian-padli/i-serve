@@ -1473,4 +1473,27 @@ describe('lecturer XLSX workbook renderer', () => {
     });
     expect(tableDataRows(overview, dimensionHeader)).toHaveLength(0);
   });
+
+  test('no visible synthetic label is rendered and unsafe text behind it stays inert', () => {
+    const input = buildLecturerXlsxFixtureBulkInput();
+    const session = input.dataset.sessions[0]!;
+    session.unitTitle = '[SYNTHETIC] Front Office';
+    session.scenarioTitle = '[SYNTHETIC] =SUM(1,2)';
+    session.rubricLabel = '[SYNTHETIC] Conversation Rubric';
+
+    const parts = unzipParts(renderLecturerXlsxWorkbook(input).bytes);
+    const sheets = [...parts.entries()].filter(([name]) =>
+      name.startsWith('xl/worksheets/sheet'),
+    );
+    expect(sheets).toHaveLength(6);
+    for (const [, xml] of sheets) {
+      expect(xml).not.toContain('[SYNTHETIC]');
+      expect(xml).not.toContain('synthetic QA cohort');
+      expect(xml).not.toContain('<f>');
+    }
+    const sessions = sheetPart(parts, 3);
+    expect(sessions).toContain('>Front Office<');
+    expect(sessions).toContain('>=SUM(1,2)<');
+    expect(sessions).toContain('>Conversation Rubric<');
+  });
 });
