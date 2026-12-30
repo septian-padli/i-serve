@@ -209,6 +209,10 @@ paths:
     $ref: ./contracts/paths/results.yaml#/paths/~1api~1v1~1results~1{sessionSlug}
   /api/v1/results/export:
     $ref: ./contracts/paths/results.yaml#/paths/~1api~1v1~1results~1export
+  /api/v1/results/export/xlsx:
+    $ref: ./contracts/paths/results.yaml#/paths/~1api~1v1~1results~1export~1xlsx
+  /api/v1/results/{sessionSlug}/export/xlsx:
+    $ref: ./contracts/paths/results.yaml#/paths/~1api~1v1~1results~1{sessionSlug}~1export~1xlsx
   /api/v1/me/statistics:
     $ref: ./contracts/paths/statistics.yaml#/paths/~1api~1v1~1me~1statistics
   /api/v1/me/statistics/units/{unitSlug}:

@@ -405,7 +405,7 @@ test.describe.serial('Lecturer content and configuration journeys', () => {
 
     await page.goto('/admin/results');
     const exportButton = page.getByRole('button', {
-      name: 'Export CSV',
+      name: 'Export Data',
     });
     await expect(exportButton).toBeEnabled();
 

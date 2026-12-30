@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { Check, ChevronDown, Download, Search } from 'lucide-react';
+import { Check, ChevronDown, Search } from 'lucide-react';
 import type {
   ActivityType,
   AssessmentStatus,
@@ -20,7 +20,7 @@ import {
   splitSyntheticTitle,
 } from '@/features/dashboard/dashboard-shared';
 import { m02Client } from '@/features/learning-content/api-client';
-import { ApiProblemError, m06Client } from '@/features/results/api-client';
+import { m06Client } from '@/features/results/api-client';
 import {
   DataTable,
   EmptyState,
@@ -36,7 +36,6 @@ import {
   type StatCardProps,
 } from '@/components/patterns';
 import { formatResultScore } from '@/components/patterns/result-detail-helpers';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -47,8 +46,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { toast } from 'sonner';
 import { getLecturerCopy } from './copy';
+import { LecturerXlsxExportMenu } from './xlsx-export-menu';
 import {
   applyLookupPage,
   createLookupPaginationState,
@@ -311,8 +310,6 @@ export function ResultMonitoring({
   const page = urlState.page;
   const pageSize = urlState.pageSize;
   const setPage = urlState.setPage;
-  const [isExporting, setIsExporting] = React.useState(false);
-  const csvNoteId = React.useId();
 
   const resultQuery = React.useMemo(
     () => ({
@@ -357,6 +354,14 @@ export function ResultMonitoring({
       urlState.sorting.direction,
       resultQuery,
     ],
+  );
+  const exportQuery = React.useMemo(
+    () => ({
+      ...resultQuery,
+      sort: listParams.sort,
+      direction: listParams.direction,
+    }),
+    [listParams.direction, listParams.sort, resultQuery],
   );
   const resultsQuery = useAuthorizedQuery({
     profileSlug: profile.slug,
@@ -448,54 +453,6 @@ export function ResultMonitoring({
     pilotStats,
     resultPage,
   ]);
-
-  const handleExportCsv = async () => {
-    setIsExporting(true);
-    try {
-      const { csv, filename } = await m06Client.exportResultsCsv({
-        ...resultQuery,
-      });
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = filename;
-      anchor.click();
-      URL.revokeObjectURL(url);
-      toast.success(copy.results.csvExportSuccessTitle, {
-        description: copy.results.csvExportSuccessMessage,
-      });
-    } catch (err) {
-      if (
-        err instanceof ApiProblemError &&
-        err.code === 'EXPORT_POLICY_REQUIRED'
-      ) {
-        toast.warning(copy.results.csvExportTitle, {
-          description: copy.results.csvExportPolicyPendingMessage,
-        });
-      } else if (
-        err instanceof ApiProblemError &&
-        err.code === 'PAYLOAD_TOO_LARGE'
-      ) {
-        toast.warning(copy.results.csvExportTitle, {
-          description: copy.results.csvExportSizeLimitMessage,
-        });
-      } else if (
-        err instanceof ApiProblemError &&
-        err.code === 'VALIDATION_FAILED'
-      ) {
-        toast.error(copy.results.csvExportErrorTitle, {
-          description: copy.results.csvExportInvalidFilterMessage,
-        });
-      } else {
-        toast.error(copy.results.csvExportErrorTitle, {
-          description: copy.results.csvExportErrorFallback,
-        });
-      }
-    } finally {
-      setIsExporting(false);
-    }
-  };
 
   const columns: DataTableColumn<LecturerResultSummary>[] = [
     {
@@ -655,21 +612,11 @@ export function ResultMonitoring({
         ]}
         breadcrumbLabel={copy.nav.workspaceNavLabel}
         actions={
-          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
-            <Badge variant="neutral">{copy.results.csvUnavailableBadge}</Badge>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="flex-1 sm:flex-initial"
-              disabled={isExporting}
-              aria-describedby={csvNoteId}
-              onClick={() => void handleExportCsv()}
-            >
-              <Download className="size-4" aria-hidden="true" />
-              <span>{copy.results.csvExportButton}</span>
-            </Button>
-          </div>
+          <LecturerXlsxExportMenu
+            request={{ scope: 'bulk', query: exportQuery }}
+            triggerLabel={copy.xlsxExport.exportDataLabel}
+            copy={copy.xlsxExport}
+          />
         }
       />
 
@@ -708,12 +655,6 @@ export function ResultMonitoring({
 
       <SectionCard title={copy.results.tableCaption}>
         <div className="space-y-4">
-          <p
-            id={csvNoteId}
-            className="text-xs leading-relaxed text-muted-foreground"
-          >
-            {copy.results.csvExportDescription}
-          </p>
           {resultsRefreshError ? (
             <div
               role="status"

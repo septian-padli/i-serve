@@ -536,3 +536,314 @@ paths:
         '503':
         - TECHNICAL_FAILURE
         - EXPORT_POLICY_REQUIRED
+  /api/v1/results/export/xlsx:
+    get:
+      tags:
+      - results
+      operationId: exportResultsXlsx
+      summary: Export authorized synthetic QA cohort as XLSX
+      description: 'On-demand six-sheet XLSX workbook (01 Overview, 02 Student Summary, 03 Sessions, 04 Dimensions, 05 Responses, 06 Speech Metrics) for the explicit QA-only synthetic cohort. Requires lecturer role, ENABLE_LECTURER_XLSX_QA_EXPORT=true, profile-ID allowlist membership and independent release flags for student names and question text; viewing alone never grants export. Restricted to practice_sessions.synthetic = true, excludes withdrawn consent before aggregation, applies monitoring filters and ignores pagination/sort, and rejects more than 1500 eligible sessions with 413 PAYLOAD_TOO_LARGE (localized) and no partial data. Bulk data is generated in one consistent snapshot then rendered outside the transaction. No raw IDs, emails, transcripts, audio or provider payloads; per-export opaque references only. Real-participant export remains blocked.'
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-606
+      - FR-607
+      - BR-006
+      x-database-tables:
+      - practice_sessions
+      - user_profiles
+      - users
+      - learning_units
+      - learning_unit_versions
+      - scenarios
+      - scenario_versions
+      - activity_configuration_versions
+      - ai_configuration_versions
+      - assessment_results
+      - assessment_dimension_results
+      - rubric_criteria
+      - rubric_versions
+      - activity_session_questions
+      - activity_questions
+      - activity_answers
+      - vocab_session_items
+      - vocab_references
+      - vocab_item_attempts
+      - speech_assessments
+      - research_consents
+      x-open-dependencies:
+      - O-07
+      - O-08
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful XLSX workbook
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Content-Type-Options:
+              schema:
+                const: nosniff
+            Content-Disposition:
+              schema:
+                type: string
+                minLength: 1
+            Content-Type:
+              schema:
+                const: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed request
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / explicit QA export permission missing
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Resource absent or hidden from caller
+        '413':
+          $ref: ../responses/problem.yaml
+          description: More than 1500 eligible sessions; localized message; no partial workbook
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / QA export policy configuration required
+      parameters:
+      - name: unitSlug
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+      - name: scenarioSlug
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
+          not:
+            enum:
+            - create
+        description: Requires unitSlug to disambiguate.
+      - name: activityType
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - conversation
+          - activity
+          - vocab_focus
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+        description: Inclusive createdAt UTC.
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+        description: Exclusive createdAt UTC.
+      - name: interactionStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - created
+          - active
+          - interrupted
+          - finished
+          - failed
+          - cancelled
+      - name: assessmentStatus
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pending
+          - processing
+          - completed
+          - withheld
+          - failed
+          - not_applicable
+      - name: studentSlug
+        in: query
+        required: false
+        schema:
+          $ref: ../common/UserSlug.schema.json
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description: Name/title/session search; never logged or echoed raw.
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '413':
+        - PAYLOAD_TOO_LARGE
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - EXPORT_POLICY_REQUIRED
+  /api/v1/results/{sessionSlug}/export/xlsx:
+    get:
+      tags:
+      - results
+      operationId: exportResultSessionXlsx
+      summary: Export one authorized synthetic QA session as XLSX
+      description: 'On-demand detail XLSX workbook for one authorized synthetic QA session: vertical 01 Session Summary then consecutive reused builders by activity (conversation 02 Dimensions / 03 Speech Metrics; activity 02 Dimensions / 03 Responses / 04 Speech Metrics; vocab_focus 02 Responses / 03 Speech Metrics). Requires independent lecturer role, QA policy, profile-ID allowlist and release-permission checks. Non-synthetic, withdrawn or absent sessions return 404; real-participant export remains blocked. Uses per-export opaque references only; no raw IDs, emails, transcripts, audio or provider payloads.'
+      security:
+      - sessionCookie: []
+      x-access: lecturer
+      x-requirements:
+      - FR-606
+      - FR-607
+      - BR-006
+      x-database-tables:
+      - practice_sessions
+      - user_profiles
+      - users
+      - learning_units
+      - learning_unit_versions
+      - scenarios
+      - scenario_versions
+      - activity_configuration_versions
+      - ai_configuration_versions
+      - assessment_results
+      - assessment_dimension_results
+      - rubric_criteria
+      - rubric_versions
+      - activity_session_questions
+      - activity_questions
+      - activity_answers
+      - vocab_session_items
+      - vocab_references
+      - vocab_item_attempts
+      - speech_assessments
+      - research_consents
+      x-open-dependencies:
+      - O-07
+      - O-08
+      x-idempotency: not-required
+      x-concurrency: server-controlled
+      responses:
+        '200':
+          description: Successful detail XLSX workbook
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+                minLength: 1
+            Cache-Control:
+              schema:
+                const: no-store
+            X-Content-Type-Options:
+              schema:
+                const: nosniff
+            Content-Disposition:
+              schema:
+                type: string
+                minLength: 1
+            Content-Type:
+              schema:
+                const: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: ../responses/problem.yaml
+          description: Malformed sessionSlug path parameter
+        '401':
+          $ref: ../responses/problem.yaml
+          description: Authentication missing or invalid
+        '403':
+          $ref: ../responses/problem.yaml
+          description: Forbidden / inactive / explicit QA export permission missing
+        '404':
+          $ref: ../responses/problem.yaml
+          description: Session absent, non-synthetic or withdrawn
+        '422':
+          $ref: ../responses/problem.yaml
+          description: Schema or semantic validation failure
+        '429':
+          $ref: ../responses/problem.yaml
+          description: Rate limited
+        '500':
+          $ref: ../responses/problem.yaml
+          description: Internal error
+        '503':
+          $ref: ../responses/problem.yaml
+          description: Dependency unavailable / QA export policy configuration required
+      parameters:
+      - name: sessionSlug
+        in: path
+        required: true
+        schema:
+          $ref: ../common/SessionSlug.schema.json
+      x-error-codes:
+        '400':
+        - VALIDATION_FAILED
+        '401':
+        - UNAUTHENTICATED
+        '403':
+        - PERMISSION_DENIED
+        - ACCOUNT_INACTIVE
+        '404':
+        - RESOURCE_NOT_FOUND
+        '422':
+        - VALIDATION_FAILED
+        '429':
+        - RATE_LIMITED
+        '500':
+        - INTERNAL_ERROR
+        '503':
+        - TECHNICAL_FAILURE
+        - EXPORT_POLICY_REQUIRED

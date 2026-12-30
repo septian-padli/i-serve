@@ -18,41 +18,37 @@ async function signInLecturer(page: Page) {
   await expect(page).toHaveURL(/\/admin(\?|$)/);
 }
 
-test('export UI distinguishes the disabled policy state and enabled synthetic download', async ({
+test('export UI exposes the Excel download menu and reports the disabled policy state', async ({
   page,
 }) => {
   await signInLecturer(page);
   await page.goto('/admin/results');
-  const exportButton = page.getByRole('button', { name: 'Export CSV' });
+  const exportButton = page.getByRole('button', { name: 'Export Data' });
   await expect(exportButton).toBeEnabled();
+  await exportButton.click();
+  const downloadItem = page.getByRole('menuitem', {
+    name: 'Download Excel (.xlsx)',
+  });
+  await expect(downloadItem).toBeVisible();
 
-  if (process.env.ENABLE_SYNTHETIC_CSV_EXPORT === 'true') {
+  if (process.env.ENABLE_LECTURER_XLSX_QA_EXPORT === 'true') {
     const downloadPromise = page.waitForEvent('download');
-    await exportButton.click();
+    await downloadItem.click();
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toBe('i-serve-synthetic-results.csv');
+    expect(download.suggestedFilename()).toMatch(
+      /^i-serve-lecturer-export-\d{8}T\d{6}Z\.xlsx$/,
+    );
     const path = await download.path();
     expect(path).toBeTruthy();
-    const csv = await readFile(path!, 'utf8');
-    expect(csv).toContain('"record_id","participant_ref"');
-    expect(csv).toContain('"synthetic"');
-    expect(csv).toContain('"true"');
-    expect(csv).toContain('prt_');
-    expect(csv).not.toContain('student_name');
-    expect(csv).not.toContain('student_slug');
-    await expect(
-      page.getByText('Synthetic CSV downloaded', { exact: true }),
-    ).toBeVisible();
+    const xlsx = await readFile(path!);
+    expect(xlsx.subarray(0, 2).toString('utf8')).toBe('PK');
+  } else {
+    await downloadItem.click();
     await expect(
       page.getByText(
-        'The file contains synthetic-only records using the provisional export column allowlist.',
+        'Excel export is not enabled. Ask an administrator to enable the QA export policy.',
         { exact: true },
       ),
-    ).toBeVisible();
-  } else {
-    await exportButton.click();
-    await expect(
-      page.getByText(/Export is unavailable: O-07\/O-08/),
     ).toBeVisible();
   }
 });

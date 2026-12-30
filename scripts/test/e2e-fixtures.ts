@@ -2,9 +2,15 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 export type E2eFixtureCapability = 'browser' | 'dashboard' | 'realtime';
-
 export const E2E_FIXTURE_PROFILE_ENV = 'ISE_E2E_FIXTURE_PROFILE';
-
+/**
+ * Opt-in test-run switch for the Lecturer XLSX QA export browser mode.
+ * The managed E2E harness resolves the bootstrapped Lecturer profile UUID from
+ * the ephemeral database and only then enables the server-side QA flags.
+ */
+export const E2E_XLSX_QA_EXPORT_OPT_IN_ENV = 'ISE_E2E_LECTURER_XLSX_QA_EXPORT';
+export const E2E_XLSX_QA_EXPORT_PROFILE_ID_ENV =
+  'ISE_E2E_LECTURER_XLSX_QA_EXPORT_PROFILE_ID';
 export const E2E_SPEC_FIXTURE_REQUIREMENTS: Record<
   string,
   readonly E2eFixtureCapability[]
@@ -15,6 +21,9 @@ export const E2E_SPEC_FIXTURE_REQUIREMENTS: Record<
   'e2e/route-matrix.spec.ts': ['browser'],
   'e2e/remediation.spec.ts': ['browser', 'dashboard'],
   'e2e/lecturer-journeys.spec.ts': ['browser'],
+  'e2e/lecturer-publish-notices.spec.ts': [],
+  'e2e/lecturer-table-editing.spec.ts': [],
+  'e2e/lecturer-xlsx-export.spec.ts': ['dashboard'],
   'e2e/aa-dashboard-results.spec.ts': ['browser', 'dashboard'],
   'e2e/b10-b11-finalization.spec.ts': ['dashboard'],
   'e2e/r01-access-api.spec.ts': ['dashboard'],

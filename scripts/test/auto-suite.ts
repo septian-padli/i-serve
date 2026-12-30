@@ -59,6 +59,18 @@ export type MarkerClass =
   | 'subprocess'
   | 'temp-filesystem';
 
+/**
+ * Explicitly reviewed false positives where a static marker token appears in
+ * fixture text without exercising the corresponding external service.
+ */
+export const REVIEWED_MARKER_FALSE_POSITIVES: Record<
+  string,
+  readonly MarkerClass[]
+> = {
+  // The fake docker wrapper prints the production image name to assert deploy
+  // script arguments; no live Garage container or SDK client is exercised.
+  'tests/verification/deploy-scripts.test.ts': ['real-garage'],
+};
 export const REVIEWED_FAST_MARKER_OVERRIDES: Record<
   string,
   readonly MarkerClass[]
@@ -203,6 +215,9 @@ const E2E_FIXTURE_PROFILES: ReadonlyArray<readonly [string, string]> = [
   ['e2e/invitations.spec.ts', 'e2e_full'],
   ['e2e/landing.spec.ts', 'e2e_full'],
   ['e2e/lecturer-journeys.spec.ts', 'e2e_browser'],
+  ['e2e/lecturer-publish-notices.spec.ts', 'e2e_base'],
+  ['e2e/lecturer-table-editing.spec.ts', 'e2e_base'],
+  ['e2e/lecturer-xlsx-export.spec.ts', 'e2e_dashboard'],
   ['e2e/lecturer.spec.ts', 'e2e_full'],
   ['e2e/lifecycle-strict-mode.spec.ts', 'e2e_full'],
   ['e2e/navigation-locale.spec.ts', 'e2e_realtime'],
@@ -324,6 +339,8 @@ const DB_EXCLUSIVE_FILES = [
   'tests/results/dashboard-aggregates-api.test.ts',
   'tests/results/export-security.test.ts',
   'tests/results/export-concurrency.test.ts',
+  'tests/results/lecturer-xlsx-export.test.ts',
+  'tests/results/lecturer-xlsx-independent-http.test.ts',
   'tests/results/lecturer-monitoring-filters-r41.test.ts',
   'tests/results/lecturer-monitoring-r41.test.ts',
   'tests/results/lecturer-monitoring-reconciliation.test.ts',
@@ -956,7 +973,12 @@ export function markerContradictions(
   markers: readonly MarkerClass[],
 ): string[] {
   const contradictions: string[] = [];
-  const markerSet = new Set(markers);
+  const falsePositives = new Set(
+    REVIEWED_MARKER_FALSE_POSITIVES[entry.file] ?? [],
+  );
+  const markerSet = new Set(
+    markers.filter((marker) => !falsePositives.has(marker)),
+  );
   if (
     entry.databaseExclusive === false &&
     markerSet.has('destructive-database')
