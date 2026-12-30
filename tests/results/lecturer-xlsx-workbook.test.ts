@@ -1350,4 +1350,127 @@ describe('lecturer XLSX workbook renderer', () => {
     expect(meanCell?.value).toBe(72);
     expect(meanCell?.s).toBe(8);
   });
+
+  test('Student Summary keeps one row and blanks score stats when score contexts differ despite matching scales', () => {
+    const input = buildLecturerXlsxFixtureBulkInput();
+    const original = input.dataset.sessions.find(
+      (session) => session.sessionRef === 'rec_1a2b3c4d5e6f708192a3b4c5',
+    )!;
+    const extra = structuredClone(original);
+    extra.sessionRef = 'rec_extra_context_0000000000000001';
+    extra.finalScore = '20';
+    extra.durationSeconds = 180;
+    extra.rubricKey = 'different-rubric';
+    extra.rubricVersion = 9;
+    extra.formulaKey = 'formula-v9';
+    // Same 0–100 scale as the original, but a different rubric/formula context.
+    extra.scoreMin = '0';
+    extra.scoreMax = '100';
+    input.dataset.sessions.push(extra);
+
+    const parts = unzipParts(renderLecturerXlsxWorkbook(input).bytes);
+    const overview = parseSheetXml(sheetPart(parts, 1));
+    const scoreHeader = findHeaderRow(overview, {
+      A: 'Activity',
+      B: 'Rubric key',
+    });
+    const conversationScores = tableDataRows(overview, scoreHeader)
+      .filter((row) =>
+        String(
+          cellValue(overview, row, columnOf(overview, scoreHeader, 'Activity')),
+        ).startsWith('Meet the Guest'),
+      )
+      .map((row) =>
+        cellValue(overview, row, columnOf(overview, scoreHeader, 'Mean')),
+      );
+    expect([...(conversationScores as number[])].sort((a, b) => a - b)).toEqual(
+      [20, 77.25],
+    );
+    const definitionHeader = findHeaderRow(overview, {
+      A: 'Metric',
+      B: 'Definition',
+    });
+    const scoreDefinition = String(
+      cellValue(
+        overview,
+        rowMatching(overview, definitionHeader, 'A', 'Score statistics'),
+        'B',
+      ),
+    );
+    expect(scoreDefinition).toContain('one row per participant × activity');
+    expect(scoreDefinition).toContain('Mixed (not pooled)');
+
+    const studentSheet = parseSheetXml(sheetPart(parts, 2));
+    const studentHeader = findHeaderRow(studentSheet, {
+      A: 'Participant Ref',
+      B: 'Student name',
+    });
+    const row = rowMatching(
+      studentSheet,
+      studentHeader,
+      'A',
+      'prt_4f1c9a7b2e8d6c0a5b3f9e71',
+      'C',
+      'Meet the Guest',
+    );
+    const col = (name: string) => columnOf(studentSheet, studentHeader, name);
+    expect(cellValue(studentSheet, row, col('Sessions'))).toBe(2);
+    expect(cellValue(studentSheet, row, col('Scored N'))).toBe(2);
+    expect(cellValue(studentSheet, row, col('Score scale'))).toBe(
+      'Mixed (not pooled)',
+    );
+    for (const label of ['Mean', 'Median', 'Min', 'Max', 'Sample SD']) {
+      expect(cellValue(studentSheet, row, col(label))).toBeNull();
+    }
+    expect(cellValue(studentSheet, row, col('Total duration (s)'))).toBe(600);
+    expect(cellValue(studentSheet, row, col('Average duration (s)'))).toBe(300);
+    expect(cellValue(studentSheet, row, col('Duration N'))).toBe(2);
+    expect(
+      cellValue(studentSheet, row, col('Pronunciation measurements')),
+    ).toBe(2);
+    expect(cellValue(studentSheet, row, col('Pronunciation valid'))).toBe(1);
+  });
+
+  test('chart cached category strings use the same OOXML control-character encoding as cells', () => {
+    const input = buildLecturerXlsxFixtureBulkInput();
+    const original = input.dataset.sessions.find(
+      (session) => session.sessionRef === 'rec_1a2b3c4d5e6f708192a3b4c5',
+    )!;
+    original.rubricKey = 'rubric-\u0001-_x0041_-bad';
+    const extra = structuredClone(original);
+    extra.sessionRef = 'rec_extra_chart_cache_000000000001';
+    extra.finalScore = '70';
+    extra.rubricKey = 'rubric-good';
+    extra.rubricVersion = 3;
+    input.dataset.sessions.push(extra);
+
+    const parts = unzipParts(renderLecturerXlsxWorkbook(input).bytes);
+    const chart = parts.get('xl/charts/chart1.xml') ?? '';
+    expect(chart).toContain(
+      'Meet the Guest (rubric-_x0001_-_x005F_x0041_-bad v2; 0–100)',
+    );
+    expect(chart).not.toContain('\u0001');
+    expect(chart).not.toMatch(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/);
+  });
+
+  test('overview dimension means exclude rated dimensions whose session is missing', () => {
+    const input = buildLecturerXlsxFixtureBulkInput();
+    const orphanSessionRef = 'rec_4d5e6f708192a3b4c5d6e7f8';
+    const orphanDimensions = input.dataset.dimensions.filter(
+      (dimension) => dimension.sessionRef === orphanSessionRef,
+    );
+    expect(orphanDimensions).toHaveLength(2);
+    input.dataset.sessions = input.dataset.sessions.filter(
+      (session) => session.sessionRef !== orphanSessionRef,
+    );
+    input.dataset.dimensions = orphanDimensions;
+
+    const parts = unzipParts(renderLecturerXlsxWorkbook(input).bytes);
+    const overview = parseSheetXml(sheetPart(parts, 1));
+    const dimensionHeader = findHeaderRow(overview, {
+      A: 'Activity',
+      B: 'Criterion key',
+    });
+    expect(tableDataRows(overview, dimensionHeader)).toHaveLength(0);
+  });
 });
