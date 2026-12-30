@@ -529,7 +529,30 @@ async function assessActivityAnswers(
           completenessScore: existingValid.completenessScore,
           prosodyScore: existingValid.prosodyScore,
           pronunciationScore: existingValid.pronunciationScore,
-          words: [],
+          ...(existingValid.metricsDetails &&
+          typeof existingValid.metricsDetails === 'object' &&
+          typeof (existingValid.metricsDetails as { recognizedText?: unknown })
+            .recognizedText === 'string'
+            ? {
+                recognizedText: (
+                  existingValid.metricsDetails as { recognizedText: string }
+                ).recognizedText,
+              }
+            : {}),
+          words:
+            existingValid.metricsDetails &&
+            typeof existingValid.metricsDetails === 'object' &&
+            Array.isArray(
+              (existingValid.metricsDetails as { words?: unknown }).words,
+            )
+              ? ((
+                  existingValid.metricsDetails as {
+                    words: NormalizedSpeechEvidence['metrics'] extends null
+                      ? never
+                      : NonNullable<NormalizedSpeechEvidence['metrics']>['words'];
+                  }
+                ).words ?? [])
+              : [],
         },
         audioDurationMs:
           existingValid.audioDurationMs !== null
@@ -649,7 +672,12 @@ async function assessActivityAnswers(
           ),
           metricsDetails: isTechnicalFailed
             ? null
-            : { words: ev.metrics?.words ?? [] },
+            : {
+                words: ev.metrics?.words ?? [],
+                ...(ev.metrics?.recognizedText
+                  ? { recognizedText: ev.metrics.recognizedText }
+                  : {}),
+              },
           failureCode: ev.status === 'valid' ? null : ev.failureCode,
         })
         .onConflictDoNothing({ target: speechAssessments.requestKey });

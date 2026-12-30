@@ -98,6 +98,7 @@ export const FAST_TEST_FILES = [
   'tests/infrastructure/ai/speech/azure-speech-adapter.test.ts',
   'tests/infrastructure/ai/tts/gemini-tts-generator.test.ts',
   'tests/infrastructure/ai/tts/tts-quota-gate.test.ts',
+  'tests/vocab-focus/vocab-scoring.test.ts',
   'tests/infrastructure/deploy-ai-preflight.test.ts',
   'tests/infrastructure/fast-suite.test.ts',
   'tests/infrastructure/preflight-root.test.ts',

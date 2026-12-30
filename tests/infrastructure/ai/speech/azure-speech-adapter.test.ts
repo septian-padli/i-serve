@@ -537,4 +537,136 @@ describe('AzureSpeechAdapter', () => {
       'SPEECH_PROVIDER_MALFORMED_RESPONSE',
     );
   });
+
+  test('disables prosody for 1-2 word scripted items and enables it for >=3 words', async () => {
+    const headers: Array<Record<string, unknown>> = [];
+    const adapter = new AzureSpeechAdapter(
+      {
+        key: 'secret-azure-key',
+        region: 'southeastasia',
+        endpoint: null,
+        locale: 'en-US',
+      },
+      {
+        fetchImpl: (async (_url: string | URL | Request, init?: RequestInit) => {
+          const encoded = new Headers(init?.headers).get(
+            'Pronunciation-Assessment',
+          );
+          if (encoded) {
+            headers.push(
+              JSON.parse(
+                Buffer.from(encoded, 'base64').toString('utf8'),
+              ) as Record<string, unknown>,
+            );
+          }
+          return new Response(
+            JSON.stringify({
+              RecognitionStatus: 'Success',
+              Duration: 10_000_000,
+              NBest: [
+                {
+                  Lexical: 'dissatisfaction',
+                  AccuracyScore: 80,
+                  CompletenessScore: 100,
+                  PronScore: 82,
+                  Words: [
+                    {
+                      Word: 'Dissatisfaction',
+                      ErrorType: 'Mispronunciation',
+                      AccuracyScore: 60,
+                      Phonemes: [],
+                    },
+                  ],
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }) as unknown as typeof fetch,
+      },
+    );
+
+    const single = await adapter.assessSegment(
+      baseInput({ assessmentMode: 'scripted', referenceText: 'Dissatisfaction' }),
+    );
+    await adapter.assessSegment(
+      baseInput({ assessmentMode: 'scripted', referenceText: 'check in' }),
+    );
+    await adapter.assessSegment(
+      baseInput({
+        assessmentMode: 'scripted',
+        referenceText: 'I apologize for the delay',
+      }),
+    );
+
+    expect(headers[0]?.EnableProsodyAssessment).toBe(false);
+    expect(headers[1]?.EnableProsodyAssessment).toBe(false);
+    expect(headers[2]?.EnableProsodyAssessment).toBe(true);
+    expect(single.evidence.metrics?.recognizedText).toBe('dissatisfaction');
+    expect(single.evidence.metrics?.words[0]?.errorType).toBe(
+      'Mispronunciation',
+    );
+  });
+
+  test('chunks unscripted audio longer than 25 seconds and aggregates weighted scores', async () => {
+    let callCount = 0;
+    const adapter = new AzureSpeechAdapter(
+      {
+        key: 'secret-azure-key',
+        region: 'southeastasia',
+        endpoint: null,
+        locale: 'en-US',
+      },
+      {
+        fetchImpl: (async () => {
+          callCount += 1;
+          const accuracy = callCount === 1 ? 80 : 90;
+          const lexical = callCount === 1 ? 'good evening' : 'thank you';
+          return new Response(
+            JSON.stringify({
+              RecognitionStatus: 'Success',
+              Duration: 100_000_000,
+              NBest: [
+                {
+                  Lexical: lexical,
+                  AccuracyScore: accuracy,
+                  FluencyScore: accuracy,
+                  CompletenessScore: 100,
+                  PronScore: accuracy,
+                  Words: [
+                    {
+                      Word: lexical.split(' ')[0],
+                      ErrorType: 'None',
+                      AccuracyScore: accuracy,
+                      Phonemes: [],
+                    },
+                  ],
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }) as unknown as typeof fetch,
+      },
+    );
+
+    // 30s at 16 kHz mono PCM16
+    const result = await adapter.assessSegment(
+      baseInput({
+        assessmentMode: 'unscripted',
+        startMs: 0,
+        endMs: 30_000,
+        pcmBytes: makePcm16(16_000 * 30),
+      }),
+    );
+
+    expect(callCount).toBe(2);
+    expect(result.evidence.status).toBe('valid');
+    expect(result.evidence.metrics?.accuracyScore).toBe('85');
+    expect(result.evidence.metrics?.recognizedText).toBe(
+      'good evening thank you',
+    );
+    expect(result.evidence.metrics?.words).toHaveLength(2);
+    expect(result.usageMetrics.chunkCount).toBe(2);
+  });
 });

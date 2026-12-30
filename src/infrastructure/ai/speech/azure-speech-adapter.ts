@@ -15,6 +15,7 @@ export const AZURE_SPEECH_ACTUAL_MODEL = 'azure-speech-pronunciation-v1';
 export const AZURE_SPEECH_DEFAULT_TIMEOUT_MS = 15_000;
 export const AZURE_SPEECH_MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 export const AZURE_SPEECH_MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+export const AZURE_SPEECH_UNSCRIPTED_CHUNK_MS = 25_000;
 
 const STT_RECOGNITION_PATH =
   '/speech/recognition/conversation/cognitiveservices/v1';
@@ -168,15 +169,129 @@ function ensureWavPayload(input: SpeechSegmentInput): {
   return { wavBytes, durationMs };
 }
 
+function extractPcmFromWav(wav: Uint8Array): {
+  pcm: Uint8Array;
+  sampleRateHz: number;
+  channels: number;
+  bitsPerSample: number;
+} | null {
+  if (!isRiffWave(wav)) return null;
+  const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+  let sampleRateHz = 0;
+  let channels = 0;
+  let bitsPerSample = 0;
+  let offset = 12;
+  while (offset + 8 <= wav.byteLength) {
+    const chunkId = ascii(wav, offset, 4);
+    const chunkSize = view.getUint32(offset + 4, true);
+    const chunkStart = offset + 8;
+    if (chunkStart + chunkSize > wav.byteLength) break;
+    if (chunkId === 'fmt ' && chunkSize >= 16) {
+      channels = view.getUint16(chunkStart + 2, true);
+      sampleRateHz = view.getUint32(chunkStart + 4, true);
+      bitsPerSample = view.getUint16(chunkStart + 14, true);
+    } else if (chunkId === 'data' && sampleRateHz > 0 && channels > 0) {
+      return {
+        pcm: wav.subarray(chunkStart, chunkStart + chunkSize),
+        sampleRateHz,
+        channels,
+        bitsPerSample: bitsPerSample || 16,
+      };
+    }
+    offset = chunkStart + chunkSize + (chunkSize % 2);
+  }
+  return null;
+}
+
+function splitUnscriptedPcmChunks(
+  input: SpeechSegmentInput,
+  maxChunkMs: number,
+): Array<{ pcmBytes: Uint8Array; sampleRateHz: number; channels: number; startMs: number; endMs: number }> | null {
+  const isWav = isRiffWave(input.pcmBytes);
+  let pcm: Uint8Array;
+  let sampleRateHz = input.sampleRateHz;
+  let channels = input.channels;
+  let bytesPerSample = 2;
+
+  if (isWav) {
+    const extracted = extractPcmFromWav(input.pcmBytes);
+    if (!extracted) return null;
+    pcm = extracted.pcm;
+    sampleRateHz = extracted.sampleRateHz;
+    channels = extracted.channels;
+    bytesPerSample = Math.max(1, Math.floor(extracted.bitsPerSample / 8));
+  } else {
+    pcm = input.pcmBytes;
+  }
+
+  const blockAlign = Math.max(1, channels * bytesPerSample);
+  const bytesPerSecond = sampleRateHz * blockAlign;
+  if (bytesPerSecond <= 0) return null;
+
+  const totalDurationMs = Math.round((pcm.byteLength * 1000) / bytesPerSecond);
+  if (totalDurationMs <= maxChunkMs) return null;
+
+  const rawChunkBytes = Math.floor((bytesPerSecond * maxChunkMs) / 1000);
+  const chunkBytes = Math.max(blockAlign, rawChunkBytes - (rawChunkBytes % blockAlign));
+  const chunks: Array<{
+    pcmBytes: Uint8Array;
+    sampleRateHz: number;
+    channels: number;
+    startMs: number;
+    endMs: number;
+  }> = [];
+
+  for (let offset = 0; offset < pcm.byteLength; offset += chunkBytes) {
+    const endOffset = Math.min(pcm.byteLength, offset + chunkBytes);
+    const slice = pcm.subarray(offset, endOffset);
+    if (slice.byteLength < blockAlign) continue;
+    const chunkStartMs = Math.round((offset * 1000) / bytesPerSecond);
+    const chunkEndMs = Math.max(
+      chunkStartMs + 1,
+      Math.round((endOffset * 1000) / bytesPerSecond),
+    );
+    chunks.push({
+      pcmBytes: slice,
+      sampleRateHz,
+      channels,
+      startMs: input.startMs + chunkStartMs,
+      endMs: input.startMs + chunkEndMs,
+    });
+  }
+  return chunks.length > 1 ? chunks : null;
+}
+
+function weightedAverageScore(
+  items: Array<{ value: string | null; weight: number }>,
+): string | null {
+  let sum = 0;
+  let totalWeight = 0;
+  for (const item of items) {
+    if (item.value === null) continue;
+    const numeric = Number(item.value);
+    if (!Number.isFinite(numeric)) continue;
+    sum += numeric * item.weight;
+    totalWeight += item.weight;
+  }
+  if (totalWeight <= 0) return null;
+  return formatScore(sum / totalWeight);
+}
+
 function buildPronunciationAssessmentHeader(input: SpeechSegmentInput): string {
   const assessmentMode = input.assessmentMode ?? 'unscripted';
   const trimmedRef = input.referenceText?.trim() ?? '';
   const isScripted = assessmentMode === 'scripted' && trimmedRef.length > 0;
+  const wordCount = isScripted
+    ? trimmedRef.split(/\s+/).filter(Boolean).length
+    : 0;
+  // Disable prosody for 1-2 word scripted items so short isolated utterances
+  // are not distorted by unsupported/noisy prosody estimates.
+  const enableProsodyAssessment = !isScripted || wordCount >= 3;
   const payload = {
     GradingSystem: 'HundredMark',
     Granularity: 'Phoneme',
     Dimension: 'Comprehensive',
-    EnableProsodyAssessment: true,
+    EnableProsodyAssessment: enableProsodyAssessment,
     ReferenceText: isScripted ? trimmedRef : '',
     EnableMiscue: isScripted,
   };
@@ -218,6 +333,13 @@ function parseWords(nbestItem: Record<string, unknown>): WordMetric[] {
     if (rawWord.length === 0) continue;
     const nested = asRecord(wordRec.PronunciationAssessment);
     const accuracyScore = readMetricScore(wordRec, nested, 'AccuracyScore');
+    const rawErrorType =
+      typeof wordRec.ErrorType === 'string'
+        ? wordRec.ErrorType.trim()
+        : typeof nested?.ErrorType === 'string'
+          ? nested.ErrorType.trim()
+          : '';
+    const errorType = rawErrorType.length > 0 ? rawErrorType : null;
 
     const rawPhonemes = wordRec.Phonemes;
     const phonemes: PhonemeMetric[] = [];
@@ -239,10 +361,25 @@ function parseWords(nbestItem: Record<string, unknown>): WordMetric[] {
     words.push({
       word: rawWord,
       accuracyScore,
+      ...(errorType !== null ? { errorType } : {}),
       phonemes,
     });
   }
   return words;
+}
+
+function parseRecognizedText(
+  nbestItem: Record<string, unknown>,
+): string | null {
+  if (typeof nbestItem.Lexical === 'string') {
+    const trimmed = nbestItem.Lexical.trim();
+    if (trimmed.length > 0) return trimmed;
+  }
+  if (typeof nbestItem.Display === 'string') {
+    const trimmed = nbestItem.Display.trim();
+    if (trimmed.length > 0) return trimmed;
+  }
+  return null;
 }
 
 function parseSpeechMetrics(
@@ -269,12 +406,15 @@ function parseSpeechMetrics(
     return null;
   }
 
+  const recognizedText = parseRecognizedText(nbestItem);
+
   return {
     accuracyScore,
     fluencyScore,
     completenessScore,
     prosodyScore,
     pronunciationScore,
+    ...(recognizedText !== null ? { recognizedText } : {}),
     words: parseWords(nbestItem),
   };
 }
@@ -433,6 +573,233 @@ export class AzureSpeechAdapter implements SpeechAssessmentAdapter {
     if (input.pcmBytes.byteLength === 0) {
       return buildInsufficient(1, null, false);
     }
+
+    if (input.pcmBytes.byteLength > AZURE_SPEECH_MAX_AUDIO_BYTES) {
+      return buildTechnicalFailed(
+        readWavDurationMs(input.pcmBytes, input.sampleRateHz, input.channels),
+        'SPEECH_AUDIO_TOO_LARGE',
+        null,
+      );
+    }
+
+    // Azure short-audio REST endpoint truncates/degrades beyond ~30-60s.
+    // Split long unscripted segments into bounded 25s chunks and aggregate.
+    if (assessmentMode === 'unscripted') {
+      const chunks = splitUnscriptedPcmChunks(
+        input,
+        AZURE_SPEECH_UNSCRIPTED_CHUNK_MS,
+      );
+      if (chunks) {
+        const chunkResults: SpeechAssessmentCallResult[] = [];
+        for (const chunk of chunks) {
+          throwIfCallerAborted(input.signal);
+          const chunkResult = await this.assessSegmentSingle({
+            ...input,
+            pcmBytes: chunk.pcmBytes,
+            sampleRateHz: chunk.sampleRateHz,
+            channels: chunk.channels,
+            startMs: chunk.startMs,
+            endMs: chunk.endMs,
+          });
+          chunkResults.push(chunkResult);
+        }
+        const validChunks = chunkResults.filter(
+          (result) =>
+            result.evidence.status === 'valid' &&
+            result.evidence.metrics !== null,
+        );
+        const totalDurationMs = chunkResults.reduce(
+          (sum, result) =>
+            sum + (Number(result.evidence.audioDurationMs ?? '0') || 0),
+          0,
+        );
+        const lastRequestId =
+          [...chunkResults]
+            .reverse()
+            .find((r) => r.providerRequestId !== null)?.providerRequestId ??
+          null;
+        const totalLatencyMs = chunkResults.reduce(
+          (sum, r) =>
+            sum +
+            (typeof r.usageMetrics.latencyMs === 'number'
+              ? r.usageMetrics.latencyMs
+              : 0),
+          0,
+        );
+        if (validChunks.length === 0) {
+          const firstTechFail = chunkResults.find(
+            (r) => r.evidence.status === 'technical_failed',
+          );
+          if (firstTechFail) {
+            return buildTechnicalFailed(
+              Math.max(1, totalDurationMs),
+              firstTechFail.evidence.failureCode ?? 'SPEECH_PROVIDER_ERROR',
+              lastRequestId,
+              { latencyMs: totalLatencyMs, chunkCount: chunks.length },
+            );
+          }
+          return buildInsufficient(
+            Math.max(1, totalDurationMs),
+            lastRequestId,
+            chunkResults.some((r) => r.usageMetrics.billed === true),
+            { latencyMs: totalLatencyMs, chunkCount: chunks.length },
+          );
+        }
+
+        const weighted = validChunks.map((r) => ({
+          metrics: r.evidence.metrics!,
+          weight: Math.max(1, Number(r.evidence.audioDurationMs ?? '1') || 1),
+        }));
+        const mergedRecognized = weighted
+          .map((w) => w.metrics.recognizedText?.trim() ?? '')
+          .filter(Boolean)
+          .join(' ');
+        const aggregatedMetrics: SpeechMetrics = {
+          accuracyScore: weightedAverageScore(
+            weighted.map((w) => ({
+              value: w.metrics.accuracyScore,
+              weight: w.weight,
+            })),
+          ),
+          fluencyScore: weightedAverageScore(
+            weighted.map((w) => ({
+              value: w.metrics.fluencyScore,
+              weight: w.weight,
+            })),
+          ),
+          completenessScore: weightedAverageScore(
+            weighted.map((w) => ({
+              value: w.metrics.completenessScore,
+              weight: w.weight,
+            })),
+          ),
+          prosodyScore: weightedAverageScore(
+            weighted.map((w) => ({
+              value: w.metrics.prosodyScore,
+              weight: w.weight,
+            })),
+          ),
+          pronunciationScore: weightedAverageScore(
+            weighted.map((w) => ({
+              value: w.metrics.pronunciationScore,
+              weight: w.weight,
+            })),
+          ),
+          ...(mergedRecognized.length > 0
+            ? { recognizedText: mergedRecognized }
+            : {}),
+          words: weighted.flatMap((w) => w.metrics.words),
+        };
+
+        return {
+          evidence: {
+            sessionId: input.sessionId,
+            aiConfigurationVersionId: input.aiConfigurationVersionId,
+            source,
+            segmentNo: input.segmentNo,
+            status: 'valid',
+            provider: 'azure',
+            actualModel: AZURE_SPEECH_ACTUAL_MODEL,
+            locale,
+            assessmentMode,
+            metrics: aggregatedMetrics,
+            audioDurationMs: String(Math.max(1, totalDurationMs)),
+            failureCode: null,
+          },
+          providerRequestId: lastRequestId,
+          actualModel: AZURE_SPEECH_ACTUAL_MODEL,
+          providerKind: 'live',
+          usageMetrics: {
+            audioDurationMs: Math.max(1, totalDurationMs),
+            billed: true,
+            latencyMs: totalLatencyMs,
+            chunkCount: chunks.length,
+            validChunkCount: validChunks.length,
+          },
+        };
+      }
+    }
+
+    return this.assessSegmentSingle(input);
+  }
+
+  private async assessSegmentSingle(
+    input: SpeechSegmentInput,
+  ): Promise<SpeechAssessmentCallResult> {
+    throwIfCallerAborted(input.signal);
+    const assessmentMode = input.assessmentMode ?? 'unscripted';
+    const locale = input.locale ?? this.config.locale;
+    const source: NormalizedSpeechEvidence['source'] = input.source ?? {
+      kind: 'conversation',
+      conversationSessionId: input.sessionId,
+    };
+
+    const buildInsufficient = (
+      durationMs: number,
+      providerRequestId: string | null,
+      billed: boolean,
+      usageExtra: Record<string, unknown> = {},
+    ): SpeechAssessmentCallResult => ({
+      evidence: {
+        sessionId: input.sessionId,
+        aiConfigurationVersionId: input.aiConfigurationVersionId,
+        source,
+        segmentNo: input.segmentNo,
+        status: 'insufficient',
+        provider: 'azure',
+        actualModel: AZURE_SPEECH_ACTUAL_MODEL,
+        locale,
+        assessmentMode,
+        metrics: {
+          accuracyScore: null,
+          fluencyScore: null,
+          completenessScore: null,
+          prosodyScore: null,
+          pronunciationScore: null,
+          words: [],
+        },
+        audioDurationMs: String(durationMs),
+        failureCode: 'INSUFFICIENT_SPEECH',
+      },
+      providerRequestId,
+      actualModel: AZURE_SPEECH_ACTUAL_MODEL,
+      providerKind: 'live',
+      usageMetrics: {
+        audioDurationMs: durationMs,
+        billed,
+        ...usageExtra,
+      },
+    });
+
+    const buildTechnicalFailed = (
+      durationMs: number,
+      failureCode: string,
+      providerRequestId: string | null,
+      usageExtra: Record<string, unknown> = {},
+    ): SpeechAssessmentCallResult => ({
+      evidence: {
+        sessionId: input.sessionId,
+        aiConfigurationVersionId: input.aiConfigurationVersionId,
+        source,
+        segmentNo: input.segmentNo,
+        status: 'technical_failed',
+        provider: 'azure',
+        actualModel: AZURE_SPEECH_ACTUAL_MODEL,
+        locale,
+        assessmentMode,
+        metrics: null,
+        audioDurationMs: String(durationMs),
+        failureCode,
+      },
+      providerRequestId,
+      actualModel: AZURE_SPEECH_ACTUAL_MODEL,
+      providerKind: 'live',
+      usageMetrics: {
+        audioDurationMs: durationMs,
+        billed: false,
+        ...usageExtra,
+      },
+    });
 
     const { wavBytes, durationMs } = ensureWavPayload(input);
     if (wavBytes.byteLength > AZURE_SPEECH_MAX_AUDIO_BYTES) {
