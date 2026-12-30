@@ -360,8 +360,8 @@ async function main(): Promise<void> {
     }
   }
 
-  assert.equal(normalizedPaths.size, 99, 'HTTP path count changed');
-  assert.equal(operations.size, 120, 'operation count changed');
+  assert.equal(normalizedPaths.size, 101, 'HTTP path count changed');
+  assert.equal(operations.size, 122, 'operation count changed');
   for (const gate of gates) {
     assert.match(
       gate,
