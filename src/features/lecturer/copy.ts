@@ -1262,7 +1262,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         payload_too_large:
           'Too many sessions to export (limit {limit}). Narrow the date, unit, activity, or other filters and try again.',
         validation:
-          'The current filters are invalid. Check the date range and filter values and try again.',
+          'The export request is invalid. Check the selected session or filters and try again.',
         empty: 'The export returned no data. Adjust the filters and try again.',
         network: 'Network error. Check your connection and try again.',
         unexpected:
@@ -2090,7 +2090,7 @@ const COPY: Record<UiLocale, LecturerCopy> = {
         payload_too_large:
           'Terlalu banyak sesi untuk diekspor (batas {limit}). Persempit tanggal, unit, aktivitas, atau filter lain lalu coba lagi.',
         validation:
-          'Filter saat ini tidak valid. Periksa rentang tanggal dan nilai filter lalu coba lagi.',
+          'Permintaan ekspor tidak valid. Periksa sesi atau filter yang dipilih lalu coba lagi.',
         empty:
           'Ekspor tidak mengembalikan data. Sesuaikan filter lalu coba lagi.',
         network: 'Kesalahan jaringan. Periksa koneksi Anda lalu coba lagi.',
