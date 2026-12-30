@@ -841,10 +841,6 @@ function sessionScore(session: LecturerXlsxRawSession): {
   return { value, raw };
 }
 
-function scoreScaleKey(session: LecturerXlsxRawSession): string {
-  return `${session.scoreMin ?? ''}|${session.scoreMax ?? ''}`;
-}
-
 function scoreContextKey(session: LecturerXlsxRawSession): string {
   return [
     session.activityType,
@@ -1504,7 +1500,7 @@ const DEFINITION_ROWS: RawValue[][] = [
   ],
   [
     'Score statistics',
-    'Mean, median, min, max and sample standard deviation (N−1) of stored final scores. Rows are grouped by activity, rubric key/version, formula key and score scale; different scales or rubric contexts are never pooled. Sample SD is blank for N<2.',
+    'Mean, median, min, max and sample standard deviation (N−1) of stored final scores. Overview rows are grouped by activity, rubric key/version, formula key and score scale; different scales or rubric contexts are never pooled. Student Summary keeps one row per participant × activity; when that row spans more than one score context (activity, rubric key/version, formula key or score scale), mean/median/min/max/sample SD stay blank and the score scale cell shows "Mixed (not pooled)" while counts, durations and non-score metrics are kept. Sample SD is blank for N<2.',
     'Scored N for the same row.',
   ],
   [
@@ -1904,7 +1900,7 @@ function buildOverviewSheet(input: LecturerXlsxWorkbookInput): BuiltSheet {
   >();
   for (const dimension of dataset.dimensions) {
     const session = sessionByRef.get(dimension.sessionRef);
-    if (session && session.assessmentStatus !== 'completed') continue;
+    if (!session || session.assessmentStatus !== 'completed') continue;
     if (dimension.evidenceStatus !== 'rated') continue;
     const rating = parseDecimal(dimension.rating);
     if (rating === null) continue;
@@ -2174,12 +2170,12 @@ function buildStudentSummarySheet(
       .filter(
         (score): score is { value: number; raw: string } => score !== null,
       );
-    const scaleKeys = new Set(
+    const scoreContextKeys = new Set(
       sessions
         .filter((session) => sessionScore(session) !== null)
-        .map(scoreScaleKey),
+        .map(scoreContextKey),
     );
-    const scoreCompatible = scaleKeys.size <= 1;
+    const scoreCompatible = scoreContextKeys.size <= 1;
     const stats = scoreCompatible
       ? computeNumericStats(scores.map((score) => score.value))
       : {
@@ -2853,7 +2849,7 @@ function buildChartXml(chart: ChartSpec): string {
   const catPoints = chart.categories
     .map(
       (category, index) =>
-        `<c:pt idx="${index}"><c:v>${escape(category)}</c:v></c:pt>`,
+        `<c:pt idx="${index}"><c:v>${encodeOoxmlText(category)}</c:v></c:pt>`,
     )
     .join('');
   const valPoints = chart.values
@@ -2865,14 +2861,14 @@ function buildChartXml(chart: ChartSpec): string {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
 <c:chart>
-<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>${escape(chart.title)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>
+<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"/><a:t>${encodeOoxmlText(chart.title)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>
 <c:autoTitleDeleted val="0"/>
 <c:plotArea><c:layout/>
 <c:barChart>
 <c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>
 <c:ser>
 <c:idx val="0"/><c:order val="0"/>
-<c:tx><c:v>${escape(chart.seriesName)}</c:v></c:tx>
+<c:tx><c:v>${encodeOoxmlText(chart.seriesName)}</c:v></c:tx>
 <c:spPr><a:solidFill><a:srgbClr val="${chart.colorHex}"/></a:solidFill></c:spPr>
 <c:cat><c:strRef><c:f>${escape(chart.categoryFormula)}</c:f><c:strCache><c:ptCount val="${chart.categories.length}"/>${catPoints}</c:strCache></c:strRef></c:cat>
 <c:val><c:numRef><c:f>${escape(chart.valueFormula)}</c:f><c:numCache><c:formatCode>0.########</c:formatCode><c:ptCount val="${chart.values.length}"/>${valPoints}</c:numCache></c:numRef></c:val>

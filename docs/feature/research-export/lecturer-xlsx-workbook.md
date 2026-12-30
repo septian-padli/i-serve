@@ -109,16 +109,18 @@ completion or assessment status.
   rubric key/version, formula key and score min/max, so incompatible scales or
   rubric contexts are never pooled. Mean, median, min, max and sample SD
   (denominator N−1) are blank for N=0; sample SD is blank for N<2. Student
-  Summary has one row per participant × activity; if that row mixes score
-  scales its scale is `Mixed (not pooled)` and score stats are blank while the
-  Scored N is still reported.
+  Summary keeps one row per participant × activity; when that row spans more
+  than one score context (rubric key/version, formula key or score min/max),
+  mean/median/min/max/sample SD are blank, the scale cell is
+  `Mixed (not pooled)`, and Scored N plus counts, durations and non-score
+  metrics are kept.
 - **Durations**: non-null `durationSeconds` values; average = sum / Duration N.
 - **CEFR counts**: completed sessions with non-null `cefrLevel`, counted by
   level and activity plus a total column.
 - **Dimension means**: stored criteria with `evidenceStatus = rated` and a
-  non-null rating from completed assessments (withheld/NE/non-rated excluded),
-  grouped by activity, criterion key/name and rubric key/version; denominator is
-  Rated N.
+  non-null rating from a completed session (withheld/NE/non-rated and criteria
+  whose session is missing or not completed are excluded), grouped by activity,
+  criterion key/name and rubric key/version; denominator is Rated N.
 - **Comprehension accuracy**: Catch the Point items with an accepted Boolean
   submission and a stored comprehension result; one count per session ×
   position; correct / (correct + incorrect). Accepted audio is never treated as
@@ -149,8 +151,11 @@ workbook itself.
 - `CEFR counts` — only when at least one completed non-null CEFR level exists.
   Categories are A1–C2; values are the same total count cells shown in the CEFR
   table.
-- Charts reference workbook cells and embed cached category/numeric values;
-  they never reference external data, links or macros.
+- Charts reference workbook cells and embed cached category/numeric values.
+  Cached category, title and series strings use the same OOXML-safe encoding as
+  workbook cells (XML escaping, `_xHHHH_` control-character encoding and
+  literal `_x` escaping); charts never reference external data, links or
+  macros.
 
 ## Verification
 
@@ -166,7 +171,8 @@ first-attempt/pass rates, average attempts), blanks and zero/false
 preservation, release gating, timezone cells, detail sheet order for all three
 activities, literal/formula-safe strings, control-character and Unicode
 handling, long-text continuation, empty datasets, chart prerequisites/omission,
-and mixed-scale non-pooling.
+mixed-score-context non-pooling in Student Summary, chart string cache OOXML
+encoding, and orphan dimension exclusion.
 
 Samples and manifest live in `$RUN/B/samples/`; they were generated from the
 committed synthetic fixtures through the renderer. To regenerate equivalent
