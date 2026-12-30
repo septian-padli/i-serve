@@ -16,8 +16,11 @@ services:
       PORT: 3000
       HOSTNAME: 0.0.0.0
       ENABLE_QUEUE_DISPATCH: ${ENABLE_QUEUE_DISPATCH:-true}
+      TEMPORARY_EVIDENCE_DIR: /var/lib/iserve/tmp-evidence
     expose:
       - '3000'
+    volumes:
+      - tmp_evidence:/var/lib/iserve/tmp-evidence
     depends_on:
       db:
         condition: service_healthy

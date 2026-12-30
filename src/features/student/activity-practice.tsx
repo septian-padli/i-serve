@@ -1390,16 +1390,8 @@ export function ActivityPractice({
     router.push(localeHref(`/app/learning/${publicUnit.slug}`, locale));
   };
 
-  const firstUnansweredPosition =
-    slots.find((slot) => !slot.accepted)?.position ?? null;
-
   const isSlotReachable = (position: number) => {
-    const slot = slots.find((entry) => entry.position === position);
-    if (!slot) return false;
-    if (slot.accepted) return true;
-    return (
-      firstUnansweredPosition !== null && position === firstUnansweredPosition
-    );
+    return slots.some((entry) => entry.position === position);
   };
 
   const changeSlot = (position: number) => {
@@ -1651,8 +1643,7 @@ export function ActivityPractice({
               onClick={() => changeSlot(Math.max(1, activeSlot - 1))}
               className={cn(
                 'w-full sm:w-auto sm:px-3.5 sm:text-[0.82rem] sm:[&_svg]:size-4',
-                !(isSlotAccepted && activeSlot < 5) &&
-                  'col-span-2 sm:col-span-1',
+                !(activeSlot < 5) && 'col-span-2 sm:col-span-1',
               )}
             >
               <ChevronLeft className="size-4" aria-hidden="true" />
@@ -1664,7 +1655,7 @@ export function ActivityPractice({
               </span>
             </Button>
 
-            {isSlotAccepted && activeSlot < 5 ? (
+            {activeSlot < 5 ? (
               <Button
                 type="button"
                 variant="outline"

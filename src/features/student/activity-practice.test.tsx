@@ -518,6 +518,19 @@ describe('B04 Catch the Point student UI', () => {
     expect(source).not.toContain('Simulate spoken answer');
   });
 
+  test('allows temporary skipping across slots while keeping finish gated at 5 accepted', () => {
+    const source = readFileSync(
+      join(sourceDir, 'activity-practice.tsx'),
+      'utf8',
+    );
+    expect(source).toContain(
+      'return slots.some((entry) => entry.position === position);',
+    );
+    expect(source).toContain('{activeSlot < 5 ? (');
+    expect(source).toContain('{acceptedCount === 5 ? (');
+    expect(source).not.toContain('{isSlotAccepted && activeSlot < 5 ? (');
+  });
+
   test('mocked client fixtures expose the B04 API shape', async () => {
     const session = await m04.getActivitySession();
     expect(session.data.progress.questions).toHaveLength(5);
